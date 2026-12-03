@@ -1149,6 +1149,11 @@ export class PallattuTable {
     this.rootEl.dataset.density = density;
     this.rootEl.style.fontSize =
       density === 'compact' ? '12px' : density === 'spacious' ? '14px' : '13px';
+    if (this.options.dir) {
+      this.rootEl.setAttribute('dir', this.options.dir);
+    } else {
+      this.rootEl.removeAttribute('dir');
+    }
 
     const t = this.options.theme;
     if (!t) return;
@@ -1227,7 +1232,7 @@ export class PallattuTable {
     if (showSearch) {
       const input = document.createElement('input');
       input.type = 'search';
-      input.placeholder = 'Search rows...';
+      input.placeholder = this.options.messages?.searchPlaceholder ?? 'Search rows...';
       input.value = this.searchQuery;
       input.style.padding = '4px 8px';
       input.style.borderRadius = '5px';
@@ -1356,7 +1361,7 @@ export class PallattuTable {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'pd-btn';
-      btn.textContent = 'Export CSV';
+      btn.textContent = this.options.messages?.exportCsv ?? 'Export CSV';
       btn.style.padding = '4px 10px';
       btn.style.fontSize = '12px';
       btn.addEventListener('click', () => {

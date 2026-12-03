@@ -1,0 +1,29 @@
+name: Feature Request
+description: Propose a new capability or API enhancement
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: product
+    attributes:
+      label: Target Package
+      options:
+        - "@pallattu/table"
+        - "@pallattu/charts"
+        - "@pallattu/deck"
+        - "@pallattu/data"
+        - "@pallattu/layout"
+        - "Docs / Playground"
+    validations:
+      required: true
+  - type: textarea
+    id: usecase
+    attributes:
+      label: Use Case
+      description: Describe the problem you are trying to solve and how you would use this feature.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed API or Behavior
+      description: Optional sketch of the API, options, or UX.

@@ -426,8 +426,86 @@ deck.setDensity('compact');`,
             ['Custom themes, brand palettes, density presets', 'Implemented', 'Implemented', 'Implemented'],
             ['Exports (CSV, SVG, PNG, print layout)', 'CSV + Print', 'SVG + PNG', 'JSON + Hash + Print CSS'],
             ['Framework adapters (React/Vue/Angular/Svelte)', 'Planned (F2)', 'Planned (F2)', 'Web Component now; adapters F2'],
-            ['i18n dictionaries & RTL layout', 'Planned (F2)', 'Planned (F2)', 'Planned (F2)'],
+            ['SSR import safety (Node/Next.js/Nuxt)', 'Verified', 'Verified', 'Verified'],
+            ['i18n message dictionaries & RTL (dir="rtl")', 'Implemented', 'Implemented', 'Implemented'],
           ],
+        },
+      },
+    ],
+  },
+  {
+    id: 'security-csp',
+    title: 'Security, CSP & Diagnostics',
+    category: 'Operations',
+    summary:
+      'Host security boundaries, strict Content Security Policy (CSP) guidance, CSV formula escaping, and actionable config diagnostics.',
+    keywords: [
+      'security',
+      'csp',
+      'diagnostics',
+      'diagnoseDeckConfig',
+      'xss',
+      'csv',
+      'escapeFormulas',
+      'capabilities',
+      'ssr',
+      'i18n',
+      'rtl',
+    ],
+    sections: [
+      {
+        id: 'host-boundaries',
+        heading: 'Host Ownership & Capability Flags',
+        paragraphs: [
+          'Pallattu runs entirely client-side with zero telemetry or background network calls. Your host application owns authentication, authorization, credentials, data fetching, and durable storage.',
+          'DeckCapabilities flags (allowEdit, allowExport, allowShare, allowedWidgetTypes) control UI affordances only and are not a security boundary. Always enforce permissions on your backend APIs and never embed credentials in DeckConfig JSON or shareable URL hashes.',
+        ],
+      },
+      {
+        id: 'csp-exports',
+        heading: 'CSP Compatibility & Safe Exports',
+        paragraphs: [
+          'No eval(), new Function(), or dynamic script injection is used anywhere in @pallattu/data, @pallattu/layout, @pallattu/charts, @pallattu/table, or @pallattu/deck. Calculated expressions use a safe recursive-descent parser with cycle detection.',
+          'When exporting CSV from @pallattu/table, enable escapeFormulas: true to neutralize spreadsheet formula prefixes (=, +, -, @). Custom cell renderers, detail renderers, and custom widgets are host-supplied code and should use textContent or sanitize untrusted HTML.',
+        ],
+      },
+      {
+        id: 'diagnostics-api',
+        heading: 'Actionable Config Diagnostics',
+        paragraphs: [
+          'Use diagnoseDeckConfig() or deck.diagnose() in authoring UIs and CI pipelines to catch missing datasets, misspelled field names, unknown pages, unregistered themes, and overlapping widgets before users see broken views.',
+        ],
+        code: {
+          label: 'TypeScript',
+          language: 'ts',
+          content: `import { diagnoseDeckConfig } from '@pallattu/deck';
+
+const issues = deck.diagnose();
+// Each item has { severity, code, path, message, suggestion }
+for (const issue of issues) {
+  console.warn(\`[\${issue.code}] \${issue.message} -> \${issue.suggestion}\`);
+}`,
+        },
+      },
+      {
+        id: 'i18n-rtl',
+        heading: 'i18n Dictionaries, RTL & SSR',
+        paragraphs: [
+          'All five packages are verified SSR-safe for Node/Next.js/Nuxt imports (no top-level window or document access). Pass dir: "rtl" and messages: { ... } to PallattuTable, PallattuChart, or PallattuDeck to localize UI copy and switch layout direction.',
+        ],
+        code: {
+          label: 'TypeScript',
+          language: 'ts',
+          content: `const table = new PallattuTable(el, {
+  rows,
+  dir: 'rtl',
+  locale: 'ar-EG',
+  messages: {
+    searchPlaceholder: 'ابحث في الصفوف...',
+    exportCsv: 'تصدير CSV',
+    noMatchingRows: 'لا توجد صفوف مطابقة',
+  },
+});`,
         },
       },
     ],

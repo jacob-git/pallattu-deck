@@ -517,6 +517,13 @@ export class PallattuChart {
     }
     this.appliedThemeProps = [];
 
+    if (this.options.dir) {
+      this.rootEl.setAttribute('dir', this.options.dir);
+    } else {
+      this.rootEl.removeAttribute('dir');
+    }
+    this.resetZoomBtn.textContent = this.options.messages?.resetZoom ?? 'Reset Zoom';
+
     const t = this.options.theme;
     if (!t) return;
 
@@ -649,7 +656,7 @@ export class PallattuChart {
       empty.style.height = '100%';
       empty.style.fontSize = '13px';
       empty.style.color = 'var(--pd-text-muted, #64748b)';
-      empty.textContent = 'No data available';
+      empty.textContent = this.options.messages?.noData ?? 'No data available';
       this.canvasEl.appendChild(empty);
       return;
     }

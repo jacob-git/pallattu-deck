@@ -62,6 +62,17 @@ export type DeckMode = 'view' | 'edit';
 
 export type DeckDensity = 'compact' | 'comfortable' | 'spacious';
 
+export type DeckDirection = 'ltr' | 'rtl';
+
+export interface DeckMessages {
+  editDashboard?: string;
+  doneEditing?: string;
+  addWidget?: string;
+  undo?: string;
+  redo?: string;
+  save?: string;
+}
+
 export interface DeckThemeTokens {
   fontFamily?: string;
   bg?: string;
@@ -164,6 +175,9 @@ export interface DeckConfig {
   theme?: DeckTheme;
   themeTokens?: DeckThemeTokens;
   density?: DeckDensity;
+  dir?: DeckDirection;
+  locale?: string;
+  messages?: DeckMessages;
 }
 
 export interface DeckDrillThroughEvent {
@@ -211,6 +225,9 @@ export interface DeckOptions {
   theme?: DeckTheme;
   themeTokens?: DeckThemeTokens;
   density?: DeckDensity;
+  dir?: DeckDirection;
+  locale?: string;
+  messages?: DeckMessages;
   datasets?: DatasetDefinition[];
   asyncSources?: AsyncDatasetDefinition[];
   relationships?: DatasetRelationship[];

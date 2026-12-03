@@ -108,6 +108,13 @@ export interface ReferenceLineSpec {
   color?: string;
 }
 
+export type ChartDirection = 'ltr' | 'rtl';
+
+export interface ChartMessages {
+  noData?: string;
+  resetZoom?: string;
+}
+
 export interface ChartThemeOverrides {
   fontFamily?: string;
   bg?: string;
@@ -172,6 +179,12 @@ export interface ChartOptions {
   y2Axis?: AxisConfig;
   caption?: string;
   theme?: ChartThemeOverrides;
+  /** Optional text direction ('ltr' or 'rtl'). Inherits from document when omitted. */
+  dir?: ChartDirection;
+  /** Optional BCP 47 locale tag for number/currency formatting defaults. */
+  locale?: string;
+  /** Optional i18n message overrides for chart UI labels. */
+  messages?: ChartMessages;
   showLegend?: boolean;
   showGrid?: boolean;
   showTrendline?: boolean;

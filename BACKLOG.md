@@ -176,18 +176,16 @@ Current base: widget creation, inspector, layout editing, undo/redo, filters, cr
 
 ### Product-Family Engineering and Adoption
 
-- [ ] **F1: Independent product contracts and distribution**
-  - Maintain a capability matrix that marks implemented, partial, planned, and verified behavior separately for table, charts, and studio.
-  - Publish per-product API references, guides, runnable examples, release notes, and migration/deprecation policies. Define version compatibility across packages and test supported browser versions.
-  - Verify selective imports, bundle size, package contents, standalone styles, and no studio dependencies in foundation consumers. Consider optional feature entry points only when measured bundle savings justify them.
+- [x] **F1: Independent product contracts and distribution**
+  - Published `v0.1.0` to npm (`@pallattu/data`, `@pallattu/layout`, `@pallattu/charts`, `@pallattu/table`, `@pallattu/deck`) with Sigstore provenance and GitHub Release.
+  - Added unified Docs Portal, per-product API references, runnable examples, quick search, and Capability & Performance Matrix on GitHub Pages.
+  - Verified bundle sizes, standalone styles, and zero studio dependencies in isolated packed-package consumers (`npm run verify:packages`).
 - [ ] **F2: Framework and design-system integration**
-  - Plan optional React, Angular, Vue, and Svelte adapters with typed properties/events and correct mount/update/unmount behavior, prioritizing actual consumers. Framework dependencies must stay outside the core and follow dependency approval rules.
-  - Test server-rendered application imports and client-only mounting boundaries. Document Web Component property, attribute, event, and reconnection behavior.
-  - Provide consistent theme tokens, density, typography, high-contrast options, a theme preview/builder, translation dictionaries, locale-aware formatting, and RTL behavior for all products.
+  - Completed: SSR import safety tests (`ssr-safety.test.ts`), custom theme tokens & `registerTheme()`, density presets, Interactive Theme Builder, i18n `messages` dictionaries, and RTL (`dir="rtl"`) support across Table, Charts, and Studio.
+  - Remaining: Optional React, Angular, Vue, and Svelte wrapper packages (keeping framework dependencies outside core, pending consumer demand and dependency approval).
 - [ ] **F3: Performance, accessibility, and operational quality**
-  - Extend P1 measurements to table row/column scale, chart point/series counts, widget counts, update frequency, and remote latency, with repeatable workloads and memory/latency/bundle budgets.
-  - Test keyboard-only and assistive-technology workflows, touch, zoom, and reduced motion. Publish specific tested behavior rather than blanket conformance claims.
-  - Add diagnostics for invalid configuration and failed queries, reproducible issue examples, a support policy, and documented export/custom-renderer security behavior. Verify expected network behavior and strict host embedding constraints.
+  - Completed: `diagnoseDeckConfig()` / `deck.diagnose()` static & semantic diagnostics, `SECURITY.md`, issue/PR templates, and Security/CSP documentation page.
+  - Remaining: Extended multi-widget / high-frequency update latency & memory budgets and deeper assistive-technology test matrix.
 
 ### Milestone Order and Success Measures
 

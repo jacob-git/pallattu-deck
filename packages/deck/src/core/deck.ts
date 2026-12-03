@@ -16,6 +16,7 @@ import {
   validateDeckConfig,
 } from './config.js';
 import { EventEmitter, type EventHandler } from './events.js';
+import { diagnoseDeckConfig, type DeckDiagnostic } from './diagnostics.js';
 import { DeckStore } from './store.js';
 import { applyThemeTokensToElement, resolveThemeAppearance } from './themes.js';
 import type {
@@ -26,8 +27,10 @@ import type {
   DeckCapabilities,
   DeckConfig,
   DeckDensity,
+  DeckDirection,
   DeckDrillThroughEvent,
   DeckEventMap,
+  DeckMessages,
   DeckMode,
   DeckOptions,
   DeckPageConfig,
@@ -87,6 +90,8 @@ export class PallattuDeck {
 
   private showToolbar: boolean;
   private capabilities: DeckCapabilities;
+  private dir?: DeckDirection;
+  private messages: DeckMessages;
   private autosaveDelayMs: number;
   private autosaveTimer: ReturnType<typeof setTimeout> | null = null;
   private saveStatus: DeckSaveStatus = { status: 'clean', revision: 1 };
@@ -103,6 +108,8 @@ export class PallattuDeck {
     this.store = new DeckStore(initialConfig, initialMode, options.maxHistory ?? 50);
     this.showToolbar = options.showToolbar ?? true;
     this.capabilities = options.capabilities ?? {};
+    this.dir = options.dir;
+    this.messages = options.messages ?? {};
     this.autosaveDelayMs = Math.max(0, options.autosaveDelayMs ?? 0);
     this.saveStatus = {
       status: 'clean',
@@ -355,6 +362,29 @@ export class PallattuDeck {
     if (this.store.getConfig().density === density) return;
     this.store.setDensity(density);
     this.events.emit('change', { config: this.store.getConfig() });
+  }
+
+  /**
+   * Runs static and semantic diagnostics against the active config and registered datasets.
+   */
+  diagnose(): DeckDiagnostic[] {
+    const datasetIds = [
+      ...this.dataEngine.listDatasets().map((d) => d.id),
+      ...Array.from(this.asyncSourcesMeta.keys()),
+    ];
+    const datasetSchemas: Record<string, FieldSchema[]> = {};
+    for (const ds of this.dataEngine.listDatasets()) {
+      datasetSchemas[ds.id] = ds.schema;
+    }
+    for (const [id, meta] of this.asyncSourcesMeta.entries()) {
+      if (meta.schema && meta.schema.length > 0) {
+        datasetSchemas[id] = meta.schema;
+      }
+    }
+    return diagnoseDeckConfig(this.store.getConfig(), {
+      datasetIds,
+      datasetSchemas,
+    });
   }
 
   registerDataset(dataset: DatasetDefinition): RegisteredDataset {
@@ -870,6 +900,11 @@ export class PallattuDeck {
     this.rootEl.dataset.theme = resolved.base;
     this.rootEl.dataset.themeName = resolved.themeName;
     this.rootEl.dataset.density = resolved.density;
+    if (this.dir) {
+      this.rootEl.setAttribute('dir', this.dir);
+    } else {
+      this.rootEl.removeAttribute('dir');
+    }
     this.appliedThemeProps = applyThemeTokensToElement(
       this.rootEl,
       resolved.tokens,
@@ -1081,7 +1116,7 @@ export class PallattuDeck {
 
       const placeholderOpt = document.createElement('option');
       placeholderOpt.value = '';
-      placeholderOpt.textContent = '+ Add Widget';
+      placeholderOpt.textContent = this.messages.addWidget ?? '+ Add Widget';
       addSelect.appendChild(placeholderOpt);
 
       for (const def of this.registry.list()) {
@@ -1104,9 +1139,17 @@ export class PallattuDeck {
         this.createDefaultWidgetOfType(type);
       });
 
-      const undoBtn = this.createButton('Undo', () => this.undo(), !this.store.canUndo);
+      const undoBtn = this.createButton(
+        this.messages.undo ?? 'Undo',
+        () => this.undo(),
+        !this.store.canUndo
+      );
       undoBtn.dataset.pdFocusKey = 'undo';
-      const redoBtn = this.createButton('Redo', () => this.redo(), !this.store.canRedo);
+      const redoBtn = this.createButton(
+        this.messages.redo ?? 'Redo',
+        () => this.redo(),
+        !this.store.canRedo
+      );
       redoBtn.dataset.pdFocusKey = 'redo';
       actionsEl.append(addSelect, undoBtn, redoBtn);
     }
@@ -1137,7 +1180,9 @@ export class PallattuDeck {
 
     if (this.capabilities.allowEdit !== false) {
       const modeBtn = this.createButton(
-        mode === 'edit' ? 'Done Editing' : 'Edit Dashboard',
+        mode === 'edit'
+          ? (this.messages.doneEditing ?? 'Done Editing')
+          : (this.messages.editDashboard ?? 'Edit Dashboard'),
         () => this.setMode(mode === 'edit' ? 'view' : 'edit'),
         false,
         mode === 'edit' ? 'primary' : 'default'
@@ -1147,7 +1192,7 @@ export class PallattuDeck {
     }
 
     if (this.onSave) {
-      const saveBtn = this.createButton('Save', () => {
+      const saveBtn = this.createButton(this.messages.save ?? 'Save', () => {
         void this.save();
       });
       saveBtn.dataset.pdFocusKey = 'save';

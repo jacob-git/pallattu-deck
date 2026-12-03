@@ -85,7 +85,7 @@ export function renderTableViewport(ctx: TableViewportContext): void {
     empty.style.padding = '24px';
     empty.style.textAlign = 'center';
     empty.style.color = 'var(--pd-text-muted, #64748b)';
-    empty.textContent = 'No matching rows';
+    empty.textContent = ctx.options.messages?.noMatchingRows ?? 'No matching rows';
     ctx.viewportEl.appendChild(empty);
     return;
   }

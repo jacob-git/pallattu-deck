@@ -218,6 +218,15 @@ export interface TableRemoteRowSource {
 
 export type TableDensity = 'compact' | 'comfortable' | 'spacious';
 
+export type TableDirection = 'ltr' | 'rtl';
+
+export interface TableMessages {
+  searchPlaceholder?: string;
+  exportCsv?: string;
+  columns?: string;
+  noMatchingRows?: string;
+}
+
 export interface TableThemeTokens {
   fontFamily?: string;
   bg?: string;
@@ -240,6 +249,12 @@ export interface TableOptions {
   theme?: TableThemeTokens;
   /** Row density preset controlling default row height and font size. */
   density?: TableDensity;
+  /** Optional text direction ('ltr' or 'rtl'). Inherits from document when omitted. */
+  dir?: TableDirection;
+  /** Optional BCP 47 locale tag for number/currency formatting defaults. */
+  locale?: string;
+  /** Optional i18n message overrides for table UI labels. */
+  messages?: TableMessages;
   /** Single field or ordered array of fields for multi-level row grouping. */
   groupBy?: string | string[];
   /** Tree-data hierarchy configuration (parent-child indentation and expand/collapse). */

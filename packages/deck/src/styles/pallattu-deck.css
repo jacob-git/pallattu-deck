@@ -63,6 +63,17 @@
   padding: 14px 16px;
 }
 
+.pd-root[dir="rtl"] .pd-inspector {
+  border-left: none;
+  border-right: 1px solid var(--pd-border);
+}
+
+.pd-root[dir="rtl"] .pd-resize-handle {
+  right: auto;
+  left: 0;
+  cursor: nesw-resize;
+}
+
 .pd-toolbar {
   display: flex;
   align-items: center;

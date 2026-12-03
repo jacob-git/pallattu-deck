@@ -13,6 +13,11 @@ export {
   validateDeckConfig,
 } from './core/config.js';
 export { EventEmitter } from './core/events.js';
+export {
+  diagnoseDeckConfig,
+  type DeckDiagnostic,
+  type DiagnoseDeckOptions,
+} from './core/diagnostics.js';
 export { DeckStore } from './core/store.js';
 export {
   DASHBOARD_TEMPLATES,
@@ -49,9 +54,11 @@ export type {
   DeckCapabilities,
   DeckConfig,
   DeckDensity,
+  DeckDirection,
   DeckDrillThroughEvent,
   DeckEventMap,
   DeckLayoutConfig,
+  DeckMessages,
   DeckMode,
   DeckOptions,
   DeckPageConfig,
