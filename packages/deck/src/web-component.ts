@@ -10,6 +10,8 @@ export class PallattuDeckElement extends BaseElement {
   private _deck: PallattuDeck | null = null;
   private _config: DeckConfig | string | undefined;
   private _datasets: DatasetDefinition[] = [];
+  private _lastMode: DeckMode | null = null;
+  private _hasSnapshot = false;
 
   get deck(): PallattuDeck | null {
     return this._deck;
@@ -21,6 +23,7 @@ export class PallattuDeckElement extends BaseElement {
 
   set config(value: DeckConfig | string | undefined) {
     this._config = value;
+    this._hasSnapshot = false;
     if (this._deck && value) {
       this._deck.loadConfig(value);
     }
@@ -41,8 +44,10 @@ export class PallattuDeckElement extends BaseElement {
 
   connectedCallback(): void {
     if (this._deck) return;
-    const mode = (this.getAttribute('mode') as DeckMode | null) ?? 'view';
-    const theme = (this.getAttribute('theme') as DeckTheme | null) ?? undefined;
+    const mode = this._lastMode ?? (this.getAttribute('mode') as DeckMode | null) ?? 'view';
+    const theme = this._hasSnapshot
+      ? undefined
+      : ((this.getAttribute('theme') as DeckTheme | null) ?? undefined);
     const showToolbarAttr = this.getAttribute('show-toolbar');
     const showToolbar = showToolbarAttr === null ? true : showToolbarAttr !== 'false';
 
@@ -65,12 +70,29 @@ export class PallattuDeckElement extends BaseElement {
   }
 
   disconnectedCallback(): void {
-    this._deck?.destroy();
+    if (!this._deck) return;
+    this._config = this._deck.exportConfig();
+    this._lastMode = this._deck.getMode();
+    this._hasSnapshot = true;
+    this._deck.destroy();
     this._deck = null;
   }
 
   attributeChangedCallback(name: string, _oldValue: string | null, newValue: string | null): void {
-    if (!this._deck || newValue === null) return;
+    if (newValue === null) return;
+    if (!this._deck) {
+      if (name === 'mode' && (newValue === 'view' || newValue === 'edit')) {
+        this._lastMode = newValue;
+      } else if (
+        name === 'theme' &&
+        (newValue === 'light' || newValue === 'dark') &&
+        this._config &&
+        typeof this._config === 'object'
+      ) {
+        this._config = { ...this._config, theme: newValue };
+      }
+      return;
+    }
     if (name === 'mode' && (newValue === 'view' || newValue === 'edit')) {
       this._deck.setMode(newValue);
     } else if (name === 'theme' && (newValue === 'light' || newValue === 'dark')) {

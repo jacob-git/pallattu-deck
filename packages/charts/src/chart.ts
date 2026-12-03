@@ -1,5 +1,11 @@
 import { formatChartValue } from './format.js';
 import { computeLinearRegression, computeLinearScale } from './scales.js';
+import {
+  buildSeriesColorMap,
+  getVisibleSeries,
+  reconcileHiddenSeries,
+  toggleHiddenSeries,
+} from './series-state.js';
 import type { ChartDatum, ChartOptions, ChartSeries, ReferenceLineSpec } from './types.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -149,6 +155,7 @@ export class PallattuChart {
 
   update(nextOptions: ChartOptions): void {
     this.options = nextOptions;
+    this.hiddenSeries = reconcileHiddenSeries(this.resolveSeries(), this.hiddenSeries);
     this.render();
   }
 
@@ -349,15 +356,10 @@ export class PallattuChart {
     const xField = this.options.xField ?? '';
     const allSeries = this.resolveSeries();
     if (allSeries.length === 0) return;
-    const seriesList =
-      allSeries.length > 1
-        ? allSeries.filter((s) => !this.hiddenSeries.has(s.key))
-        : allSeries;
-    const seriesColorMap = new Map<string, string>();
+    this.hiddenSeries = reconcileHiddenSeries(allSeries, this.hiddenSeries);
+    const seriesList = getVisibleSeries(allSeries, this.hiddenSeries);
     const palette = this.getPalette();
-    allSeries.forEach((s, idx) => {
-      seriesColorMap.set(s.key, s.color ?? palette[idx % palette.length]!);
-    });
+    const seriesColorMap = buildSeriesColorMap(allSeries, palette);
 
     const showGrid = this.options.showGrid ?? true;
     const showLegend = this.options.showLegend ?? allSeries.length > 1;
@@ -720,11 +722,7 @@ export class PallattuChart {
             ? {
                 hidden: isHidden,
                 onToggle: () => {
-                  if (this.hiddenSeries.has(series.key)) {
-                    this.hiddenSeries.delete(series.key);
-                  } else if (allSeries.length - this.hiddenSeries.size > 1) {
-                    this.hiddenSeries.add(series.key);
-                  }
+                  this.hiddenSeries = toggleHiddenSeries(allSeries, this.hiddenSeries, series.key);
                   this.render();
                 },
               }
@@ -740,15 +738,10 @@ export class PallattuChart {
     const xField = this.options.xField ?? '';
     const allSeries = this.resolveSeries();
     if (allSeries.length === 0) return;
-    const seriesList =
-      allSeries.length > 1
-        ? allSeries.filter((s) => !this.hiddenSeries.has(s.key))
-        : allSeries;
+    this.hiddenSeries = reconcileHiddenSeries(allSeries, this.hiddenSeries);
+    const seriesList = getVisibleSeries(allSeries, this.hiddenSeries);
     const palette = this.getPalette();
-    const seriesColorMap = new Map<string, string>();
-    allSeries.forEach((s, idx) => {
-      seriesColorMap.set(s.key, s.color ?? palette[idx % palette.length]!);
-    });
+    const seriesColorMap = buildSeriesColorMap(allSeries, palette);
     const showGrid = this.options.showGrid ?? true;
     const showLegend = this.options.showLegend ?? allSeries.length > 1;
     this.legendEl.style.display = showLegend ? 'flex' : 'none';
@@ -843,7 +836,8 @@ export class PallattuChart {
         const rectX = Math.min(zeroX, xVal);
         const rectW = Math.max(1, Math.abs(xVal - zeroX));
         const rectY = i * slotH + groupPad / 2 + sIdx * (barH + barGap);
-        const color = series.color ?? palette[sIdx % palette.length]!;
+        const color =
+          seriesColorMap.get(series.key) ?? series.color ?? palette[sIdx % palette.length]!;
 
         const bar = createSvgEl('rect', {
           x: rectX,
@@ -907,11 +901,7 @@ export class PallattuChart {
             ? {
                 hidden: isHidden,
                 onToggle: () => {
-                  if (this.hiddenSeries.has(series.key)) {
-                    this.hiddenSeries.delete(series.key);
-                  } else if (allSeries.length - this.hiddenSeries.size > 1) {
-                    this.hiddenSeries.add(series.key);
-                  }
+                  this.hiddenSeries = toggleHiddenSeries(allSeries, this.hiddenSeries, series.key);
                   this.render();
                 },
               }

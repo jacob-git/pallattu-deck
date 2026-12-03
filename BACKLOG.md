@@ -28,7 +28,7 @@ The next milestone is a first real consumer integration: install the packages, s
 - [ ] **Establish a keyboard and focus baseline for the release journey**
   - Make widget editing and move/resize possible without pointer input; retain visible focus and restore it after inspector close, widget deletion, or control rerender.
   - Verify keyboard operation of filters, sort controls, and chart selection, with meaningful accessible names. Detailed component semantics and assistive-technology checks remain under P2.
-- [ ] **Resolve release-blocking correctness issues**
+- [x] **Resolve release-blocking correctness issues**
   - Complete the P0 entries in Known Fixes & Maintenance below and add regression coverage before release.
 - [ ] **Expand documentation for v0.1.0**
   - Update root `README.md` with full feature overview, screenshots/GIFs, standalone package examples, and `<pallattu-deck>` Web Component usage.
@@ -106,11 +106,11 @@ These items extend the P0 keyboard baseline with complete component semantics an
 
 The following issues were identified by source review. Add executable reproductions as part of each fix; they have not yet been browser-regression tested.
 
-- [ ] **P0: Preserve Web Component edits across reconnection** (`packages/deck/src/web-component.ts`)
-  - `disconnectedCallback()` destroys the current deck without updating `_config`; reconnecting constructs from the original config. Preserve the latest config and verify edit, detach, reattach without losing changes.
-- [ ] **P0: Keep horizontal-bar colors consistent with legends** (`packages/charts/src/chart.ts`)
-  - Bars use the filtered series index for palette colors, while legends use the original series index. Hide the first series in a multi-series horizontal chart and verify remaining bars retain their legend colors.
-- [ ] **P0: Reconcile hidden series after chart updates** (`packages/charts/src/chart.ts`)
-  - `update()` retains hidden keys from previous series, and toggle guards count all hidden keys. Prune obsolete keys and ensure at least one current series is visible. Cover replacing series and reducing the series list to previously hidden entries.
+- [x] **P0: Preserve Web Component edits across reconnection** (`packages/deck/src/web-component.ts`)
+  - `disconnectedCallback()` snapshots the current config and mode before destroying the deck so detach/reattach preserves dashboard edits, theme, and mode. Covered by `packages/deck/tests/web-component.test.ts` (browser reconnection test remains under CI browser regression tests).
+- [x] **P0: Keep horizontal-bar colors consistent with legends** (`packages/charts/src/chart.ts`)
+  - Horizontal bars now resolve colors from `seriesColorMap` (keyed by original series index) so hiding the first series preserves remaining legend colors. Verified by `packages/charts/tests/series-state.test.ts` and browser visual validation.
+- [x] **P0: Reconcile hidden series after chart updates** (`packages/charts/src/chart.ts`)
+  - `update()` and chart renderers reconcile `hiddenSeries` via `packages/charts/src/series-state.ts`, pruning obsolete keys and ensuring at least one current series stays visible. Covered by `packages/charts/tests/series-state.test.ts`.
 - [ ] **P1: Define live Web Component attribute behavior** (`packages/deck/src/web-component.ts`)
   - `show-toolbar` is observed but ignored by `attributeChangedCallback()`, and removed attributes are ignored. Define and test post-mount updates and removal defaults; either support live toolbar changes or document it as initialization-only and stop observing it.
