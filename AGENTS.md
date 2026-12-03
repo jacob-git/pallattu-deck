@@ -4,7 +4,14 @@ Architectural decisions, package boundaries, and engineering workflow for **Pall
 
 ## Project Goal
 
-Pallattu Deck is an open-source, zero-runtime-dependency TypeScript toolkit for embedding interactive, user-editable dashboards into web applications. Core capabilities include a drag-and-drop dashboard builder, interactive charts and KPI cards, a virtualized data table, in-memory filtering/grouping/aggregations, custom widget plugins, and JSON config save/load.
+Pallattu is an open-source TypeScript product family for embedding data exploration and user-editable analytics into web applications. Tables, charts, and the dashboard studio must each be useful as independent products and work together through documented APIs. The studio is currently delivered by `@pallattu/deck`; this product direction does not rename existing packages.
+
+- **Table:** A standalone interactive data grid for exploring and, as the product develops, editing application data.
+- **Charts:** A standalone visualization toolkit with its own configuration, interactions, themes, and exports.
+- **Studio:** An embeddable dashboard and report builder composing tables, charts, filters, KPI cards, and custom widgets.
+- **Foundations:** Independently usable data-processing and layout packages supporting the product family.
+
+Keep the foundation packages free of runtime dependencies and implement runtime features with native browser APIs. Each product needs its own installation guide, examples, stable public API, accessibility coverage, performance measurements, and release acceptance checks. `BACKLOG.md` distinguishes existing capabilities from planned work.
 
 ## Dependency Policy
 
@@ -26,6 +33,7 @@ packages/
 ```
 
 - **Strict isolation rule:** `data`, `layout`, `charts`, and `table` must never import from `@pallattu/deck`.
+- **Independent adoption:** Standalone tables and charts must not require studio CSS, initialization, services, or a full-suite bundle. Compose cross-product behavior in `deck` or an explicit integration layer. Coordinate compatible data/event contracts without adding runtime imports between foundation packages; any proposed dependency or new shared package requires an architectural review.
 - **Build order:** Run root `npm run build` before `npm run typecheck` so foundation package `.d.ts` files are up to date. The typecheck script checks packages in dependency order but does not generate declarations.
 
 ## Key Technical Decisions
@@ -46,6 +54,9 @@ packages/
 - **Lifecycle:** Updates, destroy, and Web Component reconnection must have explicit state semantics. Release event listeners, observers, and pending work on teardown; verify repeated mount/update/destroy cycles and preserve dashboard edits across temporary element disconnection.
 - **Async & Edge Cases:** Any async data or I/O path must handle loading, empty, and error states cleanly, and guard against stale or out-of-order responses when filters, configs, or sources change. Pending work must not update destroyed widgets. Keep the existing synchronous in-memory API usable when adding async support.
 - **Package Integration:** Verify public exports, declarations, CSS, and cross-package dependencies from packed packages in a consumer outside workspace source aliases before release. Keep foundation packages free of runtime dependencies.
+- **Product Contracts:** Treat public options, events, state formats, extension hooks, and lifecycle behavior as compatibility commitments. Document breaking changes and migration paths. Add framework integrations as optional adapters without making the core depend on a framework.
+- **Host Integration:** The host application owns authentication, authorization, credentials, data fetching, and durable storage. Studio capability flags control UI behavior; they are not a security boundary. Keep data transmission and optional remote services explicit, and keep credentials out of serialized configs and shareable URLs.
+- **Performance Claims:** Measure bundle size, initialization, interaction latency, rendering, and memory on documented workloads and devices. Treat targets as targets until verified; a large demo dataset alone does not establish production capacity.
 - **Documentation & Backlog:** Keep `README.md` and per-package READMEs in sync when public APIs or user-facing features change. Track planned work, wishlist items, and known fixes in `BACKLOG.md`, updating status as items are completed or discovered.
 
 ## Writing Preferences
@@ -53,6 +64,7 @@ packages/
 - Use natural, concise language in replies, UI copy, comments, and documentation. Avoid inflated claims and formulaic phrasing.
 - Do not use em dashes. Use periods, commas, colons, or parentheses instead.
 - Get the maintainer's explicit confirmation before including references, citations, or links to third-party articles in authored content.
+- Keep competitor company and product names, comparison links, and competitive marketing claims out of repository content, including documentation, source comments, tests, examples, generated assets, and commit messages. Describe requirements in Pallattu's own terms. External comparisons belong only in private discussion when requested.
 
 ## Commands
 

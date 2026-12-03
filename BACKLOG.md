@@ -4,7 +4,9 @@ Prioritized roadmap, wishlist items, refactoring tasks, and fixes for **Pallattu
 
 Update this file as items are completed (`[x]`), reprioritized, or discovered.
 
-The next milestone is a first real consumer integration: install the packages, supply a dataset, build and edit a dashboard, save and reload it, and cleanly unmount it. P0 items are release gates for that journey. P1 work follows, with regression coverage before broad refactors. Remote-data support is a separate milestone; describe the initial release as in-memory until that integration is complete.
+The goal is a product family: independently adoptable tables, charts, and an embeddable dashboard studio, supported by standalone data and layout packages. The studio remains `@pallattu/deck`; no package rename is planned here.
+
+The next milestone proves three consumer journeys: a standalone table, a standalone chart, and a studio that composes both. P0 items are gates for the initial release. P1 work follows, with regression coverage before broad refactors. Remote-data support is a subsequent milestone; describe the initial release as in-memory until that integration is complete. The product tracks below describe longer-term scope and do not make every advanced feature a v0.1.0 requirement.
 
 ---
 
@@ -13,8 +15,9 @@ The next milestone is a first real consumer integration: install the packages, s
 - [ ] **Prove the full workflow in a packed-package consumer**
   - Build and pack all five packages, then install the tarballs in an isolated consumer without workspace links or Vite source aliases.
   - Verify public imports, TypeScript declarations, stylesheet exports, advertised ESM/UMD entry points, and foundation packages' empty runtime dependencies.
+  - Run separate table-only and charts-only consumer examples without studio imports, CSS, globals, or initialization. Verify usable default controls, themes, accessibility, and teardown for each.
   - Provide a minimal example covering data registration and updates, widget creation/editing, save/load, events, a custom widget, and cleanup. Include Web Component mounting and reconnection.
-  - Acceptance: a fresh consumer can follow the documented steps, persist and restore the supported dashboard config, and mount/unmount repeatedly without errors or duplicate listeners.
+  - Acceptance: a fresh consumer can install each product independently, follow its documented workflow, persist and restore supported state, and mount/unmount repeatedly without errors or duplicate listeners. Capture initial bundle and performance baselines for all three products.
 - [ ] **Define and enforce the configuration persistence contract**
   - Validate nested query specs, filters, filter controls, built-in widget options, and finite geometry values, with actionable error paths. Preserve support for custom widget options.
   - Specify supported JSON values and behavior for functions, dates, and unsupported values. Distinguish `cloneConfig()` from JSON serialization and correct the deck README's current lossless-JSON claim.
@@ -85,7 +88,9 @@ These items extend the P0 keyboard baseline with complete component semantics an
 
 ---
 
-## P3: Builder UX & Ecosystem Wishlist
+## P3: Additional Builder UX & Ecosystem Work
+
+These items are expanded and sequenced in the product tracks below. Framework adapters and visual configuration become core product work after the initial release; they are not optional polish for the mature suite.
 
 - [ ] **Edit-mode UI for global filter controls and computed fields**
   - Allow adding, editing, and removing `filterControls` and `computedFields` directly in the dashboard UI instead of only through code or JSON.
@@ -99,6 +104,100 @@ These items extend the P0 keyboard baseline with complete component semantics an
   - Support multiple pages/tabs within a single `DeckConfig` with shared or per-page filters.
 - [ ] **Dashboard templates & full-dashboard export**
   - Provide starter dashboard templates and print / PDF-friendly dashboard export styling.
+
+---
+
+## Product Tracks Beyond the Initial Release
+
+Use these tracks to scope separate milestones with tests, documentation, and measurable acceptance criteria. They extend P0/P1 rather than replace them. Accessibility, compatibility, and performance apply to every milestone.
+
+### Table: Application Data Grid
+
+Current base: fixed-height row virtualization, sorting, search, column filtering, left pinning, single-field grouping, row selection, formatting, and CSV export. The current public API does not yet provide editing, remote row models, or comprehensive state restoration.
+
+- [ ] **T1: Public state and column controls**
+  - Add typed APIs/events for sort, filters, selection, column order/width/visibility/pinning, and state save/restore. Specify controlled versus internal state and stable row identity across updates.
+  - Add column reordering, right pinning, grouped headers, sizing policies, and typed text/number/date/set filters with composable conditions.
+  - Acceptance: restore a saved table view in a table-only consumer and retain selection/focus by row ID after sort, filter, and row updates.
+- [ ] **T2: Editable cells and extensibility**
+  - Add cell renderer/editor contracts with lifecycle cleanup; built-in text, numeric, date, boolean, and select editors; validation; commit/cancel; and keyboard navigation.
+  - Add host-controlled edit events, batch changes, edit undo/redo, and error/rollback behavior for rejected saves. Define ownership of row mutation explicitly.
+  - Add cell/range selection, clipboard copy/paste, fill behavior, and selection summaries. Validate pasted values and distinguish editing history from studio layout history.
+  - Acceptance: edit, paste, cancel, undo, and retry a failed save without corrupting row identity or offscreen data.
+- [ ] **T3: Large and changing datasets**
+  - Add column virtualization alongside row virtualization, incremental row transactions, and client-side pagination.
+  - Define independent remote row-source contracts for block loading, sorting/filtering, row counts, cache eviction, cancellation, refresh, retry, and selection across unloaded rows. Integrate with the studio through adapters.
+  - Establish benchmark cases for tall tables, wide tables, frequent updates, and network-backed scrolling. Only claim capacities demonstrated by these cases.
+- [ ] **T4: Advanced analysis and presentation**
+  - Add multi-level grouping, configurable aggregations/subtotals, user-configurable pivot tables, tree data, and master/detail rows. The existing chart-oriented pivot helper does not provide these grid workflows.
+  - Add context menus, pinned totals, row reordering where meaningful, and optional variable-height/detail-row virtualization with explicit performance limits.
+  - Extend CSV policies for selected/filtered/all rows and spreadsheet-formula handling; add print layouts. Evaluate spreadsheet-file export as a separately scoped feature under the dependency policy.
+
+### Charts: Standalone Visualization Toolkit
+
+Current base: common SVG chart types, KPI cards, series legends, palettes, formatting, selection callbacks, trendlines/reference lines, and SVG/PNG export. The current options expose limited axis and interaction configuration.
+
+- [ ] **C1: Axis, series, and data semantics**
+  - Add explicit category, numeric, time, and logarithmic axes, titles, bounds, ticks, label formatting/collision handling, and multiple-axis series binding.
+  - Add combination series and normalized/stacked variants with clear rules for positive/negative values. Specify null gaps, invalid data, zero values, dates/time zones, and empty datasets.
+  - Preserve series identity and colors across data updates. Add typed series options, accessible captions, tooltip customization, and theme overrides.
+  - Acceptance: irregular time intervals, missing values, mixed-sign stacks, long labels, and multiple units render accurately in a charts-only consumer.
+- [ ] **C2: Data exploration and state**
+  - Add zoom/pan, reset, navigator/range selection, crosshairs, shared tooltips, annotations, and drill-through events with keyboard and touch equivalents.
+  - Expose selection and viewport state with controlled updates and save/restore semantics. Coordinate table/chart selections through explicit integration adapters.
+- [ ] **C3: Rendering scale and export quality**
+  - Add measured data reduction, incremental updates, and bounded rendering work for dense datasets. Preserve meaningful extrema and disclose aggregation/downsampling semantics.
+  - Benchmark the existing SVG approach first. Any optional native Canvas path needs an explicit architecture decision, accessibility alternatives, and export behavior before implementation.
+  - Verify self-contained SVG and high-resolution PNG exports retain theme colors, fonts, backgrounds, legends, and annotations. Add optional animations that respect reduced-motion preferences.
+- [ ] **C4: Broader chart families driven by use cases**
+  - Prioritize histogram, bubble, heatmap, waterfall, and box plot for analytical workflows; evaluate treemap, funnel, gauges, polar, and financial charts as later modules.
+  - Require a concrete use case, data contract, accessibility behavior, and visual fixtures for each family. Evaluate geographic charts separately because map data and projection handling add scope.
+
+### Studio: Self-Service Dashboard and Report Builder
+
+Current base: widget creation, inspector, layout editing, undo/redo, filters, cross-filtering, custom widgets, JSON state, and Web Component embedding. Rich data modeling, full visual configuration, and durable report workflows remain planned.
+
+- [ ] **S1: Visual authoring from a blank dashboard**
+  - Expand the data/field panel and widget gallery; expose table columns, chart series/axes, aggregations, filters, and computed fields through validated visual controls.
+  - Add duplicate/copy widgets, layout alignment, responsive layout policy, templates, and field compatibility feedback. Reuse standalone component options without coupling their implementation to the studio.
+  - Acceptance: an end user can create and configure a table, multi-series chart, KPI, and shared filter, then save/reopen the dashboard without editing JSON.
+- [ ] **S2: Data modeling and cross-widget exploration**
+  - Define dimensions, reusable measures, date grains, field metadata, and safe calculated expressions. Specify null handling, dependencies, cycles, and type errors without executing arbitrary config code.
+  - Add explicit dataset relationships and join semantics, including cardinality and prevention of duplicated totals. Keep local and remote query behavior consistent through a versioned contract.
+  - Add linked selections, drill-down/drill-through, and scoped filters across widgets, datasets, and pages. Make filter provenance visible and provide clear/reset actions.
+  - Extend the P1 async work with host-provided remote query adapters, refresh policy, cache invalidation, and source/schema changes.
+- [ ] **S3: Report lifecycle and embedding**
+  - Add report pages/tabs, reusable templates, dirty/save/error status, autosave hooks, revision IDs, and host-managed conflict handling.
+  - Add capability hooks for permitted widgets, fields, editing, export, and sharing. Require the host backend to enforce data access; UI restrictions alone provide no authorization.
+  - Add drill-through navigation hooks, print/export layouts, and durable share/persistence adapters. Separate saved configuration from dataset credentials and private data.
+  - Extend custom widgets with versioned option validation and custom inspector controls, error isolation, and documented lifecycle/context APIs.
+- [ ] **S4: Optional advanced workflows**
+  - Evaluate comments, annotations, and collaborative editing after state revisions and conflict semantics are stable; persistence and transport remain host integrations.
+  - Evaluate an opt-in, provider-neutral natural-language authoring adapter only after typed commands and validation exist. Preview proposed config changes, support undo, and make any data transmission explicit. Keep it outside the core runtime and outside the initial release.
+
+### Product-Family Engineering and Adoption
+
+- [ ] **F1: Independent product contracts and distribution**
+  - Maintain a capability matrix that marks implemented, partial, planned, and verified behavior separately for table, charts, and studio.
+  - Publish per-product API references, guides, runnable examples, release notes, and migration/deprecation policies. Define version compatibility across packages and test supported browser versions.
+  - Verify selective imports, bundle size, package contents, standalone styles, and no studio dependencies in foundation consumers. Consider optional feature entry points only when measured bundle savings justify them.
+- [ ] **F2: Framework and design-system integration**
+  - Plan optional React, Angular, Vue, and Svelte adapters with typed properties/events and correct mount/update/unmount behavior, prioritizing actual consumers. Framework dependencies must stay outside the core and follow dependency approval rules.
+  - Test server-rendered application imports and client-only mounting boundaries. Document Web Component property, attribute, event, and reconnection behavior.
+  - Provide consistent theme tokens, density, typography, high-contrast options, a theme preview/builder, translation dictionaries, locale-aware formatting, and RTL behavior for all products.
+- [ ] **F3: Performance, accessibility, and operational quality**
+  - Extend P1 measurements to table row/column scale, chart point/series counts, widget counts, update frequency, and remote latency, with repeatable workloads and memory/latency/bundle budgets.
+  - Test keyboard-only and assistive-technology workflows, touch, zoom, and reduced motion. Publish specific tested behavior rather than blanket conformance claims.
+  - Add diagnostics for invalid configuration and failed queries, reproducible issue examples, a support policy, and documented export/custom-renderer security behavior. Verify expected network behavior and strict host embedding constraints.
+
+### Milestone Order and Success Measures
+
+1. **Independent foundations:** Complete P0 and prove table-only, charts-only, and studio consumers, including a measured performance baseline and configuration round trips.
+2. **Standalone product depth:** Deliver T1/T2, C1, S1, and initial framework integration. Establish the remote-source contracts from P1/T3 before promising large-data support.
+3. **Scale and exploration:** Deliver T3, C2/C3, S2, and the cross-product accessibility/localization work, with reproducible load and lifecycle tests.
+4. **Advanced workflows:** Deliver T4, prioritized C4 families, and S3. Consider S4 only after concrete user demand and host-integration requirements are understood.
+
+Potential strengths to validate are low integration cost, small independently usable bundles, consistent state/theming across products, accessible visual authoring, and host-owned data. Measure installation-to-first-result effort, transferred bundle size, interaction latency, memory, keyboard task completion, and state restoration on named workloads. Do not claim superiority or production capacity without supporting measurements.
 
 ---
 
