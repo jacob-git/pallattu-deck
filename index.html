@@ -3,23 +3,217 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Pallattu Deck Playground</title>
+    <title>Pallattu | Zero-Dependency Analytics, Tables & Dashboard Studio</title>
     <style>
-      body {
-        margin: 0;
-        padding: 24px;
-        font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-        background: #f1f5f9;
-        color: #0f172a;
-        transition: background-color 0.15s ease, color 0.15s ease;
+      :root {
+        --bg: #f8fafc;
+        --bg-elevated: #ffffff;
+        --bg-subtle: #f1f5f9;
+        --border: #e2e8f0;
+        --border-strong: #cbd5e1;
+        --text: #0f172a;
+        --text-muted: #475569;
+        --accent: #2563eb;
+        --accent-hover: #1d4ed8;
+        --accent-soft: rgba(37, 99, 235, 0.1);
+        --pd-surface: #ffffff;
+        --pd-surface-subtle: #f1f5f9;
+        --pd-border: #e2e8f0;
+        --pd-text: #0f172a;
+        --pd-text-muted: #64748b;
+        --pd-accent: #2563eb;
+        --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+        --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.08);
+        --radius: 12px;
       }
       body.dark {
-        background: #020617;
-        color: #f8fafc;
+        --bg: #020617;
+        --bg-elevated: #0f172a;
+        --bg-subtle: #1e293b;
+        --border: #1e293b;
+        --border-strong: #334155;
+        --text: #f8fafc;
+        --text-muted: #94a3b8;
+        --accent: #3b82f6;
+        --accent-hover: #60a5fa;
+        --accent-soft: rgba(59, 130, 246, 0.16);
+        --pd-surface: #0f172a;
+        --pd-surface-subtle: #1e293b;
+        --pd-border: #334155;
+        --pd-text: #f8fafc;
+        --pd-text-muted: #94a3b8;
+        --pd-accent: #3b82f6;
+        --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+        --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.45);
       }
-      .playground-shell {
-        max-width: 1240px;
+
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        transition: background-color 0.18s ease, color 0.18s ease;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      /* Top navigation */
+      .site-nav {
+        position: sticky;
+        top: 0;
+        z-index: 40;
+        backdrop-filter: blur(12px);
+        background: color-mix(in srgb, var(--bg-elevated) 86%, transparent);
+        border-bottom: 1px solid var(--border);
+      }
+      .site-nav-inner {
+        max-width: 1320px;
         margin: 0 auto;
+        padding: 12px 24px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        flex-wrap: wrap;
+      }
+      .brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        text-decoration: none;
+        color: var(--text);
+      }
+      .brand-mark {
+        width: 30px;
+        height: 30px;
+        border-radius: 8px;
+        background: linear-gradient(135deg, #2563eb 0%, #0ea5e9 100%);
+        display: grid;
+        place-items: center;
+        color: #ffffff;
+        font-weight: 800;
+        font-size: 15px;
+        box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
+      }
+      .brand-text {
+        display: flex;
+        flex-direction: column;
+        line-height: 1.15;
+      }
+      .brand-name {
+        font-size: 15px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+      }
+      .brand-sub {
+        font-size: 11px;
+        color: var(--text-muted);
+      }
+      .nav-right {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      .install-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 5px 10px;
+        border-radius: 8px;
+        border: 1px solid var(--border-strong);
+        background: var(--bg-subtle);
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 12px;
+        color: var(--text);
+        cursor: pointer;
+      }
+      .install-pill:hover {
+        border-color: var(--accent);
+      }
+      .nav-link {
+        font-size: 13px;
+        font-weight: 500;
+        color: var(--text-muted);
+        text-decoration: none;
+        padding: 6px 10px;
+        border-radius: 7px;
+      }
+      .nav-link:hover {
+        color: var(--text);
+        background: var(--bg-subtle);
+      }
+
+      /* Hero band */
+      .hero {
+        max-width: 1320px;
+        margin: 0 auto;
+        padding: 28px 24px 14px;
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 20px;
+        flex-wrap: wrap;
+      }
+      .hero-copy {
+        max-width: 720px;
+      }
+      .hero-eyebrow {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--accent);
+        background: var(--accent-soft);
+        padding: 4px 10px;
+        border-radius: 999px;
+        margin-bottom: 10px;
+      }
+      .hero h1 {
+        margin: 0 0 8px;
+        font-size: clamp(24px, 3vw, 34px);
+        font-weight: 800;
+        letter-spacing: -0.03em;
+        line-height: 1.15;
+      }
+      .hero p {
+        margin: 0;
+        font-size: 14px;
+        line-height: 1.55;
+        color: var(--text-muted);
+      }
+      .hero-metrics {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      .metric-chip {
+        background: var(--bg-elevated);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 10px 14px;
+        min-width: 112px;
+        box-shadow: var(--shadow-sm);
+      }
+      .metric-val {
+        font-size: 16px;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+      }
+      .metric-lbl {
+        font-size: 11px;
+        color: var(--text-muted);
+        margin-top: 2px;
+      }
+
+      /* Main shell */
+      .playground-shell {
+        max-width: 1320px;
+        margin: 0 auto;
+        padding: 8px 24px 48px;
         display: flex;
         flex-direction: column;
         gap: 16px;
@@ -31,122 +225,232 @@
         flex-wrap: wrap;
         gap: 12px;
       }
-      .playground-bar h1 {
-        margin: 0;
-        font-size: 18px;
+      .playground-tabs {
+        display: inline-flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 4px;
+        padding: 4px;
+        border-radius: 10px;
+        background: var(--bg-subtle);
+        border: 1px solid var(--border);
       }
-      .playground-tabs,
+      .playground-tabs button {
+        border: none;
+        background: transparent;
+        color: var(--text-muted);
+        padding: 7px 14px;
+        border-radius: 7px;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.15s ease;
+      }
+      .playground-tabs button:hover:not(.active) {
+        color: var(--text);
+      }
+      .playground-tabs button.active {
+        background: var(--bg-elevated);
+        color: var(--accent);
+        box-shadow: var(--shadow-sm);
+      }
+
       .playground-controls {
         display: flex;
         align-items: center;
         flex-wrap: wrap;
         gap: 8px;
       }
-      .playground-tabs button,
-      .playground-controls button {
-        border: 1px solid #cbd5e1;
-        background: #ffffff;
-        color: #0f172a;
+      .playground-controls button,
+      .playground-controls select,
+      .demo-btn {
+        border: 1px solid var(--border-strong);
+        background: var(--bg-elevated);
+        color: var(--text);
         padding: 6px 12px;
-        border-radius: 6px;
-        font-size: 13px;
+        border-radius: 7px;
+        font-size: 12px;
         font-weight: 500;
         cursor: pointer;
+        transition: border-color 0.15s ease, background-color 0.15s ease;
       }
-      .playground-tabs button.active {
-        background: #2563eb;
-        border-color: #2563eb;
+      .playground-controls button:hover,
+      .demo-btn:hover {
+        border-color: var(--accent);
+        background: var(--bg-subtle);
+      }
+      .demo-btn-primary {
+        background: var(--accent);
+        border-color: var(--accent);
         color: #ffffff;
       }
-      body.dark .playground-tabs button:not(.active),
-      body.dark .playground-controls button {
-        border-color: #334155;
-        background: #1e293b;
-        color: #f8fafc;
+      .demo-btn-primary:hover {
+        background: var(--accent-hover);
+        border-color: var(--accent-hover);
       }
-      body.dark .playground-tabs button:not(.active):hover,
-      body.dark .playground-controls button:hover {
-        background: #334155;
-      }
+
       .tab-panel {
         display: none;
         flex-direction: column;
-        gap: 16px;
+        gap: 18px;
       }
       .tab-panel.active {
         display: flex;
       }
+
       .standalone-grid {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 16px;
       }
+      .standalone-grid-3 {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 16px;
+      }
+      @media (max-width: 960px) {
+        .standalone-grid,
+        .standalone-grid-3 {
+          grid-template-columns: 1fr;
+        }
+      }
+
       .demo-card {
-        background: #ffffff;
-        border: 1px solid #e2e8f0;
-        border-radius: 8px;
-        padding: 16px;
+        background: var(--bg-elevated);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 16px 18px;
         display: flex;
         flex-direction: column;
         gap: 10px;
+        box-shadow: var(--shadow-sm);
       }
-      body.dark .demo-card {
-        background: #1e293b;
-        border-color: #334155;
+      .demo-card-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
       }
       .demo-card h2 {
         margin: 0;
         font-size: 14px;
+        font-weight: 700;
+        letter-spacing: -0.01em;
+      }
+      .demo-card-subtitle {
+        margin: 0;
+        font-size: 12px;
+        color: var(--text-muted);
+      }
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        font-size: 11px;
+        font-weight: 600;
+        padding: 2px 8px;
+        border-radius: 999px;
+        background: var(--accent-soft);
+        color: var(--accent);
       }
       .demo-chart-box {
-        height: 240px;
+        height: 250px;
+      }
+      .demo-chart-box-tall {
+        height: 310px;
       }
       .demo-table-box {
         height: 460px;
       }
+      .demo-table-box-sm {
+        height: 300px;
+      }
+
+      .toggle-strip {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 12px;
+        padding: 8px 12px;
+        border-radius: 8px;
+        background: var(--bg-subtle);
+        border: 1px solid var(--border);
+        font-size: 12px;
+      }
+      .toggle-strip label {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        cursor: pointer;
+        user-select: none;
+      }
+
+      .code-drawer {
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        background: var(--bg-elevated);
+        overflow: hidden;
+      }
+      .code-drawer summary {
+        padding: 10px 16px;
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--text-muted);
+        cursor: pointer;
+        user-select: none;
+        list-style: none;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .code-drawer pre {
+        margin: 0;
+        padding: 14px 16px;
+        background: #0b1120;
+        color: #e2e8f0;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 12px;
+        line-height: 1.5;
+        overflow: auto;
+        max-height: 280px;
+      }
+
       .demo-layout-grid {
         display: grid;
         grid-template-columns: repeat(12, minmax(0, 1fr));
-        grid-auto-rows: 72px;
+        grid-auto-rows: 76px;
         gap: 12px;
         padding: 16px;
-        background: #ffffff;
-        border: 1px solid #e2e8f0;
-        border-radius: 8px;
-      }
-      body.dark .demo-layout-grid {
-        background: #0f172a;
-        border-color: #334155;
+        background: var(--bg-subtle);
+        border: 1px solid var(--border);
+        border-radius: 10px;
       }
       .demo-layout-card {
         position: relative;
-        background: #f8fafc;
-        border: 1px solid #cbd5e1;
-        border-radius: 8px;
+        background: var(--bg-elevated);
+        border: 1px solid var(--border-strong);
+        border-radius: 10px;
         display: flex;
         flex-direction: column;
         overflow: hidden;
-      }
-      body.dark .demo-layout-card {
-        background: #1e293b;
-        border-color: #334155;
+        box-shadow: var(--shadow-sm);
       }
       .demo-layout-header {
         padding: 10px 12px;
         font-size: 13px;
-        font-weight: 600;
-        border-bottom: 1px solid #e2e8f0;
+        font-weight: 700;
+        border-bottom: 1px solid var(--border);
         cursor: grab;
         user-select: none;
         touch-action: none;
-      }
-      body.dark .demo-layout-header {
-        border-bottom-color: #334155;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
       }
       .demo-layout-body {
         padding: 12px;
-        font-size: 13px;
-        color: #64748b;
+        font-size: 12px;
+        color: var(--text-muted);
       }
       .demo-layout-resize {
         position: absolute;
@@ -164,30 +468,36 @@
         bottom: 4px;
         width: 8px;
         height: 8px;
-        border-right: 2px solid #94a3b8;
-        border-bottom: 2px solid #94a3b8;
+        border-right: 2px solid var(--text-muted);
+        border-bottom: 2px solid var(--text-muted);
       }
-      pre#config-preview {
-        margin: 0;
-        padding: 16px;
-        background: #0f172a;
-        color: #e2e8f0;
-        border-radius: 8px;
-        font-size: 12px;
-        overflow: auto;
-        max-height: 240px;
-      }
-      dialog.json-modal {
-        border: 1px solid #334155;
+
+      .toast-banner {
+        position: fixed;
+        bottom: 20px;
+        right: 20px;
+        z-index: 80;
+        padding: 10px 14px;
         border-radius: 10px;
-        padding: 18px;
-        width: min(680px, 92vw);
-        background: #ffffff;
-        color: #0f172a;
-      }
-      body.dark dialog.json-modal {
-        background: #1e293b;
+        background: #0f172a;
         color: #f8fafc;
+        font-size: 12px;
+        font-weight: 500;
+        box-shadow: var(--shadow-md);
+        display: none;
+      }
+
+      dialog.json-modal {
+        border: 1px solid var(--border-strong);
+        border-radius: 12px;
+        padding: 20px;
+        width: min(700px, 92vw);
+        background: var(--bg-elevated);
+        color: var(--text);
+        box-shadow: var(--shadow-md);
+      }
+      dialog.json-modal::backdrop {
+        background: rgba(2, 6, 23, 0.55);
       }
       dialog.json-modal textarea {
         width: 100%;
@@ -195,14 +505,10 @@
         font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
         font-size: 12px;
         padding: 10px;
-        border-radius: 6px;
-        border: 1px solid #cbd5e1;
-        box-sizing: border-box;
-      }
-      body.dark dialog.json-modal textarea {
-        background: #0f172a;
-        color: #e2e8f0;
-        border-color: #334155;
+        border-radius: 8px;
+        border: 1px solid var(--border-strong);
+        background: var(--bg-subtle);
+        color: var(--text);
       }
       .modal-actions {
         display: flex;
@@ -215,82 +521,308 @@
         font-size: 12px;
         margin-top: 6px;
       }
+
+      @media print {
+        .site-nav,
+        .hero,
+        .playground-bar,
+        .code-drawer,
+        .toast-banner {
+          display: none !important;
+        }
+        .playground-shell {
+          padding: 0;
+          max-width: none;
+        }
+      }
     </style>
   </head>
   <body>
+    <header class="site-nav">
+      <div class="site-nav-inner">
+        <a class="brand" href="#">
+          <span class="brand-mark">P</span>
+          <span class="brand-text">
+            <span class="brand-name">Pallattu</span>
+            <span class="brand-sub">Open-Source Analytics & Data Grid Suite</span>
+          </span>
+        </a>
+        <div class="nav-right">
+          <button id="btn-copy-install" class="install-pill" type="button" title="Copy install command">
+            <span>npm i @pallattu/deck</span>
+            <span id="copy-install-status" style="color:var(--accent);font-weight:700;">Copy</span>
+          </button>
+          <a class="nav-link" href="https://github.com/jacob-git/pallattu-deck" target="_blank" rel="noreferrer">GitHub</a>
+          <button id="btn-toggle-theme" class="demo-btn" type="button">Toggle Theme</button>
+        </div>
+      </div>
+    </header>
+
+    <section class="hero">
+      <div class="hero-copy">
+        <span class="hero-eyebrow">Zero Runtime Dependencies · Native Browser APIs · TypeScript</span>
+        <h1>Embeddable Tables, Charts, and Dashboard Studio</h1>
+        <p>
+          Adopt <strong>@pallattu/table</strong> or <strong>@pallattu/charts</strong> standalone with zero studio CSS, or compose multi-page, user-editable reports with <strong>@pallattu/deck</strong>.
+        </p>
+      </div>
+      <div class="hero-metrics">
+        <div class="metric-chip">
+          <div class="metric-val">0 deps</div>
+          <div class="metric-lbl">Foundation packages</div>
+        </div>
+        <div class="metric-chip">
+          <div class="metric-val">50,000+</div>
+          <div class="metric-lbl">Virtualized rows</div>
+        </div>
+        <div class="metric-chip">
+          <div class="metric-val">16 types</div>
+          <div class="metric-lbl">Native SVG charts</div>
+        </div>
+      </div>
+    </section>
+
     <div class="playground-shell">
       <div class="playground-bar">
-        <h1>Pallattu Deck Playground</h1>
-        <div class="playground-tabs" role="tablist">
+        <div class="playground-tabs" role="tablist" aria-label="Product demos">
           <button type="button" class="active" data-tab="studio">Full Studio (@pallattu/deck)</button>
           <button type="button" data-tab="charts">Standalone Charts</button>
           <button type="button" data-tab="table">50K Row Table</button>
           <button type="button" data-tab="layout">Standalone Layout</button>
         </div>
         <div class="playground-controls">
+          <select id="select-template" aria-label="Dashboard template">
+            <option value="default">Template: Sales Analytics</option>
+            <option value="executive-kpi">Template: Executive KPI</option>
+            <option value="analytics-grid">Template: Multi-Page Analytics</option>
+            <option value="blank">Template: Blank Canvas</option>
+          </select>
           <button id="btn-load-csv" type="button">Load CSV / JSON</button>
           <input id="input-csv-file" type="file" accept=".csv,.json,text/csv,application/json" style="display:none;" />
           <button id="btn-share-link" type="button">Share Link</button>
           <button id="btn-json-modal" type="button">Import / Export JSON</button>
           <button id="btn-reset-demo" type="button">Reset Demo</button>
-          <button id="btn-toggle-theme" type="button">Toggle Theme</button>
         </div>
       </div>
 
+      <!-- TAB 1: FULL STUDIO -->
       <section id="tab-studio" class="tab-panel active">
         <div id="deck-mount"></div>
-        <pre id="config-preview"></pre>
+        <details class="code-drawer">
+          <summary>
+            <span>Inspect Live Dashboard Config JSON</span>
+            <span class="badge">Live synced</span>
+          </summary>
+          <pre id="config-preview"></pre>
+        </details>
       </section>
 
+      <!-- TAB 2: STANDALONE CHARTS GALLERY -->
       <section id="tab-charts" class="tab-panel">
+        <div class="demo-card">
+          <div class="demo-card-header">
+            <div>
+              <h2>Interactive Explorer: Dual-Axis Combo, Zoom/Pan, Navigator, Crosshair & Annotations</h2>
+              <p class="demo-card-subtitle">Use mouse wheel or +/-/Arrows to zoom and pan, drag the navigator handles, hover for shared tooltips, or double-click a bar to drill through.</p>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button id="btn-export-explorer-svg" class="demo-btn" type="button">Export SVG</button>
+              <button id="btn-export-explorer-png" class="demo-btn" type="button">Export PNG (2x)</button>
+            </div>
+          </div>
+          <div id="standalone-explorer" class="demo-chart-box-tall"></div>
+        </div>
+
         <div class="standalone-grid">
           <div class="demo-card">
-            <h2>Stacked Bar Chart (@pallattu/charts)</h2>
+            <div class="demo-card-header">
+              <h2>10,000-Point Min-Max Downsampling</h2>
+              <span id="dense-meta-badge" class="badge">500 of 10,000 pts</span>
+            </div>
+            <p class="demo-card-subtitle">Preserves exact global peaks and valleys with bounded SVG nodes and automatic disclosure.</p>
+            <div id="standalone-dense" class="demo-chart-box"></div>
+          </div>
+          <div class="demo-card">
+            <div class="demo-card-header">
+              <h2>Revenue Bridge Waterfall</h2>
+              <span class="badge">waterfall</span>
+            </div>
+            <p class="demo-card-subtitle">Cumulative positive/negative deltas with automatic connectors and total bars.</p>
+            <div id="standalone-waterfall" class="demo-chart-box"></div>
+          </div>
+        </div>
+
+        <div class="standalone-grid-3">
+          <div class="demo-card">
+            <div class="demo-card-header">
+              <h2>Latency Distribution (Box Plot)</h2>
+              <span class="badge">boxPlot</span>
+            </div>
+            <div id="standalone-boxplot" class="demo-chart-box"></div>
+          </div>
+          <div class="demo-card">
+            <div class="demo-card-header">
+              <h2>Activity Matrix (Heatmap)</h2>
+              <span class="badge">heatmap</span>
+            </div>
+            <div id="standalone-heatmap" class="demo-chart-box"></div>
+          </div>
+          <div class="demo-card">
+            <div class="demo-card-header">
+              <h2>Response Time Histogram</h2>
+              <span class="badge">histogram</span>
+            </div>
+            <div id="standalone-histogram" class="demo-chart-box"></div>
+          </div>
+        </div>
+
+        <div class="standalone-grid">
+          <div class="demo-card">
+            <div class="demo-card-header">
+              <h2>Stacked Bar Chart (@pallattu/charts)</h2>
+              <span class="badge">stackedBar</span>
+            </div>
             <div id="standalone-stacked" class="demo-chart-box"></div>
           </div>
           <div class="demo-card">
-            <h2>Horizontal Bar Chart (@pallattu/charts)</h2>
+            <div class="demo-card-header">
+              <h2>Horizontal Bar Chart (@pallattu/charts)</h2>
+              <span class="badge">horizontalBar</span>
+            </div>
             <div id="standalone-horizontal" class="demo-chart-box"></div>
           </div>
           <div class="demo-card">
-            <h2>Scatter Plot (@pallattu/charts)</h2>
+            <div class="demo-card-header">
+              <h2>Scatter Plot + Linear Trendline</h2>
+              <span class="badge">scatter</span>
+            </div>
             <div id="standalone-scatter" class="demo-chart-box"></div>
           </div>
           <div class="demo-card">
-            <h2>Donut Chart (@pallattu/charts)</h2>
+            <div class="demo-card-header">
+              <h2>Donut & Bubble Charts</h2>
+              <span class="badge">donut</span>
+            </div>
             <div id="standalone-donut" class="demo-chart-box"></div>
           </div>
         </div>
+
+        <details class="code-drawer">
+          <summary>
+            <span>Standalone @pallattu/charts Quick-Start Snippet</span>
+            <span class="badge">Zero studio CSS</span>
+          </summary>
+          <pre>import { PallattuChart } from '@pallattu/charts';
+
+const chart = new PallattuChart(document.querySelector('#chart')!, {
+  type: 'combo',
+  xField: 'date',
+  xAxis: { type: 'time', timeZone: 'UTC' },
+  yAxis: { title: 'Revenue', valueFormat: 'currency' },
+  y2Axis: { title: 'Margin %', valueFormat: 'percent' },
+  series: [
+    { key: 'revenue', label: 'Revenue', type: 'bar' },
+    { key: 'margin', label: 'Margin', type: 'line', yAxis: 'right' },
+  ],
+  interactiveZoom: true,
+  showNavigator: true,
+  crosshair: true,
+  sharedTooltip: true,
+  data,
+});</pre>
+        </details>
       </section>
 
+      <!-- TAB 3: STANDALONE TABLE -->
       <section id="tab-table" class="tab-panel">
         <div class="demo-card">
-          <div class="playground-bar">
-            <h2>50,000-Row Virtualized Table (@pallattu/table)</h2>
-            <label style="font-size:13px;display:inline-flex;align-items:center;gap:6px;">
-              <input id="chk-group-region" type="checkbox" />
-              Group by Region (with subtotals)
-            </label>
+          <div class="demo-card-header">
+            <div>
+              <h2>50,000-Row Interactive Data Grid (@pallattu/table)</h2>
+              <p class="demo-card-subtitle">Double-click any cell to edit, Shift+click cells for live sum/avg summaries, right-click for context menus, or toggle grouping and pagination below.</p>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button id="btn-table-undo" class="demo-btn" type="button">Undo Edit</button>
+              <button id="btn-table-redo" class="demo-btn" type="button">Redo Edit</button>
+              <button id="btn-table-print" class="demo-btn" type="button">Print View</button>
+            </div>
+          </div>
+          <div class="toggle-strip">
+            <label><input id="chk-group-region" type="checkbox" /> Group by Region</label>
+            <label><input id="chk-multi-group" type="checkbox" /> Multi-level (Region → Category)</label>
+            <label><input id="chk-pinned-totals" type="checkbox" checked /> Pinned Totals Footer</label>
+            <label><input id="chk-pagination" type="checkbox" /> Pagination (50 / page)</label>
+            <label><input id="chk-editable" type="checkbox" checked /> Editable Cells</label>
           </div>
           <div id="standalone-table" class="demo-table-box"></div>
         </div>
+
+        <div class="standalone-grid">
+          <div class="demo-card">
+            <div class="demo-card-header">
+              <h2>Tree Hierarchy & Expandable Detail Rows</h2>
+              <span class="badge">treeData + detailRenderer</span>
+            </div>
+            <p class="demo-card-subtitle">Expand/collapse parent branches or right-click any row to toggle its inline detail panel.</p>
+            <div id="standalone-tree-table" class="demo-table-box-sm"></div>
+          </div>
+          <div class="demo-card">
+            <div class="demo-card-header">
+              <h2>120-Column Horizontal Virtualization</h2>
+              <span class="badge">virtualizeColumns</span>
+            </div>
+            <p class="demo-card-subtitle">Scroll horizontally across 120 columns with left/right pinned columns and bounded DOM cells.</p>
+            <div id="standalone-wide-table" class="demo-table-box-sm"></div>
+          </div>
+        </div>
+
+        <details class="code-drawer">
+          <summary>
+            <span>Standalone @pallattu/table Quick-Start Snippet</span>
+            <span class="badge">Zero dependencies</span>
+          </summary>
+          <pre>import { PallattuTable } from '@pallattu/table';
+
+const table = new PallattuTable(document.querySelector('#table')!, {
+  rows,
+  rowKey: 'id',
+  editable: true,
+  pinnedTotals: true,
+  selectable: true,
+  columnFilters: true,
+  columns: [
+    { key: 'id', label: 'Order ID', width: 110, pinned: 'left', editable: false },
+    { key: 'region', label: 'Region', width: 110, editor: 'select', editorOptions: ['North', 'South', 'East', 'West'] },
+    { key: 'revenue', label: 'Revenue', width: 130, pinned: 'right', valueFormat: 'currency', dataBar: true, aggFunc: 'sum' },
+  ],
+});</pre>
+        </details>
       </section>
 
+      <!-- TAB 4: STANDALONE LAYOUT -->
       <section id="tab-layout" class="tab-panel">
         <div class="demo-card">
-          <h2>Standalone Drag & Resize Grid (@pallattu/layout)</h2>
+          <div class="demo-card-header">
+            <div>
+              <h2>Standalone Drag & Resize Grid (@pallattu/layout)</h2>
+              <p class="demo-card-subtitle">Zero-dependency 12-column grid math with collision compaction and native Pointer Events drag/resize.</p>
+            </div>
+            <span class="badge">2.9 kB gzip</span>
+          </div>
           <div id="standalone-layout" class="demo-layout-grid"></div>
         </div>
       </section>
     </div>
+
+    <div id="demo-toast" class="toast-banner" role="status" aria-live="polite"></div>
 
     <dialog id="json-modal" class="json-modal">
       <h2 style="margin:0 0 10px 0;font-size:15px;">Dashboard Configuration JSON</h2>
       <textarea id="json-textarea"></textarea>
       <div id="json-error" class="modal-error"></div>
       <div class="modal-actions">
-        <button id="btn-json-close" type="button">Close</button>
-        <button id="btn-json-apply" type="button">Load JSON into Deck</button>
+        <button id="btn-json-close" class="demo-btn" type="button">Close</button>
+        <button id="btn-json-apply" class="demo-btn demo-btn-primary" type="button">Load JSON into Deck</button>
       </div>
     </dialog>
 

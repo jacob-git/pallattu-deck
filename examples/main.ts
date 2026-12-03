@@ -2,17 +2,47 @@ import { PallattuChart } from '@pallattu/charts';
 import { parseCsv } from '@pallattu/data';
 import {
   PallattuDeck,
+  createConfigFromTemplate,
   createDefaultConfig,
   decodeConfigFromHash,
   encodeConfigToHash,
   registerPallattuDeckElement,
+  type DashboardTemplateId,
 } from '@pallattu/deck';
 import { GridInteractionController, type LayoutItem } from '@pallattu/layout';
-import { PallattuTable } from '@pallattu/table';
+import { PallattuTable, type TableColumn } from '@pallattu/table';
 
 registerPallattuDeckElement();
 
 const STORAGE_KEY = 'pallattu-deck-demo-v5';
+
+const toastEl = document.getElementById('demo-toast');
+let toastTimer: ReturnType<typeof setTimeout> | null = null;
+function showToast(message: string): void {
+  if (!toastEl) return;
+  toastEl.textContent = message;
+  toastEl.style.display = 'block';
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    toastEl.style.display = 'none';
+  }, 2400);
+}
+
+// Copy install pill
+document.getElementById('btn-copy-install')?.addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText('npm i @pallattu/deck');
+  } catch {
+    // Ignore clipboard restrictions in non-HTTPS contexts
+  }
+  const status = document.getElementById('copy-install-status');
+  if (status) {
+    status.textContent = 'Copied!';
+    setTimeout(() => {
+      status.textContent = 'Copy';
+    }, 1500);
+  }
+});
 
 const salesRows = [
   { id: 'ORD-101', month: 'Jan', orderDate: '2026-01-08', region: 'North', category: 'Platform', revenue: 42000, units: 14, rep: 'A. Patel' },
@@ -203,9 +233,14 @@ const deck = new PallattuDeck({
   config: hashConfig ?? savedJson ?? makeDefaultDemoConfig(),
   datasets: [{ id: 'sales', name: 'Sales Orders', rows: salesRows }],
   mode: 'view',
-  onSave(config) {
+  onSave(config, meta) {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(config));
     syncPreview();
+    showToast(`Saved dashboard (rev ${meta.revision + 1})`);
+    return { revision: meta.revision + 1 };
+  },
+  onDrillThrough(ev) {
+    showToast(`Drill-through: ${ev.field} = ${String(ev.value)}`);
   },
 });
 
@@ -221,6 +256,24 @@ syncPreview();
 if (deck.exportConfig().theme === 'dark') {
   document.body.classList.add('dark');
 }
+
+// Template selector
+const templateSelect = document.getElementById('select-template') as HTMLSelectElement | null;
+templateSelect?.addEventListener('change', () => {
+  const val = templateSelect.value;
+  if (val === 'default') {
+    deck.loadConfig(makeDefaultDemoConfig());
+  } else {
+    deck.loadConfig(
+      createConfigFromTemplate(val as DashboardTemplateId, {
+        datasetId: 'sales',
+        dimensionField: 'region',
+        measureField: 'revenue',
+      })
+    );
+  }
+  showToast(`Loaded template: ${templateSelect.options[templateSelect.selectedIndex]?.text ?? val}`);
+});
 
 // Import/Export JSON modal
 const modal = document.getElementById('json-modal') as HTMLDialogElement;
@@ -241,6 +294,7 @@ document.getElementById('btn-json-apply')?.addEventListener('click', () => {
     localStorage.setItem(STORAGE_KEY, deck.exportConfigJSON(false));
     jsonError.textContent = '';
     modal.close();
+    showToast('Loaded JSON config into Studio');
   } catch (err) {
     jsonError.textContent = err instanceof Error ? err.message : String(err);
   }
@@ -252,7 +306,9 @@ document.getElementById('btn-reset-demo')?.addEventListener('click', () => {
     history.replaceState(null, '', window.location.pathname + window.location.search);
   }
   deck.loadConfig(makeDefaultDemoConfig());
+  if (templateSelect) templateSelect.value = 'default';
   document.body.classList.remove('dark');
+  showToast('Demo reset to defaults');
 });
 
 const shareBtn = document.getElementById('btn-share-link');
@@ -321,16 +377,144 @@ fileInput?.addEventListener('change', async () => {
       title: `${baseName} (${rows.length.toLocaleString()} rows)`,
       query: { datasetId },
     });
+    showToast(`Loaded ${rows.length.toLocaleString()} rows from ${file.name}`);
   }
   fileInput.value = '';
 });
 
-// 2. Standalone Charts Demo (lazy-initialized on tab click)
+// 2. Standalone Charts Gallery (lazy-initialized on tab click)
 let chartsInitialized = false;
 function initStandaloneCharts(): void {
   if (chartsInitialized) return;
   chartsInitialized = true;
 
+  // Featured Interactive Explorer (C1 + C2 + C3)
+  const explorerData = Array.from({ length: 18 }, (_, i) => {
+    const monthNum = (i % 12) + 1;
+    const year = 2025 + Math.floor(i / 12);
+    return {
+      month: `${year}-${String(monthNum).padStart(2, '0')}`,
+      revenue: Math.round(95000 + i * 9500 + Math.sin(i * 0.9) * 18000),
+      margin: Number((0.28 + Math.cos(i * 0.6) * 0.08 + i * 0.004).toFixed(3)),
+    };
+  });
+
+  const explorerChart = new PallattuChart(document.getElementById('standalone-explorer')!, {
+    type: 'combo',
+    xField: 'month',
+    yAxis: { title: 'Revenue', valueFormat: 'currency' },
+    y2Axis: { title: 'Gross Margin', valueFormat: 'percent' },
+    series: [
+      { key: 'revenue', label: 'Revenue', type: 'bar', color: '#2563eb' },
+      { key: 'margin', label: 'Gross Margin', type: 'line', yAxis: 'right', color: '#10b981' },
+    ],
+    interactiveZoom: true,
+    showNavigator: true,
+    crosshair: true,
+    sharedTooltip: true,
+    annotations: [
+      { id: 'target-zone', type: 'band', axis: 'y', from: 160000, to: 210000, label: 'Target Band', color: '#10b981' },
+      { id: 'v2-launch', type: 'line', axis: 'x', value: '2025-09', label: 'v2 Launch', color: '#f59e0b' },
+    ],
+    onDrillThrough: (ev) => showToast(`Chart drill-through: ${ev.field} = ${String(ev.value)}`),
+    data: explorerData,
+  });
+
+  document.getElementById('btn-export-explorer-svg')?.addEventListener('click', () => {
+    explorerChart.downloadSvg('pallattu-explorer.svg');
+    showToast('Downloaded self-contained SVG');
+  });
+  document.getElementById('btn-export-explorer-png')?.addEventListener('click', async () => {
+    await explorerChart.downloadPng('pallattu-explorer.png', 2);
+    showToast('Downloaded 2x PNG');
+  });
+
+  // 10,000-Point Downsampling Demo (C3)
+  const denseData = Array.from({ length: 10000 }, (_, i) => ({
+    sample: i,
+    latency: Math.round(45 + Math.sin(i / 180) * 20 + Math.cos(i / 37) * 8),
+  }));
+  denseData[3120]!.latency = 195;
+  denseData[7450]!.latency = 12;
+
+  const denseChart = new PallattuChart(document.getElementById('standalone-dense')!, {
+    type: 'line',
+    xField: 'sample',
+    xAxis: { type: 'linear', title: 'Sample Index' },
+    yAxis: { title: 'Latency (ms)' },
+    series: [{ key: 'latency', label: 'P95 Latency', color: '#0ea5e9' }],
+    crosshair: true,
+    sharedTooltip: true,
+    data: denseData,
+  });
+  const denseMeta = denseChart.getRenderMeta();
+  const denseBadge = document.getElementById('dense-meta-badge');
+  if (denseBadge && denseMeta.downsampled) {
+    denseBadge.textContent = `${denseMeta.renderedCount} of ${denseMeta.originalCount.toLocaleString()} pts (${denseMeta.strategy})`;
+  }
+
+  // Analytical C4 charts
+  new PallattuChart(document.getElementById('standalone-waterfall')!, {
+    type: 'waterfall',
+    xField: 'stage',
+    yField: 'amount',
+    totalField: 'isTotal',
+    valueFormat: 'currency',
+    data: [
+      { stage: 'Gross ARR', amount: 820000 },
+      { stage: 'Expansion', amount: 185000 },
+      { stage: 'Discounts', amount: -92000 },
+      { stage: 'Churn', amount: -64000 },
+      { stage: 'Net ARR', amount: 0, isTotal: true },
+    ],
+  });
+
+  new PallattuChart(document.getElementById('standalone-boxplot')!, {
+    type: 'boxPlot',
+    xField: 'service',
+    yField: 'ms',
+    data: [
+      ...([18, 22, 24, 26, 29, 31, 35, 82].map((ms) => ({ service: 'API', ms }))),
+      ...([32, 36, 40, 42, 46, 51, 54].map((ms) => ({ service: 'Query', ms }))),
+      ...([12, 14, 15, 17, 19, 21, 58].map((ms) => ({ service: 'Cache', ms }))),
+    ],
+  });
+
+  new PallattuChart(document.getElementById('standalone-heatmap')!, {
+    type: 'heatmap',
+    xField: 'day',
+    yField: 'slot',
+    valueField: 'sessions',
+    data: [
+      { day: 'Mon', slot: 'AM', sessions: 120 },
+      { day: 'Tue', slot: 'AM', sessions: 185 },
+      { day: 'Wed', slot: 'AM', sessions: 240 },
+      { day: 'Thu', slot: 'AM', sessions: 210 },
+      { day: 'Fri', slot: 'AM', sessions: 150 },
+      { day: 'Mon', slot: 'PM', sessions: 190 },
+      { day: 'Tue', slot: 'PM', sessions: 310 },
+      { day: 'Wed', slot: 'PM', sessions: 295 },
+      { day: 'Thu', slot: 'PM', sessions: 270 },
+      { day: 'Fri', slot: 'PM', sessions: 165 },
+      { day: 'Mon', slot: 'Eve', sessions: 60 },
+      { day: 'Tue', slot: 'Eve', sessions: 88 },
+      { day: 'Wed', slot: 'Eve', sessions: 95 },
+      { day: 'Thu', slot: 'Eve', sessions: 72 },
+      { day: 'Fri', slot: 'Eve', sessions: 45 },
+    ],
+  });
+
+  new PallattuChart(document.getElementById('standalone-histogram')!, {
+    type: 'histogram',
+    yField: 'ms',
+    bins: 8,
+    data: [
+      12, 15, 18, 21, 22, 24, 25, 25, 27, 29, 31, 32, 33, 34, 35, 36, 38, 40, 42, 44, 48, 52, 55,
+      61, 68, 74, 85,
+    ].map((ms) => ({ ms })),
+  });
+
+  // Core charts (preserving existing IDs for Playwright suite)
   new PallattuChart(document.getElementById('standalone-stacked')!, {
     type: 'stackedBar',
     xField: 'quarter',
@@ -383,7 +567,7 @@ function initStandaloneCharts(): void {
   });
 }
 
-// 3. Standalone 50,000-Row Table Demo
+// 3. Standalone 50,000-Row Table + Tree + 120-Col Wide Table Demo
 let tableInitialized = false;
 function initStandaloneTable(): void {
   if (tableInitialized) return;
@@ -401,30 +585,164 @@ function initStandaloneTable(): void {
     revenue: ((idx % 40) + 5) * 1250,
   }));
 
-  const columns = [
-    { key: 'id', label: 'Order ID', width: 120, pinned: 'left' as const },
-    { key: 'region', label: 'Region', width: 110 },
-    { key: 'category', label: 'Category', width: 120 },
-    { key: 'rep', label: 'Rep', width: 120 },
-    { key: 'units', label: 'Units', width: 90, align: 'right' as const, valueFormat: 'number' as const },
-    { key: 'revenue', label: 'Revenue', width: 130, align: 'right' as const, valueFormat: 'currency' as const },
+  const columns: TableColumn[] = [
+    { key: 'id', label: 'Order ID', group: 'Order Info', width: 120, pinned: 'left', editable: false },
+    {
+      key: 'region',
+      label: 'Region',
+      group: 'Order Info',
+      width: 110,
+      editor: 'select',
+      editorOptions: regions,
+    },
+    {
+      key: 'category',
+      label: 'Category',
+      group: 'Order Info',
+      width: 120,
+      editor: 'select',
+      editorOptions: categories,
+    },
+    { key: 'rep', label: 'Rep', group: 'Order Info', width: 120, editor: 'text' },
+    {
+      key: 'units',
+      label: 'Units',
+      group: 'Metrics',
+      width: 90,
+      align: 'right',
+      valueFormat: 'number',
+      editor: 'number',
+      aggFunc: 'sum',
+    },
+    {
+      key: 'revenue',
+      label: 'Revenue',
+      group: 'Metrics',
+      width: 145,
+      pinned: 'right',
+      align: 'right',
+      valueFormat: 'currency',
+      editor: 'number',
+      dataBar: true,
+      aggFunc: 'sum',
+    },
   ];
 
-  const table = new PallattuTable(document.getElementById('standalone-table')!, {
+  const groupChk = document.getElementById('chk-group-region') as HTMLInputElement;
+  const multiChk = document.getElementById('chk-multi-group') as HTMLInputElement;
+  const totalsChk = document.getElementById('chk-pinned-totals') as HTMLInputElement;
+  const pageChk = document.getElementById('chk-pagination') as HTMLInputElement;
+  const editChk = document.getElementById('chk-editable') as HTMLInputElement;
+
+  const makeTableOpts = () => ({
     rows: bigRows,
+    rowKey: 'id',
     columns,
+    searchable: true,
+    columnFilters: true,
+    selectable: true,
+    editable: editChk.checked,
+    pinnedTotals: totalsChk.checked,
+    pagination: pageChk.checked ? { pageSize: 50, pageSizeOptions: [25, 50, 100] } : false,
+    groupBy: multiChk.checked
+      ? (['region', 'category'] as string[])
+      : groupChk.checked
+        ? 'region'
+        : undefined,
     exportFilename: 'pallattu-50k-orders.csv',
   });
 
-  const groupChk = document.getElementById('chk-group-region') as HTMLInputElement;
+  const table = new PallattuTable(document.getElementById('standalone-table')!, makeTableOpts());
+
+  const refreshTableOpts = () => {
+    table.update({ ...makeTableOpts(), rows: table.getRows() });
+  };
   groupChk.addEventListener('change', () => {
-    table.update({
-      rows: bigRows,
-      columns,
-      groupBy: groupChk.checked ? 'region' : undefined,
-      exportFilename: 'pallattu-50k-orders.csv',
-    });
+    if (groupChk.checked) multiChk.checked = false;
+    refreshTableOpts();
   });
+  multiChk.addEventListener('change', () => {
+    if (multiChk.checked) groupChk.checked = false;
+    refreshTableOpts();
+  });
+  totalsChk.addEventListener('change', refreshTableOpts);
+  pageChk.addEventListener('change', refreshTableOpts);
+  editChk.addEventListener('change', refreshTableOpts);
+
+  document.getElementById('btn-table-undo')?.addEventListener('click', () => {
+    void table.undoEdit();
+  });
+  document.getElementById('btn-table-redo')?.addEventListener('click', () => {
+    void table.redoEdit();
+  });
+  document.getElementById('btn-table-print')?.addEventListener('click', () => {
+    const html = table.buildPrintHtml('Pallattu Orders Print Preview', 'filtered');
+    const win = window.open('', '_blank', 'width=900,height=640');
+    if (win) {
+      win.document.write(html);
+      win.document.close();
+    }
+  });
+
+  // Tree Data + Master/Detail showcase
+  const treeHost = document.getElementById('standalone-tree-table');
+  if (treeHost) {
+    new PallattuTable(treeHost, {
+      rows: [
+        { id: 'org', parent: null, name: 'Global Revenue', owner: 'VP Sales', arr: 1420000 },
+        { id: 'na', parent: 'org', name: 'North America', owner: 'A. Patel', arr: 840000 },
+        { id: 'na-ent', parent: 'na', name: 'Enterprise', owner: 'J. Kim', arr: 560000 },
+        { id: 'na-mid', parent: 'na', name: 'Mid-Market', owner: 'R. Alvarez', arr: 280000 },
+        { id: 'emea', parent: 'org', name: 'EMEA', owner: 'M. Chen', arr: 580000 },
+        { id: 'emea-uk', parent: 'emea', name: 'UK & Ireland', owner: 'L. Brooks', arr: 340000 },
+      ],
+      rowKey: 'id',
+      searchable: false,
+      exportable: false,
+      treeData: { idField: 'id', parentField: 'parent' },
+      columns: [
+        { key: 'name', label: 'Segment', width: 200 },
+        { key: 'owner', label: 'Owner', width: 120 },
+        { key: 'arr', label: 'ARR', width: 120, align: 'right', valueFormat: 'currency' },
+      ],
+      detailRenderer: (row) => {
+        const el = document.createElement('div');
+        el.style.fontSize = '12px';
+        el.textContent = `Segment "${String(row.name)}" owned by ${String(row.owner)} (ARR $${Number(row.arr).toLocaleString()})`;
+        return el;
+      },
+    });
+  }
+
+  // 120-Column Horizontal Virtualization showcase
+  const wideHost = document.getElementById('standalone-wide-table');
+  if (wideHost) {
+    const wideCols: TableColumn[] = [
+      { key: 'id', label: 'Account', width: 100, pinned: 'left' },
+      ...Array.from({ length: 118 }, (_, i) => ({
+        key: `m${i + 1}`,
+        label: `Metric ${i + 1}`,
+        width: 96,
+        align: 'right' as const,
+      })),
+      { key: 'score', label: 'Score', width: 90, pinned: 'right', align: 'right' },
+    ];
+    const wideRows = Array.from({ length: 400 }, (_, r) => {
+      const row: Record<string, unknown> = { id: `ACCT-${100 + r}`, score: 60 + (r % 40) };
+      for (let c = 1; c <= 118; c++) {
+        row[`m${c}`] = ((r * 7 + c * 13) % 900) + 100;
+      }
+      return row;
+    });
+    new PallattuTable(wideHost, {
+      rows: wideRows,
+      rowKey: 'id',
+      columns: wideCols,
+      virtualizeColumns: true,
+      searchable: false,
+      exportable: false,
+    });
+  }
 }
 
 // 4. Standalone Layout Demo
@@ -450,11 +768,11 @@ function initStandaloneLayout(): void {
     const header = document.createElement('div');
     header.className = 'demo-layout-header';
     header.setAttribute('data-pd-drag-handle', '');
-    header.textContent = item.id.toUpperCase();
+    header.innerHTML = `<span>${item.id.toUpperCase()}</span><span class="badge" data-coords></span>`;
 
     const body = document.createElement('div');
     body.className = 'demo-layout-body';
-    body.textContent = 'Drag header or resize bottom-right corner.';
+    body.textContent = 'Drag header or resize bottom-right corner to test collision compaction.';
 
     const resize = document.createElement('div');
     resize.className = 'demo-layout-resize';
@@ -471,13 +789,15 @@ function initStandaloneLayout(): void {
       if (!el) continue;
       el.style.gridColumn = `${item.x + 1} / span ${item.w}`;
       el.style.gridRow = `${item.y + 1} / span ${item.h}`;
+      const coords = el.querySelector('[data-coords]');
+      if (coords) coords.textContent = `${item.w}×${item.h} @ (${item.x},${item.y})`;
     }
   };
   applyPositions(items);
 
   new GridInteractionController({
     container: gridEl,
-    metrics: { columns: 12, rowHeight: 72, gap: 12 },
+    metrics: { columns: 12, rowHeight: 76, gap: 12 },
     getItems: () => items,
     onPreview: (next) => applyPositions(next),
     onCommit: (next) => {
@@ -488,16 +808,16 @@ function initStandaloneLayout(): void {
 }
 
 // Tab switching
-const tabButtons = document.querySelectorAll<HTMLButtonElement>('.playground-tabs button');
+const tabButtons = document.querySelectorAll<HTMLButtonElement>('[data-tab]');
+const tabPanels = document.querySelectorAll<HTMLElement>('.tab-panel');
+
 tabButtons.forEach((btn) => {
   btn.addEventListener('click', () => {
-    const tab = btn.dataset.tab!;
+    const target = btn.dataset.tab!;
     tabButtons.forEach((b) => b.classList.toggle('active', b === btn));
-    document.querySelectorAll<HTMLElement>('.tab-panel').forEach((panel) => {
-      panel.classList.toggle('active', panel.id === `tab-${tab}`);
-    });
-    if (tab === 'charts') initStandaloneCharts();
-    if (tab === 'table') initStandaloneTable();
-    if (tab === 'layout') initStandaloneLayout();
+    tabPanels.forEach((p) => p.classList.toggle('active', p.id === `tab-${target}`));
+    if (target === 'charts') initStandaloneCharts();
+    if (target === 'table') initStandaloneTable();
+    if (target === 'layout') initStandaloneLayout();
   });
 });

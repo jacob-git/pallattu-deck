@@ -430,7 +430,11 @@ export function renderTableViewport(ctx: TableViewportContext): void {
             }
           }
 
-          cell.textContent = formatted;
+          if (cell.childNodes.length > 0) {
+            cell.appendChild(document.createTextNode(formatted));
+          } else {
+            cell.textContent = formatted;
+          }
         }
       }
 

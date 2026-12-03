@@ -72,7 +72,7 @@ export function renderHistogramChart(
 
   const color = ctx.getPalette()[0]!;
   const binW = plotW / bins.length;
-  const labelStep = Math.max(1, Math.ceil((bins.length * 56) / plotW));
+  const labelStep = Math.max(1, Math.ceil((bins.length * 64) / plotW));
 
   bins.forEach((bin, i) => {
     const y = yScale.map(bin.count, plotH, 0);
@@ -106,8 +106,8 @@ export function renderHistogramChart(
     }
     g.appendChild(bar);
 
-    if (i % labelStep === 0 || i === bins.length - 1) {
-      appendXAxisLabel(g, bin.label, i * binW + binW / 2, plotH + 18, Math.max(48, binW * labelStep));
+    if (i % labelStep === 0) {
+      appendXAxisLabel(g, bin.label, i * binW + binW / 2, plotH + 18, Math.max(54, binW * labelStep - 6));
     }
   });
 
@@ -346,8 +346,14 @@ export function renderWaterfallChart(
   ctx.legendEl.style.display = 'none';
   const allVals = [0, ...steps.flatMap((s) => [s.start, s.end])];
   const yScale = computeLinearScale(Math.min(...allVals), Math.max(...allVals), 4);
+  const maxTickLen = yScale.ticks.reduce((m, t) => Math.max(m, ctx.formatVal(t).length), 3);
 
-  const margin = { top: 14, right: 16, bottom: 30, left: 54 };
+  const margin = {
+    top: 14,
+    right: 16,
+    bottom: 30,
+    left: Math.max(54, Math.ceil(maxTickLen * 7.4) + 16),
+  };
   const plotW = Math.max(40, width - margin.left - margin.right);
   const plotH = Math.max(40, height - margin.top - margin.bottom);
   const slotW = plotW / steps.length;
