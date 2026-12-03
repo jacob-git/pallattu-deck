@@ -530,6 +530,10 @@ export class PallattuTable {
   }
 
   private renderHeader(): void {
+    const activeSortKey =
+      typeof document !== 'undefined' && this.headerEl.contains(document.activeElement)
+        ? (document.activeElement as HTMLElement).dataset.ptSortKey ?? null
+        : null;
     this.headerEl.innerHTML = '';
     const visibleCols = this.getVisibleColumns();
     const pinnedOffsets = this.getPinnedLeftOffsets(visibleCols);
@@ -617,10 +621,23 @@ export class PallattuTable {
       cell.appendChild(labelSpan);
 
       if (col.sortable) {
-        cell.addEventListener('click', (ev) => {
-          if ((ev.target as HTMLElement).dataset.ptColResize === 'true') return;
+        const sortState =
+          sortIdx !== -1
+            ? this.sorts[sortIdx]!.direction === 'asc'
+              ? 'ascending'
+              : 'descending'
+            : 'none';
+        cell.tabIndex = 0;
+        cell.dataset.ptSortKey = col.key;
+        cell.setAttribute('role', 'button');
+        cell.setAttribute(
+          'aria-label',
+          `Sort by ${col.label ?? col.key}, currently ${sortState}`
+        );
+
+        const triggerSort = (shiftKey: boolean) => {
           const existingIdx = this.sorts.findIndex((s) => s.key === col.key);
-          if (ev.shiftKey) {
+          if (shiftKey) {
             if (existingIdx === -1) {
               this.sorts = [...this.sorts, { key: col.key, direction: 'asc' }];
             } else if (this.sorts[existingIdx]!.direction === 'asc') {
@@ -642,6 +659,17 @@ export class PallattuTable {
           this.recomputeRows();
           this.renderHeader();
           this.renderVisibleRows();
+        };
+
+        cell.addEventListener('click', (ev) => {
+          if ((ev.target as HTMLElement).dataset.ptColResize === 'true') return;
+          triggerSort(ev.shiftKey);
+        });
+        cell.addEventListener('keydown', (ev) => {
+          if (ev.key === 'Enter' || ev.key === ' ') {
+            ev.preventDefault();
+            triggerSort(ev.shiftKey);
+          }
         });
       }
 
@@ -676,6 +704,12 @@ export class PallattuTable {
 
       cell.appendChild(resizer);
       this.headerEl.appendChild(cell);
+    }
+
+    if (activeSortKey) {
+      this.headerEl
+        .querySelector<HTMLElement>(`[data-pt-sort-key="${activeSortKey}"]`)
+        ?.focus();
     }
 
     this.renderColumnFilterRow(visibleCols, pinnedOffsets, totalWidth);

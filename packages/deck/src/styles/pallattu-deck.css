@@ -128,6 +128,17 @@
   padding: 6px 10px;
 }
 
+.pd-btn:focus-visible,
+.pd-btn-mini:focus-visible,
+.pd-select:focus-visible,
+.pd-input:focus-visible,
+.pd-textarea:focus-visible,
+.pd-widget:focus-visible,
+.pd-widget-remove:focus-visible {
+  outline: 2px solid var(--pd-accent);
+  outline-offset: 2px;
+}
+
 .pd-select {
   cursor: pointer;
 }

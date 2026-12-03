@@ -516,14 +516,18 @@ export class PallattuChart {
             this.hideTooltip();
           });
           if (this.options.onSelect) {
-            bar.addEventListener('click', () => {
-              this.options.onSelect?.({
-                field: xField,
-                value: category,
-                seriesKey: series.key,
-                datum: row,
-              });
-            });
+            this.bindSelectableSvg(
+              bar,
+              `${String(category)}, ${series.label ?? series.key}: ${this.formatVal(val)}`,
+              () => {
+                this.options.onSelect?.({
+                  field: xField,
+                  value: category,
+                  seriesKey: series.key,
+                  datum: row,
+                });
+              }
+            );
           }
 
           g.appendChild(bar);
@@ -582,14 +586,18 @@ export class PallattuChart {
             this.hideTooltip();
           });
           if (this.options.onSelect) {
-            bar.addEventListener('click', () => {
-              this.options.onSelect?.({
-                field: xField,
-                value: category,
-                seriesKey: series.key,
-                datum: row,
-              });
-            });
+            this.bindSelectableSvg(
+              bar,
+              `${String(category)}, ${series.label ?? series.key}: ${this.formatVal(val)}`,
+              () => {
+                this.options.onSelect?.({
+                  field: xField,
+                  value: category,
+                  seriesKey: series.key,
+                  datum: row,
+                });
+              }
+            );
           }
 
           g.appendChild(bar);
@@ -660,14 +668,18 @@ export class PallattuChart {
             this.hideTooltip();
           });
           if (this.options.onSelect) {
-            dot.addEventListener('click', () => {
-              this.options.onSelect?.({
-                field: xField,
-                value: category,
-                seriesKey: series.key,
-                datum: row,
-              });
-            });
+            this.bindSelectableSvg(
+              dot,
+              `${String(category)}, ${series.label ?? series.key}: ${this.formatVal(val)}`,
+              () => {
+                this.options.onSelect?.({
+                  field: xField,
+                  value: category,
+                  seriesKey: series.key,
+                  datum: row,
+                });
+              }
+            );
           }
           g.appendChild(dot);
         }
@@ -863,14 +875,18 @@ export class PallattuChart {
           this.hideTooltip();
         });
         if (this.options.onSelect) {
-          bar.addEventListener('click', () => {
-            this.options.onSelect?.({
-              field: xField,
-              value: category,
-              seriesKey: series.key,
-              datum: row,
-            });
-          });
+          this.bindSelectableSvg(
+            bar,
+            `${String(category)}, ${series.label ?? series.key}: ${this.formatVal(val)}`,
+            () => {
+              this.options.onSelect?.({
+                field: xField,
+                value: category,
+                seriesKey: series.key,
+                datum: row,
+              });
+            }
+          );
         }
 
         g.appendChild(bar);
@@ -1044,14 +1060,18 @@ export class PallattuChart {
         this.hideTooltip();
       });
       if (this.options.onSelect) {
-        dot.addEventListener('click', () => {
-          this.options.onSelect?.({
-            field: xField,
-            value: row[xField],
-            seriesKey: yField,
-            datum: row,
-          });
-        });
+        this.bindSelectableSvg(
+          dot,
+          `${xField}: ${xv}, ${yField}: ${this.formatVal(yv)}`,
+          () => {
+            this.options.onSelect?.({
+              field: xField,
+              value: row[xField],
+              seriesKey: yField,
+              datum: row,
+            });
+          }
+        );
       }
 
       g.appendChild(dot);
@@ -1206,14 +1226,18 @@ export class PallattuChart {
         this.hideTooltip();
       });
       if (this.options.onSelect) {
-        slice.addEventListener('click', () => {
-          this.options.onSelect?.({
-            field: xField,
-            value: category,
-            seriesKey: yField,
-            datum: row,
-          });
-        });
+        this.bindSelectableSvg(
+          slice,
+          `${String(category)}: ${this.formatVal(value)} (${pct.toFixed(1)}%)`,
+          () => {
+            this.options.onSelect?.({
+              field: xField,
+              value: category,
+              seriesKey: yField,
+              datum: row,
+            });
+          }
+        );
       }
 
       svg.appendChild(slice);
@@ -1248,6 +1272,23 @@ export class PallattuChart {
     group.appendChild(el);
   }
 
+  private bindSelectableSvg(
+    el: SVGElement,
+    ariaLabel: string,
+    onActivate: () => void
+  ): void {
+    el.setAttribute('tabindex', '0');
+    el.setAttribute('role', 'button');
+    el.setAttribute('aria-label', ariaLabel);
+    el.addEventListener('click', onActivate);
+    el.addEventListener('keydown', (ev: KeyboardEvent) => {
+      if (ev.key === 'Enter' || ev.key === ' ') {
+        ev.preventDefault();
+        onActivate();
+      }
+    });
+  }
+
   private appendLegendItem(
     label: string,
     color: string,
@@ -1265,6 +1306,8 @@ export class PallattuChart {
       item.style.opacity = interactive.hidden ? '0.45' : '1';
       item.style.textDecoration = interactive.hidden ? 'line-through' : 'none';
       item.title = interactive.hidden ? `Show ${label}` : `Hide ${label}`;
+      item.setAttribute('aria-pressed', String(!interactive.hidden));
+      item.setAttribute('aria-label', interactive.hidden ? `Show ${label} series` : `Hide ${label} series`);
       item.addEventListener('click', (ev) => {
         ev.stopPropagation();
         interactive.onToggle();

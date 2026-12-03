@@ -3,7 +3,9 @@ import {
   GridInteractionController,
   computeResponsiveColumns,
   findFirstAvailablePosition,
+  moveItem,
   reflowForColumns,
+  resizeItem,
   type LayoutItem,
 } from '@pallattu/layout';
 import {
@@ -430,10 +432,14 @@ export class PallattuDeck {
       renderInspector(this.inspectorEl, selectedWidget, {
         datasets: this.dataEngine.listDatasets(),
         onUpdate: (widgetId, patch) => this.updateWidget(widgetId, patch),
-        onRemove: (widgetId) => this.removeWidget(widgetId),
+        onRemove: (widgetId) => this.removeWidgetWithFocusRestore(widgetId),
         onClose: () => {
+          const prevId = this.store.getState().selectedWidgetId;
           this.store.selectWidget(null);
           this.events.emit('widgetSelect', { widgetId: null });
+          if (prevId) {
+            this.mountedWidgets.get(prevId)?.cardEl.focus();
+          }
         },
       });
     }
@@ -441,6 +447,11 @@ export class PallattuDeck {
 
   private renderToolbar(config: DeckConfig, mode: DeckMode): void {
     if (!this.toolbarEl) return;
+    const activeEl =
+      typeof document !== 'undefined' && this.toolbarEl.contains(document.activeElement)
+        ? (document.activeElement as HTMLElement)
+        : null;
+    const activeFocusKey = activeEl?.dataset.pdFocusKey ?? null;
     this.toolbarEl.innerHTML = '';
 
     const titleEl = document.createElement('div');
@@ -463,12 +474,14 @@ export class PallattuDeck {
         actionsEl.appendChild(pill);
       }
       const clearBtn = this.createButton('Clear Filters', () => this.setFilters([]));
+      clearBtn.dataset.pdFocusKey = 'clear-filters';
       actionsEl.appendChild(clearBtn);
     }
 
     if (mode === 'edit') {
       const addSelect = document.createElement('select');
       addSelect.className = 'pd-select pd-add-widget-select';
+      addSelect.dataset.pdFocusKey = 'add-widget';
       addSelect.setAttribute('aria-label', 'Add widget');
 
       const placeholderOpt = document.createElement('option');
@@ -491,7 +504,9 @@ export class PallattuDeck {
       });
 
       const undoBtn = this.createButton('Undo', () => this.undo(), !this.store.canUndo);
+      undoBtn.dataset.pdFocusKey = 'undo';
       const redoBtn = this.createButton('Redo', () => this.redo(), !this.store.canRedo);
+      redoBtn.dataset.pdFocusKey = 'redo';
       actionsEl.append(addSelect, undoBtn, redoBtn);
     }
 
@@ -501,16 +516,29 @@ export class PallattuDeck {
       false,
       mode === 'edit' ? 'primary' : 'default'
     );
+    modeBtn.dataset.pdFocusKey = 'mode';
     actionsEl.appendChild(modeBtn);
 
     if (this.onSave) {
       const saveBtn = this.createButton('Save', () => {
         void this.save();
       });
+      saveBtn.dataset.pdFocusKey = 'save';
       actionsEl.appendChild(saveBtn);
     }
 
     this.toolbarEl.append(titleEl, actionsEl);
+
+    if (activeFocusKey) {
+      const nextTarget = this.toolbarEl.querySelector<HTMLElement>(
+        `[data-pd-focus-key="${activeFocusKey}"]`
+      );
+      if (nextTarget && !(nextTarget as HTMLButtonElement).disabled) {
+        nextTarget.focus();
+      } else {
+        this.toolbarEl.querySelector<HTMLElement>('[data-pd-focus-key="mode"]')?.focus();
+      }
+    }
   }
 
   private renderWidgets(
@@ -585,6 +613,13 @@ export class PallattuDeck {
     const cardEl = document.createElement('section');
     cardEl.className = 'pd-widget';
     cardEl.dataset.widgetId = widget.id;
+    cardEl.tabIndex = mode === 'edit' ? 0 : -1;
+    cardEl.setAttribute(
+      'aria-label',
+      mode === 'edit'
+        ? `${widget.title} widget. Press Enter to edit, Arrow keys to move, Shift plus Arrow keys to resize.`
+        : `${widget.title} widget`
+    );
 
     const headerEl = document.createElement('div');
     headerEl.className = 'pd-widget-header';
@@ -601,7 +636,7 @@ export class PallattuDeck {
     removeBtn.textContent = '×';
     removeBtn.addEventListener('click', (event) => {
       event.stopPropagation();
-      this.removeWidget(widget.id);
+      this.removeWidgetWithFocusRestore(widget.id);
     });
 
     headerEl.append(titleEl, removeBtn);
@@ -619,6 +654,31 @@ export class PallattuDeck {
       if (this.store.getMode() === 'edit') {
         this.store.selectWidget(widget.id);
         this.events.emit('widgetSelect', { widgetId: widget.id });
+      }
+    });
+    cardEl.addEventListener('keydown', (event) => {
+      if (this.store.getMode() !== 'edit' || event.target !== cardEl) return;
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        this.store.selectWidget(widget.id);
+        this.events.emit('widgetSelect', { widgetId: widget.id });
+        return;
+      }
+      if (event.key === 'Delete' || event.key === 'Backspace') {
+        event.preventDefault();
+        this.removeWidgetWithFocusRestore(widget.id);
+        return;
+      }
+      if (
+        event.key === 'ArrowLeft' ||
+        event.key === 'ArrowRight' ||
+        event.key === 'ArrowUp' ||
+        event.key === 'ArrowDown'
+      ) {
+        event.preventDefault();
+        const dx = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+        const dy = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
+        this.nudgeWidgetByKeyboard(widget.id, dx, dy, event.shiftKey);
       }
     });
 
@@ -664,14 +724,79 @@ export class PallattuDeck {
   private updateWidgetCardChrome(
     cardEl: HTMLElement,
     widget: WidgetConfig,
-    _mode: DeckMode,
+    mode: DeckMode,
     selectedWidgetId: string | null
   ): void {
     const titleEl = cardEl.querySelector<HTMLElement>('.pd-widget-title');
     if (titleEl && titleEl.textContent !== widget.title) {
       titleEl.textContent = widget.title;
     }
+    cardEl.tabIndex = mode === 'edit' ? 0 : -1;
+    cardEl.setAttribute(
+      'aria-label',
+      mode === 'edit'
+        ? `${widget.title} widget. Press Enter to edit, Arrow keys to move, Shift plus Arrow keys to resize.`
+        : `${widget.title} widget`
+    );
+    const removeBtn = cardEl.querySelector<HTMLElement>('.pd-widget-remove');
+    removeBtn?.setAttribute('aria-label', `Remove ${widget.title}`);
     cardEl.classList.toggle('pd-widget-selected', widget.id === selectedWidgetId);
+  }
+
+  private removeWidgetWithFocusRestore(widgetId: string): void {
+    const widgets = this.store.getConfig().widgets;
+    const removedIdx = widgets.findIndex((w) => w.id === widgetId);
+    const nextWidgetId =
+      widgets[removedIdx + 1]?.id ?? widgets[removedIdx - 1]?.id ?? null;
+    this.removeWidget(widgetId);
+    if (nextWidgetId) {
+      this.mountedWidgets.get(nextWidgetId)?.cardEl.focus();
+    } else {
+      this.toolbarEl?.querySelector<HTMLElement>('[data-pd-focus-key="add-widget"]')?.focus();
+    }
+  }
+
+  private nudgeWidgetByKeyboard(
+    widgetId: string,
+    dx: number,
+    dy: number,
+    resize: boolean
+  ): void {
+    const config = this.store.getConfig();
+    const widget = config.widgets.find((w) => w.id === widgetId);
+    if (!widget) return;
+    const columns = config.layout.columns;
+    const items = this.toLayoutItems();
+    let nextLayout = resize
+      ? resizeItem(items, widgetId, widget.position.w + dx, widget.position.h + dy, columns)
+      : moveItem(items, widgetId, widget.position.x + dx, widget.position.y + dy, columns);
+
+    // In a vertically-compacted grid, moving down by 1 row can snap back to the same y.
+    // Jump below the nearest overlapping widget underneath so ArrowDown moves cleanly down a row.
+    if (!resize && dy > 0) {
+      const moved = nextLayout.find((item) => item.id === widgetId);
+      if (moved && moved.y <= widget.position.y) {
+        const below = items
+          .filter(
+            (item) =>
+              item.id !== widgetId &&
+              item.y >= widget.position.y + widget.position.h &&
+              item.x < widget.position.x + widget.position.w &&
+              item.x + item.w > widget.position.x
+          )
+          .sort((a, b) => a.y - b.y)[0];
+        if (below) {
+          nextLayout = moveItem(items, widgetId, widget.position.x, below.y + below.h, columns);
+        }
+      }
+    }
+
+    const updates: Record<string, { x: number; y: number; w: number; h: number }> = {};
+    for (const item of nextLayout) {
+      updates[item.id] = { x: item.x, y: item.y, w: item.w, h: item.h };
+    }
+    this.store.updateWidgetPositions(updates);
+    this.mountedWidgets.get(widgetId)?.cardEl.focus();
   }
 
   private applyGridPosition(cardEl: HTMLElement, widget: WidgetConfig): void {
