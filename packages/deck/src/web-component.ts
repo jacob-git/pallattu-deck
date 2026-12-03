@@ -1,11 +1,27 @@
 import { PallattuDeck } from './core/deck.js';
-import type { DatasetDefinition, DeckConfig, DeckMode, DeckTheme } from './core/types.js';
+import type {
+  DatasetDefinition,
+  DeckConfig,
+  DeckDensity,
+  DeckDirection,
+  DeckMode,
+  DeckTheme,
+} from './core/types.js';
+
+export interface PallattuDeckElementAttributes {
+  mode?: DeckMode;
+  theme?: DeckTheme;
+  density?: DeckDensity;
+  dir?: DeckDirection;
+  'show-toolbar'?: 'true' | 'false' | boolean;
+  config?: string;
+}
 
 const BaseElement: typeof HTMLElement =
   typeof HTMLElement !== 'undefined' ? HTMLElement : (class {} as typeof HTMLElement);
 
 export class PallattuDeckElement extends BaseElement {
-  static observedAttributes = ['mode', 'theme', 'show-toolbar'];
+  static observedAttributes = ['mode', 'theme', 'show-toolbar', 'config', 'density', 'dir'];
 
   private _deck: PallattuDeck | null = null;
   private _config: DeckConfig | string | undefined;
@@ -48,14 +64,34 @@ export class PallattuDeckElement extends BaseElement {
     const theme = this._hasSnapshot
       ? undefined
       : ((this.getAttribute('theme') as DeckTheme | null) ?? undefined);
+    const density = (this.getAttribute('density') as DeckDensity | null) ?? undefined;
+    const dir = (this.getAttribute('dir') as DeckDirection | null) ?? undefined;
     const showToolbarAttr = this.getAttribute('show-toolbar');
     const showToolbar = showToolbarAttr === null ? true : showToolbarAttr !== 'false';
+
+    if (!this._config && !this._hasSnapshot) {
+      const configAttr = this.getAttribute('config')?.trim();
+      if (configAttr) {
+        this._config = configAttr;
+      } else {
+        const scriptSlot = this.querySelector<HTMLScriptElement>(
+          'script[type="application/json"]'
+        );
+        const slotJson = scriptSlot?.textContent?.trim();
+        if (slotJson) {
+          this._config = slotJson;
+          scriptSlot?.remove();
+        }
+      }
+    }
 
     this._deck = new PallattuDeck({
       config: this._config,
       datasets: this._datasets,
       mode,
       theme,
+      density,
+      dir,
       showToolbar,
     });
 
@@ -90,11 +126,31 @@ export class PallattuDeckElement extends BaseElement {
     }
 
     if (name === 'theme') {
-      const resolved: DeckTheme = newValue === 'dark' ? 'dark' : 'light';
+      const resolved: DeckTheme = newValue && newValue.trim() ? newValue.trim() : 'light';
       if (this._deck) {
         this._deck.setTheme(resolved);
       } else if (this._config && typeof this._config === 'object') {
         this._config = { ...this._config, theme: resolved };
+      }
+      return;
+    }
+
+    if (name === 'density') {
+      if (newValue === 'compact' || newValue === 'comfortable' || newValue === 'spacious') {
+        if (this._deck) {
+          this._deck.setDensity(newValue);
+        } else if (this._config && typeof this._config === 'object') {
+          this._config = { ...this._config, density: newValue };
+        }
+      }
+      return;
+    }
+
+    if (name === 'config' && newValue && newValue.trim()) {
+      this._config = newValue.trim();
+      this._hasSnapshot = false;
+      if (this._deck) {
+        this._deck.loadConfig(this._config);
       }
       return;
     }
@@ -112,5 +168,11 @@ export function registerPallattuDeckElement(tagName = 'pallattu-deck'): void {
   if (typeof customElements === 'undefined') return;
   if (!customElements.get(tagName)) {
     customElements.define(tagName, PallattuDeckElement);
+  }
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    'pallattu-deck': PallattuDeckElement;
   }
 }

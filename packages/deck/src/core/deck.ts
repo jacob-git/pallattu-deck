@@ -87,6 +87,8 @@ export class PallattuDeck {
   private activeColumns: number | null = null;
   private appliedThemeProps: string[] = [];
   private lastThemeSignature = '';
+  private expandedWidgetId: string | null = null;
+  private expandBackdropEl: HTMLElement | null = null;
 
   private showToolbar: boolean;
   private capabilities: DeckCapabilities;
@@ -279,6 +281,9 @@ export class PallattuDeck {
 
     this.layoutController?.destroy();
     this.layoutController = null;
+    this.expandBackdropEl?.remove();
+    this.expandBackdropEl = null;
+    this.expandedWidgetId = null;
     this.appliedThemeProps = [];
     this.lastThemeSignature = '';
 
@@ -623,12 +628,80 @@ export class PallattuDeck {
   }
 
   removeWidget(widgetId: string): boolean {
+    if (this.expandedWidgetId === widgetId) {
+      this.collapseExpandedWidget(false);
+    }
     const removed = this.store.removeWidget(widgetId);
     if (removed) {
       this.events.emit('widgetRemove', { widgetId });
       this.events.emit('change', { config: this.store.getConfig() });
     }
     return removed;
+  }
+
+  refreshWidget(id: string): void {
+    const widget = this.store.getConfig().widgets.find((w) => w.id === id);
+    const mounted = this.mountedWidgets.get(id);
+    if (!widget || !mounted) return;
+    const dsId = widget.query?.datasetId ?? widget.datasetId;
+    if (dsId && this.asyncSourcesMeta.has(dsId)) {
+      for (const key of Array.from(this.asyncQueryCache.keys())) {
+        if (key.startsWith(`${dsId}:`)) {
+          this.asyncQueryCache.delete(key);
+        }
+      }
+    }
+    mounted.instance?.update?.(widget, this.store.getMode());
+    this.announce(`Refreshed ${widget.title} widget.`);
+  }
+
+  toggleExpandWidget(id: string): void {
+    if (this.expandedWidgetId === id) {
+      this.collapseExpandedWidget(true);
+      return;
+    }
+    if (this.expandedWidgetId) {
+      this.collapseExpandedWidget(false);
+    }
+    const mounted = this.mountedWidgets.get(id);
+    if (!mounted || !this.rootEl) return;
+
+    this.expandedWidgetId = id;
+    if (!this.expandBackdropEl) {
+      this.expandBackdropEl = document.createElement('div');
+      this.expandBackdropEl.className = 'pd-expand-backdrop';
+      this.expandBackdropEl.addEventListener('click', () => this.collapseExpandedWidget(true));
+      this.rootEl.appendChild(this.expandBackdropEl);
+    }
+    mounted.cardEl.classList.add('pd-widget-expanded');
+    mounted.cardEl.setAttribute('data-expanded', 'true');
+    const expandBtn = mounted.cardEl.querySelector<HTMLButtonElement>('.pd-widget-expand');
+    if (expandBtn) {
+      expandBtn.textContent = '⤡';
+      expandBtn.setAttribute('aria-label', 'Exit fullscreen');
+      expandBtn.setAttribute('aria-expanded', 'true');
+    }
+    requestAnimationFrame(() => mounted.instance?.resize?.());
+  }
+
+  private collapseExpandedWidget(restoreFocus: boolean): void {
+    const prevId = this.expandedWidgetId;
+    this.expandedWidgetId = null;
+    this.expandBackdropEl?.remove();
+    this.expandBackdropEl = null;
+    if (!prevId) return;
+    const mounted = this.mountedWidgets.get(prevId);
+    if (!mounted) return;
+    mounted.cardEl.classList.remove('pd-widget-expanded');
+    mounted.cardEl.removeAttribute('data-expanded');
+    const expandBtn = mounted.cardEl.querySelector<HTMLButtonElement>('.pd-widget-expand');
+    if (expandBtn) {
+      expandBtn.textContent = '⤢';
+      expandBtn.setAttribute('aria-label', 'Expand widget');
+      expandBtn.setAttribute('aria-expanded', 'false');
+      if (restoreFocus) expandBtn.focus();
+    }
+    requestAnimationFrame(() => mounted.instance?.resize?.());
   }
 
   setFilters(filters: FilterRule[]): void {
@@ -1300,18 +1373,72 @@ export class PallattuDeck {
     const titleEl = document.createElement('h3');
     titleEl.className = 'pd-widget-title';
     titleEl.textContent = widget.title;
+    titleEl.title = 'Double-click in edit mode to rename';
+    titleEl.addEventListener('dblclick', (event) => {
+      if (this.store.getMode() !== 'edit') return;
+      event.stopPropagation();
+      this.startInlineTitleEdit(widget.id, titleEl);
+    });
+
+    const actionsWrap = document.createElement('div');
+    actionsWrap.className = 'pd-widget-actions';
+
+    const refreshBtn = document.createElement('button');
+    refreshBtn.type = 'button';
+    refreshBtn.className = 'pd-widget-action pd-widget-refresh';
+    refreshBtn.setAttribute('aria-label', `Refresh ${widget.title}`);
+    refreshBtn.title = 'Refresh data';
+    refreshBtn.textContent = '↻';
+    const widgetDsId = widget.query?.datasetId ?? widget.datasetId;
+    refreshBtn.style.display =
+      widgetDsId && this.asyncSourcesMeta.has(widgetDsId) ? '' : 'none';
+    refreshBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
+    refreshBtn.addEventListener('click', (event) => {
+      event.stopPropagation();
+      this.refreshWidget(widget.id);
+    });
+
+    const expandBtn = document.createElement('button');
+    expandBtn.type = 'button';
+    expandBtn.className = 'pd-widget-action pd-widget-expand';
+    expandBtn.setAttribute('aria-label', `Expand ${widget.title}`);
+    expandBtn.setAttribute('aria-expanded', 'false');
+    expandBtn.title = 'Expand widget';
+    expandBtn.textContent = '⤢';
+    expandBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
+    expandBtn.addEventListener('click', (event) => {
+      event.stopPropagation();
+      this.toggleExpandWidget(widget.id);
+    });
+
+    const duplicateBtn = document.createElement('button');
+    duplicateBtn.type = 'button';
+    duplicateBtn.className = 'pd-widget-action pd-widget-duplicate';
+    duplicateBtn.setAttribute('aria-label', `Duplicate ${widget.title}`);
+    duplicateBtn.title = 'Duplicate widget';
+    duplicateBtn.textContent = '⧉';
+    duplicateBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
+    duplicateBtn.addEventListener('click', (event) => {
+      event.stopPropagation();
+      const created = this.duplicateWidget(widget.id);
+      if (created) {
+        this.announce(`Duplicated ${widget.title} widget.`);
+      }
+    });
 
     const removeBtn = document.createElement('button');
     removeBtn.type = 'button';
     removeBtn.className = 'pd-widget-remove';
     removeBtn.setAttribute('aria-label', `Remove ${widget.title}`);
     removeBtn.textContent = '×';
+    removeBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
     removeBtn.addEventListener('click', (event) => {
       event.stopPropagation();
       this.removeWidgetWithFocusRestore(widget.id);
     });
 
-    headerEl.append(titleEl, removeBtn);
+    actionsWrap.append(refreshBtn, expandBtn, duplicateBtn, removeBtn);
+    headerEl.append(titleEl, actionsWrap);
 
     const bodyEl = document.createElement('div');
     bodyEl.className = 'pd-widget-body';
@@ -1439,7 +1566,7 @@ export class PallattuDeck {
     selectedWidgetId: string | null
   ): void {
     const titleEl = cardEl.querySelector<HTMLElement>('.pd-widget-title');
-    if (titleEl && titleEl.textContent !== widget.title) {
+    if (titleEl && !titleEl.querySelector('input') && titleEl.textContent !== widget.title) {
       titleEl.textContent = widget.title;
     }
     cardEl.tabIndex = mode === 'edit' ? 0 : -1;
@@ -1451,7 +1578,56 @@ export class PallattuDeck {
     );
     const removeBtn = cardEl.querySelector<HTMLElement>('.pd-widget-remove');
     removeBtn?.setAttribute('aria-label', `Remove ${widget.title}`);
+    const dupBtn = cardEl.querySelector<HTMLElement>('.pd-widget-duplicate');
+    dupBtn?.setAttribute('aria-label', `Duplicate ${widget.title}`);
+    const refreshBtn = cardEl.querySelector<HTMLElement>('.pd-widget-refresh');
+    if (refreshBtn) {
+      const dsId = widget.query?.datasetId ?? widget.datasetId;
+      refreshBtn.style.display = dsId && this.asyncSourcesMeta.has(dsId) ? '' : 'none';
+      refreshBtn.setAttribute('aria-label', `Refresh ${widget.title}`);
+    }
     cardEl.classList.toggle('pd-widget-selected', widget.id === selectedWidgetId);
+  }
+
+  private startInlineTitleEdit(widgetId: string, titleEl: HTMLElement): void {
+    const widget = this.store.getConfig().widgets.find((w) => w.id === widgetId);
+    if (!widget || titleEl.querySelector('input')) return;
+
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.className = 'pd-widget-title-input';
+    input.value = widget.title;
+    input.setAttribute('aria-label', 'Edit widget title');
+    input.addEventListener('pointerdown', (e) => e.stopPropagation());
+    input.addEventListener('click', (e) => e.stopPropagation());
+
+    let settled = false;
+    const finish = (commit: boolean): void => {
+      if (settled) return;
+      settled = true;
+      const next = input.value.trim();
+      titleEl.textContent = commit && next ? next : widget.title;
+      if (commit && next && next !== widget.title) {
+        this.updateWidget(widgetId, { title: next });
+      }
+    };
+
+    input.addEventListener('keydown', (e) => {
+      e.stopPropagation();
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        finish(true);
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        finish(false);
+      }
+    });
+    input.addEventListener('blur', () => finish(true));
+
+    titleEl.textContent = '';
+    titleEl.appendChild(input);
+    input.focus();
+    input.select();
   }
 
   private removeWidgetWithFocusRestore(widgetId: string): void {
@@ -1471,6 +1647,11 @@ export class PallattuDeck {
 
   private handleRootKeyDown = (event: KeyboardEvent): void => {
     if (event.key !== 'Escape') return;
+    if (this.expandedWidgetId) {
+      event.preventDefault();
+      this.collapseExpandedWidget(true);
+      return;
+    }
     if (this.store.getMode() !== 'edit') return;
     const selectedId = this.store.getState().selectedWidgetId;
     if (!selectedId) return;

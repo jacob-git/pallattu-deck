@@ -110,19 +110,25 @@ const chart = new PallattuChart(document.getElementById('chart')!, {
       },
       {
         id: 'web-component',
-        heading: 'Web Component & Host Boundaries',
+        heading: 'Web Component & Framework Integration (React, Vue, Svelte)',
         paragraphs: [
-          'Embed the full studio in any framework (React, Angular, Vue, Svelte, or plain HTML) via the <pallattu-deck> custom element. Your host application owns authentication, authorization, data fetching, and durable storage.',
+          'Embed the full studio in any framework via the typed <pallattu-deck> custom element (including declarative <script type="application/json"> config slots) or mount PallattuTable / PallattuChart / PallattuDeck inside a standard ref/effect hook.',
         ],
         code: {
-          label: 'TypeScript',
-          language: 'ts',
-          content: `import '@pallattu/deck/style.css';
-import { registerPallattuDeckElement } from '@pallattu/deck';
+          label: 'HTML / React / Vue / Svelte',
+          language: 'html',
+          content: `<!-- Declarative HTML with JSON config slot -->
+<pallattu-deck mode="view" theme="light" density="comfortable">
+  <script type="application/json">
+    { "version": 1, "id": "d1", "title": "Revenue", "layout": { "columns": 12, "rowHeight": 72, "gap": 12 }, "widgets": [], "filters": [] }
+  </script>
+</pallattu-deck>
 
-registerPallattuDeckElement();
-// Then mount <pallattu-deck mode="view" theme="light"></pallattu-deck>
-// and pass datasets/config via properties.`,
+// React / Vue / Svelte thin wrapper pattern (zero extra deps):
+// useEffect(() => {
+//   const table = new PallattuTable(ref.current!, { rows, columns });
+//   return () => table.destroy();
+// }, [rows, columns]);`,
         },
       },
     ],

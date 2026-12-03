@@ -37,6 +37,7 @@ export {
 export {
   PallattuDeckElement,
   registerPallattuDeckElement,
+  type PallattuDeckElementAttributes,
 } from './web-component.js';
 export { WidgetRegistry, textWidgetDefinition } from './widgets/registry.js';
 

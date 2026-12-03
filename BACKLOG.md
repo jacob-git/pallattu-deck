@@ -91,16 +91,14 @@ These items are expanded and sequenced in the product tracks below. Framework ad
 
 - [x] **Edit-mode UI for global filter controls and computed fields**
   - Implemented in S1 (`packages/deck/src/ui/filter-bar.ts` and `packages/deck/src/ui/inspector.ts`).
-- [ ] **Widget-level convenience actions**
-  - Duplicate widget, fullscreen/expand modal view, manual refresh (for async sources), and inline title editing.
-- [ ] **Web Component & framework ergonomics**
-  - Add TypeScript JSX / custom element typings for `<pallattu-deck>`.
-  - Support declarative JSON config via attribute or `<script type="application/json">` slot.
-  - Add usage guides (or optional thin wrapper examples) for React, Vue, and Svelte.
-- [ ] **Multi-page / tabbed dashboards**
-  - Support multiple pages/tabs within a single `DeckConfig` with shared or per-page filters.
-- [ ] **Dashboard templates & full-dashboard export**
-  - Provide starter dashboard templates and print / PDF-friendly dashboard export styling.
+- [x] **Widget-level convenience actions**
+  - Implemented: duplicate widget (`duplicateWidget()` + header action), fullscreen/expand modal view (`toggleExpandWidget()` + Escape close + resize), manual async refresh (`refreshWidget()` + header button for async datasets), and inline title editing (double-click title in edit mode).
+- [x] **Web Component & framework ergonomics**
+  - Implemented: `HTMLElementTagNameMap` + `PallattuDeckElementAttributes` typings, declarative `config` attribute and `<script type="application/json">` slot support, live `density`/`theme`/`mode`/`show-toolbar` attributes, and React/Vue/Svelte integration guide in the Docs Portal.
+- [x] **Multi-page / tabbed dashboards**
+  - Implemented in S3 (`pages`, `activePageId`, `addPage`/`removePage`/`setActivePage` in `packages/deck`).
+- [x] **Dashboard templates & full-dashboard export**
+  - Implemented in S3 (`DASHBOARD_TEMPLATES`, `createConfigFromTemplate`, and `@media print` dashboard export CSS).
 
 ---
 
