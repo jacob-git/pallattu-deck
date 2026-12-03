@@ -170,6 +170,33 @@ document.body.appendChild(el);
 
 Modern evergreen browsers supporting ES2022, CSS Grid, CSS Custom Properties, Pointer Events, ResizeObserver, SVG, and Custom Elements (Chromium, Firefox, and Safari).
 
+## Custom Theming & Density
+
+All packages share the same `--pd-*` CSS custom properties (`--pd-font-family`, `--pd-bg`, `--pd-surface`, `--pd-surface-subtle`, `--pd-border`, `--pd-text`, `--pd-text-muted`, `--pd-accent`, `--pd-accent-hover`, `--pd-accent-text`, `--pd-radius`, `--pd-shadow`, and `--pd-chart-1` through `--pd-chart-8`), and also support programmatic theme tokens and density presets (`'compact' | 'comfortable' | 'spacious'`):
+
+```ts
+import { PallattuDeck, registerTheme } from '@pallattu/deck';
+
+registerTheme({
+  name: 'acme-brand',
+  base: 'light',
+  density: 'compact',
+  tokens: {
+    fontFamily: 'Inter, system-ui, sans-serif',
+    accent: '#059669',
+    radius: '10px',
+    chartColors: ['#059669', '#0d9488', '#0284c7', '#d97706'],
+  },
+});
+
+const deck = new PallattuDeck({ theme: 'acme-brand' }).mount('#app');
+// Or override inline tokens at runtime:
+deck.setThemeTokens({ accent: '#c2410c' });
+deck.setDensity('spacious');
+```
+
+Standalone `@pallattu/table` accepts `theme` (`TableThemeTokens`) and `density`, and standalone `@pallattu/charts` accepts `theme` (`ChartThemeOverrides`, including `colors`) and inherits `--pd-chart-1..8` from its host container.
+
 ## Development & Verification
 
 ```bash

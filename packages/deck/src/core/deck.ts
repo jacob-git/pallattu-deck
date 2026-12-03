@@ -17,6 +17,7 @@ import {
 } from './config.js';
 import { EventEmitter, type EventHandler } from './events.js';
 import { DeckStore } from './store.js';
+import { applyThemeTokensToElement, resolveThemeAppearance } from './themes.js';
 import type {
   AsyncDatasetDefinition,
   DatasetDefinition,
@@ -24,6 +25,7 @@ import type {
   DatasetRow,
   DeckCapabilities,
   DeckConfig,
+  DeckDensity,
   DeckDrillThroughEvent,
   DeckEventMap,
   DeckMode,
@@ -32,6 +34,7 @@ import type {
   DeckSaveResult,
   DeckSaveStatus,
   DeckTheme,
+  DeckThemeTokens,
   FieldSchema,
   FilterControlConfig,
   FilterRule,
@@ -79,6 +82,8 @@ export class PallattuDeck {
   private resizeRafId: number | null = null;
   private layoutController: GridInteractionController | null = null;
   private activeColumns: number | null = null;
+  private appliedThemeProps: string[] = [];
+  private lastThemeSignature = '';
 
   private showToolbar: boolean;
   private capabilities: DeckCapabilities;
@@ -162,7 +167,7 @@ export class PallattuDeck {
     this.hostEl = container;
     this.rootEl = document.createElement('div');
     this.rootEl.className = 'pd-root';
-    this.rootEl.dataset.theme = this.store.getConfig().theme ?? 'light';
+    this.applyTheme(this.store.getConfig());
 
     if (this.showToolbar) {
       this.toolbarEl = document.createElement('header');
@@ -267,6 +272,8 @@ export class PallattuDeck {
 
     this.layoutController?.destroy();
     this.layoutController = null;
+    this.appliedThemeProps = [];
+    this.lastThemeSignature = '';
 
     if (this.resizeRafId !== null) {
       cancelAnimationFrame(this.resizeRafId);
@@ -336,6 +343,17 @@ export class PallattuDeck {
   setTheme(theme: DeckTheme): void {
     if (this.store.getConfig().theme === theme) return;
     this.store.setTheme(theme);
+    this.events.emit('change', { config: this.store.getConfig() });
+  }
+
+  setThemeTokens(themeTokens: DeckThemeTokens | undefined): void {
+    this.store.setThemeTokens(themeTokens);
+    this.events.emit('change', { config: this.store.getConfig() });
+  }
+
+  setDensity(density: DeckDensity): void {
+    if (this.store.getConfig().density === density) return;
+    this.store.setDensity(density);
     this.events.emit('change', { config: this.store.getConfig() });
   }
 
@@ -820,16 +838,50 @@ export class PallattuDeck {
 
   private resolveInitialConfig(options: DeckOptions): DeckConfig {
     if (!options.config) {
-      return createDefaultConfig({ theme: options.theme ?? 'light' });
+      return createDefaultConfig({
+        theme: options.theme ?? 'light',
+        ...(options.themeTokens ? { themeTokens: options.themeTokens } : {}),
+        ...(options.density ? { density: options.density } : {}),
+      });
     }
     if (typeof options.config === 'string') {
-      return parseDeckConfig(options.config);
+      const parsed = parseDeckConfig(options.config);
+      if (options.theme) parsed.theme = options.theme;
+      if (options.themeTokens) parsed.themeTokens = cloneConfig(options.themeTokens);
+      if (options.density) parsed.density = options.density;
+      return parsed;
     }
     const cfg = this.validateAndClone(options.config);
     if (options.theme) {
       cfg.theme = options.theme;
     }
+    if (options.themeTokens) {
+      cfg.themeTokens = cloneConfig(options.themeTokens);
+    }
+    if (options.density) {
+      cfg.density = options.density;
+    }
     return cfg;
+  }
+
+  private applyTheme(config: DeckConfig): void {
+    if (!this.rootEl) return;
+    const resolved = resolveThemeAppearance(config.theme, config.themeTokens, config.density);
+    this.rootEl.dataset.theme = resolved.base;
+    this.rootEl.dataset.themeName = resolved.themeName;
+    this.rootEl.dataset.density = resolved.density;
+    this.appliedThemeProps = applyThemeTokensToElement(
+      this.rootEl,
+      resolved.tokens,
+      this.appliedThemeProps
+    );
+    const sig = JSON.stringify(resolved);
+    if (this.lastThemeSignature && this.lastThemeSignature !== sig) {
+      for (const mounted of this.mountedWidgets.values()) {
+        mounted.instance?.resize?.();
+      }
+    }
+    this.lastThemeSignature = sig;
   }
 
   private validateAndClone(config: DeckConfig): DeckConfig {
@@ -845,7 +897,7 @@ export class PallattuDeck {
 
     const { config, mode, selectedWidgetId } = this.store.getState();
     this.rootEl.dataset.mode = mode;
-    this.rootEl.dataset.theme = config.theme ?? 'light';
+    this.applyTheme(config);
 
     const effectiveColumns =
       this.activeColumns ??

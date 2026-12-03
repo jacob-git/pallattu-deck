@@ -49,6 +49,8 @@ export function createDefaultConfig(overrides?: Partial<DeckConfig>): DeckConfig
       ? { filterControls: cloneConfig(overrides.filterControls) }
       : {}),
     theme: overrides?.theme ?? 'light',
+    ...(overrides?.themeTokens ? { themeTokens: cloneConfig(overrides.themeTokens) } : {}),
+    ...(overrides?.density ? { density: overrides.density } : {}),
   };
   return base;
 }

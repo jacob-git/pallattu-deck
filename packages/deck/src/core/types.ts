@@ -60,7 +60,33 @@ export interface AsyncDatasetDefinition {
 
 export type DeckMode = 'view' | 'edit';
 
-export type DeckTheme = 'light' | 'dark';
+export type DeckDensity = 'compact' | 'comfortable' | 'spacious';
+
+export interface DeckThemeTokens {
+  fontFamily?: string;
+  bg?: string;
+  surface?: string;
+  surfaceSubtle?: string;
+  border?: string;
+  text?: string;
+  textMuted?: string;
+  accent?: string;
+  accentHover?: string;
+  accentText?: string;
+  radius?: string;
+  shadow?: string;
+  chartColors?: string[];
+}
+
+export interface DeckThemeDefinition {
+  name: string;
+  /** Built-in base appearance ('light' or 'dark'). Defaults to 'light'. */
+  base?: 'light' | 'dark';
+  density?: DeckDensity;
+  tokens: DeckThemeTokens;
+}
+
+export type DeckTheme = 'light' | 'dark' | (string & {});
 
 export interface GridPosition {
   x: number;
@@ -136,6 +162,8 @@ export interface DeckConfig {
   filters: FilterRule[];
   filterControls?: FilterControlConfig[];
   theme?: DeckTheme;
+  themeTokens?: DeckThemeTokens;
+  density?: DeckDensity;
 }
 
 export interface DeckDrillThroughEvent {
@@ -181,6 +209,8 @@ export interface DeckOptions {
   config?: DeckConfig | string;
   mode?: DeckMode;
   theme?: DeckTheme;
+  themeTokens?: DeckThemeTokens;
+  density?: DeckDensity;
   datasets?: DatasetDefinition[];
   asyncSources?: AsyncDatasetDefinition[];
   relationships?: DatasetRelationship[];

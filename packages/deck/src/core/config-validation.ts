@@ -520,8 +520,39 @@ export function validateDeckConfig(input: unknown): ValidationResult {
     }
   }
 
-  if (input.theme !== undefined && input.theme !== 'light' && input.theme !== 'dark') {
-    errors.push('theme: must be "light" or "dark" if provided.');
+  if (
+    input.theme !== undefined &&
+    (typeof input.theme !== 'string' || input.theme.trim().length === 0)
+  ) {
+    errors.push('theme: must be a non-empty string if provided.');
+  }
+
+  if (input.themeTokens !== undefined) {
+    if (!isPlainObject(input.themeTokens)) {
+      errors.push('themeTokens: must be a plain object if provided.');
+    } else {
+      for (const [tokenKey, tokenVal] of Object.entries(input.themeTokens)) {
+        if (tokenKey === 'chartColors') {
+          if (
+            !Array.isArray(tokenVal) ||
+            tokenVal.some((c) => typeof c !== 'string' || c.trim().length === 0)
+          ) {
+            errors.push('themeTokens.chartColors: must be an array of non-empty strings.');
+          }
+        } else if (typeof tokenVal !== 'string') {
+          errors.push(`themeTokens.${tokenKey}: must be a string.`);
+        }
+      }
+    }
+  }
+
+  if (
+    input.density !== undefined &&
+    input.density !== 'compact' &&
+    input.density !== 'comfortable' &&
+    input.density !== 'spacious'
+  ) {
+    errors.push('density: must be "compact", "comfortable", or "spacious" if provided.');
   }
 
   return { valid: errors.length === 0, errors };

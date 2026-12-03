@@ -109,11 +109,20 @@ export interface ReferenceLineSpec {
 }
 
 export interface ChartThemeOverrides {
+  fontFamily?: string;
+  bg?: string;
   background?: string;
+  surface?: string;
+  surfaceSubtle?: string;
   text?: string;
   textMuted?: string;
   border?: string;
   accent?: string;
+  accentHover?: string;
+  accentText?: string;
+  radius?: string;
+  shadow?: string;
+  colors?: string[];
 }
 
 export interface ChartTooltipContext {

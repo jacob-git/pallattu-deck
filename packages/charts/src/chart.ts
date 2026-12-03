@@ -76,6 +76,8 @@ export class PallattuChart {
   };
   private seriesColorRegistry = new Map<string, string>();
   private nextColorIndex = 0;
+  private lastPaletteSignature = '';
+  private appliedThemeProps: string[] = [];
 
   constructor(container: HTMLElement, options: ChartOptions) {
     this.container = container;
@@ -98,6 +100,8 @@ export class PallattuChart {
     this.rootEl.style.display = 'flex';
     this.rootEl.style.flexDirection = 'column';
     this.rootEl.style.minHeight = '0';
+    this.rootEl.style.fontFamily = 'var(--pd-font-family, inherit)';
+    this.rootEl.style.color = 'var(--pd-text, #0f172a)';
 
     this.canvasEl = document.createElement('div');
     this.canvasEl.className = 'pc-chart-canvas';
@@ -405,9 +409,24 @@ export class PallattuChart {
   }
 
   private getPalette(): string[] {
-    return this.options.colors && this.options.colors.length > 0
-      ? this.options.colors
-      : DEFAULT_CHART_PALETTE;
+    if (this.options.colors && this.options.colors.length > 0) {
+      return this.options.colors;
+    }
+    if (this.options.theme?.colors && this.options.theme.colors.length > 0) {
+      return this.options.theme.colors;
+    }
+    if (typeof getComputedStyle === 'function' && this.rootEl.isConnected) {
+      const style = getComputedStyle(this.rootEl);
+      const cssColors: string[] = [];
+      for (let i = 1; i <= 8; i++) {
+        const val = style.getPropertyValue(`--pd-chart-${i}`).trim();
+        if (val) cssColors.push(val);
+      }
+      if (cssColors.length > 0) {
+        return cssColors;
+      }
+    }
+    return DEFAULT_CHART_PALETTE;
   }
 
   private resolveSeries(): ChartSeries[] {
@@ -493,23 +512,53 @@ export class PallattuChart {
   }
 
   private applyThemeOverrides(): void {
+    for (const prop of this.appliedThemeProps) {
+      this.rootEl.style.removeProperty(prop);
+    }
+    this.appliedThemeProps = [];
+
     const t = this.options.theme;
     if (!t) return;
-    if (t.background) this.rootEl.style.setProperty('--pd-surface', t.background);
-    if (t.text) this.rootEl.style.setProperty('--pd-text', t.text);
-    if (t.textMuted) this.rootEl.style.setProperty('--pd-text-muted', t.textMuted);
-    if (t.border) this.rootEl.style.setProperty('--pd-border', t.border);
-    if (t.accent) this.rootEl.style.setProperty('--pd-accent', t.accent);
+
+    const setProp = (prop: string, value: string | undefined): void => {
+      if (!value) return;
+      this.rootEl.style.setProperty(prop, value);
+      this.appliedThemeProps.push(prop);
+    };
+
+    setProp('--pd-font-family', t.fontFamily);
+    setProp('--pd-bg', t.bg);
+    setProp('--pd-surface', t.surface ?? t.background);
+    setProp('--pd-surface-subtle', t.surfaceSubtle);
+    setProp('--pd-text', t.text);
+    setProp('--pd-text-muted', t.textMuted);
+    setProp('--pd-border', t.border);
+    setProp('--pd-accent', t.accent);
+    setProp('--pd-accent-hover', t.accentHover);
+    setProp('--pd-accent-text', t.accentText);
+    setProp('--pd-radius', t.radius);
+    setProp('--pd-shadow', t.shadow);
+    if (t.colors && t.colors.length > 0) {
+      t.colors.forEach((c, idx) => {
+        setProp(`--pd-chart-${idx + 1}`, c);
+      });
+    }
   }
 
   private getSeriesColor(series: ChartSeries, _fallbackIndex: number): string {
+    const palette = this.getPalette();
+    const signature = palette.join('|');
+    if (signature !== this.lastPaletteSignature) {
+      this.seriesColorRegistry.clear();
+      this.nextColorIndex = 0;
+      this.lastPaletteSignature = signature;
+    }
     if (series.color) {
       this.seriesColorRegistry.set(series.key, series.color);
       return series.color;
     }
     const existing = this.seriesColorRegistry.get(series.key);
     if (existing) return existing;
-    const palette = this.getPalette();
     const assigned = palette[this.nextColorIndex % palette.length]!;
     this.nextColorIndex += 1;
     this.seriesColorRegistry.set(series.key, assigned);

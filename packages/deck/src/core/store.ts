@@ -213,6 +213,29 @@ export class DeckStore {
     this.notify();
   }
 
+  setThemeTokens(themeTokens: DeckConfig['themeTokens']): void {
+    this.state = {
+      ...this.state,
+      config: {
+        ...this.state.config,
+        ...(themeTokens ? { themeTokens: cloneConfig(themeTokens) } : { themeTokens: undefined }),
+      },
+    };
+    this.notify();
+  }
+
+  setDensity(density: DeckConfig['density']): void {
+    if (this.state.config.density === density) return;
+    this.state = {
+      ...this.state,
+      config: {
+        ...this.state.config,
+        density,
+      },
+    };
+    this.notify();
+  }
+
   setFilters(filters: FilterRule[]): void {
     this.state = {
       ...this.state,

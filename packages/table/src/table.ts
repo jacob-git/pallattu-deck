@@ -99,6 +99,7 @@ export class PallattuTable {
   private pageSize = 50;
   private lastScrollLeft = 0;
   private remoteModel: RemoteRowModel | null = null;
+  private appliedThemeProps: string[] = [];
   private cellCommitTracks = new Map<
     string,
     {
@@ -135,7 +136,9 @@ export class PallattuTable {
     this.rootEl.style.width = '100%';
     this.rootEl.style.height = '100%';
     this.rootEl.style.minHeight = '0';
-    this.rootEl.style.fontSize = '13px';
+    this.rootEl.style.fontFamily = 'var(--pd-font-family, inherit)';
+    this.rootEl.style.color = 'var(--pd-text, #0f172a)';
+    this.applyThemeAndDensity();
 
     this.controlsEl = document.createElement('div');
     this.controlsEl.style.display = 'flex';
@@ -332,6 +335,7 @@ export class PallattuTable {
     if (nextOptions.state) {
       this.applyStatePatch(nextOptions.state, false);
     }
+    this.applyThemeAndDensity();
     this.buildControls();
     this.recomputeRows();
     this.renderHeader();
@@ -1135,8 +1139,48 @@ export class PallattuTable {
     return this.options.selectable ? 36 : 0;
   }
 
+  private applyThemeAndDensity(): void {
+    for (const prop of this.appliedThemeProps) {
+      this.rootEl.style.removeProperty(prop);
+    }
+    this.appliedThemeProps = [];
+
+    const density = this.options.density ?? 'comfortable';
+    this.rootEl.dataset.density = density;
+    this.rootEl.style.fontSize =
+      density === 'compact' ? '12px' : density === 'spacious' ? '14px' : '13px';
+
+    const t = this.options.theme;
+    if (!t) return;
+
+    const setProp = (prop: string, value: string | undefined): void => {
+      if (!value) return;
+      this.rootEl.style.setProperty(prop, value);
+      this.appliedThemeProps.push(prop);
+    };
+
+    setProp('--pd-font-family', t.fontFamily);
+    setProp('--pd-bg', t.bg);
+    setProp('--pd-surface', t.surface);
+    setProp('--pd-surface-subtle', t.surfaceSubtle);
+    setProp('--pd-border', t.border);
+    setProp('--pd-text', t.text);
+    setProp('--pd-text-muted', t.textMuted);
+    setProp('--pd-accent', t.accent);
+    setProp('--pd-accent-hover', t.accentHover);
+    setProp('--pd-accent-text', t.accentText);
+    setProp('--pd-radius', t.radius);
+    setProp('--pd-shadow', t.shadow);
+  }
+
   private get rowHeight(): number {
-    return Math.max(24, this.options.rowHeight ?? 36);
+    const densityDefault =
+      this.options.density === 'compact'
+        ? 30
+        : this.options.density === 'spacious'
+          ? 44
+          : 36;
+    return Math.max(24, this.options.rowHeight ?? densityDefault);
   }
 
   private get overscan(): number {

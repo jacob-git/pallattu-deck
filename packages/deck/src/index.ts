@@ -21,6 +21,15 @@ export {
   type DashboardTemplateSummary,
 } from './core/templates.js';
 export {
+  applyThemeTokensToElement,
+  getRegisteredTheme,
+  listRegisteredThemes,
+  registerTheme,
+  resolveThemeAppearance,
+  unregisterTheme,
+  type ResolvedThemeAppearance,
+} from './core/themes.js';
+export {
   PallattuDeckElement,
   registerPallattuDeckElement,
 } from './web-component.js';
@@ -39,6 +48,7 @@ export type {
   DateGrain,
   DeckCapabilities,
   DeckConfig,
+  DeckDensity,
   DeckDrillThroughEvent,
   DeckEventMap,
   DeckLayoutConfig,
@@ -48,6 +58,8 @@ export type {
   DeckSaveResult,
   DeckSaveStatus,
   DeckTheme,
+  DeckThemeDefinition,
+  DeckThemeTokens,
   FieldRole,
   FieldSchema,
   FieldType,

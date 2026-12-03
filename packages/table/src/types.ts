@@ -216,9 +216,30 @@ export interface TableRemoteRowSource {
   maxCachedBlocks?: number;
 }
 
+export type TableDensity = 'compact' | 'comfortable' | 'spacious';
+
+export interface TableThemeTokens {
+  fontFamily?: string;
+  bg?: string;
+  surface?: string;
+  surfaceSubtle?: string;
+  border?: string;
+  text?: string;
+  textMuted?: string;
+  accent?: string;
+  accentHover?: string;
+  accentText?: string;
+  radius?: string;
+  shadow?: string;
+}
+
 export interface TableOptions {
   rows: TableRow[];
   columns?: TableColumn[];
+  /** Custom theme tokens applied as --pd-* CSS custom properties on the table root. */
+  theme?: TableThemeTokens;
+  /** Row density preset controlling default row height and font size. */
+  density?: TableDensity;
   /** Single field or ordered array of fields for multi-level row grouping. */
   groupBy?: string | string[];
   /** Tree-data hierarchy configuration (parent-child indentation and expand/collapse). */

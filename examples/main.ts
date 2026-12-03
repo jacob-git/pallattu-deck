@@ -2,12 +2,15 @@ import { PallattuChart } from '@pallattu/charts';
 import { parseCsv } from '@pallattu/data';
 import {
   PallattuDeck,
+  applyThemeTokensToElement,
   createConfigFromTemplate,
   createDefaultConfig,
   decodeConfigFromHash,
   encodeConfigToHash,
   registerPallattuDeckElement,
+  registerTheme,
   type DashboardTemplateId,
+  type DeckThemeTokens,
 } from '@pallattu/deck';
 import { GridInteractionController, type LayoutItem } from '@pallattu/layout';
 import { PallattuTable, type TableColumn } from '@pallattu/table';
@@ -327,11 +330,139 @@ shareBtn?.addEventListener('click', async () => {
   }, 1500);
 });
 
+const BRAND_PRESETS: Record<
+  string,
+  { light: DeckThemeTokens; dark: DeckThemeTokens }
+> = {
+  default: {
+    light: {},
+    dark: {},
+  },
+  emerald: {
+    light: {
+      accent: '#059669',
+      accentHover: '#047857',
+      bg: '#f0fdf4',
+      surface: '#ffffff',
+      surfaceSubtle: '#ecfdf5',
+      border: '#bbf7d0',
+      radius: '10px',
+      chartColors: ['#059669', '#0d9488', '#0284c7', '#65a30d', '#d97706', '#0f766e'],
+    },
+    dark: {
+      accent: '#10b981',
+      accentHover: '#059669',
+      bg: '#052e16',
+      surface: '#064e3b',
+      surfaceSubtle: '#065f46',
+      border: '#047857',
+      radius: '10px',
+      chartColors: ['#34d399', '#2dd4bf', '#38bdf8', '#a3e635', '#fbbf24', '#5eead4'],
+    },
+  },
+  terracotta: {
+    light: {
+      fontFamily: 'Georgia, "Times New Roman", serif',
+      accent: '#c2410c',
+      accentHover: '#9a3412',
+      bg: '#fffbeb',
+      surface: '#fffdfa',
+      surfaceSubtle: '#fef3c7',
+      border: '#fde68a',
+      text: '#292524',
+      textMuted: '#78716c',
+      radius: '4px',
+      chartColors: ['#c2410c', '#b45309', '#be123c', '#0f766e', '#6d28d9', '#4d7c0f'],
+    },
+    dark: {
+      fontFamily: 'Georgia, "Times New Roman", serif',
+      accent: '#fb923c',
+      accentHover: '#f97316',
+      bg: '#1c1917',
+      surface: '#292524',
+      surfaceSubtle: '#44403c',
+      border: '#57534e',
+      text: '#fafaf9',
+      textMuted: '#a8a29e',
+      radius: '4px',
+      chartColors: ['#fb923c', '#fbbf24', '#fb7185', '#2dd4bf', '#a78bfa', '#a3e635'],
+    },
+  },
+  'high-contrast': {
+    light: {
+      accent: '#000000',
+      accentHover: '#1f2937',
+      accentText: '#ffffff',
+      bg: '#ffffff',
+      surface: '#ffffff',
+      surfaceSubtle: '#f3f4f6',
+      border: '#111827',
+      text: '#000000',
+      textMuted: '#1f2937',
+      radius: '2px',
+      chartColors: ['#000000', '#1d4ed8', '#b91c1c', '#047857', '#7c2d12', '#6d28d9'],
+    },
+    dark: {
+      accent: '#facc15',
+      accentHover: '#eab308',
+      accentText: '#000000',
+      bg: '#000000',
+      surface: '#0a0a0a',
+      surfaceSubtle: '#171717',
+      border: '#facc15',
+      text: '#ffffff',
+      textMuted: '#e5e7eb',
+      radius: '2px',
+      chartColors: ['#facc15', '#38bdf8', '#f87171', '#4ade80', '#c084fc', '#fb923c'],
+    },
+  },
+};
+
+for (const [brandId, modes] of Object.entries(BRAND_PRESETS)) {
+  if (brandId === 'default') continue;
+  registerTheme({ name: `${brandId}-light`, base: 'light', tokens: modes.light });
+  registerTheme({ name: `${brandId}-dark`, base: 'dark', tokens: modes.dark });
+}
+
+let activeBrand = 'default';
+let isDarkMode = deck.exportConfig().theme?.endsWith('dark') ?? false;
+let appliedRootThemeProps: string[] = [];
+const mountedDemoCharts: PallattuChart[] = [];
+
+function applyActiveDemoTheme(): void {
+  const mode: 'light' | 'dark' = isDarkMode ? 'dark' : 'light';
+  document.body.classList.toggle('dark', isDarkMode);
+
+  const presetTokens = BRAND_PRESETS[activeBrand]?.[mode] ?? {};
+  appliedRootThemeProps = applyThemeTokensToElement(
+    document.documentElement,
+    activeBrand === 'default' ? null : presetTokens,
+    appliedRootThemeProps
+  );
+  if (activeBrand !== 'default' && presetTokens.accent) {
+    document.documentElement.style.setProperty('--accent', presetTokens.accent);
+  } else {
+    document.documentElement.style.removeProperty('--accent');
+  }
+
+  const deckThemeName = activeBrand === 'default' ? mode : `${activeBrand}-${mode}`;
+  deck.setTheme(deckThemeName);
+
+  // Re-render mounted standalone SVG charts so they pick up new --pd-chart-* variables
+  mountedDemoCharts.forEach((c) => c.resize());
+  window.dispatchEvent(new Event('resize'));
+}
+
 document.getElementById('btn-toggle-theme')?.addEventListener('click', () => {
-  const currentTheme = deck.exportConfig().theme ?? 'light';
-  const nextTheme = currentTheme === 'light' ? 'dark' : 'light';
-  deck.setTheme(nextTheme);
-  document.body.classList.toggle('dark', nextTheme === 'dark');
+  isDarkMode = !isDarkMode;
+  applyActiveDemoTheme();
+});
+
+const brandSelect = document.getElementById('select-brand-theme') as HTMLSelectElement | null;
+brandSelect?.addEventListener('change', () => {
+  activeBrand = brandSelect.value || 'default';
+  applyActiveDemoTheme();
+  showToast(`Switched brand theme: ${activeBrand}`);
 });
 
 // Load CSV / JSON file into live DataEngine
@@ -452,9 +583,10 @@ function initStandaloneCharts(): void {
   if (denseBadge && denseMeta.downsampled) {
     denseBadge.textContent = `${denseMeta.renderedCount} of ${denseMeta.originalCount.toLocaleString()} pts (${denseMeta.strategy})`;
   }
+  mountedDemoCharts.push(explorerChart, denseChart);
 
   // Analytical C4 charts
-  new PallattuChart(document.getElementById('standalone-waterfall')!, {
+  mountedDemoCharts.push(new PallattuChart(document.getElementById('standalone-waterfall')!, {
     type: 'waterfall',
     xField: 'stage',
     yField: 'amount',
@@ -467,9 +599,9 @@ function initStandaloneCharts(): void {
       { stage: 'Churn', amount: -64000 },
       { stage: 'Net ARR', amount: 0, isTotal: true },
     ],
-  });
+  }));
 
-  new PallattuChart(document.getElementById('standalone-boxplot')!, {
+  mountedDemoCharts.push(new PallattuChart(document.getElementById('standalone-boxplot')!, {
     type: 'boxPlot',
     xField: 'service',
     yField: 'ms',
@@ -478,9 +610,9 @@ function initStandaloneCharts(): void {
       ...([32, 36, 40, 42, 46, 51, 54].map((ms) => ({ service: 'Query', ms }))),
       ...([12, 14, 15, 17, 19, 21, 58].map((ms) => ({ service: 'Cache', ms }))),
     ],
-  });
+  }));
 
-  new PallattuChart(document.getElementById('standalone-heatmap')!, {
+  mountedDemoCharts.push(new PallattuChart(document.getElementById('standalone-heatmap')!, {
     type: 'heatmap',
     xField: 'day',
     yField: 'slot',
@@ -502,9 +634,9 @@ function initStandaloneCharts(): void {
       { day: 'Thu', slot: 'Eve', sessions: 72 },
       { day: 'Fri', slot: 'Eve', sessions: 45 },
     ],
-  });
+  }));
 
-  new PallattuChart(document.getElementById('standalone-histogram')!, {
+  mountedDemoCharts.push(new PallattuChart(document.getElementById('standalone-histogram')!, {
     type: 'histogram',
     yField: 'ms',
     bins: 8,
@@ -512,10 +644,10 @@ function initStandaloneCharts(): void {
       12, 15, 18, 21, 22, 24, 25, 25, 27, 29, 31, 32, 33, 34, 35, 36, 38, 40, 42, 44, 48, 52, 55,
       61, 68, 74, 85,
     ].map((ms) => ({ ms })),
-  });
+  }));
 
   // Core charts (preserving existing IDs for Playwright suite)
-  new PallattuChart(document.getElementById('standalone-stacked')!, {
+  mountedDemoCharts.push(new PallattuChart(document.getElementById('standalone-stacked')!, {
     type: 'stackedBar',
     xField: 'quarter',
     series: [
@@ -530,9 +662,9 @@ function initStandaloneCharts(): void {
       { quarter: 'Q3', Platform: 268000, Analytics: 132000, Services: 74500 },
       { quarter: 'Q4', Platform: 315000, Analytics: 164000, Services: 92000 },
     ],
-  });
+  }));
 
-  new PallattuChart(document.getElementById('standalone-horizontal')!, {
+  mountedDemoCharts.push(new PallattuChart(document.getElementById('standalone-horizontal')!, {
     type: 'horizontalBar',
     xField: 'rep',
     yField: 'revenue',
@@ -543,18 +675,18 @@ function initStandaloneCharts(): void {
       { rep: 'J. Kim', revenue: 174500 },
       { rep: 'M. Chen', revenue: 138900 },
     ],
-  });
+  }));
 
-  new PallattuChart(document.getElementById('standalone-scatter')!, {
+  mountedDemoCharts.push(new PallattuChart(document.getElementById('standalone-scatter')!, {
     type: 'scatter',
     xField: 'units',
     yField: 'revenue',
     valueFormat: 'currency',
     showTrendline: true,
     data: salesRows,
-  });
+  }));
 
-  new PallattuChart(document.getElementById('standalone-donut')!, {
+  mountedDemoCharts.push(new PallattuChart(document.getElementById('standalone-donut')!, {
     type: 'donut',
     xField: 'category',
     yField: 'revenue',
@@ -564,7 +696,7 @@ function initStandaloneCharts(): void {
       { category: 'Analytics', revenue: 200800 },
       { category: 'Services', revenue: 129600 },
     ],
-  });
+  }));
 }
 
 // 3. Standalone 50,000-Row Table + Tree + 120-Col Wide Table Demo
