@@ -2,6 +2,8 @@ export type TableRow = Record<string, unknown>;
 
 export type TablePinPosition = 'left' | 'right' | false;
 
+export type TableEditorType = 'text' | 'number' | 'date' | 'boolean' | 'select';
+
 export type TableValueFormat =
   | 'number'
   | 'currency'
@@ -17,6 +19,59 @@ export interface TableThresholdRule {
   gte?: number;
   lte?: number;
   color: string;
+}
+
+export interface TableCellRenderContext {
+  value: unknown;
+  row: TableRow;
+  rowKey: string;
+  column: TableColumn;
+  rowIndex: number;
+}
+
+export type TableCellRenderer = (
+  ctx: TableCellRenderContext
+) => HTMLElement | { element: HTMLElement; destroy?: () => void };
+
+export interface TableCellEditorContext extends TableCellRenderContext {
+  commit: (nextValue: unknown) => void;
+  cancel: () => void;
+}
+
+export interface TableCellEditorInstance {
+  element: HTMLElement;
+  focus?: () => void;
+  getValue?: () => unknown;
+  destroy?: () => void;
+}
+
+export type TableCellEditor = (ctx: TableCellEditorContext) => TableCellEditorInstance;
+
+export type TableCellValidator = (
+  nextValue: unknown,
+  ctx: TableCellRenderContext
+) => string | null | undefined;
+
+export interface TableCellChange {
+  rowKey: string;
+  columnKey: string;
+  previousValue: unknown;
+  nextValue: unknown;
+  row: TableRow;
+}
+
+export interface TableCellCoords {
+  rowKey: string;
+  columnKey: string;
+}
+
+export interface TableSelectionSummary {
+  cellCount: number;
+  numericCount: number;
+  sum: number;
+  avg: number;
+  min: number | null;
+  max: number | null;
 }
 
 export type TableColumnFilter =
@@ -57,6 +112,11 @@ export interface TableColumn {
   pinned?: TablePinPosition;
   hidden?: boolean;
   filterType?: 'text' | 'number' | 'date' | 'set';
+  editable?: boolean | ((row: TableRow) => boolean);
+  editor?: TableEditorType | TableCellEditor;
+  editorOptions?: Array<string | { value: string; label: string }>;
+  validate?: TableCellValidator;
+  cellRenderer?: TableCellRenderer;
   dataBar?: boolean | { color?: string; max?: number };
   thresholds?: TableThresholdRule[];
   valueFormat?: TableValueFormat;
@@ -92,6 +152,12 @@ export interface TableOptions {
   searchable?: boolean;
   columnFilters?: boolean;
   selectable?: boolean;
+  editable?: boolean;
+  /**
+   * Controls row mutation ownership during edits.
+   * Default `false`: copy-on-write replaces edited row objects without mutating caller objects in place.
+   */
+  mutateRows?: boolean;
   rowKey?: string | ((row: TableRow, index: number) => string);
   exportable?: boolean;
   exportFilename?: string;
@@ -106,4 +172,8 @@ export interface TableOptions {
   onColumnResize?: (key: string, width: number) => void;
   onColumnVisibilityChange?: (hiddenColumns: string[]) => void;
   onColumnPinChange?: (pinnedColumns: Record<string, 'left' | 'right'>) => void;
+  onBeforeEditCommit?: (changes: TableCellChange[]) => boolean | void | Promise<boolean | void>;
+  onCellEdit?: (changes: TableCellChange[]) => void;
+  onEditError?: (error: Error, changes: TableCellChange[]) => void;
+  onCellSelectionChange?: (summary: TableSelectionSummary, range: TableCellCoords[]) => void;
 }

@@ -116,11 +116,11 @@ Current base: fixed-height row virtualization, sorting, search, column filtering
   - Added typed `TableState`, `TableColumnFilter` (`text`, `number`, `date`, `set`, composable `and`/`or`), `TablePinPosition` (`'left' | 'right' | false`), controlled (`state`) and uncontrolled (`initialState`) state APIs (`getState`, `setState`, `setSorts`, `setSearchQuery`, `setColumnFilter`, `setColumnOrder`, `moveColumn`, `setColumnWidth`, `setColumnVisibility`, `setColumnPin`, `setSelectedRowKeys`, `setFocusedRowKey`), and typed state/sort/filter/column callbacks.
   - Added column reordering (API + Columns menu), right pinning, grouped header bands (`col.group`), `minWidth`/`maxWidth` sizing policies, and stable row-ID focus/selection retention across sort, filter, and `setRows()`.
   - Acceptance: verified in `packages/table/tests/row-model.test.ts` and `tests/e2e/table-t1.spec.ts` (packed table-only consumer restoring JSON state and retaining selection/focus on row `R3` across sort, filter, and row updates).
-- [ ] **T2: Editable cells and extensibility**
-  - Add cell renderer/editor contracts with lifecycle cleanup; built-in text, numeric, date, boolean, and select editors; validation; commit/cancel; and keyboard navigation.
-  - Add host-controlled edit events, batch changes, edit undo/redo, and error/rollback behavior for rejected saves. Define ownership of row mutation explicitly.
-  - Add cell/range selection, clipboard copy/paste, fill behavior, and selection summaries. Validate pasted values and distinguish editing history from studio layout history.
-  - Acceptance: edit, paste, cancel, undo, and retry a failed save without corrupting row identity or offscreen data.
+- [x] **T2: Editable cells and extensibility**
+  - Added cell renderer (`col.cellRenderer`) and editor (`col.editor`) contracts with lifecycle `destroy()` cleanup, built-in `text`, `number`, `date`, `boolean`, and `select` editors (`packages/table/src/cell-editors.ts`), per-column `validate()`, commit (`Enter`/blur), cancel (`Escape`), and keyboard navigation (`Arrow*`, `F2`/`Enter`, `Ctrl/Cmd+Z`/`Y`/`C`/`V`).
+  - Added host-controlled `onBeforeEditCommit` (sync/async) with automatic rollback and retry (`retryLastFailedEdit()` + inline Retry banner), `onCellEdit`, `onEditError`, explicit `mutateRows` ownership (defaults to copy-on-write `false`), and a dedicated `EditHistoryStack` (`packages/table/src/edit-engine.ts`) independent from studio layout history.
+  - Added cell/range selection (`setCellRange`, `Shift+click`, `Shift+Arrow`), TSV clipboard copy/paste (`copySelectionToTsv`, `pasteTsv`) with validation, `fillDown()`, and live numeric selection summaries.
+  - Acceptance: verified in `packages/table/tests/edit-engine.test.ts` and `tests/e2e/table-t2.spec.ts` (edit, paste with validation, cancel, undo/redo, fill, failed save rollback + retry, custom renderer cleanup, and intact row identity/offscreen rows in a table-only consumer).
 - [ ] **T3: Large and changing datasets**
   - Add column virtualization alongside row virtualization, incremental row transactions, and client-side pagination.
   - Define independent remote row-source contracts for block loading, sorting/filtering, row counts, cache eviction, cancellation, refresh, retry, and selection across unloaded rows. Integrate with the studio through adapters.

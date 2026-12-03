@@ -1,6 +1,14 @@
+import { createBuiltinCellEditor } from './cell-editors.js';
+import { isColumnEditable } from './edit-engine.js';
 import { formatTableCellValue } from './format.js';
 import type { DisplayRow } from './row-model.js';
-import type { TableColumn, TableOptions, TableRow } from './types.js';
+import type {
+  TableCellCoords,
+  TableCellRenderContext,
+  TableColumn,
+  TableOptions,
+  TableRow,
+} from './types.js';
 
 export interface TableViewportContext {
   options: TableOptions;
@@ -13,14 +21,22 @@ export interface TableViewportContext {
   columnMaxValues: Map<string, number>;
   selectedRowKeys: Set<string>;
   focusedDisplayIndex: number;
+  activeCell: TableCellCoords | null;
+  editingCell: TableCellCoords | null;
+  selectedCellKeys: Set<string>;
   rowHeight: number;
   overscan: number;
   selectColWidth: number;
   getColumnWidth: (col: TableColumn) => number;
   getRowKey: (row: TableRow, fallbackIndex: number) => string;
+  registerCleanup: (fn: () => void) => void;
   onToggleGroup: (groupKey: string) => void;
   onToggleRowSelect: (rowKey: string, checked: boolean) => void;
   onRowActivate: (displayIndex: number, row: TableRow, dataIndex: number) => void;
+  onCellClick: (rowKey: string, columnKey: string, displayIndex: number, shiftKey: boolean) => void;
+  onCellDoubleClick: (rowKey: string, columnKey: string) => void;
+  onEditorCommit: (rowKey: string, columnKey: string, nextValue: unknown) => void;
+  onEditorCancel: () => void;
 }
 
 function applyPinnedCellStyle(
@@ -71,7 +87,9 @@ export function renderTableViewport(ctx: TableViewportContext): void {
     return;
   }
 
+  let focusEditorFn: (() => void) | null = null;
   const fragment = document.createDocumentFragment();
+
   for (let i = startIndex; i < endIndex; i++) {
     const entry = ctx.displayRows[i]!;
     const rowEl = document.createElement('div');
@@ -199,58 +217,130 @@ export function renderTableViewport(ctx: TableViewportContext): void {
       const cell = document.createElement('div');
       cell.setAttribute('role', 'gridcell');
       cell.setAttribute('aria-colindex', String(colIdx + 1 + (ctx.options.selectable ? 1 : 0)));
+      cell.dataset.ptColKey = col.key;
+
+      const cellId = `${rowKey}::${col.key}`;
+      const isActiveCell =
+        ctx.activeCell?.rowKey === rowKey && ctx.activeCell?.columnKey === col.key;
+      const isInRange = ctx.selectedCellKeys.has(cellId);
+      const isEditing =
+        ctx.editingCell?.rowKey === rowKey && ctx.editingCell?.columnKey === col.key;
+      const canEdit = isColumnEditable(ctx.options, col, row);
+
       const width = ctx.getColumnWidth(col);
+      const cellBg = isInRange
+        ? 'color-mix(in srgb, var(--pd-accent, #2563eb) 14%, var(--pd-surface, #ffffff))'
+        : rowBg;
       applyPinnedCellStyle(
         cell,
         col.key,
         ctx.leftOffsets,
         ctx.rightOffsets,
-        rowBg,
+        cellBg,
         'var(--pd-border, #e2e8f0)'
       );
+      if (isInRange) {
+        cell.dataset.ptCellInRange = 'true';
+        cell.style.background = cellBg;
+      }
+      if (isActiveCell) {
+        cell.dataset.ptCellActive = 'true';
+        cell.style.outline = '2px solid var(--pd-accent, #2563eb)';
+        cell.style.outlineOffset = '-2px';
+      }
+
       cell.style.width = `${width}px`;
       cell.style.minWidth = `${width}px`;
       cell.style.flex = isLast ? '1 0 auto' : '0 0 auto';
-      cell.style.padding = '0 10px';
+      cell.style.padding = isEditing ? '2px 4px' : '0 10px';
       cell.style.overflow = 'hidden';
       cell.style.textOverflow = 'ellipsis';
       cell.style.whiteSpace = 'nowrap';
       cell.style.textAlign = col.align ?? 'left';
+      if (canEdit && !isEditing) {
+        cell.style.cursor = 'cell';
+      }
 
       const raw = row[col.key];
-      const formatted = col.format
-        ? col.format(raw, row)
-        : col.valueFormat
-          ? formatTableCellValue(raw, col.valueFormat)
-          : raw === null || raw === undefined
-            ? ''
-            : String(raw);
+      const renderCtx: TableCellRenderContext = {
+        value: raw,
+        row,
+        rowKey,
+        column: col,
+        rowIndex: entry.dataIndex,
+      };
 
-      if (col.thresholds && typeof raw === 'number' && Number.isFinite(raw)) {
-        for (const rule of col.thresholds) {
-          const gteOk = rule.gte === undefined || raw >= rule.gte;
-          const lteOk = rule.lte === undefined || raw <= rule.lte;
-          if (gteOk && lteOk) {
-            cell.style.color = rule.color;
-            cell.style.fontWeight = '600';
-            break;
+      if (isEditing && canEdit) {
+        const editorInstance = createBuiltinCellEditor({
+          ...renderCtx,
+          commit: (nextValue) => ctx.onEditorCommit(rowKey, col.key, nextValue),
+          cancel: () => ctx.onEditorCancel(),
+        });
+        cell.appendChild(editorInstance.element);
+        if (editorInstance.destroy) {
+          ctx.registerCleanup(editorInstance.destroy);
+        }
+        if (editorInstance.focus) {
+          focusEditorFn = editorInstance.focus;
+        }
+      } else {
+        cell.addEventListener('click', (ev) => {
+          ctx.onCellClick(rowKey, col.key, i, ev.shiftKey);
+        });
+        if (canEdit) {
+          cell.addEventListener('dblclick', (ev) => {
+            ev.stopPropagation();
+            ctx.onCellDoubleClick(rowKey, col.key);
+          });
+        }
+
+        if (col.cellRenderer) {
+          const rendered = col.cellRenderer(renderCtx);
+          if (rendered instanceof HTMLElement) {
+            cell.appendChild(rendered);
+          } else {
+            cell.appendChild(rendered.element);
+            if (rendered.destroy) {
+              ctx.registerCleanup(rendered.destroy);
+            }
           }
+        } else {
+          const formatted = col.format
+            ? col.format(raw, row)
+            : col.valueFormat
+              ? formatTableCellValue(raw, col.valueFormat)
+              : raw === null || raw === undefined
+                ? ''
+                : String(raw);
+
+          if (col.thresholds && typeof raw === 'number' && Number.isFinite(raw)) {
+            for (const rule of col.thresholds) {
+              const gteOk = rule.gte === undefined || raw >= rule.gte;
+              const lteOk = rule.lte === undefined || raw <= rule.lte;
+              if (gteOk && lteOk) {
+                cell.style.color = rule.color;
+                cell.style.fontWeight = '600';
+                break;
+              }
+            }
+          }
+
+          if (col.dataBar && typeof raw === 'number' && Number.isFinite(raw) && raw > 0) {
+            const maxVal = ctx.columnMaxValues.get(col.key) ?? 0;
+            if (maxVal > 0) {
+              const pct = Math.min(100, Math.max(0, (raw / maxVal) * 100));
+              const barColor =
+                typeof col.dataBar === 'object' && col.dataBar.color
+                  ? col.dataBar.color
+                  : 'color-mix(in srgb, var(--pd-accent, #2563eb) 18%, transparent)';
+              cell.style.backgroundImage = `linear-gradient(to right, ${barColor} ${pct.toFixed(1)}%, transparent ${pct.toFixed(1)}%)`;
+            }
+          }
+
+          cell.textContent = formatted;
         }
       }
 
-      if (col.dataBar && typeof raw === 'number' && Number.isFinite(raw) && raw > 0) {
-        const maxVal = ctx.columnMaxValues.get(col.key) ?? 0;
-        if (maxVal > 0) {
-          const pct = Math.min(100, Math.max(0, (raw / maxVal) * 100));
-          const barColor =
-            typeof col.dataBar === 'object' && col.dataBar.color
-              ? col.dataBar.color
-              : 'color-mix(in srgb, var(--pd-accent, #2563eb) 18%, transparent)';
-          cell.style.backgroundImage = `linear-gradient(to right, ${barColor} ${pct.toFixed(1)}%, transparent ${pct.toFixed(1)}%)`;
-        }
-      }
-
-      cell.textContent = formatted;
       rowEl.appendChild(cell);
     }
 
@@ -258,4 +348,7 @@ export function renderTableViewport(ctx: TableViewportContext): void {
   }
 
   ctx.viewportEl.appendChild(fragment);
+  if (focusEditorFn) {
+    focusEditorFn();
+  }
 }
