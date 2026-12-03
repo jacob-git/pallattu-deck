@@ -1,4 +1,12 @@
-import type { ChartOptions, ChartSeries, ReferenceLineSpec } from './types.js';
+import type {
+  ChartAnnotation,
+  ChartDrillThroughEvent,
+  ChartOptions,
+  ChartRangeSelection,
+  ChartSeries,
+  ChartViewport,
+  ReferenceLineSpec,
+} from './types.js';
 
 export const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -11,9 +19,20 @@ export interface ChartRenderContext {
   resolveSeries: () => ChartSeries[];
   formatVal: (value: number) => string;
   showTooltip: (event: MouseEvent, text: string) => void;
+  showHtmlTooltip: (clientX: number, clientY: number, lines: { label: string; value?: string; color?: string; isHeader?: boolean }[]) => void;
   hideTooltip: () => void;
   getHiddenSeries: () => Set<string>;
   setHiddenSeries: (next: Set<string>) => void;
+  getViewport: () => ChartViewport;
+  setViewport: (viewport: ChartViewport) => void;
+  zoomIn: (factor?: number, anchor?: number) => void;
+  zoomOut: (factor?: number, anchor?: number) => void;
+  pan: (deltaFraction: number) => void;
+  resetZoom: () => void;
+  getSelectedCategory: () => unknown;
+  emitSelect: (event: { field: string; value: unknown; seriesKey?: string; datum: Record<string, unknown> }) => void;
+  emitDrillThrough: (event: ChartDrillThroughEvent) => void;
+  emitRangeSelect: (selection: ChartRangeSelection | null) => void;
   rerender: () => void;
 }
 
@@ -100,18 +119,210 @@ export function describeArcSlice(
 export function bindSelectableSvg(
   el: SVGElement,
   ariaLabel: string,
-  onActivate: () => void
+  onActivate: () => void,
+  onDrillThrough?: () => void
 ): void {
   el.setAttribute('tabindex', '0');
   el.setAttribute('role', 'button');
   el.setAttribute('aria-label', ariaLabel);
   el.addEventListener('click', onActivate);
+  if (onDrillThrough) {
+    el.addEventListener('dblclick', (ev) => {
+      ev.stopPropagation();
+      onDrillThrough();
+    });
+  }
   el.addEventListener('keydown', (ev: KeyboardEvent) => {
+    if (ev.key === 'Enter' && ev.shiftKey && onDrillThrough) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      onDrillThrough();
+      return;
+    }
     if (ev.key === 'Enter' || ev.key === ' ') {
       ev.preventDefault();
       onActivate();
     }
   });
+}
+
+export function appendChartAnnotations(
+  group: SVGGElement,
+  annotations: ChartAnnotation[] | undefined,
+  opts: {
+    plotW: number;
+    plotH: number;
+    mapX: (val: number | string) => number | null;
+    mapY: (val: number) => number;
+    mapY2?: (val: number) => number;
+  }
+): void {
+  if (!annotations || annotations.length === 0) return;
+
+  for (const ann of annotations) {
+    const color = ann.color ?? '#f59e0b';
+    const axis = ann.axis ?? 'y';
+    const mapAxisY = axis === 'y2' && opts.mapY2 ? opts.mapY2 : opts.mapY;
+
+    if (ann.type === 'band' && ann.from !== undefined && ann.to !== undefined) {
+      if (axis === 'x') {
+        const x1 = opts.mapX(ann.from);
+        const x2 = opts.mapX(ann.to);
+        if (x1 === null || x2 === null) continue;
+        const left = Math.min(x1, x2);
+        const w = Math.max(2, Math.abs(x2 - x1));
+        group.appendChild(
+          createSvgEl('rect', {
+            x: left,
+            y: 0,
+            width: w,
+            height: opts.plotH,
+            fill: color,
+            opacity: ann.opacity ?? 0.14,
+            'pointer-events': 'none',
+            'data-pc-annotation': ann.id ?? 'band-x',
+          })
+        );
+        if (ann.label) {
+          const lbl = createSvgEl('text', {
+            x: left + w / 2,
+            y: 12,
+            'text-anchor': 'middle',
+            fill: color,
+            'font-size': 10,
+            'font-weight': 600,
+            'pointer-events': 'none',
+          });
+          lbl.textContent = ann.label;
+          group.appendChild(lbl);
+        }
+      } else {
+        const y1 = mapAxisY(Number(ann.from));
+        const y2 = mapAxisY(Number(ann.to));
+        const top = Math.min(y1, y2);
+        const h = Math.max(2, Math.abs(y2 - y1));
+        group.appendChild(
+          createSvgEl('rect', {
+            x: 0,
+            y: top,
+            width: opts.plotW,
+            height: h,
+            fill: color,
+            opacity: ann.opacity ?? 0.14,
+            'pointer-events': 'none',
+            'data-pc-annotation': ann.id ?? 'band-y',
+          })
+        );
+        if (ann.label) {
+          const lbl = createSvgEl('text', {
+            x: opts.plotW - 6,
+            y: top + 12,
+            'text-anchor': 'end',
+            fill: color,
+            'font-size': 10,
+            'font-weight': 600,
+            'pointer-events': 'none',
+          });
+          lbl.textContent = ann.label;
+          group.appendChild(lbl);
+        }
+      }
+      continue;
+    }
+
+    if (ann.type === 'line' && ann.value !== undefined) {
+      if (axis === 'x') {
+        const x = opts.mapX(ann.value);
+        if (x === null) continue;
+        group.appendChild(
+          createSvgEl('line', {
+            x1: x,
+            x2: x,
+            y1: 0,
+            y2: opts.plotH,
+            stroke: color,
+            'stroke-width': 1.5,
+            'stroke-dasharray': '4 3',
+            'pointer-events': 'none',
+            'data-pc-annotation': ann.id ?? 'line-x',
+          })
+        );
+        if (ann.label) {
+          const lbl = createSvgEl('text', {
+            x: Math.min(opts.plotW - 4, Math.max(4, x + 4)),
+            y: 12,
+            'text-anchor': x > opts.plotW * 0.75 ? 'end' : 'start',
+            fill: color,
+            'font-size': 10,
+            'font-weight': 600,
+            'pointer-events': 'none',
+          });
+          lbl.textContent = ann.label;
+          group.appendChild(lbl);
+        }
+      } else {
+        const y = mapAxisY(Number(ann.value));
+        group.appendChild(
+          createSvgEl('line', {
+            x1: 0,
+            x2: opts.plotW,
+            y1: y,
+            y2: y,
+            stroke: color,
+            'stroke-width': 1.5,
+            'stroke-dasharray': '4 3',
+            'pointer-events': 'none',
+            'data-pc-annotation': ann.id ?? 'line-y',
+          })
+        );
+        if (ann.label) {
+          const lbl = createSvgEl('text', {
+            x: opts.plotW - 6,
+            y: Math.max(12, y - 4),
+            'text-anchor': 'end',
+            fill: color,
+            'font-size': 10,
+            'font-weight': 600,
+            'pointer-events': 'none',
+          });
+          lbl.textContent = ann.label;
+          group.appendChild(lbl);
+        }
+      }
+      continue;
+    }
+
+    if (ann.type === 'point' && ann.value !== undefined && ann.yValue !== undefined) {
+      const x = opts.mapX(ann.value);
+      if (x === null) continue;
+      const y = mapAxisY(ann.yValue);
+      group.appendChild(
+        createSvgEl('circle', {
+          cx: x,
+          cy: y,
+          r: 5,
+          fill: color,
+          stroke: 'var(--pd-surface, #ffffff)',
+          'stroke-width': 2,
+          'pointer-events': 'none',
+          'data-pc-annotation': ann.id ?? 'point',
+        })
+      );
+      if (ann.label) {
+        const lbl = createSvgEl('text', {
+          x,
+          y: Math.max(12, y - 10),
+          'text-anchor': 'middle',
+          fill: color,
+          'font-size': 10,
+          'font-weight': 600,
+          'pointer-events': 'none',
+        });
+        lbl.textContent = ann.label;
+        group.appendChild(lbl);
+      }
+    }
+  }
 }
 
 export function appendXAxisLabel(

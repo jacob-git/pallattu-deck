@@ -92,13 +92,14 @@ export function renderPieOrDonutChart(
     const sweep = (value / total) * 360;
     const color = palette[idx % palette.length]!;
 
+    const activeSelectedCategory = ctx.getSelectedCategory();
     const isSelected =
-      ctx.options.selectedCategory !== undefined &&
-      ctx.options.selectedCategory !== null &&
-      ctx.options.selectedCategory === category;
+      activeSelectedCategory !== undefined &&
+      activeSelectedCategory !== null &&
+      activeSelectedCategory === category;
     const isDimmed =
-      ctx.options.selectedCategory !== undefined &&
-      ctx.options.selectedCategory !== null &&
+      activeSelectedCategory !== undefined &&
+      activeSelectedCategory !== null &&
       !isSelected;
 
     const slice = createSvgEl('path', {
@@ -121,18 +122,29 @@ export function renderPieOrDonutChart(
       slice.setAttribute('opacity', isDimmed ? '0.35' : '0.94');
       ctx.hideTooltip();
     });
-    if (ctx.options.onSelect) {
+    if (ctx.options.onSelect || ctx.options.onDrillThrough) {
       bindSelectableSvg(
         slice,
         `${String(category)}: ${ctx.formatVal(value)} (${pct.toFixed(1)}%)`,
         () => {
-          ctx.options.onSelect?.({
+          ctx.emitSelect({
             field: xField,
             value: category,
             seriesKey: yField,
             datum: row,
           });
-        }
+        },
+        ctx.options.onDrillThrough
+          ? () => {
+              ctx.emitDrillThrough({
+                field: xField,
+                value: category,
+                seriesKey: yField,
+                datum: row,
+                chartType: ctx.options.type,
+              });
+            }
+          : undefined
       );
     }
 

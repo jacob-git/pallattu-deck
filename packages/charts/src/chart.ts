@@ -1,11 +1,28 @@
+import {
+  DEFAULT_VIEWPORT,
+  clampViewport,
+  isFullViewport,
+  normalizeChartState,
+  panViewport,
+  zoomViewport,
+} from './exploration.js';
 import { formatChartValue } from './format.js';
+import { renderNavigatorStrip } from './navigator.js';
 import { renderCartesianChart } from './render-cartesian.js';
 import { renderHorizontalBarChart } from './render-horizontal-bar.js';
 import { renderKpiCard, renderPieOrDonutChart } from './render-pie.js';
 import { renderScatterChart } from './render-scatter.js';
 import { reconcileHiddenSeries } from './series-state.js';
 import { SVG_NS, type ChartRenderContext } from './svg-helpers.js';
-import type { ChartOptions, ChartSeries } from './types.js';
+import type {
+  ChartDrillThroughEvent,
+  ChartOptions,
+  ChartRangeSelection,
+  ChartSelectEvent,
+  ChartSeries,
+  ChartState,
+  ChartViewport,
+} from './types.js';
 
 export const DEFAULT_CHART_PALETTE = [
   '#2563eb',
@@ -31,16 +48,30 @@ export class PallattuChart {
   private options: ChartOptions;
   private rootEl: HTMLElement;
   private canvasEl: HTMLElement;
+  private navigatorEl: HTMLElement;
   private legendEl: HTMLElement;
   private tooltipEl: HTMLElement;
+  private resetZoomBtn: HTMLButtonElement;
   private resizeObserver: ResizeObserver | null = null;
   private hiddenSeries = new Set<string>();
+  private viewport: ChartViewport = { ...DEFAULT_VIEWPORT };
+  private selectedCategory: unknown = undefined;
+  private selectedRange: { start: unknown; end: unknown } | null = null;
   private seriesColorRegistry = new Map<string, string>();
   private nextColorIndex = 0;
 
   constructor(container: HTMLElement, options: ChartOptions) {
     this.container = container;
     this.options = options;
+
+    const initial = normalizeChartState(
+      options.state ?? options.initialState,
+      options.selectedCategory
+    );
+    this.viewport = initial.viewport;
+    this.selectedCategory = initial.selectedCategory;
+    this.selectedRange = initial.selectedRange ?? null;
+    this.hiddenSeries = new Set(initial.hiddenSeries);
 
     this.rootEl = document.createElement('div');
     this.rootEl.className = 'pc-chart-root';
@@ -56,6 +87,11 @@ export class PallattuChart {
     this.canvasEl.style.flex = '1';
     this.canvasEl.style.minHeight = '0';
     this.canvasEl.style.position = 'relative';
+
+    this.navigatorEl = document.createElement('div');
+    this.navigatorEl.className = 'pc-chart-navigator-slot';
+    this.navigatorEl.style.display = 'none';
+    this.navigatorEl.style.flexShrink = '0';
 
     this.legendEl = document.createElement('div');
     this.legendEl.className = 'pc-chart-legend';
@@ -81,7 +117,55 @@ export class PallattuChart {
     this.tooltipEl.style.whiteSpace = 'nowrap';
     this.tooltipEl.style.boxShadow = '0 4px 12px rgba(0,0,0,0.2)';
 
-    this.rootEl.append(this.canvasEl, this.legendEl, this.tooltipEl);
+    this.resetZoomBtn = document.createElement('button');
+    this.resetZoomBtn.type = 'button';
+    this.resetZoomBtn.textContent = 'Reset zoom';
+    this.resetZoomBtn.setAttribute('data-pc-reset-zoom', 'true');
+    this.resetZoomBtn.setAttribute('aria-label', 'Reset chart zoom');
+    this.resetZoomBtn.style.position = 'absolute';
+    this.resetZoomBtn.style.top = '6px';
+    this.resetZoomBtn.style.right = '8px';
+    this.resetZoomBtn.style.zIndex = '25';
+    this.resetZoomBtn.style.display = 'none';
+    this.resetZoomBtn.style.padding = '2px 8px';
+    this.resetZoomBtn.style.fontSize = '11px';
+    this.resetZoomBtn.style.fontWeight = '600';
+    this.resetZoomBtn.style.borderRadius = '4px';
+    this.resetZoomBtn.style.border = '1px solid var(--pd-border, #cbd5e1)';
+    this.resetZoomBtn.style.background = 'var(--pd-surface, #ffffff)';
+    this.resetZoomBtn.style.color = 'var(--pd-text, #0f172a)';
+    this.resetZoomBtn.style.cursor = 'pointer';
+    this.resetZoomBtn.addEventListener('click', () => this.resetZoom());
+
+    this.canvasEl.addEventListener('keydown', (ev) => {
+      if (!this.options.interactiveZoom && !this.options.showNavigator) return;
+      if (ev.key === '+' || ev.key === '=') {
+        ev.preventDefault();
+        this.zoomIn(0.75);
+      } else if (ev.key === '-' || ev.key === '_') {
+        ev.preventDefault();
+        this.zoomOut(1.33);
+      } else if (ev.key === 'ArrowLeft') {
+        ev.preventDefault();
+        this.pan(-0.12);
+      } else if (ev.key === 'ArrowRight') {
+        ev.preventDefault();
+        this.pan(0.12);
+      } else if (ev.key === '0' || ev.key === 'Escape') {
+        if (!isFullViewport(this.viewport)) {
+          ev.preventDefault();
+          this.resetZoom();
+        }
+      }
+    });
+
+    this.rootEl.append(
+      this.canvasEl,
+      this.navigatorEl,
+      this.legendEl,
+      this.resetZoomBtn,
+      this.tooltipEl
+    );
     this.container.appendChild(this.rootEl);
     this.applyThemeOverrides();
 
@@ -103,9 +187,92 @@ export class PallattuChart {
       this.seriesColorRegistry.clear();
       this.nextColorIndex = 0;
     }
+    if (nextOptions.state) {
+      const normalized = normalizeChartState(nextOptions.state, nextOptions.selectedCategory);
+      this.viewport = normalized.viewport;
+      this.selectedCategory = normalized.selectedCategory;
+      this.selectedRange = normalized.selectedRange ?? null;
+      this.hiddenSeries = new Set(normalized.hiddenSeries);
+    } else if ('selectedCategory' in nextOptions) {
+      this.selectedCategory = nextOptions.selectedCategory;
+    }
     this.applyThemeOverrides();
     this.hiddenSeries = reconcileHiddenSeries(this.resolveSeries(), this.hiddenSeries);
     this.render();
+  }
+
+  getState(): ChartState {
+    return {
+      version: 1,
+      viewport: { ...this.viewport },
+      selectedCategory: this.selectedCategory,
+      selectedRange: this.selectedRange ? { ...this.selectedRange } : null,
+      hiddenSeries: Array.from(this.hiddenSeries),
+    };
+  }
+
+  setState(next: Partial<ChartState>): void {
+    const merged = normalizeChartState(
+      {
+        ...this.getState(),
+        ...next,
+      },
+      this.selectedCategory
+    );
+    this.viewport = merged.viewport;
+    this.selectedCategory = merged.selectedCategory;
+    this.selectedRange = merged.selectedRange ?? null;
+    this.hiddenSeries = reconcileHiddenSeries(this.resolveSeries(), new Set(merged.hiddenSeries));
+    this.emitStateChange();
+    this.render();
+  }
+
+  setViewport(viewport: ChartViewport): void {
+    const next = clampViewport(viewport);
+    if (
+      Math.abs(next.start - this.viewport.start) < 1e-6 &&
+      Math.abs(next.end - this.viewport.end) < 1e-6
+    ) {
+      return;
+    }
+    this.viewport = next;
+    this.options.onViewportChange?.({ ...next });
+    this.emitStateChange();
+    this.render();
+  }
+
+  zoomIn(factor = 0.75, anchor = 0.5): void {
+    this.setViewport(zoomViewport(this.viewport, factor, anchor));
+  }
+
+  zoomOut(factor = 1.35, anchor = 0.5): void {
+    this.setViewport(zoomViewport(this.viewport, factor, anchor));
+  }
+
+  pan(deltaFraction: number): void {
+    this.setViewport(panViewport(this.viewport, deltaFraction));
+  }
+
+  resetZoom(): void {
+    this.setViewport({ ...DEFAULT_VIEWPORT });
+  }
+
+  setSelectedCategory(value: unknown): void {
+    this.selectedCategory = value;
+    this.emitStateChange();
+    this.render();
+  }
+
+  clearSelection(): void {
+    this.selectedCategory = undefined;
+    this.selectedRange = null;
+    this.options.onRangeSelect?.(null);
+    this.emitStateChange();
+    this.render();
+  }
+
+  private emitStateChange(): void {
+    this.options.onStateChange?.(this.getState());
   }
 
   resize(): void {
@@ -211,6 +378,57 @@ export class PallattuChart {
     this.tooltipEl.style.top = `${y}px`;
   }
 
+  private showHtmlTooltip(
+    clientX: number,
+    clientY: number,
+    lines: { label: string; value?: string; color?: string; isHeader?: boolean }[]
+  ): void {
+    const rect = this.rootEl.getBoundingClientRect();
+    this.tooltipEl.innerHTML = '';
+    for (const line of lines) {
+      const row = document.createElement('div');
+      row.style.display = 'flex';
+      row.style.alignItems = 'center';
+      row.style.justifyContent = 'space-between';
+      row.style.gap = '10px';
+      if (line.isHeader) {
+        row.style.fontWeight = '600';
+        row.style.marginBottom = '3px';
+        row.style.paddingBottom = '3px';
+        row.style.borderBottom = '1px solid rgba(255,255,255,0.16)';
+      }
+      const left = document.createElement('span');
+      left.style.display = 'inline-flex';
+      left.style.alignItems = 'center';
+      left.style.gap = '6px';
+      if (line.color) {
+        const dot = document.createElement('span');
+        dot.style.width = '8px';
+        dot.style.height = '8px';
+        dot.style.borderRadius = '2px';
+        dot.style.background = line.color;
+        left.appendChild(dot);
+      }
+      const lbl = document.createElement('span');
+      lbl.textContent = line.label;
+      left.appendChild(lbl);
+      row.appendChild(left);
+
+      if (line.value !== undefined) {
+        const val = document.createElement('span');
+        val.style.fontWeight = '600';
+        val.textContent = line.value;
+        row.appendChild(val);
+      }
+      this.tooltipEl.appendChild(row);
+    }
+    this.tooltipEl.style.display = 'block';
+    const x = Math.min(Math.max(8, rect.width - 180), Math.max(8, clientX - rect.left + 12));
+    const y = Math.max(8, clientY - rect.top - 16);
+    this.tooltipEl.style.left = `${x}px`;
+    this.tooltipEl.style.top = `${y}px`;
+  }
+
   private hideTooltip(): void {
     this.tooltipEl.style.display = 'none';
   }
@@ -249,10 +467,34 @@ export class PallattuChart {
       resolveSeries: () => this.resolveSeries(),
       formatVal: (value) => this.formatVal(value),
       showTooltip: (ev, text) => this.showTooltip(ev, text),
+      showHtmlTooltip: (clientX, clientY, lines) => this.showHtmlTooltip(clientX, clientY, lines),
       hideTooltip: () => this.hideTooltip(),
       getHiddenSeries: () => this.hiddenSeries,
       setHiddenSeries: (next) => {
         this.hiddenSeries = next;
+        this.emitStateChange();
+      },
+      getViewport: () => ({ ...this.viewport }),
+      setViewport: (vp) => this.setViewport(vp),
+      zoomIn: (factor, anchor) => this.zoomIn(factor, anchor),
+      zoomOut: (factor, anchor) => this.zoomOut(factor, anchor),
+      pan: (delta) => this.pan(delta),
+      resetZoom: () => this.resetZoom(),
+      getSelectedCategory: () => this.selectedCategory,
+      emitSelect: (ev: ChartSelectEvent) => {
+        this.selectedCategory = ev.value;
+        this.options.onSelect?.(ev);
+        this.emitStateChange();
+      },
+      emitDrillThrough: (ev: ChartDrillThroughEvent) => {
+        this.options.onDrillThrough?.(ev);
+      },
+      emitRangeSelect: (selection: ChartRangeSelection | null) => {
+        this.selectedRange = selection
+          ? { start: selection.start, end: selection.end }
+          : null;
+        this.options.onRangeSelect?.(selection);
+        this.emitStateChange();
       },
       rerender: () => this.render(),
     };
@@ -261,7 +503,18 @@ export class PallattuChart {
   private render(): void {
     this.canvasEl.innerHTML = '';
     this.legendEl.innerHTML = '';
+    this.navigatorEl.innerHTML = '';
+    this.navigatorEl.style.display = 'none';
+    this.resetZoomBtn.style.display = 'none';
     this.hideTooltip();
+
+    if (this.options.interactiveZoom || this.options.showNavigator) {
+      this.canvasEl.setAttribute('tabindex', '0');
+      this.canvasEl.setAttribute('aria-keyshortcuts', '+ - ArrowLeft ArrowRight 0 Escape');
+    } else {
+      this.canvasEl.removeAttribute('tabindex');
+      this.canvasEl.removeAttribute('aria-keyshortcuts');
+    }
 
     const ctx = this.createRenderContext();
 
@@ -303,5 +556,23 @@ export class PallattuChart {
     }
 
     renderCartesianChart(ctx, data, width, height);
+
+    const isZoomed = !isFullViewport(this.viewport);
+    if ((this.options.interactiveZoom || this.options.showNavigator) && isZoomed) {
+      this.resetZoomBtn.style.display = 'inline-block';
+    }
+
+    if (this.options.showNavigator && data.length >= 2) {
+      const allSeries = this.resolveSeries();
+      this.navigatorEl.style.display = 'block';
+      renderNavigatorStrip(this.navigatorEl, {
+        data,
+        series: allSeries,
+        viewport: this.viewport,
+        width,
+        color: allSeries[0] ? this.getSeriesColor(allSeries[0], 0) : '#2563eb',
+        onChange: (next) => this.setViewport(next),
+      });
+    }
   }
 }

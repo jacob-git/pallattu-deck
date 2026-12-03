@@ -10,7 +10,7 @@ npm install @pallattu/charts
 
 ## Supported Chart Types
 
-`bar`, `stackedBar`, `horizontalBar`, `line`, `area`, `pie`, `donut`, `scatter`, and `kpi`.
+`bar`, `stackedBar`, `normalizedStackedBar`, `horizontalBar`, `line`, `area`, `combo`, `pie`, `donut`, `scatter`, and `kpi`.
 
 ## Quick Start
 
@@ -45,6 +45,13 @@ await chart.downloadPng('sales.png');
 chart.destroy();
 ```
 
+## Exploration, State & Coordination
+
+- **Axes & Series**: `category`, `linear`, `time`, and `log` axes (`xAxis`, `yAxis`, `y2Axis`), dual-axis `combo` charts, null-gap segmentation (`connectNulls`), and persistent series color identity across `update()` calls.
+- **Zoom, Pan & Navigator**: Enable `interactiveZoom`, `showNavigator`, and `brushSelection` for wheel/drag/touch/keyboard (`+`, `-`, `ArrowLeft`, `ArrowRight`, `0`/`Escape`) zoom and pan with a built-in `Reset zoom` control.
+- **Crosshairs, Tooltips, Annotations & Drill-Through**: Enable `crosshair`, `sharedTooltip`, `annotations` (`line`, `band`, `point`), and `onDrillThrough` (double-click or `Shift+Enter`).
+- **State & Adapters**: Use `getState()`, `setState()`, `initialState`, `state`, and `onStateChange` to save/restore viewport, selection, and hidden series. Use `createChartTableSyncAdapter()` to coordinate standalone charts and tables without cross-package runtime imports.
+
 ## Theming & Keyboard Support
 
-Charts inherit `--pd-surface`, `--pd-border`, `--pd-text`, and `--pd-text-muted` CSS custom properties when defined on an ancestor, and fall back to clean light-theme defaults standalone. Interactive bars, slices, points, and legend toggles support keyboard focus and `Enter` / `Space` activation.
+Charts inherit `--pd-surface`, `--pd-border`, `--pd-text`, and `--pd-text-muted` CSS custom properties when defined on an ancestor, and fall back to clean light-theme defaults standalone. Interactive bars, slices, points, navigator handles, and legend toggles support keyboard focus and activation.

@@ -149,18 +149,29 @@ export function renderScatterChart(
       dot.setAttribute('opacity', '0.82');
       ctx.hideTooltip();
     });
-    if (ctx.options.onSelect) {
+    if (ctx.options.onSelect || ctx.options.onDrillThrough) {
       bindSelectableSvg(
         dot,
         `${xField}: ${xv}, ${yField}: ${ctx.formatVal(yv)}`,
         () => {
-          ctx.options.onSelect?.({
+          ctx.emitSelect({
             field: xField,
             value: row[xField],
             seriesKey: yField,
             datum: row,
           });
-        }
+        },
+        ctx.options.onDrillThrough
+          ? () => {
+              ctx.emitDrillThrough({
+                field: xField,
+                value: row[xField],
+                seriesKey: yField,
+                datum: row,
+                chartType: ctx.options.type,
+              });
+            }
+          : undefined
       );
     }
 

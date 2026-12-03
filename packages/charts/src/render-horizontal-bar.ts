@@ -112,15 +112,16 @@ export function renderHorizontalBarChart(
     (slotH - groupPad - barGap * (seriesList.length - 1)) / seriesList.length
   );
 
+  const activeSelectedCategory = ctx.getSelectedCategory();
   data.forEach((row, i) => {
     const category = xField ? row[xField] : i;
     const isSelected =
-      ctx.options.selectedCategory !== undefined &&
-      ctx.options.selectedCategory !== null &&
-      ctx.options.selectedCategory === category;
+      activeSelectedCategory !== undefined &&
+      activeSelectedCategory !== null &&
+      activeSelectedCategory === category;
     const isDimmed =
-      ctx.options.selectedCategory !== undefined &&
-      ctx.options.selectedCategory !== null &&
+      activeSelectedCategory !== undefined &&
+      activeSelectedCategory !== null &&
       !isSelected;
 
     seriesList.forEach((series, sIdx) => {
@@ -155,18 +156,29 @@ export function renderHorizontalBarChart(
         bar.setAttribute('opacity', isDimmed ? '0.35' : '0.92');
         ctx.hideTooltip();
       });
-      if (ctx.options.onSelect) {
+      if (ctx.options.onSelect || ctx.options.onDrillThrough) {
         bindSelectableSvg(
           bar,
           `${String(category)}, ${series.label ?? series.key}: ${ctx.formatVal(val)}`,
           () => {
-            ctx.options.onSelect?.({
+            ctx.emitSelect({
               field: xField,
               value: category,
               seriesKey: series.key,
               datum: row,
             });
-          }
+          },
+          ctx.options.onDrillThrough
+            ? () => {
+                ctx.emitDrillThrough({
+                  field: xField,
+                  value: category,
+                  seriesKey: series.key,
+                  datum: row,
+                  chartType: ctx.options.type,
+                });
+              }
+            : undefined
         );
       }
 

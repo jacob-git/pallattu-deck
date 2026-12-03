@@ -53,6 +53,50 @@ export interface ChartSelectEvent {
   datum: ChartDatum;
 }
 
+export interface ChartDrillThroughEvent {
+  field: string;
+  value: unknown;
+  seriesKey?: string;
+  datum: ChartDatum;
+  chartType: ChartType;
+}
+
+export interface ChartViewport {
+  /** Normalized start position in [0, 1]. */
+  start: number;
+  /** Normalized end position in [0, 1]. */
+  end: number;
+}
+
+export interface ChartRangeSelection {
+  start: unknown;
+  end: unknown;
+  startIndex: number;
+  endIndex: number;
+  data: ChartDatum[];
+}
+
+export interface ChartState {
+  version: 1;
+  viewport: ChartViewport;
+  selectedCategory?: unknown;
+  selectedRange?: { start: unknown; end: unknown } | null;
+  hiddenSeries: string[];
+}
+
+export interface ChartAnnotation {
+  id?: string;
+  type: 'line' | 'band' | 'point';
+  axis?: 'x' | 'y' | 'y2';
+  value?: number | string;
+  yValue?: number;
+  from?: number | string;
+  to?: number | string;
+  label?: string;
+  color?: string;
+  opacity?: number;
+}
+
 export interface ReferenceLineSpec {
   value: number;
   label?: string;
@@ -90,11 +134,30 @@ export interface ChartOptions {
   showGrid?: boolean;
   showTrendline?: boolean;
   referenceLine?: ReferenceLineSpec;
+  annotations?: ChartAnnotation[];
   selectedCategory?: unknown;
   valueFormat?: ValueFormatSpec;
   formatValue?: (value: number) => string;
   formatTooltip?: (ctx: ChartTooltipContext) => string;
   kpiLabel?: string;
   kpiSubtext?: string;
+  /** Enable interactive wheel/keyboard zoom, pan, and reset controls. */
+  interactiveZoom?: boolean;
+  /** Show interactive range navigator strip below cartesian charts. */
+  showNavigator?: boolean;
+  /** Enable drag-to-brush range selection on cartesian plots. */
+  brushSelection?: boolean;
+  /** Render vertical crosshair line on hover. */
+  crosshair?: boolean;
+  /** Show multi-series shared tooltip on hover. */
+  sharedTooltip?: boolean;
+  /** Controlled chart state (viewport, selection, hiddenSeries). */
+  state?: Partial<ChartState>;
+  /** Initial uncontrolled chart state. */
+  initialState?: Partial<ChartState>;
   onSelect?: (event: ChartSelectEvent) => void;
+  onDrillThrough?: (event: ChartDrillThroughEvent) => void;
+  onViewportChange?: (viewport: ChartViewport) => void;
+  onRangeSelect?: (selection: ChartRangeSelection | null) => void;
+  onStateChange?: (state: ChartState) => void;
 }

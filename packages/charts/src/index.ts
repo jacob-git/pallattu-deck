@@ -1,4 +1,17 @@
 export { CHART_PALETTES, DEFAULT_CHART_PALETTE, PallattuChart } from './chart.js';
+export {
+  DEFAULT_VIEWPORT,
+  clampViewport,
+  createChartTableSyncAdapter,
+  isFullViewport,
+  normalizeChartState,
+  panViewport,
+  sliceDataByViewport,
+  zoomViewport,
+  type ChartTableSyncAdapter,
+  type ChartTableSyncTarget,
+  type SlicedViewportData,
+} from './exploration.js';
 export { formatChartValue } from './format.js';
 export {
   computeLinearRegression,
@@ -16,13 +29,18 @@ export {
 export type {
   AxisConfig,
   AxisScaleType,
+  ChartAnnotation,
   ChartDatum,
+  ChartDrillThroughEvent,
   ChartOptions,
+  ChartRangeSelection,
   ChartSelectEvent,
   ChartSeries,
+  ChartState,
   ChartThemeOverrides,
   ChartTooltipContext,
   ChartType,
+  ChartViewport,
   ReferenceLineSpec,
   ValueFormatName,
   ValueFormatObject,
