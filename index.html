@@ -660,6 +660,393 @@
         margin-top: 6px;
       }
 
+      /* Documentation portal */
+      body.docs-mode .hero {
+        display: none;
+      }
+      body.docs-mode .playground-shell {
+        padding-top: 24px;
+      }
+      .docs-layout {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 210px;
+        gap: 28px;
+        align-items: start;
+        max-width: 1200px;
+      }
+      @media (max-width: 1120px) {
+        .docs-layout {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .docs-toc {
+          display: none;
+        }
+      }
+      .docs-breadcrumb {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 12px;
+        color: var(--text-muted);
+        margin-bottom: 12px;
+      }
+      .docs-breadcrumb strong {
+        color: var(--text);
+        font-weight: 600;
+      }
+      .docs-toc {
+        position: sticky;
+        top: 76px;
+        border-left: 1px solid var(--border);
+        padding-left: 14px;
+      }
+      .docs-toc-title {
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--text-muted);
+        margin-bottom: 8px;
+      }
+      .docs-toc-link {
+        display: block;
+        width: 100%;
+        text-align: left;
+        background: none;
+        border: none;
+        padding: 4px 0;
+        font-size: 12.5px;
+        color: var(--text-muted);
+        cursor: pointer;
+        line-height: 1.4;
+      }
+      .docs-toc-link:hover {
+        color: var(--accent);
+      }
+      .docs-article {
+        background: var(--bg-elevated);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 28px 32px;
+        box-shadow: var(--shadow-sm);
+        min-width: 0;
+      }
+      .docs-header {
+        border-bottom: 1px solid var(--border);
+        padding-bottom: 18px;
+        margin-bottom: 24px;
+      }
+      .docs-category {
+        display: inline-block;
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--accent);
+        background: var(--accent-soft);
+        padding: 3px 9px;
+        border-radius: 999px;
+        margin-bottom: 8px;
+      }
+      .docs-header h2 {
+        margin: 0 0 8px;
+        font-size: 24px;
+        letter-spacing: -0.02em;
+      }
+      .docs-summary {
+        margin: 0;
+        color: var(--text-muted);
+        font-size: 14px;
+        line-height: 1.55;
+      }
+      .docs-section {
+        margin-bottom: 28px;
+      }
+      .docs-section h3 {
+        margin: 0 0 10px;
+        font-size: 17px;
+        letter-spacing: -0.01em;
+      }
+      .docs-section p {
+        margin: 0 0 12px;
+        font-size: 14px;
+        line-height: 1.6;
+        color: var(--text-muted);
+      }
+      .docs-code-block {
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        overflow: hidden;
+        margin-top: 8px;
+      }
+      .docs-code-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 7px 12px;
+        background: var(--bg-subtle);
+        border-bottom: 1px solid var(--border);
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--text-muted);
+      }
+      .docs-code-block pre {
+        margin: 0;
+        padding: 14px 16px;
+        background: #0b1120;
+        color: #e2e8f0;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 12.5px;
+        line-height: 1.55;
+        overflow-x: auto;
+      }
+      .docs-table-wrap {
+        overflow-x: auto;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+      }
+      .docs-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13px;
+      }
+      .docs-table th,
+      .docs-table td {
+        text-align: left;
+        padding: 10px 12px;
+        border-bottom: 1px solid var(--border);
+        vertical-align: top;
+      }
+      .docs-table th {
+        background: var(--bg-subtle);
+        font-weight: 600;
+        font-size: 12px;
+        color: var(--text-muted);
+      }
+      .docs-table tr:last-child td {
+        border-bottom: none;
+      }
+      .docs-table code {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 12px;
+        background: var(--bg-subtle);
+        padding: 2px 5px;
+        border-radius: 4px;
+      }
+      .docs-type {
+        color: var(--accent);
+      }
+      .docs-pager {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        padding-top: 18px;
+        border-top: 1px solid var(--border);
+      }
+
+      /* Interactive Theme Builder */
+      .tb-shell {
+        display: grid;
+        grid-template-columns: minmax(280px, 380px) minmax(0, 1fr);
+        gap: 18px;
+        margin-top: 12px;
+      }
+      @media (max-width: 960px) {
+        .tb-shell {
+          grid-template-columns: 1fr;
+        }
+      }
+      .tb-controls {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        background: var(--bg-subtle);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 14px;
+      }
+      .tb-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+      }
+      .tb-field {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--text-muted);
+      }
+      .tb-field input[type="text"],
+      .tb-field select {
+        padding: 6px 8px;
+        border: 1px solid var(--border-strong);
+        border-radius: 6px;
+        background: var(--bg-elevated);
+        color: var(--text);
+        font-size: 12.5px;
+      }
+      .tb-field input[type="color"] {
+        width: 100%;
+        height: 32px;
+        padding: 2px;
+        border: 1px solid var(--border-strong);
+        border-radius: 6px;
+        background: var(--bg-elevated);
+        cursor: pointer;
+      }
+      .tb-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .tb-code {
+        margin: 0;
+        padding: 10px 12px;
+        background: #0b1120;
+        color: #e2e8f0;
+        border-radius: 8px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 11.5px;
+        line-height: 1.45;
+        max-height: 190px;
+        overflow: auto;
+      }
+      .tb-preview {
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        min-width: 0;
+      }
+      .tb-preview-label {
+        font-size: 12px;
+        font-weight: 700;
+        opacity: 0.75;
+      }
+
+      /* Quick Search Modal */
+      .search-trigger {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 5px 10px;
+        border-radius: 7px;
+        border: 1px solid var(--border-strong);
+        background: var(--bg-subtle);
+        color: var(--text-muted);
+        font-size: 12.5px;
+        cursor: pointer;
+      }
+      .search-trigger:hover {
+        border-color: var(--accent);
+        color: var(--text);
+      }
+      .search-trigger kbd {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 11px;
+        padding: 1px 5px;
+        border-radius: 4px;
+        border: 1px solid var(--border-strong);
+        background: var(--bg-elevated);
+      }
+      dialog.qs-modal {
+        border: 1px solid var(--border-strong);
+        border-radius: 12px;
+        padding: 0;
+        width: min(600px, 92vw);
+        background: var(--bg-elevated);
+        color: var(--text);
+        box-shadow: var(--shadow-md);
+        overflow: hidden;
+      }
+      dialog.qs-modal::backdrop {
+        background: rgba(2, 6, 23, 0.55);
+      }
+      .qs-header {
+        padding: 12px 14px;
+        border-bottom: 1px solid var(--border);
+      }
+      .qs-input {
+        width: 100%;
+        border: none;
+        outline: none;
+        background: transparent;
+        color: var(--text);
+        font-size: 14px;
+      }
+      .qs-list {
+        max-height: 360px;
+        overflow-y: auto;
+        padding: 6px;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+      .qs-item {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        width: 100%;
+        text-align: left;
+        padding: 9px 10px;
+        border: none;
+        border-radius: 7px;
+        background: transparent;
+        color: var(--text);
+        cursor: pointer;
+      }
+      .qs-item.active,
+      .qs-item:hover {
+        background: var(--accent-soft);
+      }
+      .qs-badge {
+        font-size: 10px;
+        font-weight: 700;
+        text-transform: uppercase;
+        padding: 2px 6px;
+        border-radius: 4px;
+        flex-shrink: 0;
+      }
+      .qs-badge-doc {
+        background: rgba(37, 99, 235, 0.14);
+        color: var(--accent);
+      }
+      .qs-badge-api {
+        background: rgba(16, 185, 129, 0.16);
+        color: #059669;
+      }
+      .qs-badge-demo {
+        background: rgba(217, 119, 6, 0.16);
+        color: #b45309;
+      }
+      .qs-text {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+      }
+      .qs-title {
+        font-size: 13px;
+        font-weight: 600;
+      }
+      .qs-sub {
+        font-size: 12px;
+        color: var(--text-muted);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .qs-empty {
+        padding: 24px;
+        text-align: center;
+        color: var(--text-muted);
+        font-size: 13px;
+      }
+
       @media print {
         .site-nav,
         .sidebar,
@@ -691,6 +1078,10 @@
           </a>
         </div>
         <div class="nav-right">
+          <button id="btn-quick-search" class="search-trigger" type="button" aria-label="Search docs and demos">
+            <span>Search</span>
+            <kbd>⌘K</kbd>
+          </button>
           <button id="btn-copy-install" class="install-pill" type="button" title="Copy install command">
             <span>npm i @pallattu/deck</span>
             <span id="copy-install-status" style="color:var(--accent);font-weight:700;">Copy</span>
@@ -729,6 +1120,14 @@
 
           <div class="sidebar-heading" style="margin-top:12px;"><span>Foundations</span><code>@pallattu/layout</code></div>
           <button type="button" class="sidebar-item" data-tab="layout">Standalone Layout</button>
+
+          <div class="sidebar-heading" style="margin-top:14px;"><span>Documentation</span><code>Guides & API</code></div>
+          <button type="button" class="sidebar-item" data-doc="getting-started">Getting Started</button>
+          <button type="button" class="sidebar-item sidebar-subitem" data-doc="table-api">Table API</button>
+          <button type="button" class="sidebar-item sidebar-subitem" data-doc="charts-api">Charts API</button>
+          <button type="button" class="sidebar-item sidebar-subitem" data-doc="studio-api">Studio API</button>
+          <button type="button" class="sidebar-item sidebar-subitem" data-doc="theming-api">Theming &amp; Builder</button>
+          <button type="button" class="sidebar-item sidebar-subitem" data-doc="matrix">Capability Matrix</button>
         </div>
 
         <div class="sidebar-footer">
@@ -986,11 +1385,29 @@ const table = new PallattuTable(document.querySelector('#table')!, {
           <div id="standalone-layout" class="demo-layout-grid"></div>
         </div>
       </section>
+
+      <!-- TAB 5: DOCUMENTATION & THEME BUILDER -->
+      <section id="tab-docs" class="tab-panel">
+        <div id="docs-content-root"></div>
+      </section>
         </div>
       </main>
     </div>
 
     <div id="demo-toast" class="toast-banner" role="status" aria-live="polite"></div>
+
+    <dialog id="quick-search-modal" class="qs-modal" aria-label="Quick search">
+      <div class="qs-header">
+        <input
+          id="quick-search-input"
+          class="qs-input"
+          type="search"
+          placeholder="Search docs, API options, or demos..."
+          autocomplete="off"
+        />
+      </div>
+      <div id="quick-search-list" class="qs-list" role="listbox"></div>
+    </dialog>
 
     <dialog id="json-modal" class="json-modal">
       <h2 style="margin:0 0 10px 0;font-size:15px;">Dashboard Configuration JSON</h2>

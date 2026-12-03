@@ -14,6 +14,8 @@ import {
 } from '@pallattu/deck';
 import { GridInteractionController, type LayoutItem } from '@pallattu/layout';
 import { PallattuTable, type TableColumn } from '@pallattu/table';
+import { DOC_PAGES } from './docs-content.js';
+import { DocsController, initQuickSearch, type SearchEntry } from './docs-ui.js';
 
 registerPallattuDeckElement();
 
@@ -949,13 +951,144 @@ function closeMobileSidebar(): void {
   document.body.classList.remove('sidebar-mobile-open');
 }
 
+const docButtons = document.querySelectorAll<HTMLButtonElement>('[data-doc]');
+const docsRootEl = document.getElementById('docs-content-root');
+
+const docsController = docsRootEl
+  ? new DocsController({
+      container: docsRootEl,
+      onNavigateDoc: (docId) => activateDoc(docId),
+      onApplyCustomTheme: (tokens, density) => {
+        appliedRootThemeProps = applyThemeTokensToElement(
+          document.documentElement,
+          tokens,
+          appliedRootThemeProps
+        );
+        if (tokens.accent) {
+          document.documentElement.style.setProperty('--accent', tokens.accent);
+        }
+        deck.setThemeTokens(tokens);
+        deck.setDensity(density);
+        mountedDemoCharts.forEach((c) => c.resize());
+        showToast(`Applied custom theme (${density} density) across the entire site`);
+      },
+    })
+  : null;
+
 function activateTab(target: string): void {
+  document.body.classList.remove('docs-mode');
   tabButtons.forEach((b) => b.classList.toggle('active', b.dataset.tab === target));
+  docButtons.forEach((b) => b.classList.remove('active'));
   tabPanels.forEach((p) => p.classList.toggle('active', p.id === `tab-${target}`));
   if (target === 'charts') initStandaloneCharts();
   if (target === 'table') initStandaloneTable();
   if (target === 'layout') initStandaloneLayout();
   closeMobileSidebar();
+}
+
+function activateDoc(docId: string): void {
+  document.body.classList.add('docs-mode');
+  tabButtons.forEach((b) => b.classList.remove('active'));
+  docButtons.forEach((b) => b.classList.toggle('active', b.dataset.doc === docId));
+  tabPanels.forEach((p) => p.classList.toggle('active', p.id === 'tab-docs'));
+  docsController?.renderDoc(docId);
+  if (!window.location.hash.startsWith('#deck=')) {
+    window.history.replaceState(null, '', `#docs/${docId}`);
+  }
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  closeMobileSidebar();
+}
+
+docButtons.forEach((btn) => {
+  btn.addEventListener('click', () => {
+    activateDoc(btn.dataset.doc!);
+  });
+});
+
+// Restore doc page if URL hash is #docs/<id> (initial load + hashchange navigation)
+function syncDocFromHash(): void {
+  if (window.location.hash.startsWith('#docs/')) {
+    const docId = window.location.hash.slice('#docs/'.length);
+    if (DOC_PAGES.some((p) => p.id === docId)) {
+      activateDoc(docId);
+    }
+  }
+}
+syncDocFromHash();
+window.addEventListener('hashchange', syncDocFromHash);
+
+// Cmd/Ctrl + K Quick Search across Docs, API symbols, and Live Demos
+const qsDialog = document.getElementById('quick-search-modal') as HTMLDialogElement | null;
+const qsInput = document.getElementById('quick-search-input') as HTMLInputElement | null;
+const qsList = document.getElementById('quick-search-list');
+const qsTrigger = document.getElementById('btn-quick-search');
+
+if (qsDialog && qsInput && qsList) {
+  const entries: SearchEntry[] = [
+    {
+      id: 'demo-studio',
+      title: 'Full Dashboard Studio (@pallattu/deck)',
+      subtitle: 'Multi-page reports, drag/resize layout, semantic filters, and templates',
+      kind: 'Demo',
+      keywords: 'studio dashboard deck drag resize widgets filters templates',
+      onSelect: () => activateTab('studio'),
+    },
+    {
+      id: 'demo-charts',
+      title: 'Standalone Charts (@pallattu/charts)',
+      subtitle: '16 native SVG chart families, zoom/pan, downsampling, and exports',
+      kind: 'Demo',
+      keywords: 'charts svg bar line scatter waterfall heatmap boxplot histogram downsample',
+      onSelect: () => activateTab('charts'),
+    },
+    {
+      id: 'demo-table',
+      title: '50K Row Table (@pallattu/table)',
+      subtitle: 'Virtualized grid, inline editing, tree data, detail rows, 120-col scroll',
+      kind: 'Demo',
+      keywords: 'table grid 50k virtualized edit undo tree detail pinned totals csv',
+      onSelect: () => activateTab('table'),
+    },
+    {
+      id: 'demo-layout',
+      title: 'Standalone Layout Grid (@pallattu/layout)',
+      subtitle: '12-column collision/compaction math with Pointer Events drag & resize',
+      kind: 'Demo',
+      keywords: 'layout grid pointer drag resize collision compaction',
+      onSelect: () => activateTab('layout'),
+    },
+  ];
+
+  for (const page of DOC_PAGES) {
+    entries.push({
+      id: `doc-${page.id}`,
+      title: page.title,
+      subtitle: page.summary,
+      kind: 'Doc',
+      keywords: `${page.category} ${page.keywords.join(' ')}`,
+      onSelect: () => activateDoc(page.id),
+    });
+    for (const sec of page.sections) {
+      for (const api of sec.apiRows ?? []) {
+        entries.push({
+          id: `api-${page.id}-${api.name}`,
+          title: api.name,
+          subtitle: `${page.title}: ${api.description}`,
+          kind: 'API',
+          keywords: `${api.type} ${api.description} ${page.id}`,
+          onSelect: () => activateDoc(page.id),
+        });
+      }
+    }
+  }
+
+  initQuickSearch({
+    dialog: qsDialog,
+    input: qsInput,
+    list: qsList,
+    triggerBtn: qsTrigger,
+    entries,
+  });
 }
 
 tabButtons.forEach((btn) => {
