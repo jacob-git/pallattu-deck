@@ -12,6 +12,14 @@ export default defineConfig({
     },
     rollupOptions: {
       external: ['@pallattu/data', '@pallattu/layout', '@pallattu/charts', '@pallattu/table'],
+      output: {
+        globals: {
+          '@pallattu/data': 'PallattuData',
+          '@pallattu/layout': 'PallattuLayout',
+          '@pallattu/charts': 'PallattuCharts',
+          '@pallattu/table': 'PallattuTable',
+        },
+      },
     },
     sourcemap: true,
     emptyOutDir: true,

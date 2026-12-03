@@ -1,1 +1,27 @@
-export const PACKAGE_NAME = '@pallattu/data' as const;
+export { DataEngine, type DatasetChangeListener } from './engine.js';
+export { applyFilters, matchesFilter } from './filter.js';
+export { computeAggregation, getAggregationAlias, groupAndAggregate } from './aggregate.js';
+export {
+  defaultRoleForType,
+  formatFieldLabel,
+  inferSchema,
+  isDateLike,
+  normalizeSchema,
+} from './schema.js';
+export { sortRows } from './sort.js';
+
+export type {
+  AggregationOp,
+  AggregationSpec,
+  DatasetDefinition,
+  DatasetRow,
+  FieldRole,
+  FieldSchema,
+  FieldType,
+  FilterOperator,
+  FilterRule,
+  QueryResult,
+  QuerySpec,
+  RegisteredDataset,
+  SortSpec,
+} from './types.js';

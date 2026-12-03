@@ -1,71 +1,38 @@
+import type {
+  AggregationOp,
+  AggregationSpec,
+  DatasetDefinition,
+  DatasetRow,
+  FieldRole,
+  FieldSchema,
+  FieldType,
+  FilterOperator,
+  FilterRule,
+  QueryResult,
+  QuerySpec,
+  RegisteredDataset,
+  SortSpec,
+} from '@pallattu/data';
+
+export type {
+  AggregationOp,
+  AggregationSpec,
+  DatasetDefinition,
+  DatasetRow,
+  FieldRole,
+  FieldSchema,
+  FieldType,
+  FilterOperator,
+  FilterRule,
+  QueryResult,
+  QuerySpec,
+  RegisteredDataset,
+  SortSpec,
+};
+
 export type DeckMode = 'view' | 'edit';
 
 export type DeckTheme = 'light' | 'dark';
-
-export type DatasetRow = Record<string, unknown>;
-
-export type FieldType = 'string' | 'number' | 'date' | 'boolean';
-
-export interface FieldSchema {
-  name: string;
-  type: FieldType;
-  label?: string;
-}
-
-export interface DatasetDefinition {
-  id: string;
-  name?: string;
-  rows: DatasetRow[];
-  schema?: FieldSchema[];
-}
-
-export type FilterOperator =
-  | 'eq'
-  | 'neq'
-  | 'gt'
-  | 'gte'
-  | 'lt'
-  | 'lte'
-  | 'in'
-  | 'notIn'
-  | 'contains'
-  | 'between';
-
-export interface FilterRule {
-  id?: string;
-  field: string;
-  operator: FilterOperator;
-  value: unknown;
-  datasetId?: string;
-}
-
-export type AggregationOp =
-  | 'sum'
-  | 'avg'
-  | 'min'
-  | 'max'
-  | 'count'
-  | 'countDistinct';
-
-export interface AggregationSpec {
-  field: string;
-  op: AggregationOp;
-  as?: string;
-}
-
-export interface SortSpec {
-  field: string;
-  direction: 'asc' | 'desc';
-}
-
-export interface QuerySpec {
-  datasetId: string;
-  filters?: FilterRule[];
-  groupBy?: string[];
-  aggregations?: AggregationSpec[];
-  sort?: SortSpec[];
-  limit?: number;
-}
 
 export interface GridPosition {
   x: number;
@@ -106,7 +73,9 @@ export interface WidgetContext {
   container: HTMLElement;
   widget: WidgetConfig;
   mode: DeckMode;
-  getDataset: (datasetId: string) => DatasetDefinition | undefined;
+  filters: FilterRule[];
+  getDataset: (datasetId: string) => RegisteredDataset | undefined;
+  query: (spec: QuerySpec) => QueryResult;
   emitFilter: (rule: FilterRule | null) => void;
   updateOptions: (patch: Record<string, unknown>) => void;
 }

@@ -1,3 +1,4 @@
+import { DataEngine } from '@pallattu/data';
 import {
   cloneConfig,
   createDefaultConfig,
@@ -9,12 +10,17 @@ import { EventEmitter, type EventHandler } from './events.js';
 import { DeckStore } from './store.js';
 import type {
   DatasetDefinition,
+  DatasetRow,
   DeckConfig,
   DeckEventMap,
   DeckMode,
   DeckOptions,
   DeckTheme,
+  FieldSchema,
   FilterRule,
+  QueryResult,
+  QuerySpec,
+  RegisteredDataset,
   WidgetConfig,
   WidgetDefinition,
   WidgetInstance,
@@ -32,7 +38,7 @@ export class PallattuDeck {
   private store: DeckStore;
   private events = new EventEmitter<DeckEventMap>();
   private registry = new WidgetRegistry();
-  private datasets = new Map<string, DatasetDefinition>();
+  private dataEngine = new DataEngine();
   private mountedWidgets = new Map<string, MountedWidget>();
 
   private hostEl: HTMLElement | null = null;
@@ -154,15 +160,39 @@ export class PallattuDeck {
     this.events.emit('change', { config: this.store.getConfig() });
   }
 
-  registerDataset(dataset: DatasetDefinition): void {
-    this.datasets.set(dataset.id, dataset);
+  registerDataset(dataset: DatasetDefinition): RegisteredDataset {
+    const registered = this.dataEngine.registerDataset(dataset);
     if (this.rootEl) {
       this.render();
     }
+    return registered;
   }
 
-  getDataset(datasetId: string): DatasetDefinition | undefined {
-    return this.datasets.get(datasetId);
+  updateDatasetRows(id: string, rows: DatasetRow[], schema?: FieldSchema[]): RegisteredDataset {
+    const updated = this.dataEngine.updateDatasetRows(id, rows, schema);
+    if (this.rootEl) {
+      this.render();
+    }
+    return updated;
+  }
+
+  getDataset(datasetId: string): RegisteredDataset | undefined {
+    return this.dataEngine.getDataset(datasetId);
+  }
+
+  getDataEngine(): DataEngine {
+    return this.dataEngine;
+  }
+
+  query(spec: QuerySpec, excludeFilterId?: string): QueryResult {
+    const activeFilters = this.store
+      .getConfig()
+      .filters.filter((rule) => !excludeFilterId || rule.id !== excludeFilterId);
+    return this.dataEngine.query(spec, activeFilters);
+  }
+
+  getDistinctValues(datasetId: string, field: string): unknown[] {
+    return this.dataEngine.getDistinctValues(datasetId, field, this.store.getConfig().filters);
   }
 
   registerWidget(definition: WidgetDefinition): void {
@@ -413,7 +443,9 @@ export class PallattuDeck {
         container: bodyEl,
         widget,
         mode,
-        getDataset: (id) => this.datasets.get(id),
+        filters: this.store.getConfig().filters,
+        getDataset: (id) => this.dataEngine.getDataset(id),
+        query: (spec) => this.query(spec, widget.id),
         emitFilter: (rule) => {
           const current = this.store.getConfig().filters.filter((f) => f.id !== widget.id);
           if (rule) {
