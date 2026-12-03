@@ -474,50 +474,52 @@ export function renderCartesianChart(
           );
         }
 
-        for (const [x, y, row, category, val] of seg) {
-          const dot = createSvgEl('circle', {
-            cx: x,
-            cy: y,
-            r: 4,
-            fill: color,
-            stroke: 'var(--pd-surface, #ffffff)',
-            'stroke-width': 1.5,
-            style: ctx.options.onSelect ? 'cursor:pointer;' : '',
-          });
-          dot.addEventListener('mousemove', (ev) => {
-            dot.setAttribute('r', '5.5');
-            ctx.showTooltip(ev, makeTooltipText(category, series, val, row, axisFormatter));
-          });
-          dot.addEventListener('mouseleave', () => {
-            dot.setAttribute('r', '4');
-            ctx.hideTooltip();
-          });
-          if (ctx.options.onSelect || ctx.options.onDrillThrough) {
-            bindSelectableSvg(
-              dot,
-              `${String(category)}, ${series.label ?? series.key}: ${axisFormatter(val)}`,
-              () => {
-                ctx.emitSelect({
-                  field: xField,
-                  value: category,
-                  seriesKey: series.key,
-                  datum: row,
-                });
-              },
-              ctx.options.onDrillThrough
-                ? () => {
-                    ctx.emitDrillThrough({
-                      field: xField,
-                      value: category,
-                      seriesKey: series.key,
-                      datum: row,
-                      chartType: ctx.options.type,
-                    });
-                  }
-                : undefined
-            );
+        if (data.length <= 120) {
+          for (const [x, y, row, category, val] of seg) {
+            const dot = createSvgEl('circle', {
+              cx: x,
+              cy: y,
+              r: 4,
+              fill: color,
+              stroke: 'var(--pd-surface, #ffffff)',
+              'stroke-width': 1.5,
+              style: ctx.options.onSelect ? 'cursor:pointer;' : '',
+            });
+            dot.addEventListener('mousemove', (ev) => {
+              dot.setAttribute('r', '5.5');
+              ctx.showTooltip(ev, makeTooltipText(category, series, val, row, axisFormatter));
+            });
+            dot.addEventListener('mouseleave', () => {
+              dot.setAttribute('r', '4');
+              ctx.hideTooltip();
+            });
+            if (ctx.options.onSelect || ctx.options.onDrillThrough) {
+              bindSelectableSvg(
+                dot,
+                `${String(category)}, ${series.label ?? series.key}: ${axisFormatter(val)}`,
+                () => {
+                  ctx.emitSelect({
+                    field: xField,
+                    value: category,
+                    seriesKey: series.key,
+                    datum: row,
+                  });
+                },
+                ctx.options.onDrillThrough
+                  ? () => {
+                      ctx.emitDrillThrough({
+                        field: xField,
+                        value: category,
+                        seriesKey: series.key,
+                        datum: row,
+                        chartType: ctx.options.type,
+                      });
+                    }
+                  : undefined
+              );
+            }
+            g.appendChild(dot);
           }
-          g.appendChild(dot);
         }
       }
     });

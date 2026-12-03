@@ -1,3 +1,4 @@
+import { downsampleChartData } from './downsample.js';
 import {
   DEFAULT_VIEWPORT,
   clampViewport,
@@ -6,6 +7,7 @@ import {
   panViewport,
   zoomViewport,
 } from './exploration.js';
+import { buildSelfContainedSvg } from './export-svg.js';
 import { formatChartValue } from './format.js';
 import { renderNavigatorStrip } from './navigator.js';
 import { renderCartesianChart } from './render-cartesian.js';
@@ -13,11 +15,13 @@ import { renderHorizontalBarChart } from './render-horizontal-bar.js';
 import { renderKpiCard, renderPieOrDonutChart } from './render-pie.js';
 import { renderScatterChart } from './render-scatter.js';
 import { reconcileHiddenSeries } from './series-state.js';
-import { SVG_NS, type ChartRenderContext } from './svg-helpers.js';
+import type { ChartRenderContext } from './svg-helpers.js';
 import type {
   ChartDrillThroughEvent,
+  ChartExportOptions,
   ChartOptions,
   ChartRangeSelection,
+  ChartRenderMeta,
   ChartSelectEvent,
   ChartSeries,
   ChartState,
@@ -52,11 +56,17 @@ export class PallattuChart {
   private legendEl: HTMLElement;
   private tooltipEl: HTMLElement;
   private resetZoomBtn: HTMLButtonElement;
+  private downsampleBadgeEl: HTMLElement;
   private resizeObserver: ResizeObserver | null = null;
   private hiddenSeries = new Set<string>();
   private viewport: ChartViewport = { ...DEFAULT_VIEWPORT };
   private selectedCategory: unknown = undefined;
   private selectedRange: { start: unknown; end: unknown } | null = null;
+  private renderMeta: ChartRenderMeta = {
+    originalCount: 0,
+    renderedCount: 0,
+    downsampled: false,
+  };
   private seriesColorRegistry = new Map<string, string>();
   private nextColorIndex = 0;
 
@@ -159,10 +169,27 @@ export class PallattuChart {
       }
     });
 
+    this.downsampleBadgeEl = document.createElement('div');
+    this.downsampleBadgeEl.setAttribute('data-pc-downsample-badge', 'true');
+    this.downsampleBadgeEl.style.position = 'absolute';
+    this.downsampleBadgeEl.style.top = '6px';
+    this.downsampleBadgeEl.style.left = '8px';
+    this.downsampleBadgeEl.style.zIndex = '24';
+    this.downsampleBadgeEl.style.display = 'none';
+    this.downsampleBadgeEl.style.padding = '2px 7px';
+    this.downsampleBadgeEl.style.fontSize = '10px';
+    this.downsampleBadgeEl.style.fontWeight = '600';
+    this.downsampleBadgeEl.style.borderRadius = '4px';
+    this.downsampleBadgeEl.style.border = '1px solid var(--pd-border, #cbd5e1)';
+    this.downsampleBadgeEl.style.background = 'var(--pd-surface-subtle, #f8fafc)';
+    this.downsampleBadgeEl.style.color = 'var(--pd-text-muted, #64748b)';
+    this.downsampleBadgeEl.style.pointerEvents = 'none';
+
     this.rootEl.append(
       this.canvasEl,
       this.navigatorEl,
       this.legendEl,
+      this.downsampleBadgeEl,
       this.resetZoomBtn,
       this.tooltipEl
     );
@@ -279,16 +306,33 @@ export class PallattuChart {
     this.render();
   }
 
-  exportSvg(): string | null {
-    const svg = this.canvasEl.querySelector('svg');
-    if (!svg) return null;
-    const clone = svg.cloneNode(true) as SVGSVGElement;
-    clone.setAttribute('xmlns', SVG_NS);
-    return new XMLSerializer().serializeToString(clone);
+  getRenderMeta(): ChartRenderMeta {
+    return { ...this.renderMeta };
   }
 
-  downloadSvg(filename = 'pallattu-chart.svg'): boolean {
-    const markup = this.exportSvg();
+  exportSvg(exportOptions?: ChartExportOptions): string | null {
+    const svg = this.canvasEl.querySelector('svg');
+    if (!svg) return null;
+    const allSeries = this.resolveSeries();
+    const showLegend = this.options.showLegend ?? allSeries.length > 1;
+    const legendItems = showLegend
+      ? allSeries.map((s, idx) => ({
+          label: s.label ?? s.key,
+          color: this.getSeriesColor(s, idx),
+          hidden: this.hiddenSeries.has(s.key),
+        }))
+      : [];
+    return buildSelfContainedSvg({
+      rootEl: this.rootEl,
+      svg,
+      legendItems,
+      includeLegend: exportOptions?.includeLegend ?? showLegend,
+      background: exportOptions?.background,
+    });
+  }
+
+  downloadSvg(filename = 'pallattu-chart.svg', exportOptions?: ChartExportOptions): boolean {
+    const markup = this.exportSvg(exportOptions);
     if (!markup) return false;
     const blob = new Blob([markup], { type: 'image/svg+xml;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -300,12 +344,14 @@ export class PallattuChart {
     return true;
   }
 
-  async downloadPng(filename = 'pallattu-chart.png', scale = 2): Promise<boolean> {
-    const markup = this.exportSvg();
-    if (!markup) return false;
-    const svg = this.canvasEl.querySelector('svg');
-    const width = Number(svg?.getAttribute('width')) || 600;
-    const height = Number(svg?.getAttribute('height')) || 360;
+  async exportPngDataUrl(scale = 2, exportOptions?: ChartExportOptions): Promise<string | null> {
+    const markup = this.exportSvg(exportOptions);
+    if (!markup) return null;
+    const parser = new DOMParser();
+    const doc = parser.parseFromString(markup, 'image/svg+xml');
+    const parsedSvg = doc.querySelector('svg');
+    const width = Number(parsedSvg?.getAttribute('width')) || 600;
+    const height = Number(parsedSvg?.getAttribute('height')) || 360;
 
     const blob = new Blob([markup], { type: 'image/svg+xml;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -322,21 +368,27 @@ export class PallattuChart {
       canvas.width = Math.round(width * scale);
       canvas.height = Math.round(height * scale);
       const ctx = canvas.getContext('2d');
-      if (!ctx) return false;
+      if (!ctx) return null;
 
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-
-      const pngUrl = canvas.toDataURL('image/png');
-      const link = document.createElement('a');
-      link.href = pngUrl;
-      link.download = filename;
-      link.click();
-      return true;
+      return canvas.toDataURL('image/png');
     } finally {
       URL.revokeObjectURL(url);
     }
+  }
+
+  async downloadPng(
+    filename = 'pallattu-chart.png',
+    scale = 2,
+    exportOptions?: ChartExportOptions
+  ): Promise<boolean> {
+    const pngUrl = await this.exportPngDataUrl(scale, exportOptions);
+    if (!pngUrl) return false;
+    const link = document.createElement('a');
+    link.href = pngUrl;
+    link.download = filename;
+    link.click();
+    return true;
   }
 
   destroy(): void {
@@ -506,7 +558,16 @@ export class PallattuChart {
     this.navigatorEl.innerHTML = '';
     this.navigatorEl.style.display = 'none';
     this.resetZoomBtn.style.display = 'none';
+    this.downsampleBadgeEl.style.display = 'none';
     this.hideTooltip();
+
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const shouldAnimate = Boolean(this.options.animate) && !prefersReducedMotion;
+    this.rootEl.dataset.pcAnimated = shouldAnimate ? 'true' : 'false';
+    this.canvasEl.style.transition = shouldAnimate ? 'opacity 180ms ease' : 'none';
 
     if (this.options.interactiveZoom || this.options.showNavigator) {
       this.canvasEl.setAttribute('tabindex', '0');
@@ -555,7 +616,53 @@ export class PallattuChart {
       return;
     }
 
-    renderCartesianChart(ctx, data, width, height);
+    let renderData = data;
+    const dsOpt = this.options.downsample;
+    const isDenseLineOrArea =
+      (this.options.type === 'line' || this.options.type === 'area') && data.length > 2000;
+    const dsEnabled =
+      dsOpt === false
+        ? false
+        : dsOpt === true || (typeof dsOpt === 'object' && dsOpt.enabled !== false) || isDenseLineOrArea;
+
+    if (dsEnabled && data.length > 4) {
+      const maxPoints =
+        typeof dsOpt === 'object' && typeof dsOpt.maxPoints === 'number'
+          ? dsOpt.maxPoints
+          : 500;
+      const strategy =
+        typeof dsOpt === 'object' && dsOpt.strategy ? dsOpt.strategy : 'minmax';
+      const primaryKey = this.resolveSeries()[0]?.key ?? this.options.yField ?? '';
+      if (primaryKey) {
+        const reduced = downsampleChartData(data, primaryKey, maxPoints, strategy);
+        renderData = reduced.data;
+        this.renderMeta = {
+          originalCount: reduced.originalCount,
+          renderedCount: reduced.renderedCount,
+          downsampled: reduced.downsampled,
+          strategy: reduced.strategy,
+        };
+      } else {
+        this.renderMeta = {
+          originalCount: data.length,
+          renderedCount: data.length,
+          downsampled: false,
+        };
+      }
+    } else {
+      this.renderMeta = {
+        originalCount: data.length,
+        renderedCount: data.length,
+        downsampled: false,
+      };
+    }
+
+    renderCartesianChart(ctx, renderData, width, height);
+
+    if (this.renderMeta.downsampled) {
+      this.downsampleBadgeEl.textContent = `Downsampled: ${this.renderMeta.renderedCount.toLocaleString()} of ${this.renderMeta.originalCount.toLocaleString()} pts (${this.renderMeta.strategy})`;
+      this.downsampleBadgeEl.style.display = 'inline-block';
+    }
 
     const isZoomed = !isFullViewport(this.viewport);
     if ((this.options.interactiveZoom || this.options.showNavigator) && isZoomed) {

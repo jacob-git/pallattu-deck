@@ -1,5 +1,11 @@
 export { CHART_PALETTES, DEFAULT_CHART_PALETTE, PallattuChart } from './chart.js';
 export {
+  downsampleChartData,
+  downsampleLttb,
+  downsampleMinMax,
+  type DownsampleResult,
+} from './downsample.js';
+export {
   DEFAULT_VIEWPORT,
   clampViewport,
   createChartTableSyncAdapter,
@@ -31,9 +37,13 @@ export type {
   AxisScaleType,
   ChartAnnotation,
   ChartDatum,
+  ChartDownsampleOptions,
+  ChartDownsampleStrategy,
   ChartDrillThroughEvent,
+  ChartExportOptions,
   ChartOptions,
   ChartRangeSelection,
+  ChartRenderMeta,
   ChartSelectEvent,
   ChartSeries,
   ChartState,

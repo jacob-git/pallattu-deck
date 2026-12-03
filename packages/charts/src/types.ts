@@ -118,6 +118,26 @@ export interface ChartTooltipContext {
   datum: ChartDatum;
 }
 
+export type ChartDownsampleStrategy = 'minmax' | 'lttb';
+
+export interface ChartDownsampleOptions {
+  enabled?: boolean;
+  maxPoints?: number;
+  strategy?: ChartDownsampleStrategy;
+}
+
+export interface ChartRenderMeta {
+  originalCount: number;
+  renderedCount: number;
+  downsampled: boolean;
+  strategy?: ChartDownsampleStrategy;
+}
+
+export interface ChartExportOptions {
+  includeLegend?: boolean;
+  background?: string;
+}
+
 export interface ChartOptions {
   type: ChartType;
   data: ChartDatum[];
@@ -151,6 +171,10 @@ export interface ChartOptions {
   crosshair?: boolean;
   /** Show multi-series shared tooltip on hover. */
   sharedTooltip?: boolean;
+  /** Data reduction configuration for dense cartesian datasets. */
+  downsample?: boolean | ChartDownsampleOptions;
+  /** Enable subtle transitions (automatically disabled under prefers-reduced-motion). */
+  animate?: boolean;
   /** Controlled chart state (viewport, selection, hiddenSeries). */
   state?: Partial<ChartState>;
   /** Initial uncontrolled chart state. */

@@ -51,6 +51,7 @@ chart.destroy();
 - **Zoom, Pan & Navigator**: Enable `interactiveZoom`, `showNavigator`, and `brushSelection` for wheel/drag/touch/keyboard (`+`, `-`, `ArrowLeft`, `ArrowRight`, `0`/`Escape`) zoom and pan with a built-in `Reset zoom` control.
 - **Crosshairs, Tooltips, Annotations & Drill-Through**: Enable `crosshair`, `sharedTooltip`, `annotations` (`line`, `band`, `point`), and `onDrillThrough` (double-click or `Shift+Enter`).
 - **State & Adapters**: Use `getState()`, `setState()`, `initialState`, `state`, and `onStateChange` to save/restore viewport, selection, and hidden series. Use `createChartTableSyncAdapter()` to coordinate standalone charts and tables without cross-package runtime imports.
+- **Scale, Exports & Reduced Motion**: Dense line/area datasets (>2,000 points or via `downsample: { maxPoints, strategy: 'minmax' | 'lttb' }`) use extrema-preserving reduction with visible disclosure (`getRenderMeta()` + badge). `exportSvg()` and `exportPngDataUrl()` / `downloadPng()` resolve CSS theme tokens, embed solid theme backgrounds, font families, annotations, and legends. Optional `animate: true` transitions automatically disable under `prefers-reduced-motion: reduce`.
 
 ## Theming & Keyboard Support
 
