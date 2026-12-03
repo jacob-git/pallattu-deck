@@ -10,7 +10,7 @@ npm install @pallattu/charts
 
 ## Supported Chart Types
 
-`bar`, `stackedBar`, `normalizedStackedBar`, `horizontalBar`, `line`, `area`, `combo`, `pie`, `donut`, `scatter`, and `kpi`.
+`bar`, `stackedBar`, `normalizedStackedBar`, `horizontalBar`, `line`, `area`, `combo`, `pie`, `donut`, `scatter`, `histogram`, `bubble`, `heatmap`, `waterfall`, `boxPlot`, and `kpi`.
 
 ## Quick Start
 

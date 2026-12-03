@@ -10,6 +10,13 @@ import {
 import { buildSelfContainedSvg } from './export-svg.js';
 import { formatChartValue } from './format.js';
 import { renderNavigatorStrip } from './navigator.js';
+import {
+  renderBoxPlotChart,
+  renderBubbleChart,
+  renderHeatmapChart,
+  renderHistogramChart,
+  renderWaterfallChart,
+} from './render-analytical.js';
 import { renderCartesianChart } from './render-cartesian.js';
 import { renderHorizontalBarChart } from './render-horizontal-bar.js';
 import { renderKpiCard, renderPieOrDonutChart } from './render-pie.js';
@@ -613,6 +620,31 @@ export class PallattuChart {
 
     if (this.options.type === 'scatter') {
       renderScatterChart(ctx, data, width, height);
+      return;
+    }
+
+    if (this.options.type === 'histogram') {
+      renderHistogramChart(ctx, data, width, height);
+      return;
+    }
+
+    if (this.options.type === 'bubble') {
+      renderBubbleChart(ctx, data, width, height);
+      return;
+    }
+
+    if (this.options.type === 'heatmap') {
+      renderHeatmapChart(ctx, data, width, height);
+      return;
+    }
+
+    if (this.options.type === 'waterfall') {
+      renderWaterfallChart(ctx, data, width, height);
+      return;
+    }
+
+    if (this.options.type === 'boxPlot') {
+      renderBoxPlotChart(ctx, data, width, height);
       return;
     }
 

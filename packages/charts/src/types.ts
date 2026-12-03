@@ -9,6 +9,11 @@ export type ChartType =
   | 'pie'
   | 'donut'
   | 'scatter'
+  | 'histogram'
+  | 'bubble'
+  | 'heatmap'
+  | 'waterfall'
+  | 'boxPlot'
   | 'kpi';
 
 export type AxisScaleType = 'category' | 'linear' | 'time' | 'log';
@@ -143,6 +148,14 @@ export interface ChartOptions {
   data: ChartDatum[];
   xField?: string;
   yField?: string;
+  /** Bubble radius field (for `bubble` charts). */
+  sizeField?: string;
+  /** Heatmap cell value field (for `heatmap` charts). */
+  valueField?: string;
+  /** Optional boolean field flagging total/subtotal rows in `waterfall` charts. */
+  totalField?: string;
+  /** Optional number of bins for `histogram` charts. */
+  bins?: number;
   series?: ChartSeries[];
   colors?: string[];
   xAxis?: AxisConfig;

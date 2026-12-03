@@ -32,6 +32,14 @@ export {
   type LinearRegressionResult,
   type LinearScale,
 } from './scales.js';
+export {
+  computeBoxPlotStats,
+  computeHistogramBins,
+  computeWaterfallSteps,
+  type BoxPlotGroupStats,
+  type HistogramBin,
+  type WaterfallStep,
+} from './stats.js';
 export type {
   AxisConfig,
   AxisScaleType,

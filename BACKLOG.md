@@ -148,9 +148,9 @@ Current base: common SVG chart types, KPI cards, series legends, palettes, forma
   - Upgraded `exportSvg()`, `exportPngDataUrl()`, `downloadSvg()`, and `downloadPng()` (`packages/charts/src/export-svg.ts`) to resolve CSS custom properties (`--pd-*`), embed theme backgrounds, font families, annotations, and legends into self-contained SVG and high-DPI PNG exports.
   - Added optional `animate` transitions that automatically disable under `prefers-reduced-motion: reduce`.
   - Acceptance: verified in `packages/charts/tests/downsample.test.ts` and `tests/e2e/charts-c3.spec.ts` (10K-point dense benchmark, spike/valley preservation, self-contained dark-theme SVG/PNG export with legend and annotation, and reduced-motion check).
-- [ ] **C4: Broader chart families driven by use cases**
-  - Prioritize histogram, bubble, heatmap, waterfall, and box plot for analytical workflows; evaluate treemap, funnel, gauges, polar, and financial charts as later modules.
-  - Require a concrete use case, data contract, accessibility behavior, and visual fixtures for each family. Evaluate geographic charts separately because map data and projection handling add scope.
+- [x] **C4: Broader chart families driven by use cases**
+  - Added `histogram`, `bubble`, `heatmap`, `waterfall`, and `boxPlot` analytical chart families (`packages/charts/src/stats.ts`, `packages/charts/src/render-analytical.ts`) with Tukey quartile/outlier statistics, cumulative waterfall connectors and total bars, size-scaled bubbles, matrix heatmaps, tooltips, keyboard selection, and accessible SVG `<title>`/`<desc>` summaries.
+  - Acceptance: verified in `packages/charts/tests/stats.test.ts` and `tests/e2e/charts-c4.spec.ts` (packed charts-only consumer verifying all 5 families).
 
 ### Studio: Self-Service Dashboard and Report Builder
 
