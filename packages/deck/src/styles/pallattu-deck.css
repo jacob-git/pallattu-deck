@@ -117,6 +117,7 @@
 }
 
 .pd-widget {
+  position: relative;
   display: flex;
   flex-direction: column;
   background: var(--pd-surface);
@@ -128,8 +129,61 @@
   min-height: 0;
 }
 
-.pd-root[data-mode="edit"] .pd-widget {
-  cursor: pointer;
+.pd-root[data-mode="edit"] .pd-widget-header {
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+
+.pd-root[data-mode="edit"] .pd-layout-dragging {
+  z-index: 20;
+  opacity: 0.92;
+  border-color: var(--pd-accent);
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.18);
+}
+
+.pd-root[data-mode="edit"] .pd-layout-dragging .pd-widget-header {
+  cursor: grabbing;
+}
+
+.pd-layout-placeholder {
+  border: 2px dashed var(--pd-accent);
+  background: color-mix(in srgb, var(--pd-accent) 10%, transparent);
+  border-radius: var(--pd-radius);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.pd-widget-resize {
+  display: none;
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 18px;
+  height: 18px;
+  cursor: nwse-resize;
+  touch-action: none;
+}
+
+.pd-widget-resize::after {
+  content: "";
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid var(--pd-text-muted);
+  border-bottom: 2px solid var(--pd-text-muted);
+  opacity: 0.65;
+}
+
+.pd-root[data-mode="edit"] .pd-widget-resize {
+  display: block;
+}
+
+.pd-widget-resize:hover::after {
+  border-color: var(--pd-accent);
+  opacity: 1;
 }
 
 .pd-widget-selected {

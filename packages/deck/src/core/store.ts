@@ -1,5 +1,5 @@
 import { cloneConfig } from './config.js';
-import type { DeckConfig, DeckMode, FilterRule, WidgetConfig } from './types.js';
+import type { DeckConfig, DeckMode, FilterRule, GridPosition, WidgetConfig } from './types.js';
 
 export interface StoreListener {
   (state: DeckState): void;
@@ -155,6 +155,43 @@ export class DeckStore {
     };
     this.notify();
     return true;
+  }
+
+  updateWidgetPositions(positions: Record<string, Partial<GridPosition>>): void {
+    const ids = Object.keys(positions);
+    if (ids.length === 0) return;
+
+    let anyChanged = false;
+    const nextWidgets = this.state.config.widgets.map((widget) => {
+      const patch = positions[widget.id];
+      if (!patch) return widget;
+      const nextPos: GridPosition = {
+        ...widget.position,
+        ...patch,
+      };
+      if (
+        nextPos.x !== widget.position.x ||
+        nextPos.y !== widget.position.y ||
+        nextPos.w !== widget.position.w ||
+        nextPos.h !== widget.position.h
+      ) {
+        anyChanged = true;
+        return cloneConfig({ ...widget, position: nextPos });
+      }
+      return widget;
+    });
+
+    if (!anyChanged) return;
+
+    this.pushHistory();
+    this.state = {
+      ...this.state,
+      config: {
+        ...this.state.config,
+        widgets: nextWidgets,
+      },
+    };
+    this.notify();
   }
 
   setFilters(filters: FilterRule[]): void {

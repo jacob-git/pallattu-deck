@@ -1,5 +1,10 @@
 import { DataEngine } from '@pallattu/data';
 import {
+  GridInteractionController,
+  findFirstAvailablePosition,
+  type LayoutItem,
+} from '@pallattu/layout';
+import {
   cloneConfig,
   createDefaultConfig,
   parseDeckConfig,
@@ -47,6 +52,7 @@ export class PallattuDeck {
   private gridEl: HTMLElement | null = null;
   private unsubscribeStore: (() => void) | null = null;
   private resizeObserver: ResizeObserver | null = null;
+  private layoutController: GridInteractionController | null = null;
 
   private showToolbar: boolean;
   private onSave?: (config: DeckConfig) => void | Promise<void>;
@@ -107,6 +113,29 @@ export class PallattuDeck {
       this.resizeObserver.observe(this.gridEl);
     }
 
+    const initialLayout = this.store.getConfig().layout;
+    this.layoutController = new GridInteractionController({
+      container: this.gridEl,
+      metrics: initialLayout,
+      enabled: this.store.getMode() === 'edit',
+      itemSelector: '.pd-widget',
+      itemIdAttribute: 'data-widget-id',
+      dragHandleSelector: '[data-pd-drag-handle]',
+      resizeHandleSelector: '[data-pd-resize-handle]',
+      getItems: () => this.toLayoutItems(),
+      onPreview: (items) => {
+        this.applyPreviewLayout(items);
+      },
+      onCommit: (items) => {
+        const patch: Record<string, { x: number; y: number; w: number; h: number }> = {};
+        for (const item of items) {
+          patch[item.id] = { x: item.x, y: item.y, w: item.w, h: item.h };
+        }
+        this.store.updateWidgetPositions(patch);
+        this.events.emit('change', { config: this.store.getConfig() });
+      },
+    });
+
     this.unsubscribeStore = this.store.subscribe(() => {
       this.render();
     });
@@ -118,6 +147,9 @@ export class PallattuDeck {
   destroy(): void {
     this.unsubscribeStore?.();
     this.unsubscribeStore = null;
+
+    this.layoutController?.destroy();
+    this.layoutController = null;
 
     this.resizeObserver?.disconnect();
     this.resizeObserver = null;
@@ -202,8 +234,21 @@ export class PallattuDeck {
     }
   }
 
-  addWidget(widget: WidgetConfig): WidgetConfig {
-    const added = this.store.addWidget(widget);
+  addWidget(widget: Omit<WidgetConfig, 'position'> & { position?: WidgetConfig['position'] }): WidgetConfig {
+    let position = widget.position;
+    if (!position) {
+      const def = this.registry.get(widget.type);
+      const w = def?.defaultSize?.w ?? 4;
+      const h = def?.defaultSize?.h ?? 3;
+      const slot = findFirstAvailablePosition(
+        this.toLayoutItems(),
+        w,
+        h,
+        this.store.getConfig().layout.columns
+      );
+      position = { x: slot.x, y: slot.y, w, h };
+    }
+    const added = this.store.addWidget({ ...widget, position });
     this.events.emit('widgetAdd', { widget: added });
     this.events.emit('change', { config: this.store.getConfig() });
     return added;
@@ -303,6 +348,9 @@ export class PallattuDeck {
     this.gridEl.style.setProperty('--pd-columns', String(config.layout.columns));
     this.gridEl.style.setProperty('--pd-row-height', `${config.layout.rowHeight}px`);
     this.gridEl.style.setProperty('--pd-gap', `${config.layout.gap}px`);
+
+    this.layoutController?.setMetrics(config.layout);
+    this.layoutController?.setEnabled(mode === 'edit');
 
     if (this.toolbarEl) {
       this.renderToolbar(config, mode);
@@ -407,6 +455,7 @@ export class PallattuDeck {
 
     const headerEl = document.createElement('div');
     headerEl.className = 'pd-widget-header';
+    headerEl.setAttribute('data-pd-drag-handle', '');
 
     const titleEl = document.createElement('h3');
     titleEl.className = 'pd-widget-title';
@@ -427,7 +476,12 @@ export class PallattuDeck {
     const bodyEl = document.createElement('div');
     bodyEl.className = 'pd-widget-body';
 
-    cardEl.append(headerEl, bodyEl);
+    const resizeHandleEl = document.createElement('div');
+    resizeHandleEl.className = 'pd-widget-resize';
+    resizeHandleEl.setAttribute('data-pd-resize-handle', '');
+    resizeHandleEl.setAttribute('aria-hidden', 'true');
+
+    cardEl.append(headerEl, bodyEl, resizeHandleEl);
     cardEl.addEventListener('click', () => {
       if (this.store.getMode() === 'edit') {
         this.store.selectWidget(widget.id);
@@ -490,6 +544,28 @@ export class PallattuDeck {
     const { x, y, w, h } = widget.position;
     cardEl.style.gridColumn = `${x + 1} / span ${w}`;
     cardEl.style.gridRow = `${y + 1} / span ${h}`;
+  }
+
+  private toLayoutItems(): LayoutItem[] {
+    return this.store.getConfig().widgets.map((widget) => ({
+      id: widget.id,
+      x: widget.position.x,
+      y: widget.position.y,
+      w: widget.position.w,
+      h: widget.position.h,
+      minW: widget.position.minW,
+      minH: widget.position.minH,
+    }));
+  }
+
+  private applyPreviewLayout(items: LayoutItem[]): void {
+    for (const item of items) {
+      const mounted = this.mountedWidgets.get(item.id);
+      if (!mounted) continue;
+      mounted.cardEl.style.gridColumn = `${item.x + 1} / span ${item.w}`;
+      mounted.cardEl.style.gridRow = `${item.y + 1} / span ${item.h}`;
+      mounted.instance?.resize?.();
+    }
   }
 
   private createButton(

@@ -50,18 +50,12 @@ let noteCounter = 1;
 
 document.getElementById('btn-add-note')?.addEventListener('click', () => {
   const id = `w-note-${noteCounter++}`;
-  const current = deck.exportConfig();
-  const nextY = current.widgets.reduce(
-    (max, w) => Math.max(max, w.position.y + w.position.h),
-    0
-  );
   deck.addWidget({
     id,
     type: 'text',
     title: `Note #${noteCounter - 1}`,
-    position: { x: 0, y: nextY, w: 4, h: 2 },
     options: {
-      content: 'Custom note added via PallattuDeck.addWidget().',
+      content: 'Drag my header or resize from the bottom-right corner in Edit mode.',
     },
   });
 });
