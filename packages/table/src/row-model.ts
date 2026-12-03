@@ -19,6 +19,10 @@ export type DisplayRow =
       kind: 'data';
       row: TableRow;
       dataIndex: number;
+    }
+  | {
+      kind: 'loading';
+      dataIndex: number;
     };
 
 export function formatColumnLabel(key: string): string {

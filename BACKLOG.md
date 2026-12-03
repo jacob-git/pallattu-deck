@@ -121,10 +121,10 @@ Current base: fixed-height row virtualization, sorting, search, column filtering
   - Added host-controlled `onBeforeEditCommit` (sync/async) with automatic rollback and retry (`retryLastFailedEdit()` + inline Retry banner), `onCellEdit`, `onEditError`, explicit `mutateRows` ownership (defaults to copy-on-write `false`), and a dedicated `EditHistoryStack` (`packages/table/src/edit-engine.ts`) independent from studio layout history.
   - Added cell/range selection (`setCellRange`, `Shift+click`, `Shift+Arrow`), TSV clipboard copy/paste (`copySelectionToTsv`, `pasteTsv`) with validation, `fillDown()`, and live numeric selection summaries.
   - Acceptance: verified in `packages/table/tests/edit-engine.test.ts` and `tests/e2e/table-t2.spec.ts` (edit, paste with validation, cancel, undo/redo, fill, failed save rollback + retry, custom renderer cleanup, and intact row identity/offscreen rows in a table-only consumer).
-- [ ] **T3: Large and changing datasets**
-  - Add column virtualization alongside row virtualization, incremental row transactions, and client-side pagination.
-  - Define independent remote row-source contracts for block loading, sorting/filtering, row counts, cache eviction, cancellation, refresh, retry, and selection across unloaded rows. Integrate with the studio through adapters.
-  - Establish benchmark cases for tall tables, wide tables, frequent updates, and network-backed scrolling. Only claim capacities demonstrated by these cases.
+- [x] **T3: Large and changing datasets**
+  - Added horizontal column virtualization (`computeColumnWindow` in `packages/table/src/remote-row-model.ts`, wired into `render-header.ts` and `render-body.ts`), incremental row transactions (`applyTransaction`), and client-side pagination (`pagination`, `setPage`, `setPageSize`, `getPaginationInfo`).
+  - Added independent remote row-source contract (`TableRemoteRowSource`, `RemoteRowModel`) with block loading, server-side sort/filter/search forwarding, LRU cache eviction (`maxCachedBlocks`), `AbortController` cancellation, error/retry UI (`refreshRemote`, `retryRemote`), and selection across unloaded rows.
+  - Acceptance: verified in `packages/table/tests/t3-scale.test.ts` and `tests/e2e/table-t3.spec.ts` (120-column wide table benchmark keeping <20 rendered headers, incremental transactions, pagination, and 5,000-row remote source with LRU eviction, failure/retry, and unloaded-row selection).
 - [ ] **T4: Advanced analysis and presentation**
   - Add multi-level grouping, configurable aggregations/subtotals, user-configurable pivot tables, tree data, and master/detail rows. The existing chart-oriented pivot helper does not provide these grid workflows.
   - Add context menus, pinned totals, row reordering where meaningful, and optional variable-height/detail-row virtualization with explicit performance limits.

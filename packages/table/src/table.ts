@@ -9,6 +9,13 @@ import {
   resolveEditorType,
   serializeGridToTsv,
 } from './edit-engine.js';
+import {
+  RemoteRowModel,
+  applyRowTransaction,
+  computeColumnWindow,
+  type ColumnWindow,
+  type RemoteQueryParams,
+} from './remote-row-model.js';
 import { renderTableViewport } from './render-body.js';
 import { renderTableHeader } from './render-header.js';
 import {
@@ -26,8 +33,10 @@ import type {
   TableColumn,
   TableColumnFilter,
   TableOptions,
+  TablePaginationInfo,
   TablePinPosition,
   TableRow,
+  TableRowTransaction,
   TableSelectionSummary,
   TableSort,
   TableState,
@@ -73,10 +82,16 @@ export class PallattuTable {
   private filterRowEl: HTMLElement;
   private spacerEl: HTMLElement;
   private viewportEl: HTMLElement;
+  private paginationEl: HTMLElement;
+  private remoteBannerEl: HTMLElement;
   private resizeObserver: ResizeObserver | null = null;
   private destroyed = false;
   private dataEpoch = 0;
   private commitSeq = 0;
+  private currentPage = 0;
+  private pageSize = 50;
+  private lastScrollLeft = 0;
+  private remoteModel: RemoteRowModel | null = null;
   private cellCommitTracks = new Map<
     string,
     {
@@ -202,7 +217,55 @@ export class PallattuTable {
 
     this.spacerEl.appendChild(this.viewportEl);
     this.scrollerEl.append(this.headerWrapEl, this.spacerEl);
-    this.rootEl.append(this.controlsEl, this.editBannerEl, this.scrollerEl);
+
+    this.remoteBannerEl = document.createElement('div');
+    this.remoteBannerEl.setAttribute('data-pt-remote-banner', 'true');
+    this.remoteBannerEl.setAttribute('role', 'status');
+    this.remoteBannerEl.style.display = 'none';
+    this.remoteBannerEl.style.alignItems = 'center';
+    this.remoteBannerEl.style.justifyContent = 'space-between';
+    this.remoteBannerEl.style.gap = '8px';
+    this.remoteBannerEl.style.padding = '6px 10px';
+    this.remoteBannerEl.style.marginBottom = '6px';
+    this.remoteBannerEl.style.borderRadius = '6px';
+    this.remoteBannerEl.style.fontSize = '12px';
+    this.remoteBannerEl.style.background = 'rgba(239, 68, 68, 0.1)';
+    this.remoteBannerEl.style.border = '1px solid rgba(239, 68, 68, 0.35)';
+    this.remoteBannerEl.style.color = '#b91c1c';
+
+    this.paginationEl = document.createElement('div');
+    this.paginationEl.setAttribute('data-pt-pagination', 'true');
+    this.paginationEl.style.display = 'none';
+    this.paginationEl.style.alignItems = 'center';
+    this.paginationEl.style.justifyContent = 'space-between';
+    this.paginationEl.style.gap = '10px';
+    this.paginationEl.style.paddingTop = '8px';
+    this.paginationEl.style.fontSize = '12px';
+    this.paginationEl.style.color = 'var(--pd-text-muted, #64748b)';
+
+    if (typeof options.pagination === 'object' && options.pagination !== null) {
+      if (typeof options.pagination.pageSize === 'number' && options.pagination.pageSize > 0) {
+        this.pageSize = Math.floor(options.pagination.pageSize);
+      }
+      if (typeof options.pagination.currentPage === 'number' && options.pagination.currentPage >= 0) {
+        this.currentPage = Math.floor(options.pagination.currentPage);
+      }
+    }
+
+    if (options.remoteRowSource) {
+      this.remoteModel = new RemoteRowModel(options.remoteRowSource, () => {
+        if (this.destroyed) return;
+        this.syncRemoteView();
+      });
+    }
+
+    this.rootEl.append(
+      this.controlsEl,
+      this.editBannerEl,
+      this.remoteBannerEl,
+      this.scrollerEl,
+      this.paginationEl
+    );
     this.container.appendChild(this.rootEl);
 
     this.scrollerEl.addEventListener('scroll', this.handleScroll, { passive: true });
@@ -211,15 +274,21 @@ export class PallattuTable {
 
     if (typeof ResizeObserver !== 'undefined') {
       this.resizeObserver = new ResizeObserver(() => {
+        this.renderHeader();
         this.renderVisibleRows();
       });
       this.resizeObserver.observe(this.scrollerEl);
     }
 
     this.buildControls();
-    this.recomputeRows();
-    this.renderHeader();
-    this.renderVisibleRows();
+    if (this.remoteModel) {
+      this.remoteModel.invalidateAndReset(this.getRemoteQueryParams());
+      this.syncRemoteView();
+    } else {
+      this.recomputeRows();
+      this.renderHeader();
+      this.renderVisibleRows();
+    }
   }
 
   update(nextOptions: TableOptions): void {
@@ -258,6 +327,88 @@ export class PallattuTable {
     this.recomputeRows();
     this.renderHeader();
     this.renderVisibleRows();
+  }
+
+  applyTransaction(tx: TableRowTransaction): {
+    added: number;
+    updated: number;
+    removed: number;
+  } {
+    const result = applyRowTransaction(this.options.rows, this.options, tx);
+    this.dataEpoch += 1;
+    this.cellCommitTracks.clear();
+    this.editingCell = null;
+    this.options = { ...this.options, rows: result.rows };
+    this.columns = resolveTableColumns(this.options);
+    this.syncColumnOrderWithColumns();
+    this.recomputeRows();
+    this.renderHeader();
+    this.renderVisibleRows();
+    return { added: result.added, updated: result.updated, removed: result.removed };
+  }
+
+  setPage(page: number): void {
+    const info = this.getPaginationInfo();
+    const clamped = Math.max(0, Math.min(Math.max(0, info.totalPages - 1), Math.floor(page)));
+    if (clamped === this.currentPage) return;
+    this.currentPage = clamped;
+    this.scrollerEl.scrollTop = 0;
+    this.rebuildDisplayRows();
+    this.renderPagination();
+    this.renderVisibleRows();
+  }
+
+  setPageSize(pageSize: number): void {
+    const next = Math.max(1, Math.floor(pageSize));
+    if (next === this.pageSize) return;
+    this.pageSize = next;
+    this.currentPage = 0;
+    this.scrollerEl.scrollTop = 0;
+    this.rebuildDisplayRows();
+    this.renderPagination();
+    this.renderVisibleRows();
+  }
+
+  getPaginationInfo(): TablePaginationInfo {
+    const enabled = Boolean(this.options.pagination) && !this.remoteModel;
+    const totalRows = this.processedRows.length;
+    const totalPages = enabled ? Math.max(1, Math.ceil(totalRows / this.pageSize)) : 1;
+    const page = enabled ? Math.max(0, Math.min(totalPages - 1, this.currentPage)) : 0;
+    return {
+      enabled,
+      page,
+      pageSize: this.pageSize,
+      totalRows,
+      totalPages,
+    };
+  }
+
+  refreshRemote(): void {
+    if (!this.remoteModel) return;
+    this.scrollerEl.scrollTop = 0;
+    this.remoteModel.invalidateAndReset(this.getRemoteQueryParams());
+    this.syncRemoteView();
+  }
+
+  retryRemote(): void {
+    if (!this.remoteModel) return;
+    this.remoteModel.retryFailed(this.getRemoteQueryParams());
+    this.syncRemoteView();
+  }
+
+  getRemoteStats(): {
+    totalRows: number;
+    cachedBlocks: number;
+    loading: boolean;
+    error: string | null;
+  } | null {
+    if (!this.remoteModel) return null;
+    return {
+      totalRows: this.remoteModel.getTotalRows(),
+      cachedBlocks: this.remoteModel.getCachedBlockCount(),
+      loading: this.remoteModel.isLoading(),
+      error: this.remoteModel.getLastError(),
+    };
   }
 
   getState(): TableState {
@@ -436,6 +587,8 @@ export class PallattuTable {
     this.destroyed = true;
     this.dataEpoch += 1;
     this.cellCommitTracks.clear();
+    this.remoteModel?.destroy();
+    this.remoteModel = null;
     this.runCellCleanups();
     this.resizeObserver?.disconnect();
     this.resizeObserver = null;
@@ -1130,7 +1283,147 @@ export class PallattuTable {
     URL.revokeObjectURL(url);
   }
 
+  private getRemoteQueryParams(): RemoteQueryParams {
+    const columnFilters: Record<string, TableColumnFilter> = {};
+    for (const [k, v] of this.columnFilterValues.entries()) {
+      columnFilters[k] = v;
+    }
+    return {
+      sorts: this.sorts.map((s) => ({ ...s })),
+      searchQuery: this.searchQuery,
+      columnFilters,
+    };
+  }
+
+  private computeActiveColumnWindow(visibleCols: TableColumn[]): ColumnWindow {
+    return computeColumnWindow(
+      visibleCols,
+      this.pinnedColumns,
+      (col) => this.getColumnWidth(col),
+      this.scrollerEl.scrollLeft,
+      this.scrollerEl.clientWidth || 600,
+      {
+        virtualizeColumns: this.options.virtualizeColumns,
+        columnOverscan: this.options.columnOverscan,
+      }
+    );
+  }
+
+  private syncRemoteView(): void {
+    if (!this.remoteModel) return;
+    const total = this.remoteModel.getTotalRows();
+    const display: DisplayRow[] = new Array(total);
+    for (let i = 0; i < total; i++) {
+      const row = this.remoteModel.getRowAt(i);
+      display[i] = row ? { kind: 'data', row, dataIndex: i } : { kind: 'loading', dataIndex: i };
+    }
+    this.displayRows = display;
+    this.processedRows = this.remoteModel.getLoadedRows();
+    this.spacerEl.style.height = `${this.displayRows.length * this.rowHeight}px`;
+    const totalWidth = Math.max(this.getTotalWidth(), this.scrollerEl.clientWidth);
+    this.headerWrapEl.style.minWidth = `${totalWidth}px`;
+    this.groupHeaderEl.style.minWidth = `${totalWidth}px`;
+    this.headerEl.style.minWidth = `${totalWidth}px`;
+    this.filterRowEl.style.minWidth = `${totalWidth}px`;
+    this.spacerEl.style.minWidth = `${totalWidth}px`;
+
+    const colCount = this.getVisibleColumns().length + (this.options.selectable ? 1 : 0);
+    this.scrollerEl.setAttribute('aria-rowcount', String(this.displayRows.length + 1));
+    this.scrollerEl.setAttribute('aria-colcount', String(colCount));
+
+    const err = this.remoteModel.getLastError();
+    if (err) {
+      this.remoteBannerEl.style.display = 'flex';
+      this.remoteBannerEl.innerHTML = '';
+      const msg = document.createElement('span');
+      msg.textContent = `Remote load failed: ${err}`;
+      const retryBtn = document.createElement('button');
+      retryBtn.type = 'button';
+      retryBtn.className = 'pd-btn';
+      retryBtn.textContent = 'Retry';
+      retryBtn.addEventListener('click', () => this.retryRemote());
+      this.remoteBannerEl.append(msg, retryBtn);
+    } else {
+      this.remoteBannerEl.style.display = 'none';
+      this.remoteBannerEl.innerHTML = '';
+    }
+
+    this.countEl.textContent =
+      this.options.selectable && this.selectedRowKeys.size > 0
+        ? `${total.toLocaleString()} rows (${this.selectedRowKeys.size.toLocaleString()} selected)`
+        : `${total.toLocaleString()} rows`;
+
+    this.renderHeader();
+    this.renderVisibleRows();
+  }
+
+  private renderPagination(): void {
+    const info = this.getPaginationInfo();
+    if (!info.enabled) {
+      this.paginationEl.style.display = 'none';
+      this.paginationEl.innerHTML = '';
+      return;
+    }
+
+    this.paginationEl.style.display = 'flex';
+    this.paginationEl.innerHTML = '';
+
+    const left = document.createElement('span');
+    const startRow = info.totalRows === 0 ? 0 : info.page * info.pageSize + 1;
+    const endRow = Math.min(info.totalRows, (info.page + 1) * info.pageSize);
+    left.textContent = `Showing ${startRow.toLocaleString()}-${endRow.toLocaleString()} of ${info.totalRows.toLocaleString()} (Page ${info.page + 1} of ${info.totalPages})`;
+
+    const right = document.createElement('div');
+    right.style.display = 'flex';
+    right.style.alignItems = 'center';
+    right.style.gap = '6px';
+
+    const sizeOpts =
+      typeof this.options.pagination === 'object' &&
+      Array.isArray(this.options.pagination?.pageSizeOptions)
+        ? this.options.pagination.pageSizeOptions
+        : [25, 50, 100, 250];
+    const sizeSelect = document.createElement('select');
+    sizeSelect.setAttribute('aria-label', 'Rows per page');
+    sizeSelect.style.padding = '3px 6px';
+    sizeSelect.style.fontSize = '12px';
+    sizeSelect.style.borderRadius = '4px';
+    sizeSelect.style.border = '1px solid var(--pd-border, #cbd5e1)';
+    sizeSelect.style.background = 'var(--pd-surface, #ffffff)';
+    sizeSelect.style.color = 'var(--pd-text, #0f172a)';
+    for (const sz of sizeOpts) {
+      const opt = document.createElement('option');
+      opt.value = String(sz);
+      opt.textContent = `${sz} / page`;
+      if (sz === info.pageSize) opt.selected = true;
+      sizeSelect.appendChild(opt);
+    }
+    sizeSelect.addEventListener('change', () => this.setPageSize(Number(sizeSelect.value)));
+
+    const prevBtn = document.createElement('button');
+    prevBtn.type = 'button';
+    prevBtn.className = 'pd-btn';
+    prevBtn.textContent = 'Prev';
+    prevBtn.disabled = info.page <= 0;
+    prevBtn.addEventListener('click', () => this.setPage(info.page - 1));
+
+    const nextBtn = document.createElement('button');
+    nextBtn.type = 'button';
+    nextBtn.className = 'pd-btn';
+    nextBtn.textContent = 'Next';
+    nextBtn.disabled = info.page >= info.totalPages - 1;
+    nextBtn.addEventListener('click', () => this.setPage(info.page + 1));
+
+    right.append(sizeSelect, prevBtn, nextBtn);
+    this.paginationEl.append(left, right);
+  }
+
   private recomputeRows(): void {
+    if (this.remoteModel) {
+      this.remoteModel.invalidateAndReset(this.getRemoteQueryParams());
+      this.syncRemoteView();
+      return;
+    }
     const { processedRows, columnMaxValues } = processTableRows(
       this.options.rows,
       this.columns,
@@ -1143,6 +1436,7 @@ export class PallattuTable {
     this.rebuildDisplayRows();
     this.syncFocusedIndexFromKey();
     this.updateCountText();
+    this.renderPagination();
 
     const totalWidth = Math.max(this.getTotalWidth(), this.scrollerEl.clientWidth);
     this.headerWrapEl.style.minWidth = `${totalWidth}px`;
@@ -1184,8 +1478,16 @@ export class PallattuTable {
     for (let i = 0; i < this.options.rows.length; i++) {
       sourceIndexMap.set(this.options.rows[i]!, i);
     }
+    const pageInfo = this.getPaginationInfo();
+    const rowsForDisplay = pageInfo.enabled
+      ? this.processedRows.slice(
+          pageInfo.page * pageInfo.pageSize,
+          (pageInfo.page + 1) * pageInfo.pageSize
+        )
+      : this.processedRows;
+
     this.displayRows = buildDisplayRows(
-      this.processedRows,
+      rowsForDisplay,
       this.columns,
       this.groupBy,
       this.collapsedGroups,
@@ -1199,6 +1501,7 @@ export class PallattuTable {
 
   private renderHeader(): void {
     const visibleCols = this.getVisibleColumns();
+    const columnWindow = this.computeActiveColumnWindow(visibleCols);
     const { leftOffsets, rightOffsets } = computePinnedOffsets(
       visibleCols,
       this.pinnedColumns,
@@ -1214,6 +1517,7 @@ export class PallattuTable {
       headerEl: this.headerEl,
       filterRowEl: this.filterRowEl,
       visibleCols,
+      columnWindow,
       leftOffsets,
       rightOffsets,
       totalWidth,
@@ -1276,6 +1580,20 @@ export class PallattuTable {
   }
 
   private handleScroll = (): void => {
+    const scrollLeft = this.scrollerEl.scrollLeft;
+    if (scrollLeft !== this.lastScrollLeft) {
+      this.lastScrollLeft = scrollLeft;
+      const win = this.computeActiveColumnWindow(this.getVisibleColumns());
+      if (win.virtualized) {
+        this.renderHeader();
+      }
+    }
+    if (this.remoteModel) {
+      const rowH = this.rowHeight;
+      const start = Math.max(0, Math.floor(this.scrollerEl.scrollTop / rowH) - this.overscan);
+      const count = Math.ceil((this.scrollerEl.clientHeight || 360) / rowH) + this.overscan * 2;
+      this.remoteModel.ensureRange(start, start + count, this.getRemoteQueryParams());
+    }
     this.renderVisibleRows();
   };
 
@@ -1500,6 +1818,7 @@ export class PallattuTable {
   private renderVisibleRows(): void {
     this.runCellCleanups();
     const visibleCols = this.getVisibleColumns();
+    const columnWindow = this.computeActiveColumnWindow(visibleCols);
     const { leftOffsets, rightOffsets } = computePinnedOffsets(
       visibleCols,
       this.pinnedColumns,
@@ -1516,6 +1835,7 @@ export class PallattuTable {
       viewportEl: this.viewportEl,
       displayRows: this.displayRows,
       visibleCols,
+      columnWindow,
       leftOffsets,
       rightOffsets,
       columnMaxValues: this.columnMaxValues,

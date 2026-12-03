@@ -1,6 +1,7 @@
 import { createBuiltinCellEditor } from './cell-editors.js';
 import { isColumnEditable } from './edit-engine.js';
 import { formatTableCellValue } from './format.js';
+import type { ColumnWindow } from './remote-row-model.js';
 import type { DisplayRow } from './row-model.js';
 import type {
   TableCellCoords,
@@ -16,6 +17,7 @@ export interface TableViewportContext {
   viewportEl: HTMLElement;
   displayRows: DisplayRow[];
   visibleCols: TableColumn[];
+  columnWindow?: ColumnWindow;
   leftOffsets: Map<string, number>;
   rightOffsets: Map<string, number>;
   columnMaxValues: Map<string, number>;
@@ -161,6 +163,16 @@ export function renderTableViewport(ctx: TableViewportContext): void {
       continue;
     }
 
+    if (entry.kind === 'loading') {
+      rowEl.dataset.ptRowLoading = 'true';
+      rowEl.style.padding = '0 12px';
+      rowEl.style.color = 'var(--pd-text-muted, #94a3b8)';
+      rowEl.style.fontSize = '12px';
+      rowEl.textContent = `Loading row ${entry.dataIndex + 1}...`;
+      fragment.appendChild(rowEl);
+      continue;
+    }
+
     const row = entry.row;
     const rowKey = ctx.getRowKey(row, entry.dataIndex);
     rowEl.dataset.ptRowKey = rowKey;
@@ -211,9 +223,41 @@ export function renderTableViewport(ctx: TableViewportContext): void {
       rowEl.style.cursor = 'pointer';
     }
 
-    for (let colIdx = 0; colIdx < ctx.visibleCols.length; colIdx++) {
-      const col = ctx.visibleCols[colIdx]!;
-      const isLast = colIdx === ctx.visibleCols.length - 1;
+    const renderCells: Array<{ col?: TableColumn; spacerW?: number; colIdx: number }> = [];
+    if (ctx.columnWindow?.virtualized) {
+      const colIndexByKey = new Map(ctx.visibleCols.map((c, idx) => [c.key, idx]));
+      for (const c of ctx.columnWindow.leftPinned) {
+        renderCells.push({ col: c, colIdx: colIndexByKey.get(c.key) ?? 0 });
+      }
+      if (ctx.columnWindow.leftSpacerW > 0) {
+        renderCells.push({ spacerW: ctx.columnWindow.leftSpacerW, colIdx: -1 });
+      }
+      for (const c of ctx.columnWindow.visibleCenter) {
+        renderCells.push({ col: c, colIdx: colIndexByKey.get(c.key) ?? 0 });
+      }
+      if (ctx.columnWindow.rightSpacerW > 0) {
+        renderCells.push({ spacerW: ctx.columnWindow.rightSpacerW, colIdx: -1 });
+      }
+      for (const c of ctx.columnWindow.rightPinned) {
+        renderCells.push({ col: c, colIdx: colIndexByKey.get(c.key) ?? 0 });
+      }
+    } else {
+      ctx.visibleCols.forEach((c, idx) => renderCells.push({ col: c, colIdx: idx }));
+    }
+
+    for (const item of renderCells) {
+      if (item.spacerW !== undefined) {
+        const sp = document.createElement('div');
+        sp.setAttribute('aria-hidden', 'true');
+        sp.style.width = `${item.spacerW}px`;
+        sp.style.minWidth = `${item.spacerW}px`;
+        sp.style.flex = '0 0 auto';
+        rowEl.appendChild(sp);
+        continue;
+      }
+      const col = item.col!;
+      const colIdx = item.colIdx;
+      const isLast = !ctx.columnWindow?.virtualized && colIdx === ctx.visibleCols.length - 1;
       const cell = document.createElement('div');
       cell.setAttribute('role', 'gridcell');
       cell.setAttribute('aria-colindex', String(colIdx + 1 + (ctx.options.selectable ? 1 : 0)));

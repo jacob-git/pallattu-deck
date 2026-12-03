@@ -1,3 +1,4 @@
+import type { ColumnWindow } from './remote-row-model.js';
 import { clampColumnWidth } from './row-model.js';
 import type {
   TableColumn,
@@ -14,6 +15,7 @@ export interface TableHeaderContext {
   headerEl: HTMLElement;
   filterRowEl: HTMLElement;
   visibleCols: TableColumn[];
+  columnWindow?: ColumnWindow;
   leftOffsets: Map<string, number>;
   rightOffsets: Map<string, number>;
   totalWidth: number;
@@ -148,9 +150,45 @@ export function renderTableHeader(ctx: TableHeaderContext): void {
     ctx.headerEl.appendChild(selCell);
   }
 
-  for (let colIdx = 0; colIdx < ctx.visibleCols.length; colIdx++) {
-    const col = ctx.visibleCols[colIdx]!;
-    const isLast = colIdx === ctx.visibleCols.length - 1;
+  const makeColSpacer = (w: number): HTMLElement => {
+    const sp = document.createElement('div');
+    sp.setAttribute('aria-hidden', 'true');
+    sp.style.width = `${w}px`;
+    sp.style.minWidth = `${w}px`;
+    sp.style.flex = '0 0 auto';
+    return sp;
+  };
+
+  const renderCols: Array<{ col?: TableColumn; spacerW?: number; colIdx: number }> = [];
+  if (ctx.columnWindow?.virtualized) {
+    const colIndexByKey = new Map(ctx.visibleCols.map((c, idx) => [c.key, idx]));
+    for (const c of ctx.columnWindow.leftPinned) {
+      renderCols.push({ col: c, colIdx: colIndexByKey.get(c.key) ?? 0 });
+    }
+    if (ctx.columnWindow.leftSpacerW > 0) {
+      renderCols.push({ spacerW: ctx.columnWindow.leftSpacerW, colIdx: -1 });
+    }
+    for (const c of ctx.columnWindow.visibleCenter) {
+      renderCols.push({ col: c, colIdx: colIndexByKey.get(c.key) ?? 0 });
+    }
+    if (ctx.columnWindow.rightSpacerW > 0) {
+      renderCols.push({ spacerW: ctx.columnWindow.rightSpacerW, colIdx: -1 });
+    }
+    for (const c of ctx.columnWindow.rightPinned) {
+      renderCols.push({ col: c, colIdx: colIndexByKey.get(c.key) ?? 0 });
+    }
+  } else {
+    ctx.visibleCols.forEach((c, idx) => renderCols.push({ col: c, colIdx: idx }));
+  }
+
+  for (const item of renderCols) {
+    if (item.spacerW !== undefined) {
+      ctx.headerEl.appendChild(makeColSpacer(item.spacerW));
+      continue;
+    }
+    const col = item.col!;
+    const colIdx = item.colIdx;
+    const isLast = !ctx.columnWindow?.virtualized && colIdx === ctx.visibleCols.length - 1;
     const cell = document.createElement('div');
     cell.setAttribute('role', 'columnheader');
     cell.setAttribute('aria-colindex', String(colIdx + 1 + (ctx.options.selectable ? 1 : 0)));
@@ -277,9 +315,45 @@ export function renderTableColumnFilters(ctx: TableHeaderContext): void {
     ctx.filterRowEl.appendChild(spacer);
   }
 
-  for (let colIdx = 0; colIdx < ctx.visibleCols.length; colIdx++) {
-    const col = ctx.visibleCols[colIdx]!;
-    const isLast = colIdx === ctx.visibleCols.length - 1;
+  const makeColSpacer = (w: number): HTMLElement => {
+    const sp = document.createElement('div');
+    sp.setAttribute('aria-hidden', 'true');
+    sp.style.width = `${w}px`;
+    sp.style.minWidth = `${w}px`;
+    sp.style.flex = '0 0 auto';
+    return sp;
+  };
+
+  const renderCols: Array<{ col?: TableColumn; spacerW?: number; colIdx: number }> = [];
+  if (ctx.columnWindow?.virtualized) {
+    const colIndexByKey = new Map(ctx.visibleCols.map((c, idx) => [c.key, idx]));
+    for (const c of ctx.columnWindow.leftPinned) {
+      renderCols.push({ col: c, colIdx: colIndexByKey.get(c.key) ?? 0 });
+    }
+    if (ctx.columnWindow.leftSpacerW > 0) {
+      renderCols.push({ spacerW: ctx.columnWindow.leftSpacerW, colIdx: -1 });
+    }
+    for (const c of ctx.columnWindow.visibleCenter) {
+      renderCols.push({ col: c, colIdx: colIndexByKey.get(c.key) ?? 0 });
+    }
+    if (ctx.columnWindow.rightSpacerW > 0) {
+      renderCols.push({ spacerW: ctx.columnWindow.rightSpacerW, colIdx: -1 });
+    }
+    for (const c of ctx.columnWindow.rightPinned) {
+      renderCols.push({ col: c, colIdx: colIndexByKey.get(c.key) ?? 0 });
+    }
+  } else {
+    ctx.visibleCols.forEach((c, idx) => renderCols.push({ col: c, colIdx: idx }));
+  }
+
+  for (const item of renderCols) {
+    if (item.spacerW !== undefined) {
+      ctx.filterRowEl.appendChild(makeColSpacer(item.spacerW));
+      continue;
+    }
+    const col = item.col!;
+    const colIdx = item.colIdx;
+    const isLast = !ctx.columnWindow?.virtualized && colIdx === ctx.visibleCols.length - 1;
     const cell = document.createElement('div');
     const width = ctx.getColumnWidth(col);
 

@@ -39,7 +39,9 @@ table.destroy();
 
 ## Features
 
-- Fixed-height row virtualization for large in-memory datasets
+- Fixed-height row virtualization and horizontal column virtualization (`virtualizeColumns`, `columnOverscan`) for tall and wide datasets
+- Incremental row transactions (`applyTransaction`) and client-side pagination (`pagination`, `setPage`, `setPageSize`, `getPaginationInfo`)
+- Independent remote row-source contract (`remoteRowSource`, `RemoteRowModel`, `refreshRemote`, `retryRemote`, `getRemoteStats`) with block caching, LRU eviction, `AbortController` cancellation, retry banners, and selection across unloaded rows
 - Single and multi-column sorting (`Shift+click` or `Shift+Enter` on focused headers)
 - Pointer-based column resizing, left and right column pinning, column reordering, grouped headers, and visibility toggles
 - Public state API (`getState`, `setState`, `onStateChange`) and stable row-ID selection/focus (`rowKey` or `id`; fallback source-index keys stay stable across sort, filter, grouping, and edits, while explicit `rowKey`/`id` is recommended when rows are added or removed externally)

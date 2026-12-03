@@ -143,12 +143,61 @@ export interface TableState {
   groupBy?: string;
 }
 
+export interface TableRowTransaction {
+  add?: TableRow[];
+  addIndex?: number;
+  update?: TableRow[];
+  remove?: Array<string | TableRow>;
+}
+
+export interface TablePaginationOptions {
+  pageSize?: number;
+  pageSizeOptions?: number[];
+  currentPage?: number;
+}
+
+export interface TablePaginationInfo {
+  enabled: boolean;
+  page: number;
+  pageSize: number;
+  totalRows: number;
+  totalPages: number;
+}
+
+export interface TableRemoteBlockRequest {
+  startRow: number;
+  endRow: number;
+  sorts: TableSort[];
+  searchQuery: string;
+  columnFilters: Record<string, TableColumnFilter>;
+  signal?: AbortSignal;
+}
+
+export interface TableRemoteBlockResult {
+  rows: TableRow[];
+  totalRows: number;
+}
+
+export interface TableRemoteRowSource {
+  getRows: (request: TableRemoteBlockRequest) => Promise<TableRemoteBlockResult>;
+  blockSize?: number;
+  maxCachedBlocks?: number;
+}
+
 export interface TableOptions {
   rows: TableRow[];
   columns?: TableColumn[];
   groupBy?: string;
   rowHeight?: number;
   overscan?: number;
+  /** Enable horizontal column virtualization for wide tables (auto-enabled above 20 center columns unless false). */
+  virtualizeColumns?: boolean;
+  /** Number of extra unpinned columns to render on each horizontal side (default 3). */
+  columnOverscan?: number;
+  /** Client-side pagination controls. */
+  pagination?: boolean | TablePaginationOptions;
+  /** Independent remote row-source contract for block loading, server sort/filter, cache eviction, and retry. */
+  remoteRowSource?: TableRemoteRowSource;
   searchable?: boolean;
   columnFilters?: boolean;
   selectable?: boolean;
