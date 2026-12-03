@@ -1183,6 +1183,7 @@ function clearExampleFocus(): void {
 
 function activateTab(target: string): void {
   document.body.classList.remove('docs-mode');
+  document.body.classList.toggle('subpage-mode', target !== 'studio');
   clearExampleFocus();
   tabButtons.forEach((b) => b.classList.toggle('active', b.dataset.tab === target));
   docButtons.forEach((b) => b.classList.remove('active'));
@@ -1406,5 +1407,35 @@ sidebarToggleBtn?.addEventListener('click', () => {
 });
 
 sidebarBackdrop?.addEventListener('click', closeMobileSidebar);
+
+// Home hero CTAs, product cards, and brand logo navigation
+document.querySelectorAll<HTMLElement>('[data-home-action]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const action = btn.dataset.homeAction;
+    if (action === 'studio') {
+      activateTab('studio');
+      document.getElementById('studio-live-anchor')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else if (action === 'table') {
+      activateTab('table');
+      window.scrollTo({ top: 0 });
+    } else if (action === 'charts') {
+      activateTab('charts');
+      window.scrollTo({ top: 0 });
+    } else if (action === 'docs') {
+      activateDoc('getting-started');
+    } else if (action === 'theme-builder') {
+      activateDoc('theming-api');
+    }
+  });
+});
+
+document.querySelector<HTMLAnchorElement>('.brand')?.addEventListener('click', (ev) => {
+  ev.preventDefault();
+  if (window.location.hash && !window.location.hash.startsWith('#deck=')) {
+    window.history.replaceState(null, '', window.location.pathname + window.location.search);
+  }
+  activateTab('studio');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+});
 
 attachDemoCodeDrawers();

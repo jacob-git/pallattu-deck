@@ -284,19 +284,22 @@
         }
       }
 
-      /* Hero band */
+      /* Hero band (world-class landing section) */
       .hero {
-        max-width: 1320px;
+        max-width: 1240px;
         margin: 0 auto;
-        padding: 28px 24px 14px;
+        padding: 36px 24px 20px;
+      }
+      .home-hero-top {
         display: flex;
         align-items: flex-end;
         justify-content: space-between;
-        gap: 20px;
+        gap: 28px;
         flex-wrap: wrap;
+        margin-bottom: 26px;
       }
       .hero-copy {
-        max-width: 720px;
+        max-width: 680px;
       }
       .hero-eyebrow {
         display: inline-flex;
@@ -306,13 +309,189 @@
         font-weight: 600;
         color: var(--accent);
         background: var(--accent-soft);
-        padding: 4px 10px;
+        padding: 4px 12px;
         border-radius: 999px;
-        margin-bottom: 10px;
+        margin-bottom: 12px;
       }
       .hero h1 {
-        margin: 0 0 8px;
-        font-size: clamp(24px, 3vw, 34px);
+        margin: 0 0 10px;
+        font-size: clamp(28px, 3.6vw, 42px);
+        line-height: 1.12;
+        letter-spacing: -0.03em;
+      }
+      .hero p {
+        margin: 0 0 18px;
+        font-size: 15.5px;
+        line-height: 1.6;
+        color: var(--text-muted);
+      }
+      .hero-ctas {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+      .cta-primary {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 9px 18px;
+        border-radius: 8px;
+        border: 1px solid var(--accent);
+        background: var(--accent);
+        color: #ffffff;
+        font-size: 13.5px;
+        font-weight: 600;
+        cursor: pointer;
+        text-decoration: none;
+        transition: opacity 0.15s ease, transform 0.15s ease;
+      }
+      .cta-primary:hover {
+        opacity: 0.92;
+      }
+      .cta-secondary {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 9px 16px;
+        border-radius: 8px;
+        border: 1px solid var(--border-strong);
+        background: var(--bg-elevated);
+        color: var(--text);
+        font-size: 13.5px;
+        font-weight: 600;
+        cursor: pointer;
+        text-decoration: none;
+      }
+      .cta-secondary:hover {
+        border-color: var(--accent);
+        color: var(--accent);
+      }
+      .product-cards {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 16px;
+        margin-bottom: 20px;
+      }
+      @media (max-width: 960px) {
+        .product-cards {
+          grid-template-columns: 1fr;
+        }
+      }
+      .product-card {
+        background: var(--bg-elevated);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 18px 20px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 12px;
+        box-shadow: var(--shadow-sm);
+        transition: border-color 0.15s ease, transform 0.15s ease;
+      }
+      .product-card:hover {
+        border-color: var(--accent);
+      }
+      .product-card-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      .product-card h2 {
+        margin: 0;
+        font-size: 16px;
+        letter-spacing: -0.01em;
+      }
+      .product-pkg {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 11px;
+        color: var(--accent);
+        background: var(--accent-soft);
+        padding: 2px 8px;
+        border-radius: 999px;
+        font-weight: 600;
+      }
+      .product-card p {
+        margin: 0;
+        font-size: 13px;
+        line-height: 1.55;
+        color: var(--text-muted);
+      }
+      .product-card-footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding-top: 8px;
+        border-top: 1px solid var(--border);
+        font-size: 12px;
+      }
+      .product-stat {
+        color: var(--text-muted);
+        font-weight: 600;
+      }
+      .product-link-btn {
+        border: none;
+        background: none;
+        color: var(--accent);
+        font-size: 12.5px;
+        font-weight: 600;
+        cursor: pointer;
+        padding: 2px 0;
+      }
+      .product-link-btn:hover {
+        text-decoration: underline;
+      }
+      .pillars-strip {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 12px;
+        margin-bottom: 10px;
+      }
+      @media (max-width: 960px) {
+        .pillars-strip {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+      @media (max-width: 560px) {
+        .pillars-strip {
+          grid-template-columns: 1fr;
+        }
+      }
+      .pillar-item {
+        background: var(--bg-subtle);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 12px 14px;
+      }
+      .pillar-title {
+        font-size: 13px;
+        font-weight: 700;
+        margin-bottom: 3px;
+      }
+      .pillar-desc {
+        font-size: 12px;
+        color: var(--text-muted);
+        line-height: 1.45;
+      }
+      .studio-section-label {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin: 8px 0 10px;
+      }
+      .studio-section-label h2 {
+        margin: 0;
+        font-size: 16px;
+        letter-spacing: -0.01em;
+      }
+      .studio-section-label span {
+        font-size: 12px;
+        color: var(--text-muted);
+      }
         font-weight: 800;
         letter-spacing: -0.03em;
         line-height: 1.15;
@@ -713,13 +892,18 @@
         margin-top: 6px;
       }
 
-      /* Documentation portal */
+      /* Documentation portal & subpages */
       body.docs-mode .hero,
+      body.docs-mode #studio-live-anchor,
+      body.subpage-mode .hero,
+      body.subpage-mode #studio-live-anchor,
       body.example-focus-mode .hero,
+      body.example-focus-mode #studio-live-anchor,
       body.example-focus-mode .playground-bar {
         display: none;
       }
       body.docs-mode .playground-shell,
+      body.subpage-mode .playground-shell,
       body.example-focus-mode .playground-shell {
         padding-top: 24px;
       }
@@ -1223,30 +1407,110 @@
 
       <main class="main-content">
         <section class="hero">
-          <div class="hero-copy">
-            <span class="hero-eyebrow">Zero Runtime Dependencies · Native Browser APIs · TypeScript</span>
-            <h1>Embeddable Tables, Charts, and Dashboard Studio</h1>
-            <p>
-              Adopt <strong>@pallattu/table</strong> or <strong>@pallattu/charts</strong> standalone with zero studio CSS, or compose multi-page, user-editable reports with <strong>@pallattu/deck</strong>.
-            </p>
+          <div class="home-hero-top">
+            <div class="hero-copy">
+              <span class="hero-eyebrow">v0.3.0 on npm · Zero Runtime Dependencies · TypeScript &amp; React</span>
+              <h1>Embeddable Data Grid, Native SVG Charts, and Dashboard Studio</h1>
+              <p>
+                Build fast, user-editable analytics inside your own web app. Adopt <strong>@pallattu/table</strong> or <strong>@pallattu/charts</strong> completely standalone with zero dependencies, or compose multi-page dashboards with <strong>@pallattu/deck</strong> and <strong>@pallattu/react</strong>.
+              </p>
+              <div class="hero-ctas">
+                <button type="button" class="cta-primary" data-home-action="studio">Try Live Studio ↓</button>
+                <button type="button" class="cta-secondary" data-home-action="docs">Get Started</button>
+                <button type="button" class="cta-secondary" data-home-action="theme-builder">Theme Builder</button>
+              </div>
+            </div>
+            <div class="hero-metrics">
+              <div class="metric-chip">
+                <div class="metric-val">0 deps</div>
+                <div class="metric-lbl">Foundation packages</div>
+              </div>
+              <div class="metric-chip">
+                <div class="metric-val">50,000+</div>
+                <div class="metric-lbl">Virtualized rows</div>
+              </div>
+              <div class="metric-chip">
+                <div class="metric-val">16 types</div>
+                <div class="metric-lbl">Native SVG charts</div>
+              </div>
+            </div>
           </div>
-          <div class="hero-metrics">
-            <div class="metric-chip">
-              <div class="metric-val">0 deps</div>
-              <div class="metric-lbl">Foundation packages</div>
+
+          <div class="product-cards">
+            <article class="product-card">
+              <div>
+                <div class="product-card-top">
+                  <h2>Data Grid</h2>
+                  <span class="product-pkg">@pallattu/table</span>
+                </div>
+                <p style="margin-top:8px;">
+                  Row &amp; 120-column virtualization, inline editing with undo/rollback, multi-level grouping, tree/detail rows, streaming updates, and async remote block loading.
+                </p>
+              </div>
+              <div class="product-card-footer">
+                <span class="product-stat">24.2 kB gzip · 0 deps</span>
+                <button type="button" class="product-link-btn" data-home-action="table">Explore Data Grid →</button>
+              </div>
+            </article>
+
+            <article class="product-card">
+              <div>
+                <div class="product-card-top">
+                  <h2>Charts &amp; KPIs</h2>
+                  <span class="product-pkg">@pallattu/charts</span>
+                </div>
+                <p style="margin-top:8px;">
+                  16 native SVG families (combo, waterfall, heatmap, box plot, histogram, scatter), zoom/pan, range navigator, 10K-point downsampling, and standalone SVG/PNG export.
+                </p>
+              </div>
+              <div class="product-card-footer">
+                <span class="product-stat">24.1 kB gzip · 0 deps</span>
+                <button type="button" class="product-link-btn" data-home-action="charts">Explore Charts →</button>
+              </div>
+            </article>
+
+            <article class="product-card">
+              <div>
+                <div class="product-card-top">
+                  <h2>Dashboard Studio</h2>
+                  <span class="product-pkg">@pallattu/deck</span>
+                </div>
+                <p style="margin-top:8px;">
+                  Drag/resize 12-col grid, multi-page reports, starter templates, semantic joins &amp; scoped cross-filtering, custom themes, comments, Web Component, and React wrapper.
+                </p>
+              </div>
+              <div class="product-card-footer">
+                <span class="product-stat">28.9 kB gzip · + React 0.9 kB</span>
+                <button type="button" class="product-link-btn" data-home-action="studio">Interactive Demo ↓</button>
+              </div>
+            </article>
+          </div>
+
+          <div class="pillars-strip">
+            <div class="pillar-item">
+              <div class="pillar-title">Zero External Dependencies</div>
+              <div class="pillar-desc">Built on native DOM, SVG, Pointer Events, ResizeObserver, and CSS Grid.</div>
             </div>
-            <div class="metric-chip">
-              <div class="metric-val">50,000+</div>
-              <div class="metric-lbl">Virtualized rows</div>
+            <div class="pillar-item">
+              <div class="pillar-title">Verified Browser Speed</div>
+              <div class="pillar-desc">~130ms for 50K rows, 4ms for 24 studio widgets, 3ms for 10K chart points.</div>
             </div>
-            <div class="metric-chip">
-              <div class="metric-val">16 types</div>
-              <div class="metric-lbl">Native SVG charts</div>
+            <div class="pillar-item">
+              <div class="pillar-title">White-Label &amp; Global</div>
+              <div class="pillar-desc">Custom brand themes, chart palettes, density presets, i18n, and RTL built in.</div>
+            </div>
+            <div class="pillar-item">
+              <div class="pillar-title">Any Framework or None</div>
+              <div class="pillar-desc">Vanilla TypeScript, SSR-safe ESM/UMD, &lt;pallattu-deck&gt;, and @pallattu/react.</div>
             </div>
           </div>
         </section>
 
         <div class="playground-shell">
+          <div id="studio-live-anchor" class="studio-section-label">
+            <h2>Live Interactive Studio Preview</h2>
+            <span>Click any bar or slice to cross-filter, or click "Edit Dashboard" to drag, resize, rename, and expand widgets.</span>
+          </div>
           <div id="example-focus-bar" class="example-focus-bar">
             <button id="btn-back-to-gallery" class="demo-btn" type="button">← All Examples</button>
             <span id="example-focus-crumb" class="docs-breadcrumb" style="margin:0;"></span>
