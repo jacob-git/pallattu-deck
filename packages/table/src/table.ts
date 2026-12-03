@@ -3,26 +3,39 @@ import { renderTableViewport } from './render-body.js';
 import { renderTableHeader } from './render-header.js';
 import {
   buildDisplayRows,
-  computePinnedLeftOffsets,
+  clampColumnWidth,
+  computePinnedOffsets,
   getTableRowKey,
   processTableRows,
   resolveTableColumns,
   type DisplayRow,
 } from './row-model.js';
-import type { TableColumn, TableOptions, TableRow, TableSort } from './types.js';
+import type {
+  TableColumn,
+  TableColumnFilter,
+  TableOptions,
+  TablePinPosition,
+  TableRow,
+  TableSort,
+  TableState,
+} from './types.js';
 
 export class PallattuTable {
   private container: HTMLElement;
   private options: TableOptions;
   private columns: TableColumn[] = [];
+  private columnOrder: string[] = [];
   private columnWidths = new Map<string, number>();
   private columnMaxValues = new Map<string, number>();
   private hiddenColumns = new Set<string>();
-  private columnFilterValues = new Map<string, string>();
+  private pinnedColumns = new Map<string, 'left' | 'right'>();
+  private columnFilterValues = new Map<string, TableColumnFilter>();
   private selectedRowKeys = new Set<string>();
+  private focusedRowKey: string | null = null;
   private focusedDisplayIndex = -1;
   private sorts: TableSort[] = [];
   private searchQuery = '';
+  private groupBy: string | undefined;
   private processedRows: TableRow[] = [];
   private displayRows: DisplayRow[] = [];
   private collapsedGroups = new Set<string>();
@@ -33,6 +46,7 @@ export class PallattuTable {
   private countEl: HTMLElement;
   private scrollerEl: HTMLElement;
   private headerWrapEl: HTMLElement;
+  private groupHeaderEl: HTMLElement;
   private headerEl: HTMLElement;
   private filterRowEl: HTMLElement;
   private spacerEl: HTMLElement;
@@ -42,9 +56,21 @@ export class PallattuTable {
   constructor(container: HTMLElement, options: TableOptions) {
     this.container = container;
     this.options = options;
+    this.groupBy = options.groupBy;
     this.columns = resolveTableColumns(options);
+    this.columnOrder = this.columns.map((c) => c.key);
     for (const col of this.columns) {
       if (col.hidden) this.hiddenColumns.add(col.key);
+      if (col.pinned === 'left' || col.pinned === 'right') {
+        this.pinnedColumns.set(col.key, col.pinned);
+      }
+    }
+
+    if (options.initialState) {
+      this.applyStatePatch(options.initialState, false);
+    }
+    if (options.state) {
+      this.applyStatePatch(options.state, false);
     }
 
     this.rootEl = document.createElement('div');
@@ -87,6 +113,11 @@ export class PallattuTable {
     this.headerWrapEl.style.zIndex = '4';
     this.headerWrapEl.style.background = 'var(--pd-surface-subtle, #f1f5f9)';
 
+    this.groupHeaderEl = document.createElement('div');
+    this.groupHeaderEl.className = 'pt-table-group-header';
+    this.groupHeaderEl.style.display = 'none';
+    this.groupHeaderEl.style.background = 'var(--pd-surface-subtle, #f1f5f9)';
+
     this.headerEl = document.createElement('div');
     this.headerEl.className = 'pt-table-header';
     this.headerEl.setAttribute('role', 'row');
@@ -102,7 +133,7 @@ export class PallattuTable {
     this.filterRowEl.style.background = 'var(--pd-surface, #ffffff)';
     this.filterRowEl.style.borderBottom = '1px solid var(--pd-border, #e2e8f0)';
 
-    this.headerWrapEl.append(this.headerEl, this.filterRowEl);
+    this.headerWrapEl.append(this.groupHeaderEl, this.headerEl, this.filterRowEl);
 
     this.spacerEl = document.createElement('div');
     this.spacerEl.setAttribute('role', 'rowgroup');
@@ -138,7 +169,13 @@ export class PallattuTable {
 
   update(nextOptions: TableOptions): void {
     this.options = nextOptions;
+    this.groupBy = nextOptions.groupBy;
     this.columns = resolveTableColumns(nextOptions);
+    this.syncColumnOrderWithColumns();
+    if (nextOptions.state) {
+      this.applyStatePatch(nextOptions.state, false);
+    }
+    this.buildControls();
     this.recomputeRows();
     this.renderHeader();
     this.renderVisibleRows();
@@ -147,9 +184,174 @@ export class PallattuTable {
   setRows(rows: TableRow[]): void {
     this.options = { ...this.options, rows };
     this.columns = resolveTableColumns(this.options);
+    this.syncColumnOrderWithColumns();
     this.recomputeRows();
     this.renderHeader();
     this.renderVisibleRows();
+  }
+
+  getState(): TableState {
+    const columnFilters: Record<string, TableColumnFilter> = {};
+    for (const [k, v] of this.columnFilterValues.entries()) {
+      columnFilters[k] = v;
+    }
+    const columnWidths: Record<string, number> = {};
+    for (const [k, v] of this.columnWidths.entries()) {
+      columnWidths[k] = v;
+    }
+    const pinnedColumns: Record<string, 'left' | 'right'> = {};
+    for (const [k, v] of this.pinnedColumns.entries()) {
+      pinnedColumns[k] = v;
+    }
+    return {
+      version: 1,
+      sorts: this.sorts.map((s) => ({ ...s })),
+      searchQuery: this.searchQuery,
+      columnFilters,
+      columnOrder: [...this.columnOrder],
+      columnWidths,
+      hiddenColumns: [...this.hiddenColumns],
+      pinnedColumns,
+      selectedRowKeys: [...this.selectedRowKeys],
+      focusedRowKey: this.focusedRowKey,
+      collapsedGroups: [...this.collapsedGroups],
+      ...(this.groupBy !== undefined ? { groupBy: this.groupBy } : {}),
+    };
+  }
+
+  setState(patch: Partial<TableState>): void {
+    this.applyStatePatch(patch, true);
+    this.buildControls();
+    this.recomputeRows();
+    this.renderHeader();
+    this.renderVisibleRows();
+  }
+
+  setSorts(sorts: TableSort[]): void {
+    this.sorts = sorts.map((s) => ({ ...s }));
+    this.recomputeRows();
+    this.renderHeader();
+    this.renderVisibleRows();
+    this.options.onSortChange?.(this.sorts.map((s) => ({ ...s })));
+    this.emitStateChange();
+  }
+
+  setSearchQuery(query: string): void {
+    this.searchQuery = query.trim().toLowerCase();
+    if (this.searchInputEl && this.searchInputEl.value !== query) {
+      this.searchInputEl.value = query;
+    }
+    this.scrollerEl.scrollTop = 0;
+    this.recomputeRows();
+    this.renderVisibleRows();
+    this.emitFilterChange();
+  }
+
+  setColumnFilter(key: string, filter: TableColumnFilter | null): void {
+    if (filter === null || (typeof filter === 'string' && filter.trim() === '')) {
+      this.columnFilterValues.delete(key);
+    } else {
+      this.columnFilterValues.set(key, filter);
+    }
+    this.scrollerEl.scrollTop = 0;
+    this.recomputeRows();
+    this.renderHeader();
+    this.renderVisibleRows();
+    this.emitFilterChange();
+  }
+
+  setColumnOrder(order: string[]): void {
+    const valid = new Set(this.columns.map((c) => c.key));
+    const next = order.filter((k) => valid.has(k));
+    for (const col of this.columns) {
+      if (!next.includes(col.key)) next.push(col.key);
+    }
+    this.columnOrder = next;
+    this.buildControls();
+    this.renderHeader();
+    this.renderVisibleRows();
+    this.options.onColumnOrderChange?.([...this.columnOrder]);
+    this.emitStateChange();
+  }
+
+  moveColumn(key: string, toIndex: number): void {
+    const currentIdx = this.columnOrder.indexOf(key);
+    if (currentIdx === -1) return;
+    const clamped = Math.max(0, Math.min(this.columnOrder.length - 1, toIndex));
+    if (clamped === currentIdx) return;
+    const next = [...this.columnOrder];
+    next.splice(currentIdx, 1);
+    next.splice(clamped, 0, key);
+    this.setColumnOrder(next);
+  }
+
+  setColumnWidth(key: string, width: number): void {
+    const col = this.columns.find((c) => c.key === key);
+    if (!col) return;
+    const clamped = clampColumnWidth(col, width);
+    this.columnWidths.set(key, clamped);
+    this.renderHeader();
+    this.renderVisibleRows();
+    this.options.onColumnResize?.(key, clamped);
+    this.emitStateChange();
+  }
+
+  setColumnVisibility(key: string, visible: boolean): void {
+    if (visible) {
+      this.hiddenColumns.delete(key);
+    } else if (this.getVisibleColumns().length > 1) {
+      this.hiddenColumns.add(key);
+    } else {
+      return;
+    }
+    this.buildControls();
+    this.recomputeRows();
+    this.renderHeader();
+    this.renderVisibleRows();
+    this.options.onColumnVisibilityChange?.([...this.hiddenColumns]);
+    this.emitStateChange();
+  }
+
+  setColumnPin(key: string, pin: TablePinPosition): void {
+    if (pin === 'left' || pin === 'right') {
+      this.pinnedColumns.set(key, pin);
+    } else {
+      this.pinnedColumns.delete(key);
+    }
+    this.buildControls();
+    this.renderHeader();
+    this.renderVisibleRows();
+    const record: Record<string, 'left' | 'right'> = {};
+    for (const [k, v] of this.pinnedColumns.entries()) record[k] = v;
+    this.options.onColumnPinChange?.(record);
+    this.emitStateChange();
+  }
+
+  setSelectedRowKeys(keys: string[]): void {
+    this.selectedRowKeys = new Set(keys);
+    this.updateCountText();
+    this.renderHeader();
+    this.renderVisibleRows();
+    this.options.onSelectionChange?.(this.getSelectedRows());
+    this.emitStateChange();
+  }
+
+  getSelectedRowKeys(): string[] {
+    return [...this.selectedRowKeys];
+  }
+
+  setFocusedRowKey(key: string | null): void {
+    this.focusedRowKey = key;
+    this.syncFocusedIndexFromKey();
+    if (this.focusedDisplayIndex >= 0) {
+      this.ensureRowVisible(this.focusedDisplayIndex);
+    }
+    this.renderVisibleRows();
+    this.emitStateChange();
+  }
+
+  getFocusedRowKey(): string | null {
+    return this.focusedRowKey;
   }
 
   exportCsv(): string {
@@ -179,6 +381,62 @@ export class PallattuTable {
     return this.searchInputEl?.value ?? this.searchQuery;
   }
 
+  private applyStatePatch(patch: Partial<TableState>, notify: boolean): void {
+    if (patch.sorts) this.sorts = patch.sorts.map((s) => ({ ...s }));
+    if (patch.searchQuery !== undefined) this.searchQuery = patch.searchQuery.trim().toLowerCase();
+    if (patch.columnFilters) {
+      this.columnFilterValues = new Map(Object.entries(patch.columnFilters));
+    }
+    if (patch.columnOrder) {
+      this.columnOrder = [...patch.columnOrder];
+      this.syncColumnOrderWithColumns();
+    }
+    if (patch.columnWidths) {
+      this.columnWidths = new Map(Object.entries(patch.columnWidths));
+    }
+    if (patch.hiddenColumns) {
+      this.hiddenColumns = new Set(patch.hiddenColumns);
+    }
+    if (patch.pinnedColumns) {
+      this.pinnedColumns = new Map(Object.entries(patch.pinnedColumns));
+    }
+    if (patch.selectedRowKeys) {
+      this.selectedRowKeys = new Set(patch.selectedRowKeys);
+    }
+    if (patch.focusedRowKey !== undefined) {
+      this.focusedRowKey = patch.focusedRowKey;
+    }
+    if (patch.collapsedGroups) {
+      this.collapsedGroups = new Set(patch.collapsedGroups);
+    }
+    if ('groupBy' in patch) {
+      this.groupBy = patch.groupBy;
+    }
+    if (notify) {
+      this.emitStateChange();
+    }
+  }
+
+  private syncColumnOrderWithColumns(): void {
+    const valid = new Set(this.columns.map((c) => c.key));
+    const filtered = this.columnOrder.filter((k) => valid.has(k));
+    for (const col of this.columns) {
+      if (!filtered.includes(col.key)) filtered.push(col.key);
+    }
+    this.columnOrder = filtered;
+  }
+
+  private emitStateChange(): void {
+    this.options.onStateChange?.(this.getState());
+  }
+
+  private emitFilterChange(): void {
+    const filters: Record<string, TableColumnFilter> = {};
+    for (const [k, v] of this.columnFilterValues.entries()) filters[k] = v;
+    this.options.onFilterChange?.(filters, this.searchQuery);
+    this.emitStateChange();
+  }
+
   private get selectColWidth(): number {
     return this.options.selectable ? 36 : 0;
   }
@@ -192,14 +450,23 @@ export class PallattuTable {
   }
 
   private getVisibleColumns(): TableColumn[] {
-    const visible = this.columns.filter((col) => !this.hiddenColumns.has(col.key));
-    const pinned = visible.filter((c) => c.pinned === 'left');
-    const rest = visible.filter((c) => c.pinned !== 'left');
-    return [...pinned, ...rest];
+    const byKey = new Map(this.columns.map((c) => [c.key, c]));
+    const ordered: TableColumn[] = [];
+    for (const key of this.columnOrder) {
+      const col = byKey.get(key);
+      if (col && !this.hiddenColumns.has(col.key)) {
+        ordered.push(col);
+      }
+    }
+    const left = ordered.filter((c) => this.pinnedColumns.get(c.key) === 'left');
+    const center = ordered.filter((c) => !this.pinnedColumns.has(c.key));
+    const right = ordered.filter((c) => this.pinnedColumns.get(c.key) === 'right');
+    return [...left, ...center, ...right];
   }
 
   private getColumnWidth(col: TableColumn): number {
-    return this.columnWidths.get(col.key) ?? col.width ?? 140;
+    const raw = this.columnWidths.get(col.key) ?? col.width ?? 140;
+    return clampColumnWidth(col, raw);
   }
 
   private getTotalWidth(): number {
@@ -236,6 +503,7 @@ export class PallattuTable {
         this.scrollerEl.scrollTop = 0;
         this.recomputeRows();
         this.renderVisibleRows();
+        this.emitFilterChange();
       });
       this.searchInputEl = input;
       left.appendChild(input);
@@ -265,7 +533,7 @@ export class PallattuTable {
       menu.style.right = '0';
       menu.style.top = 'calc(100% + 4px)';
       menu.style.zIndex = '25';
-      menu.style.minWidth = '150px';
+      menu.style.minWidth = '210px';
       menu.style.padding = '8px';
       menu.style.borderRadius = '6px';
       menu.style.border = '1px solid var(--pd-border, #cbd5e1)';
@@ -275,36 +543,72 @@ export class PallattuTable {
       menu.style.flexDirection = 'column';
       menu.style.gap = '6px';
 
-      for (const col of this.columns) {
+      const byKey = new Map(this.columns.map((c) => [c.key, c]));
+      this.columnOrder.forEach((colKey, idx) => {
+        const col = byKey.get(colKey);
+        if (!col) return;
+
+        const row = document.createElement('div');
+        row.style.display = 'flex';
+        row.style.alignItems = 'center';
+        row.style.justifyContent = 'space-between';
+        row.style.gap = '6px';
+
         const item = document.createElement('label');
         item.style.display = 'flex';
         item.style.alignItems = 'center';
         item.style.gap = '6px';
         item.style.fontSize = '12px';
         item.style.cursor = 'pointer';
+        item.style.flex = '1';
 
         const chk = document.createElement('input');
         chk.type = 'checkbox';
         chk.checked = !this.hiddenColumns.has(col.key);
         chk.addEventListener('change', () => {
-          if (chk.checked) {
-            this.hiddenColumns.delete(col.key);
-          } else if (this.getVisibleColumns().length > 1) {
-            this.hiddenColumns.add(col.key);
-          } else {
-            chk.checked = true;
-            return;
-          }
-          this.recomputeRows();
-          this.renderHeader();
-          this.renderVisibleRows();
+          this.setColumnVisibility(col.key, chk.checked);
         });
 
         const text = document.createElement('span');
         text.textContent = col.label ?? col.key;
         item.append(chk, text);
-        menu.appendChild(item);
-      }
+
+        const actions = document.createElement('div');
+        actions.style.display = 'flex';
+        actions.style.gap = '2px';
+
+        const upBtn = document.createElement('button');
+        upBtn.type = 'button';
+        upBtn.textContent = '↑';
+        upBtn.title = `Move ${col.label ?? col.key} left`;
+        upBtn.disabled = idx === 0;
+        upBtn.style.fontSize = '11px';
+        upBtn.addEventListener('click', () => this.moveColumn(col.key, idx - 1));
+
+        const downBtn = document.createElement('button');
+        downBtn.type = 'button';
+        downBtn.textContent = '↓';
+        downBtn.title = `Move ${col.label ?? col.key} right`;
+        downBtn.disabled = idx === this.columnOrder.length - 1;
+        downBtn.style.fontSize = '11px';
+        downBtn.addEventListener('click', () => this.moveColumn(col.key, idx + 1));
+
+        const pinBtn = document.createElement('button');
+        pinBtn.type = 'button';
+        const curPin = this.pinnedColumns.get(col.key);
+        pinBtn.textContent = curPin === 'left' ? 'L' : curPin === 'right' ? 'R' : '·';
+        pinBtn.title = 'Cycle pin: none -> left -> right';
+        pinBtn.style.fontSize = '11px';
+        pinBtn.addEventListener('click', () => {
+          const nextPin: TablePinPosition =
+            curPin === undefined ? 'left' : curPin === 'left' ? 'right' : false;
+          this.setColumnPin(col.key, nextPin);
+        });
+
+        actions.append(upBtn, downBtn, pinBtn);
+        row.append(item, actions);
+        menu.appendChild(row);
+      });
 
       details.append(summary, menu);
       right.appendChild(details);
@@ -348,14 +652,31 @@ export class PallattuTable {
     this.processedRows = processedRows;
     this.columnMaxValues = columnMaxValues;
     this.rebuildDisplayRows();
+    this.syncFocusedIndexFromKey();
     this.updateCountText();
 
     const totalWidth = Math.max(this.getTotalWidth(), this.scrollerEl.clientWidth);
     this.headerWrapEl.style.minWidth = `${totalWidth}px`;
+    this.groupHeaderEl.style.minWidth = `${totalWidth}px`;
     this.headerEl.style.minWidth = `${totalWidth}px`;
     this.filterRowEl.style.minWidth = `${totalWidth}px`;
     this.spacerEl.style.minWidth = `${totalWidth}px`;
     this.spacerEl.style.height = `${this.displayRows.length * this.rowHeight}px`;
+  }
+
+  private syncFocusedIndexFromKey(): void {
+    if (this.focusedRowKey === null) {
+      if (this.focusedDisplayIndex >= this.displayRows.length) {
+        this.focusedDisplayIndex = this.displayRows.length - 1;
+      }
+      return;
+    }
+    const idx = this.displayRows.findIndex(
+      (entry) =>
+        entry.kind === 'data' &&
+        getTableRowKey(this.options, entry.row, entry.dataIndex) === this.focusedRowKey
+    );
+    this.focusedDisplayIndex = idx;
   }
 
   private updateCountText(): void {
@@ -373,7 +694,7 @@ export class PallattuTable {
     this.displayRows = buildDisplayRows(
       this.processedRows,
       this.columns,
-      this.options.groupBy,
+      this.groupBy,
       this.collapsedGroups
     );
     this.spacerEl.style.height = `${this.displayRows.length * this.rowHeight}px`;
@@ -384,8 +705,9 @@ export class PallattuTable {
 
   private renderHeader(): void {
     const visibleCols = this.getVisibleColumns();
-    const pinnedOffsets = computePinnedLeftOffsets(
+    const { leftOffsets, rightOffsets } = computePinnedOffsets(
       visibleCols,
+      this.pinnedColumns,
       this.selectColWidth,
       (col) => this.getColumnWidth(col)
     );
@@ -394,10 +716,12 @@ export class PallattuTable {
     renderTableHeader({
       options: this.options,
       headerWrapEl: this.headerWrapEl,
+      groupHeaderEl: this.groupHeaderEl,
       headerEl: this.headerEl,
       filterRowEl: this.filterRowEl,
       visibleCols,
-      pinnedOffsets,
+      leftOffsets,
+      rightOffsets,
       totalWidth,
       selectColWidth: this.selectColWidth,
       processedRows: this.processedRows,
@@ -405,11 +729,7 @@ export class PallattuTable {
       sorts: this.sorts,
       columnFilterValues: this.columnFilterValues,
       getColumnWidth: (col) => this.getColumnWidth(col),
-      onColumnResize: (colKey, nextWidth) => {
-        this.columnWidths.set(colKey, nextWidth);
-        this.renderHeader();
-        this.renderVisibleRows();
-      },
+      onColumnResize: (colKey, nextWidth) => this.setColumnWidth(colKey, nextWidth),
       onToggleSelectAll: (checked) => {
         if (checked) {
           this.processedRows.forEach((row, idx) =>
@@ -421,6 +741,7 @@ export class PallattuTable {
         this.updateCountText();
         this.renderVisibleRows();
         this.options.onSelectionChange?.(this.getSelectedRows());
+        this.emitStateChange();
       },
       onSortChange: (colKey, shiftKey) => {
         const existingIdx = this.sorts.findIndex((s) => s.key === colKey);
@@ -446,6 +767,8 @@ export class PallattuTable {
         this.recomputeRows();
         this.renderHeader();
         this.renderVisibleRows();
+        this.options.onSortChange?.(this.sorts.map((s) => ({ ...s })));
+        this.emitStateChange();
       },
       onColumnFilterChange: (colKey, value) => {
         if (value === '') this.columnFilterValues.delete(colKey);
@@ -453,6 +776,7 @@ export class PallattuTable {
         this.scrollerEl.scrollTop = 0;
         this.recomputeRows();
         this.renderVisibleRows();
+        this.emitFilterChange();
       },
     });
   }
@@ -461,30 +785,33 @@ export class PallattuTable {
     this.renderVisibleRows();
   };
 
+  private focusDisplayIndex(index: number): void {
+    this.focusedDisplayIndex = index;
+    const entry = this.displayRows[index];
+    this.focusedRowKey =
+      entry && entry.kind === 'data'
+        ? getTableRowKey(this.options, entry.row, entry.dataIndex)
+        : null;
+    this.ensureRowVisible(index);
+    this.renderVisibleRows();
+  }
+
   private handleKeyDown = (event: KeyboardEvent): void => {
     if (this.displayRows.length === 0) return;
     if ((event.target as HTMLElement)?.tagName === 'INPUT') return;
 
     if (event.key === 'ArrowDown') {
       event.preventDefault();
-      this.focusedDisplayIndex = Math.min(this.displayRows.length - 1, this.focusedDisplayIndex + 1);
-      this.ensureRowVisible(this.focusedDisplayIndex);
-      this.renderVisibleRows();
+      this.focusDisplayIndex(Math.min(this.displayRows.length - 1, this.focusedDisplayIndex + 1));
     } else if (event.key === 'ArrowUp') {
       event.preventDefault();
-      this.focusedDisplayIndex = Math.max(0, this.focusedDisplayIndex - 1);
-      this.ensureRowVisible(this.focusedDisplayIndex);
-      this.renderVisibleRows();
+      this.focusDisplayIndex(Math.max(0, this.focusedDisplayIndex - 1));
     } else if (event.key === 'Home') {
       event.preventDefault();
-      this.focusedDisplayIndex = 0;
-      this.ensureRowVisible(0);
-      this.renderVisibleRows();
+      this.focusDisplayIndex(0);
     } else if (event.key === 'End') {
       event.preventDefault();
-      this.focusedDisplayIndex = this.displayRows.length - 1;
-      this.ensureRowVisible(this.focusedDisplayIndex);
-      this.renderVisibleRows();
+      this.focusDisplayIndex(this.displayRows.length - 1);
     } else if ((event.key === 'Enter' || event.key === ' ') && this.focusedDisplayIndex >= 0) {
       const entry = this.displayRows[this.focusedDisplayIndex];
       if (entry && entry.kind === 'group') {
@@ -496,6 +823,7 @@ export class PallattuTable {
         }
         this.rebuildDisplayRows();
         this.renderVisibleRows();
+        this.emitStateChange();
       } else if (event.key === ' ' && this.options.selectable && entry && entry.kind === 'data') {
         event.preventDefault();
         const key = getTableRowKey(this.options, entry.row, entry.dataIndex);
@@ -505,6 +833,7 @@ export class PallattuTable {
         this.renderHeader();
         this.renderVisibleRows();
         this.options.onSelectionChange?.(this.getSelectedRows());
+        this.emitStateChange();
       }
     }
   };
@@ -522,8 +851,9 @@ export class PallattuTable {
 
   private renderVisibleRows(): void {
     const visibleCols = this.getVisibleColumns();
-    const pinnedOffsets = computePinnedLeftOffsets(
+    const { leftOffsets, rightOffsets } = computePinnedOffsets(
       visibleCols,
+      this.pinnedColumns,
       this.selectColWidth,
       (col) => this.getColumnWidth(col)
     );
@@ -534,7 +864,8 @@ export class PallattuTable {
       viewportEl: this.viewportEl,
       displayRows: this.displayRows,
       visibleCols,
-      pinnedOffsets,
+      leftOffsets,
+      rightOffsets,
       columnMaxValues: this.columnMaxValues,
       selectedRowKeys: this.selectedRowKeys,
       focusedDisplayIndex: this.focusedDisplayIndex,
@@ -551,6 +882,7 @@ export class PallattuTable {
         }
         this.rebuildDisplayRows();
         this.renderVisibleRows();
+        this.emitStateChange();
       },
       onToggleRowSelect: (rowKey, checked) => {
         if (checked) this.selectedRowKeys.add(rowKey);
@@ -559,11 +891,14 @@ export class PallattuTable {
         this.renderHeader();
         this.renderVisibleRows();
         this.options.onSelectionChange?.(this.getSelectedRows());
+        this.emitStateChange();
       },
       onRowActivate: (displayIndex, row, dataIndex) => {
         this.focusedDisplayIndex = displayIndex;
+        this.focusedRowKey = getTableRowKey(this.options, row, dataIndex);
         this.options.onRowClick?.(row, dataIndex);
         this.renderVisibleRows();
+        this.emitStateChange();
       },
     });
   }

@@ -112,10 +112,10 @@ Use these tracks to scope separate milestones with tests, documentation, and mea
 
 Current base: fixed-height row virtualization, sorting, search, column filtering, left pinning, single-field grouping, row selection, formatting, and CSV export. The current public API does not yet provide editing, remote row models, or comprehensive state restoration.
 
-- [ ] **T1: Public state and column controls**
-  - Add typed APIs/events for sort, filters, selection, column order/width/visibility/pinning, and state save/restore. Specify controlled versus internal state and stable row identity across updates.
-  - Add column reordering, right pinning, grouped headers, sizing policies, and typed text/number/date/set filters with composable conditions.
-  - Acceptance: restore a saved table view in a table-only consumer and retain selection/focus by row ID after sort, filter, and row updates.
+- [x] **T1: Public state and column controls**
+  - Added typed `TableState`, `TableColumnFilter` (`text`, `number`, `date`, `set`, composable `and`/`or`), `TablePinPosition` (`'left' | 'right' | false`), controlled (`state`) and uncontrolled (`initialState`) state APIs (`getState`, `setState`, `setSorts`, `setSearchQuery`, `setColumnFilter`, `setColumnOrder`, `moveColumn`, `setColumnWidth`, `setColumnVisibility`, `setColumnPin`, `setSelectedRowKeys`, `setFocusedRowKey`), and typed state/sort/filter/column callbacks.
+  - Added column reordering (API + Columns menu), right pinning, grouped header bands (`col.group`), `minWidth`/`maxWidth` sizing policies, and stable row-ID focus/selection retention across sort, filter, and `setRows()`.
+  - Acceptance: verified in `packages/table/tests/row-model.test.ts` and `tests/e2e/table-t1.spec.ts` (packed table-only consumer restoring JSON state and retaining selection/focus on row `R3` across sort, filter, and row updates).
 - [ ] **T2: Editable cells and extensibility**
   - Add cell renderer/editor contracts with lifecycle cleanup; built-in text, numeric, date, boolean, and select editors; validation; commit/cancel; and keyboard navigation.
   - Add host-controlled edit events, batch changes, edit undo/redo, and error/rollback behavior for rejected saves. Define ownership of row mutation explicitly.

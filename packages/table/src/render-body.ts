@@ -8,7 +8,8 @@ export interface TableViewportContext {
   viewportEl: HTMLElement;
   displayRows: DisplayRow[];
   visibleCols: TableColumn[];
-  pinnedOffsets: Map<string, number>;
+  leftOffsets: Map<string, number>;
+  rightOffsets: Map<string, number>;
   columnMaxValues: Map<string, number>;
   selectedRowKeys: Set<string>;
   focusedDisplayIndex: number;
@@ -20,6 +21,31 @@ export interface TableViewportContext {
   onToggleGroup: (groupKey: string) => void;
   onToggleRowSelect: (rowKey: string, checked: boolean) => void;
   onRowActivate: (displayIndex: number, row: TableRow, dataIndex: number) => void;
+}
+
+function applyPinnedCellStyle(
+  cell: HTMLElement,
+  colKey: string,
+  leftOffsets: Map<string, number>,
+  rightOffsets: Map<string, number>,
+  bg: string,
+  borderColor: string
+): void {
+  const pinnedLeft = leftOffsets.get(colKey);
+  const pinnedRight = rightOffsets.get(colKey);
+  if (pinnedLeft !== undefined) {
+    cell.style.position = 'sticky';
+    cell.style.left = `${pinnedLeft}px`;
+    cell.style.zIndex = '1';
+    cell.style.background = bg;
+    cell.style.borderRight = `1px solid ${borderColor}`;
+  } else if (pinnedRight !== undefined) {
+    cell.style.position = 'sticky';
+    cell.style.right = `${pinnedRight}px`;
+    cell.style.zIndex = '1';
+    cell.style.background = bg;
+    cell.style.borderLeft = `1px solid ${borderColor}`;
+  }
 }
 
 export function renderTableViewport(ctx: TableViewportContext): void {
@@ -82,14 +108,14 @@ export function renderTableViewport(ctx: TableViewportContext): void {
         cell.setAttribute('role', 'gridcell');
         cell.setAttribute('aria-colindex', String(colIdx + 1 + (ctx.options.selectable ? 1 : 0)));
         const width = ctx.getColumnWidth(col);
-        const pinnedLeft = ctx.pinnedOffsets.get(col.key);
-        if (pinnedLeft !== undefined) {
-          cell.style.position = 'sticky';
-          cell.style.left = `${pinnedLeft}px`;
-          cell.style.zIndex = '1';
-          cell.style.background = 'var(--pd-surface-subtle, #f1f5f9)';
-          cell.style.borderRight = '1px solid var(--pd-border, #cbd5e1)';
-        }
+        applyPinnedCellStyle(
+          cell,
+          col.key,
+          ctx.leftOffsets,
+          ctx.rightOffsets,
+          'var(--pd-surface-subtle, #f1f5f9)',
+          'var(--pd-border, #cbd5e1)'
+        );
         cell.style.width = `${width}px`;
         cell.style.minWidth = `${width}px`;
         cell.style.flex = isLast ? '1 0 auto' : '0 0 auto';
@@ -119,6 +145,7 @@ export function renderTableViewport(ctx: TableViewportContext): void {
 
     const row = entry.row;
     const rowKey = ctx.getRowKey(row, entry.dataIndex);
+    rowEl.dataset.ptRowKey = rowKey;
     const isSelected = Boolean(ctx.options.selectable && ctx.selectedRowKeys.has(rowKey));
     if (ctx.options.selectable) {
       rowEl.setAttribute('aria-selected', String(isSelected));
@@ -131,6 +158,7 @@ export function renderTableViewport(ctx: TableViewportContext): void {
         : 'var(--pd-surface, #ffffff)';
     rowEl.style.background = rowBg;
     if (isFocused) {
+      rowEl.dataset.ptRowFocused = 'true';
       rowEl.style.outline = '1px solid var(--pd-accent, #2563eb)';
       rowEl.style.outlineOffset = '-1px';
     }
@@ -160,9 +188,9 @@ export function renderTableViewport(ctx: TableViewportContext): void {
       rowEl.appendChild(selCell);
     }
 
+    rowEl.addEventListener('click', () => ctx.onRowActivate(i, row, entry.dataIndex));
     if (ctx.options.onRowClick) {
       rowEl.style.cursor = 'pointer';
-      rowEl.addEventListener('click', () => ctx.onRowActivate(i, row, entry.dataIndex));
     }
 
     for (let colIdx = 0; colIdx < ctx.visibleCols.length; colIdx++) {
@@ -172,14 +200,14 @@ export function renderTableViewport(ctx: TableViewportContext): void {
       cell.setAttribute('role', 'gridcell');
       cell.setAttribute('aria-colindex', String(colIdx + 1 + (ctx.options.selectable ? 1 : 0)));
       const width = ctx.getColumnWidth(col);
-      const pinnedLeft = ctx.pinnedOffsets.get(col.key);
-      if (pinnedLeft !== undefined) {
-        cell.style.position = 'sticky';
-        cell.style.left = `${pinnedLeft}px`;
-        cell.style.zIndex = '1';
-        cell.style.background = rowBg;
-        cell.style.borderRight = '1px solid var(--pd-border, #e2e8f0)';
-      }
+      applyPinnedCellStyle(
+        cell,
+        col.key,
+        ctx.leftOffsets,
+        ctx.rightOffsets,
+        rowBg,
+        'var(--pd-border, #e2e8f0)'
+      );
       cell.style.width = `${width}px`;
       cell.style.minWidth = `${width}px`;
       cell.style.flex = isLast ? '1 0 auto' : '0 0 auto';

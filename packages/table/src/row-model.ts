@@ -1,4 +1,10 @@
-import type { TableColumn, TableOptions, TableRow, TableSort } from './types.js';
+import type {
+  TableColumn,
+  TableColumnFilter,
+  TableOptions,
+  TableRow,
+  TableSort,
+} from './types.js';
 
 export type DisplayRow =
   | {
@@ -58,6 +64,9 @@ export function getTableRowKey(
   row: TableRow,
   fallbackIndex: number
 ): string {
+  if (typeof options.rowKey === 'function') {
+    return options.rowKey(row, fallbackIndex);
+  }
   const keyField = options.rowKey ?? 'id';
   const raw = row[keyField];
   if (raw !== null && raw !== undefined && raw !== '') {
@@ -66,27 +75,161 @@ export function getTableRowKey(
   return `__row_${fallbackIndex}`;
 }
 
-export function computePinnedLeftOffsets(
+export function clampColumnWidth(col: TableColumn, width: number): number {
+  const minW = col.minWidth ?? 60;
+  const maxW = col.maxWidth ?? Number.POSITIVE_INFINITY;
+  return Math.min(maxW, Math.max(minW, width));
+}
+
+export function computePinnedOffsets(
   cols: TableColumn[],
+  pinnedColumns: ReadonlyMap<string, 'left' | 'right'>,
   selectColWidth: number,
   getColumnWidth: (col: TableColumn) => number
-): Map<string, number> {
-  const offsets = new Map<string, number>();
+): { leftOffsets: Map<string, number>; rightOffsets: Map<string, number> } {
+  const leftOffsets = new Map<string, number>();
   let left = selectColWidth;
   for (const col of cols) {
-    if (col.pinned === 'left') {
-      offsets.set(col.key, left);
+    if (pinnedColumns.get(col.key) === 'left') {
+      leftOffsets.set(col.key, left);
       left += getColumnWidth(col);
     }
   }
-  return offsets;
+
+  const rightOffsets = new Map<string, number>();
+  let right = 0;
+  for (let i = cols.length - 1; i >= 0; i--) {
+    const col = cols[i]!;
+    if (pinnedColumns.get(col.key) === 'right') {
+      rightOffsets.set(col.key, right);
+      right += getColumnWidth(col);
+    }
+  }
+
+  return { leftOffsets, rightOffsets };
+}
+
+function toFiniteNumber(val: unknown): number | null {
+  if (typeof val === 'number' && Number.isFinite(val)) return val;
+  if (typeof val === 'string' && val.trim() !== '') {
+    const n = Number(val);
+    return Number.isFinite(n) ? n : null;
+  }
+  return null;
+}
+
+function toTimestamp(val: unknown): number | null {
+  if (val instanceof Date) {
+    const t = val.getTime();
+    return Number.isFinite(t) ? t : null;
+  }
+  if (typeof val === 'string' && val.trim() !== '') {
+    const t = Date.parse(val);
+    return Number.isFinite(t) ? t : null;
+  }
+  if (typeof val === 'number' && Number.isFinite(val)) return val;
+  return null;
+}
+
+export function matchesColumnFilter(cellValue: unknown, filter: TableColumnFilter): boolean {
+  if (typeof filter === 'string') {
+    const q = filter.trim().toLowerCase();
+    if (!q) return true;
+    return cellValue !== null && cellValue !== undefined && String(cellValue).toLowerCase().includes(q);
+  }
+
+  if (filter.type === 'and') {
+    return filter.conditions.every((cond) => matchesColumnFilter(cellValue, cond));
+  }
+  if (filter.type === 'or') {
+    return filter.conditions.length === 0 || filter.conditions.some((cond) => matchesColumnFilter(cellValue, cond));
+  }
+
+  if (filter.type === 'set') {
+    if (filter.values.length === 0) return true;
+    return filter.values.some((v) => v === cellValue || String(v) === String(cellValue));
+  }
+
+  if (filter.type === 'text') {
+    const q = filter.value.trim().toLowerCase();
+    if (!q) return true;
+    if (cellValue === null || cellValue === undefined) return false;
+    const text = String(cellValue).toLowerCase();
+    switch (filter.operator) {
+      case 'eq':
+        return text === q;
+      case 'startsWith':
+        return text.startsWith(q);
+      case 'endsWith':
+        return text.endsWith(q);
+      case 'contains':
+      default:
+        return text.includes(q);
+    }
+  }
+
+  if (filter.type === 'number') {
+    const num = toFiniteNumber(cellValue);
+    if (num === null) return false;
+    if (filter.operator === 'between') {
+      if (!Array.isArray(filter.value)) return true;
+      const [min, max] = filter.value;
+      if (min !== null && num < min) return false;
+      if (max !== null && num > max) return false;
+      return true;
+    }
+    if (typeof filter.value !== 'number' || !Number.isFinite(filter.value)) return true;
+    switch (filter.operator) {
+      case 'eq':
+        return num === filter.value;
+      case 'gt':
+        return num > filter.value;
+      case 'gte':
+        return num >= filter.value;
+      case 'lt':
+        return num < filter.value;
+      case 'lte':
+        return num <= filter.value;
+      default:
+        return true;
+    }
+  }
+
+  if (filter.type === 'date') {
+    const ts = toTimestamp(cellValue);
+    if (ts === null) return false;
+    if (filter.operator === 'between') {
+      if (!Array.isArray(filter.value)) return true;
+      const [from, to] = filter.value;
+      const fromTs = from ? toTimestamp(from) : null;
+      const toTs = to ? toTimestamp(to) : null;
+      if (fromTs !== null && ts < fromTs) return false;
+      if (toTs !== null && ts > toTs) return false;
+      return true;
+    }
+    if (typeof filter.value !== 'string') return true;
+    const targetTs = toTimestamp(filter.value);
+    if (targetTs === null) return true;
+    switch (filter.operator) {
+      case 'eq':
+        return ts === targetTs;
+      case 'after':
+        return ts >= targetTs;
+      case 'before':
+        return ts <= targetTs;
+      default:
+        return true;
+    }
+  }
+
+  return true;
 }
 
 export function processTableRows(
   allRows: TableRow[],
   columns: TableColumn[],
   searchQuery: string,
-  columnFilterValues: Map<string, string>,
+  columnFilterValues: Map<string, TableColumnFilter>,
   sorts: TableSort[]
 ): { processedRows: TableRow[]; columnMaxValues: Map<string, number> } {
   let rows = allRows;
@@ -102,12 +245,8 @@ export function processTableRows(
   }
 
   if (columnFilterValues.size > 0) {
-    for (const [colKey, query] of columnFilterValues.entries()) {
-      if (!query) continue;
-      rows = rows.filter((row) => {
-        const val = row[colKey];
-        return val !== null && val !== undefined && String(val).toLowerCase().includes(query);
-      });
+    for (const [colKey, filter] of columnFilterValues.entries()) {
+      rows = rows.filter((row) => matchesColumnFilter(row[colKey], filter));
     }
   }
 

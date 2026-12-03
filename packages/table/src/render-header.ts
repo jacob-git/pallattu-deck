@@ -1,23 +1,112 @@
-import type { TableColumn, TableOptions, TableRow, TableSort } from './types.js';
+import { clampColumnWidth } from './row-model.js';
+import type {
+  TableColumn,
+  TableColumnFilter,
+  TableOptions,
+  TableRow,
+  TableSort,
+} from './types.js';
 
 export interface TableHeaderContext {
   options: TableOptions;
   headerWrapEl: HTMLElement;
+  groupHeaderEl: HTMLElement;
   headerEl: HTMLElement;
   filterRowEl: HTMLElement;
   visibleCols: TableColumn[];
-  pinnedOffsets: Map<string, number>;
+  leftOffsets: Map<string, number>;
+  rightOffsets: Map<string, number>;
   totalWidth: number;
   selectColWidth: number;
   processedRows: TableRow[];
   selectedRowKeys: Set<string>;
   sorts: TableSort[];
-  columnFilterValues: Map<string, string>;
+  columnFilterValues: Map<string, TableColumnFilter>;
   getColumnWidth: (col: TableColumn) => number;
   onColumnResize: (colKey: string, nextWidth: number) => void;
   onToggleSelectAll: (checked: boolean) => void;
   onSortChange: (colKey: string, shiftKey: boolean) => void;
   onColumnFilterChange: (colKey: string, value: string) => void;
+}
+
+function applyPinnedStyle(
+  cell: HTMLElement,
+  colKey: string,
+  leftOffsets: Map<string, number>,
+  rightOffsets: Map<string, number>,
+  zIndex: string,
+  bg: string,
+  borderColor: string
+): void {
+  const pinnedLeft = leftOffsets.get(colKey);
+  const pinnedRight = rightOffsets.get(colKey);
+  if (pinnedLeft !== undefined) {
+    cell.style.position = 'sticky';
+    cell.style.left = `${pinnedLeft}px`;
+    cell.style.zIndex = zIndex;
+    cell.style.background = bg;
+    cell.style.borderRight = `1px solid ${borderColor}`;
+  } else if (pinnedRight !== undefined) {
+    cell.style.position = 'sticky';
+    cell.style.right = `${pinnedRight}px`;
+    cell.style.zIndex = zIndex;
+    cell.style.background = bg;
+    cell.style.borderLeft = `1px solid ${borderColor}`;
+  }
+}
+
+function renderGroupedHeaderBand(ctx: TableHeaderContext): void {
+  ctx.groupHeaderEl.innerHTML = '';
+  const hasGroups = ctx.visibleCols.some((col) => Boolean(col.group));
+  if (!hasGroups) {
+    ctx.groupHeaderEl.style.display = 'none';
+    return;
+  }
+
+  ctx.groupHeaderEl.style.display = 'flex';
+  ctx.groupHeaderEl.style.minWidth = `${ctx.totalWidth}px`;
+
+  if (ctx.options.selectable) {
+    const spacer = document.createElement('div');
+    spacer.style.position = 'sticky';
+    spacer.style.left = '0px';
+    spacer.style.zIndex = '4';
+    spacer.style.width = `${ctx.selectColWidth}px`;
+    spacer.style.minWidth = `${ctx.selectColWidth}px`;
+    spacer.style.flex = '0 0 auto';
+    spacer.style.background = 'var(--pd-surface-subtle, #f1f5f9)';
+    ctx.groupHeaderEl.appendChild(spacer);
+  }
+
+  // Group consecutive columns sharing the same group label
+  let i = 0;
+  while (i < ctx.visibleCols.length) {
+    const startCol = ctx.visibleCols[i]!;
+    const groupLabel = startCol.group ?? '';
+    let width = ctx.getColumnWidth(startCol);
+    let j = i + 1;
+    while (j < ctx.visibleCols.length && (ctx.visibleCols[j]!.group ?? '') === groupLabel) {
+      width += ctx.getColumnWidth(ctx.visibleCols[j]!);
+      j += 1;
+    }
+    const isLast = j === ctx.visibleCols.length;
+    const cell = document.createElement('div');
+    cell.className = 'pt-table-group-cell';
+    cell.style.width = `${width}px`;
+    cell.style.minWidth = `${width}px`;
+    cell.style.flex = isLast ? '1 0 auto' : '0 0 auto';
+    cell.style.padding = '4px 10px';
+    cell.style.fontSize = '11px';
+    cell.style.fontWeight = '600';
+    cell.style.textTransform = 'uppercase';
+    cell.style.letterSpacing = '0.03em';
+    cell.style.color = 'var(--pd-text-muted, #64748b)';
+    cell.style.borderBottom = '1px solid var(--pd-border, #e2e8f0)';
+    cell.style.borderRight = isLast ? 'none' : '1px solid var(--pd-border, #e2e8f0)';
+    cell.textContent = groupLabel;
+    ctx.groupHeaderEl.appendChild(cell);
+    i = j;
+  }
 }
 
 export function renderTableHeader(ctx: TableHeaderContext): void {
@@ -26,8 +115,10 @@ export function renderTableHeader(ctx: TableHeaderContext): void {
       ? (document.activeElement as HTMLElement).dataset.ptSortKey ?? null
       : null;
 
-  ctx.headerEl.innerHTML = '';
   ctx.headerWrapEl.style.minWidth = `${ctx.totalWidth}px`;
+  renderGroupedHeaderBand(ctx);
+
+  ctx.headerEl.innerHTML = '';
   ctx.headerEl.style.minWidth = `${ctx.totalWidth}px`;
 
   if (ctx.options.selectable) {
@@ -64,15 +155,17 @@ export function renderTableHeader(ctx: TableHeaderContext): void {
     cell.setAttribute('role', 'columnheader');
     cell.setAttribute('aria-colindex', String(colIdx + 1 + (ctx.options.selectable ? 1 : 0)));
     const width = ctx.getColumnWidth(col);
-    const pinnedLeft = ctx.pinnedOffsets.get(col.key);
 
-    cell.style.position = pinnedLeft !== undefined ? 'sticky' : 'relative';
-    if (pinnedLeft !== undefined) {
-      cell.style.left = `${pinnedLeft}px`;
-      cell.style.zIndex = '3';
-      cell.style.background = 'var(--pd-surface-subtle, #f1f5f9)';
-      cell.style.borderRight = '1px solid var(--pd-border, #cbd5e1)';
-    }
+    cell.style.position = 'relative';
+    applyPinnedStyle(
+      cell,
+      col.key,
+      ctx.leftOffsets,
+      ctx.rightOffsets,
+      '3',
+      'var(--pd-surface-subtle, #f1f5f9)',
+      'var(--pd-border, #cbd5e1)'
+    );
     cell.style.width = `${width}px`;
     cell.style.minWidth = `${width}px`;
     cell.style.flex = isLast ? '1 0 auto' : '0 0 auto';
@@ -141,7 +234,7 @@ export function renderTableHeader(ctx: TableHeaderContext): void {
       const startWidth = ctx.getColumnWidth(col);
 
       const onMove = (moveEv: PointerEvent) => {
-        ctx.onColumnResize(col.key, Math.max(60, startWidth + (moveEv.clientX - startX)));
+        ctx.onColumnResize(col.key, clampColumnWidth(col, startWidth + (moveEv.clientX - startX)));
       };
       const onUp = () => {
         window.removeEventListener('pointermove', onMove);
@@ -188,18 +281,17 @@ export function renderTableColumnFilters(ctx: TableHeaderContext): void {
     const col = ctx.visibleCols[colIdx]!;
     const isLast = colIdx === ctx.visibleCols.length - 1;
     const cell = document.createElement('div');
-    cell.setAttribute('role', 'columnheader');
-    cell.setAttribute('aria-colindex', String(colIdx + 1 + (ctx.options.selectable ? 1 : 0)));
     const width = ctx.getColumnWidth(col);
-    const pinnedLeft = ctx.pinnedOffsets.get(col.key);
 
-    if (pinnedLeft !== undefined) {
-      cell.style.position = 'sticky';
-      cell.style.left = `${pinnedLeft}px`;
-      cell.style.zIndex = '3';
-      cell.style.background = 'var(--pd-surface, #ffffff)';
-      cell.style.borderRight = '1px solid var(--pd-border, #e2e8f0)';
-    }
+    applyPinnedStyle(
+      cell,
+      col.key,
+      ctx.leftOffsets,
+      ctx.rightOffsets,
+      '3',
+      'var(--pd-surface, #ffffff)',
+      'var(--pd-border, #e2e8f0)'
+    );
     cell.style.width = `${width}px`;
     cell.style.minWidth = `${width}px`;
     cell.style.flex = isLast ? '1 0 auto' : '0 0 auto';
@@ -208,7 +300,8 @@ export function renderTableColumnFilters(ctx: TableHeaderContext): void {
     const input = document.createElement('input');
     input.type = 'text';
     input.placeholder = `Filter ${col.label ?? col.key}...`;
-    input.value = ctx.columnFilterValues.get(col.key) ?? '';
+    const currentFilter = ctx.columnFilterValues.get(col.key);
+    input.value = typeof currentFilter === 'string' ? currentFilter : '';
     input.style.width = '100%';
     input.style.boxSizing = 'border-box';
     input.style.padding = '3px 6px';
