@@ -1,3 +1,4 @@
+import { formatTableCellValue } from './format.js';
 import type { TableColumn, TableRow } from './types.js';
 
 function escapeCsvCell(value: unknown): string {
@@ -15,7 +16,11 @@ export function toCsv(rows: TableRow[], columns: TableColumn[]): string {
     columns
       .map((col) => {
         const raw = row[col.key];
-        const formatted = col.format ? col.format(raw, row) : raw;
+        const formatted = col.format
+          ? col.format(raw, row)
+          : col.valueFormat
+            ? formatTableCellValue(raw, col.valueFormat)
+            : raw;
         return escapeCsvCell(formatted);
       })
       .join(',')

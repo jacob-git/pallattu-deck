@@ -1,4 +1,5 @@
-import { computeLinearScale, formatCompactNumber } from './scales.js';
+import { formatChartValue } from './format.js';
+import { computeLinearScale } from './scales.js';
 import type { ChartDatum, ChartOptions, ChartSeries } from './types.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -169,9 +170,10 @@ export class PallattuChart {
   }
 
   private formatVal(value: number): string {
-    return this.options.formatValue
-      ? this.options.formatValue(value)
-      : formatCompactNumber(value);
+    if (this.options.formatValue) {
+      return this.options.formatValue(value);
+    }
+    return formatChartValue(value, this.options.valueFormat);
   }
 
   private showTooltip(event: MouseEvent, text: string): void {
@@ -217,6 +219,16 @@ export class PallattuChart {
 
     if (this.options.type === 'pie' || this.options.type === 'donut') {
       this.renderPieOrDonut(data, width, height, this.options.type === 'donut');
+      return;
+    }
+
+    if (this.options.type === 'horizontalBar') {
+      this.renderHorizontalBar(data, width, height);
+      return;
+    }
+
+    if (this.options.type === 'scatter') {
+      this.renderScatter(data, width, height);
       return;
     }
 
@@ -276,11 +288,25 @@ export class PallattuChart {
 
     let minVal = 0;
     let maxVal = 0;
-    for (const row of data) {
-      for (const s of seriesList) {
-        const v = toNumber(row[s.key]);
-        if (v < minVal) minVal = v;
-        if (v > maxVal) maxVal = v;
+    if (this.options.type === 'stackedBar') {
+      for (const row of data) {
+        let posSum = 0;
+        let negSum = 0;
+        for (const s of seriesList) {
+          const v = toNumber(row[s.key]);
+          if (v >= 0) posSum += v;
+          else negSum += v;
+        }
+        if (posSum > maxVal) maxVal = posSum;
+        if (negSum < minVal) minVal = negSum;
+      }
+    } else {
+      for (const row of data) {
+        for (const s of seriesList) {
+          const v = toNumber(row[s.key]);
+          if (v < minVal) minVal = v;
+          if (v > maxVal) maxVal = v;
+        }
       }
     }
 
@@ -350,7 +376,77 @@ export class PallattuChart {
 
     const slotW = plotW / data.length;
 
-    if (this.options.type === 'bar') {
+    if (this.options.type === 'stackedBar') {
+      const groupPad = Math.min(20, slotW * 0.28);
+      const barW = Math.max(6, slotW - groupPad);
+
+      data.forEach((row, i) => {
+        const category = xField ? row[xField] : i;
+        const isSelected =
+          this.options.selectedCategory !== undefined &&
+          this.options.selectedCategory !== null &&
+          this.options.selectedCategory === category;
+        const isDimmed =
+          this.options.selectedCategory !== undefined &&
+          this.options.selectedCategory !== null &&
+          !isSelected;
+
+        let posAccum = 0;
+        let negAccum = 0;
+        const rectX = i * slotW + groupPad / 2;
+
+        seriesList.forEach((series, sIdx) => {
+          const val = toNumber(row[series.key]);
+          const base = val >= 0 ? posAccum : negAccum;
+          const top = base + val;
+          if (val >= 0) posAccum = top;
+          else negAccum = top;
+
+          const yBase = yScale.map(base, plotH, 0);
+          const yTop = yScale.map(top, plotH, 0);
+          const rectY = Math.min(yBase, yTop);
+          const rectH = Math.max(1, Math.abs(yBase - yTop));
+          const color = series.color ?? palette[sIdx % palette.length]!;
+
+          const bar = createSvgEl('rect', {
+            x: rectX,
+            y: rectY,
+            width: barW,
+            height: rectH,
+            rx: 2,
+            fill: color,
+            opacity: isDimmed ? 0.35 : 0.92,
+            style: this.options.onSelect ? 'cursor:pointer;transition:opacity 0.15s ease;' : '',
+          });
+
+          bar.addEventListener('mousemove', (ev) => {
+            bar.setAttribute('opacity', '1');
+            this.showTooltip(
+              ev,
+              `${String(category)} (${series.label ?? series.key}): ${this.formatVal(val)}`
+            );
+          });
+          bar.addEventListener('mouseleave', () => {
+            bar.setAttribute('opacity', isDimmed ? '0.35' : '0.92');
+            this.hideTooltip();
+          });
+          if (this.options.onSelect) {
+            bar.addEventListener('click', () => {
+              this.options.onSelect?.({
+                field: xField,
+                value: category,
+                seriesKey: series.key,
+                datum: row,
+              });
+            });
+          }
+
+          g.appendChild(bar);
+        });
+
+        this.appendXAxisLabel(g, String(category), i * slotW + slotW / 2, plotH + 18, slotW);
+      });
+    } else if (this.options.type === 'bar') {
       const groupPad = Math.min(16, slotW * 0.22);
       const barGap = seriesList.length > 1 ? 3 : 0;
       const barW = Math.max(
@@ -506,6 +602,318 @@ export class PallattuChart {
           series.color ?? palette[idx % palette.length]!
         );
       });
+    }
+
+    this.canvasEl.appendChild(svg);
+  }
+
+  private renderHorizontalBar(data: ChartDatum[], width: number, height: number): void {
+    const xField = this.options.xField ?? '';
+    const seriesList = this.resolveSeries();
+    if (seriesList.length === 0) return;
+
+    const palette = this.getPalette();
+    const showGrid = this.options.showGrid ?? true;
+    const showLegend = this.options.showLegend ?? seriesList.length > 1;
+    this.legendEl.style.display = showLegend ? 'flex' : 'none';
+
+    let minVal = 0;
+    let maxVal = 0;
+    let maxCatLen = 3;
+    for (const row of data) {
+      const cat = String(xField ? row[xField] ?? '' : '');
+      if (cat.length > maxCatLen) maxCatLen = cat.length;
+      for (const s of seriesList) {
+        const v = toNumber(row[s.key]);
+        if (v < minVal) minVal = v;
+        if (v > maxVal) maxVal = v;
+      }
+    }
+
+    const xScale = computeLinearScale(minVal, maxVal, 4);
+    const maxTickLen = xScale.ticks.reduce(
+      (max, tick) => Math.max(max, this.formatVal(tick).length),
+      3
+    );
+    const margin = {
+      top: 10,
+      right: Math.max(28, Math.ceil(maxTickLen * 4) + 10),
+      bottom: 26,
+      left: Math.min(120, Math.max(52, Math.ceil(maxCatLen * 7) + 14)),
+    };
+    const plotW = Math.max(40, width - margin.left - margin.right);
+    const plotH = Math.max(40, height - margin.top - margin.bottom);
+
+    const svg = createSvgEl('svg', {
+      width,
+      height,
+      viewBox: `0 0 ${width} ${height}`,
+      style: 'display:block;width:100%;height:100%;',
+    });
+
+    const g = createSvgEl('g', {
+      transform: `translate(${margin.left}, ${margin.top})`,
+    });
+    svg.appendChild(g);
+
+    for (const tick of xScale.ticks) {
+      const x = xScale.map(tick, 0, plotW);
+      if (showGrid) {
+        g.appendChild(
+          createSvgEl('line', {
+            x1: x,
+            x2: x,
+            y1: 0,
+            y2: plotH,
+            stroke: 'var(--pd-border, #e2e8f0)',
+            'stroke-width': 1,
+          })
+        );
+      }
+      const label = createSvgEl('text', {
+        x,
+        y: plotH + 16,
+        'text-anchor': 'middle',
+        fill: 'var(--pd-text-muted, #64748b)',
+        'font-size': 11,
+      });
+      label.textContent = this.formatVal(tick);
+      g.appendChild(label);
+    }
+
+    const zeroX = xScale.map(0, 0, plotW);
+    const slotH = plotH / data.length;
+    const groupPad = Math.min(12, slotH * 0.24);
+    const barGap = seriesList.length > 1 ? 2 : 0;
+    const barH = Math.max(
+      4,
+      (slotH - groupPad - barGap * (seriesList.length - 1)) / seriesList.length
+    );
+
+    data.forEach((row, i) => {
+      const category = xField ? row[xField] : i;
+      const isSelected =
+        this.options.selectedCategory !== undefined &&
+        this.options.selectedCategory !== null &&
+        this.options.selectedCategory === category;
+      const isDimmed =
+        this.options.selectedCategory !== undefined &&
+        this.options.selectedCategory !== null &&
+        !isSelected;
+
+      seriesList.forEach((series, sIdx) => {
+        const val = toNumber(row[series.key]);
+        const xVal = xScale.map(val, 0, plotW);
+        const rectX = Math.min(zeroX, xVal);
+        const rectW = Math.max(1, Math.abs(xVal - zeroX));
+        const rectY = i * slotH + groupPad / 2 + sIdx * (barH + barGap);
+        const color = series.color ?? palette[sIdx % palette.length]!;
+
+        const bar = createSvgEl('rect', {
+          x: rectX,
+          y: rectY,
+          width: rectW,
+          height: barH,
+          rx: 3,
+          fill: color,
+          opacity: isDimmed ? 0.35 : 0.92,
+          style: this.options.onSelect ? 'cursor:pointer;transition:opacity 0.15s ease;' : '',
+        });
+
+        bar.addEventListener('mousemove', (ev) => {
+          bar.setAttribute('opacity', '1');
+          const text =
+            seriesList.length > 1
+              ? `${String(category)} (${series.label ?? series.key}): ${this.formatVal(val)}`
+              : `${String(category)}: ${this.formatVal(val)}`;
+          this.showTooltip(ev, text);
+        });
+        bar.addEventListener('mouseleave', () => {
+          bar.setAttribute('opacity', isDimmed ? '0.35' : '0.92');
+          this.hideTooltip();
+        });
+        if (this.options.onSelect) {
+          bar.addEventListener('click', () => {
+            this.options.onSelect?.({
+              field: xField,
+              value: category,
+              seriesKey: series.key,
+              datum: row,
+            });
+          });
+        }
+
+        g.appendChild(bar);
+      });
+
+      const catText = String(category);
+      const maxChars = Math.max(4, Math.floor((margin.left - 14) / 7));
+      const catLabel = createSvgEl('text', {
+        x: -8,
+        y: i * slotH + slotH / 2 + 4,
+        'text-anchor': 'end',
+        fill: 'var(--pd-text-muted, #64748b)',
+        'font-size': 11,
+      });
+      catLabel.textContent =
+        catText.length > maxChars ? `${catText.slice(0, maxChars - 1)}…` : catText;
+      g.appendChild(catLabel);
+    });
+
+    if (showLegend) {
+      seriesList.forEach((series, idx) => {
+        this.appendLegendItem(
+          series.label ?? series.key,
+          series.color ?? palette[idx % palette.length]!
+        );
+      });
+    }
+
+    this.canvasEl.appendChild(svg);
+  }
+
+  private renderScatter(data: ChartDatum[], width: number, height: number): void {
+    const xField = this.options.xField ?? '';
+    const yField = this.options.yField ?? this.options.series?.[0]?.key ?? '';
+    if (!xField || !yField) return;
+
+    const palette = this.getPalette();
+    const showGrid = this.options.showGrid ?? true;
+    this.legendEl.style.display = 'none';
+
+    let xMin = Infinity;
+    let xMax = -Infinity;
+    let yMin = Infinity;
+    let yMax = -Infinity;
+
+    for (const row of data) {
+      const xv = toNumber(row[xField]);
+      const yv = toNumber(row[yField]);
+      if (xv < xMin) xMin = xv;
+      if (xv > xMax) xMax = xv;
+      if (yv < yMin) yMin = yv;
+      if (yv > yMax) yMax = yv;
+    }
+
+    const xScale = computeLinearScale(xMin, xMax, 4);
+    const yScale = computeLinearScale(yMin, yMax, 4);
+    const maxYTickLen = yScale.ticks.reduce(
+      (max, tick) => Math.max(max, this.formatVal(tick).length),
+      3
+    );
+
+    const margin = {
+      top: 12,
+      right: 18,
+      bottom: 28,
+      left: Math.max(48, Math.ceil(maxYTickLen * 7.2) + 16),
+    };
+    const plotW = Math.max(40, width - margin.left - margin.right);
+    const plotH = Math.max(40, height - margin.top - margin.bottom);
+
+    const svg = createSvgEl('svg', {
+      width,
+      height,
+      viewBox: `0 0 ${width} ${height}`,
+      style: 'display:block;width:100%;height:100%;',
+    });
+
+    const g = createSvgEl('g', {
+      transform: `translate(${margin.left}, ${margin.top})`,
+    });
+    svg.appendChild(g);
+
+    for (const tick of yScale.ticks) {
+      const y = yScale.map(tick, plotH, 0);
+      if (showGrid) {
+        g.appendChild(
+          createSvgEl('line', {
+            x1: 0,
+            x2: plotW,
+            y1: y,
+            y2: y,
+            stroke: 'var(--pd-border, #e2e8f0)',
+            'stroke-width': 1,
+          })
+        );
+      }
+      const label = createSvgEl('text', {
+        x: -8,
+        y: y + 4,
+        'text-anchor': 'end',
+        fill: 'var(--pd-text-muted, #64748b)',
+        'font-size': 11,
+      });
+      label.textContent = this.formatVal(tick);
+      g.appendChild(label);
+    }
+
+    for (const tick of xScale.ticks) {
+      const x = xScale.map(tick, 0, plotW);
+      if (showGrid) {
+        g.appendChild(
+          createSvgEl('line', {
+            x1: x,
+            x2: x,
+            y1: 0,
+            y2: plotH,
+            stroke: 'var(--pd-border, #e2e8f0)',
+            'stroke-width': 1,
+            opacity: 0.6,
+          })
+        );
+      }
+      const label = createSvgEl('text', {
+        x,
+        y: plotH + 18,
+        'text-anchor': 'middle',
+        fill: 'var(--pd-text-muted, #64748b)',
+        'font-size': 11,
+      });
+      label.textContent = String(tick);
+      g.appendChild(label);
+    }
+
+    const color = palette[0]!;
+    for (const row of data) {
+      const xv = toNumber(row[xField]);
+      const yv = toNumber(row[yField]);
+      const cx = xScale.map(xv, 0, plotW);
+      const cy = yScale.map(yv, plotH, 0);
+
+      const dot = createSvgEl('circle', {
+        cx,
+        cy,
+        r: 5,
+        fill: color,
+        opacity: 0.82,
+        stroke: 'var(--pd-surface, #ffffff)',
+        'stroke-width': 1.2,
+        style: this.options.onSelect ? 'cursor:pointer;' : '',
+      });
+
+      dot.addEventListener('mousemove', (ev) => {
+        dot.setAttribute('r', '7');
+        dot.setAttribute('opacity', '1');
+        this.showTooltip(ev, `${xField}: ${xv}, ${yField}: ${this.formatVal(yv)}`);
+      });
+      dot.addEventListener('mouseleave', () => {
+        dot.setAttribute('r', '5');
+        dot.setAttribute('opacity', '0.82');
+        this.hideTooltip();
+      });
+      if (this.options.onSelect) {
+        dot.addEventListener('click', () => {
+          this.options.onSelect?.({
+            field: xField,
+            value: row[xField],
+            seriesKey: yField,
+            datum: row,
+          });
+        });
+      }
+
+      g.appendChild(dot);
     }
 
     this.canvasEl.appendChild(svg);

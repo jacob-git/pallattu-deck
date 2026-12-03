@@ -13,10 +13,20 @@ export interface InspectorCallbacks {
 
 const CHART_TYPES = [
   { value: 'bar', label: 'Bar Chart' },
+  { value: 'stackedBar', label: 'Stacked Bar Chart' },
+  { value: 'horizontalBar', label: 'Horizontal Bar Chart' },
   { value: 'line', label: 'Line Chart' },
   { value: 'area', label: 'Area Chart' },
   { value: 'pie', label: 'Pie Chart' },
   { value: 'donut', label: 'Donut Chart' },
+  { value: 'scatter', label: 'Scatter Plot' },
+];
+
+const VALUE_FORMATS = [
+  { value: 'compact', label: 'Compact (1.2K)' },
+  { value: 'currency', label: 'Currency (USD)' },
+  { value: 'number', label: 'Number' },
+  { value: 'percent', label: 'Percent' },
 ];
 
 const AGG_OPS: Array<{ value: AggregationOp; label: string }> = [
@@ -211,6 +221,25 @@ export function renderInspector(
       });
     });
     form.appendChild(createFieldGroup('Aggregation', opSelect));
+
+    const currentFmt =
+      typeof widget.options?.valueFormat === 'string' ? widget.options.valueFormat : 'compact';
+    const fmtSelect = createSelect(VALUE_FORMATS, currentFmt, (nextFmt) => {
+      callbacks.onUpdate(widget.id, { options: { valueFormat: nextFmt } });
+    });
+    form.appendChild(createFieldGroup('Value Format', fmtSelect));
+  }
+
+  if (widget.type === 'table' && activeDataset) {
+    const currentGroup = typeof widget.options?.groupBy === 'string' ? widget.options.groupBy : '';
+    const groupOptions = [
+      { value: '', label: 'None' },
+      ...activeDataset.schema.map((f) => ({ value: f.name, label: f.label ?? f.name })),
+    ];
+    const groupSelect = createSelect(groupOptions, currentGroup, (nextGroup) => {
+      callbacks.onUpdate(widget.id, { options: { groupBy: nextGroup } });
+    });
+    form.appendChild(createFieldGroup('Group Rows By', groupSelect));
   }
 
   if (widget.type === 'kpi' && activeDataset) {

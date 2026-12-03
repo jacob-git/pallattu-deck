@@ -1,5 +1,21 @@
 import { toCsv } from './csv.js';
+import { formatTableCellValue } from './format.js';
 import type { TableColumn, TableOptions, TableRow, TableSort } from './types.js';
+
+type DisplayRow =
+  | {
+      kind: 'group';
+      groupKey: string;
+      label: string;
+      count: number;
+      subtotals: Record<string, number>;
+      collapsed: boolean;
+    }
+  | {
+      kind: 'data';
+      row: TableRow;
+      dataIndex: number;
+    };
 
 function formatColumnLabel(key: string): string {
   return key
@@ -27,6 +43,8 @@ export class PallattuTable {
   private sort: TableSort | null = null;
   private searchQuery = '';
   private processedRows: TableRow[] = [];
+  private displayRows: DisplayRow[] = [];
+  private collapsedGroups = new Set<string>();
 
   private rootEl: HTMLElement;
   private controlsEl: HTMLElement;
@@ -258,6 +276,8 @@ export class PallattuTable {
     }
 
     this.processedRows = rows;
+    this.rebuildDisplayRows();
+
     this.countEl.textContent =
       rows.length === this.options.rows.length
         ? `${rows.length.toLocaleString()} rows`
@@ -266,7 +286,70 @@ export class PallattuTable {
     const totalWidth = Math.max(this.getTotalWidth(), this.scrollerEl.clientWidth);
     this.headerEl.style.minWidth = `${totalWidth}px`;
     this.spacerEl.style.minWidth = `${totalWidth}px`;
-    this.spacerEl.style.height = `${rows.length * this.rowHeight}px`;
+    this.spacerEl.style.height = `${this.displayRows.length * this.rowHeight}px`;
+  }
+
+  private rebuildDisplayRows(): void {
+    const groupBy = this.options.groupBy;
+    if (!groupBy) {
+      this.displayRows = this.processedRows.map((row, dataIndex) => ({
+        kind: 'data',
+        row,
+        dataIndex,
+      }));
+      return;
+    }
+
+    const groups = new Map<string, { label: string; rows: TableRow[] }>();
+    for (const row of this.processedRows) {
+      const raw = row[groupBy];
+      const label = raw === null || raw === undefined || raw === '' ? '(Empty)' : String(raw);
+      let bucket = groups.get(label);
+      if (!bucket) {
+        bucket = { label, rows: [] };
+        groups.set(label, bucket);
+      }
+      bucket.rows.push(row);
+    }
+
+    const result: DisplayRow[] = [];
+    for (const [groupKey, bucket] of groups.entries()) {
+      const subtotals: Record<string, number> = {};
+      for (const col of this.columns) {
+        if (col.key === groupBy) continue;
+        let sum = 0;
+        let hasNumber = false;
+        for (const r of bucket.rows) {
+          const val = r[col.key];
+          if (typeof val === 'number' && Number.isFinite(val)) {
+            sum += val;
+            hasNumber = true;
+          }
+        }
+        if (hasNumber) {
+          subtotals[col.key] = sum;
+        }
+      }
+
+      const collapsed = this.collapsedGroups.has(groupKey);
+      result.push({
+        kind: 'group',
+        groupKey,
+        label: bucket.label,
+        count: bucket.rows.length,
+        subtotals,
+        collapsed,
+      });
+
+      if (!collapsed) {
+        bucket.rows.forEach((row, idx) => {
+          result.push({ kind: 'data', row, dataIndex: idx });
+        });
+      }
+    }
+
+    this.displayRows = result;
+    this.spacerEl.style.height = `${this.displayRows.length * this.rowHeight}px`;
   }
 
   private renderHeader(): void {
@@ -355,7 +438,7 @@ export class PallattuTable {
   };
 
   private renderVisibleRows(): void {
-    const total = this.processedRows.length;
+    const total = this.displayRows.length;
     const rowH = this.rowHeight;
     const scrollTop = this.scrollerEl.scrollTop;
     const viewHeight = this.scrollerEl.clientHeight || 240;
@@ -379,19 +462,67 @@ export class PallattuTable {
 
     const fragment = document.createDocumentFragment();
     for (let i = startIndex; i < endIndex; i++) {
-      const row = this.processedRows[i]!;
+      const entry = this.displayRows[i]!;
       const rowEl = document.createElement('div');
       rowEl.style.display = 'flex';
       rowEl.style.height = `${rowH}px`;
       rowEl.style.alignItems = 'center';
       rowEl.style.borderBottom = '1px solid var(--pd-border, #e2e8f0)';
+
+      if (entry.kind === 'group') {
+        rowEl.style.background = 'var(--pd-surface-subtle, #f1f5f9)';
+        rowEl.style.fontWeight = '600';
+        rowEl.style.cursor = 'pointer';
+        rowEl.addEventListener('click', () => {
+          if (this.collapsedGroups.has(entry.groupKey)) {
+            this.collapsedGroups.delete(entry.groupKey);
+          } else {
+            this.collapsedGroups.add(entry.groupKey);
+          }
+          this.rebuildDisplayRows();
+          this.renderVisibleRows();
+        });
+
+        for (let colIdx = 0; colIdx < this.columns.length; colIdx++) {
+          const col = this.columns[colIdx]!;
+          const isLast = colIdx === this.columns.length - 1;
+          const cell = document.createElement('div');
+          const width = this.getColumnWidth(col);
+          cell.style.width = `${width}px`;
+          cell.style.minWidth = `${width}px`;
+          cell.style.flex = isLast ? '1 0 auto' : '0 0 auto';
+          cell.style.padding = '0 10px';
+          cell.style.overflow = 'hidden';
+          cell.style.textOverflow = 'ellipsis';
+          cell.style.whiteSpace = 'nowrap';
+          cell.style.textAlign = col.align ?? 'left';
+
+          if (colIdx === 0) {
+            const arrow = entry.collapsed ? '▸' : '▾';
+            cell.textContent = `${arrow} ${entry.label} (${entry.count.toLocaleString()})`;
+          } else if (col.key in entry.subtotals) {
+            const subtotal = entry.subtotals[col.key]!;
+            cell.textContent = col.format
+              ? col.format(subtotal, {})
+              : col.valueFormat
+                ? formatTableCellValue(subtotal, col.valueFormat)
+                : subtotal.toLocaleString();
+          }
+          rowEl.appendChild(cell);
+        }
+
+        fragment.appendChild(rowEl);
+        continue;
+      }
+
+      const row = entry.row;
       rowEl.style.background =
         i % 2 === 1 ? 'color-mix(in srgb, var(--pd-surface-subtle, #f1f5f9) 45%, transparent)' : 'transparent';
 
       if (this.options.onRowClick) {
         rowEl.style.cursor = 'pointer';
         rowEl.addEventListener('click', () => {
-          this.options.onRowClick?.(row, i);
+          this.options.onRowClick?.(row, entry.dataIndex);
         });
       }
 
@@ -412,9 +543,11 @@ export class PallattuTable {
         const raw = row[col.key];
         cell.textContent = col.format
           ? col.format(raw, row)
-          : raw === null || raw === undefined
-            ? ''
-            : String(raw);
+          : col.valueFormat
+            ? formatTableCellValue(raw, col.valueFormat)
+            : raw === null || raw === undefined
+              ? ''
+              : String(raw);
         rowEl.appendChild(cell);
       }
 

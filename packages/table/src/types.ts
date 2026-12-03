@@ -1,11 +1,23 @@
 export type TableRow = Record<string, unknown>;
 
+export type TableValueFormat =
+  | 'number'
+  | 'currency'
+  | 'percent'
+  | {
+      type: 'number' | 'currency' | 'percent';
+      currency?: string;
+      decimals?: number;
+      locale?: string;
+    };
+
 export interface TableColumn {
   key: string;
   label?: string;
   width?: number;
   align?: 'left' | 'right' | 'center';
   sortable?: boolean;
+  valueFormat?: TableValueFormat;
   format?: (value: unknown, row: TableRow) => string;
 }
 
@@ -17,6 +29,7 @@ export interface TableSort {
 export interface TableOptions {
   rows: TableRow[];
   columns?: TableColumn[];
+  groupBy?: string;
   rowHeight?: number;
   overscan?: number;
   searchable?: boolean;

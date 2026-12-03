@@ -1,4 +1,5 @@
 export { DEFAULT_CHART_PALETTE, PallattuChart } from './chart.js';
+export { formatChartValue } from './format.js';
 export {
   computeLinearScale,
   formatCompactNumber,
@@ -11,4 +12,7 @@ export type {
   ChartSelectEvent,
   ChartSeries,
   ChartType,
+  ValueFormatName,
+  ValueFormatObject,
+  ValueFormatSpec,
 } from './types.js';

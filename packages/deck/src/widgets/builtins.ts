@@ -1,4 +1,11 @@
-import { PallattuChart, type ChartOptions, type ChartSeries, type ChartType } from '@pallattu/charts';
+import {
+  PallattuChart,
+  type ChartOptions,
+  type ChartSeries,
+  type ChartType,
+  type ValueFormatSpec,
+} from '@pallattu/charts';
+import { pivotRows } from '@pallattu/data';
 import { PallattuTable, type TableColumn } from '@pallattu/table';
 import type { WidgetConfig, WidgetContext, WidgetDefinition } from '../core/types.js';
 
@@ -21,8 +28,18 @@ function buildChartOptions(ctx: WidgetContext, widget: WidgetConfig): ChartOptio
     typeof opts.yField === 'string'
       ? opts.yField
       : widget.query?.aggregations?.[0]?.as ?? widget.query?.aggregations?.[0]?.field;
-  const series = Array.isArray(opts.series) ? (opts.series as ChartSeries[]) : undefined;
+  const seriesField = typeof opts.seriesField === 'string' ? opts.seriesField : undefined;
+  let data = resolveRows(ctx, widget);
+  let series = Array.isArray(opts.series) ? (opts.series as ChartSeries[]) : undefined;
+
+  if (seriesField && xField && yField && data.length > 0) {
+    const pivoted = pivotRows(data, xField, seriesField, yField);
+    data = pivoted.rows;
+    series = pivoted.seriesKeys.map((key) => ({ key, label: key }));
+  }
+
   const colors = Array.isArray(opts.colors) ? (opts.colors as string[]) : undefined;
+  const valueFormat = opts.valueFormat as ValueFormatSpec | undefined;
   const formatValue =
     typeof opts.formatValue === 'function' ? (opts.formatValue as (v: number) => string) : undefined;
   const crossFilter = opts.crossFilter !== false;
@@ -35,7 +52,7 @@ function buildChartOptions(ctx: WidgetContext, widget: WidgetConfig): ChartOptio
 
   return {
     type: chartType,
-    data: resolveRows(ctx, widget),
+    data,
     xField,
     yField,
     series,
@@ -43,6 +60,7 @@ function buildChartOptions(ctx: WidgetContext, widget: WidgetConfig): ChartOptio
     showLegend: typeof opts.showLegend === 'boolean' ? opts.showLegend : undefined,
     showGrid: typeof opts.showGrid === 'boolean' ? opts.showGrid : undefined,
     selectedCategory,
+    valueFormat,
     formatValue,
     kpiLabel: typeof opts.kpiLabel === 'string' ? opts.kpiLabel : undefined,
     kpiSubtext: typeof opts.kpiSubtext === 'string' ? opts.kpiSubtext : undefined,
@@ -120,6 +138,7 @@ export const tableWidgetDefinition: WidgetDefinition = {
       return {
         rows: resolveRows(ctx, widget),
         columns: Array.isArray(opts.columns) ? (opts.columns as TableColumn[]) : undefined,
+        groupBy: typeof opts.groupBy === 'string' && opts.groupBy !== '' ? opts.groupBy : undefined,
         rowHeight: typeof opts.rowHeight === 'number' ? opts.rowHeight : undefined,
         searchable: typeof opts.searchable === 'boolean' ? opts.searchable : true,
         exportable: typeof opts.exportable === 'boolean' ? opts.exportable : true,

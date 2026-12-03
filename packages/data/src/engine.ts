@@ -14,8 +14,14 @@ import type {
 
 export type DatasetChangeListener = (datasetId: string) => void;
 
+export type AsyncQueryAdapter = (
+  spec: QuerySpec,
+  globalFilters: FilterRule[]
+) => Promise<QueryResult>;
+
 export class DataEngine {
   private datasets = new Map<string, RegisteredDataset>();
+  private asyncSources = new Map<string, AsyncQueryAdapter>();
   private listeners = new Set<DatasetChangeListener>();
 
   registerDataset(input: DatasetDefinition): RegisteredDataset {
@@ -50,11 +56,28 @@ export class DataEngine {
   }
 
   removeDataset(id: string): boolean {
-    const removed = this.datasets.delete(id);
+    const removed = this.datasets.delete(id) || this.asyncSources.delete(id);
     if (removed) {
       this.notify(id);
     }
     return removed;
+  }
+
+  registerAsyncSource(id: string, adapter: AsyncQueryAdapter): void {
+    if (!id || id.trim() === '') {
+      throw new Error('Async source must have a non-empty "id".');
+    }
+    this.asyncSources.set(id, adapter);
+    this.notify(id);
+  }
+
+  async queryAsync(spec: QuerySpec, globalFilters: FilterRule[] = []): Promise<QueryResult> {
+    const adapter = this.asyncSources.get(spec.datasetId);
+    if (adapter) {
+      const applicableGlobal = this.scopeFilters(spec.datasetId, globalFilters);
+      return adapter(spec, applicableGlobal);
+    }
+    return this.query(spec, globalFilters);
   }
 
   getDataset(id: string): RegisteredDataset | undefined {

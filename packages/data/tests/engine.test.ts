@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DataEngine, inferSchema } from '../src/index.js';
+import { DataEngine, inferSchema, pivotRows } from '../src/index.js';
 
 const sampleOrders = [
   { id: 1, region: 'North', category: 'Hardware', revenue: 1200, units: 4, active: true, orderDate: '2026-01-10' },
@@ -150,5 +150,43 @@ describe('DataEngine', () => {
     expect(changed).toEqual(['orders', 'orders']);
 
     unsubscribe();
+  });
+
+  it('pivots grouped rows into multi-series records', () => {
+    const pivoted = pivotRows(
+      [
+        { month: 'Jan', category: 'Platform', revenue: 100 },
+        { month: 'Jan', category: 'Analytics', revenue: 50 },
+        { month: 'Feb', category: 'Platform', revenue: 120 },
+      ],
+      'month',
+      'category',
+      'revenue'
+    );
+
+    expect(pivoted.seriesKeys).toEqual(['Platform', 'Analytics']);
+    expect(pivoted.rows).toEqual([
+      { month: 'Jan', Platform: 100, Analytics: 50 },
+      { month: 'Feb', Platform: 120, Analytics: 0 },
+    ]);
+  });
+
+  it('delegates queryAsync to registered async adapters with scoped global filters', async () => {
+    const engine = new DataEngine();
+    engine.registerAsyncSource('remote-sql', async (spec, globalFilters) => ({
+      rows: [{ source: spec.datasetId, filterCount: globalFilters.length }],
+      totalRows: 1,
+      schema: [],
+    }));
+
+    const result = await engine.queryAsync(
+      { datasetId: 'remote-sql' },
+      [
+        { field: 'region', operator: 'eq', value: 'North', datasetId: 'remote-sql' },
+        { field: 'other', operator: 'eq', value: 'X', datasetId: 'different-ds' },
+      ]
+    );
+
+    expect(result.rows).toEqual([{ source: 'remote-sql', filterCount: 1 }]);
   });
 });

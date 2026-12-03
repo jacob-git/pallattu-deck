@@ -1,6 +1,11 @@
-export { DataEngine, type DatasetChangeListener } from './engine.js';
+export {
+  DataEngine,
+  type AsyncQueryAdapter,
+  type DatasetChangeListener,
+} from './engine.js';
 export { applyFilters, matchesFilter } from './filter.js';
 export { computeAggregation, getAggregationAlias, groupAndAggregate } from './aggregate.js';
+export { pivotRows, type PivotResult } from './pivot.js';
 export {
   defaultRoleForType,
   formatFieldLabel,

@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { computeLinearScale, formatCompactNumber, niceStep } from '../src/index.js';
+import {
+  computeLinearScale,
+  formatChartValue,
+  formatCompactNumber,
+  niceStep,
+} from '../src/index.js';
 
 describe('@pallattu/charts scales', () => {
   it('computes clean human-readable tick steps', () => {
@@ -23,5 +28,11 @@ describe('@pallattu/charts scales', () => {
     expect(formatCompactNumber(1500)).toBe('1.5K');
     expect(formatCompactNumber(2_400_000)).toBe('2.4M');
     expect(formatCompactNumber(3_000_000_000)).toBe('3B');
+  });
+
+  it('formats declarative Intl valueFormat specs', () => {
+    expect(formatChartValue(42000, { type: 'currency', currency: 'USD', locale: 'en-US' })).toBe('$42,000');
+    expect(formatChartValue(0.256, { type: 'percent', decimals: 1, locale: 'en-US' })).toBe('25.6%');
+    expect(formatChartValue(1234.5, { type: 'number', locale: 'en-US' })).toBe('1,234.5');
   });
 });
