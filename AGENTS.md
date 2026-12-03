@@ -48,7 +48,7 @@ packages/
 
 ## Engineering Expectations & Quality Standards
 
-- **Testing:** Add meaningful automated coverage for new behavior and bug fixes. Use pure logic tests for data and math, DOM/component tests for rendering and events, and real-browser checks for pointer interactions, layout, focus, and resizing. DOM and browser test infrastructure is planned in `BACKLOG.md`; do not assume it already exists or add dependencies without the approval required above. Record manual verification and any coverage gap until that infrastructure is available. Documentation-only edits do not need new tests.
+- **Testing:** Add meaningful automated coverage for new behavior and bug fixes. Use Vitest (`npm test`) for pure logic and Playwright (`npm run test:e2e`, `tests/e2e/`) for DOM/component behavior, pointer interactions, layout, focus, and resizing. The browser suite runs in CI and includes isolated packed-package consumers. Reuse the existing infrastructure; new dependencies still require the approval described above. Record manual verification and any remaining coverage gaps. Documentation-only edits do not need new tests.
 - **Modularity:** Keep source files focused and cohesive. Treat ~500 lines as a review signal, not a mandatory split. Extract modules around clear responsibilities, with behavior coverage in place before broad refactors.
 - **Accessibility (a11y):** Prefer semantic HTML and add appropriate accessible names, states, and keyboard navigation alongside pointer interactions. Use `role="grid"` only with the corresponding focus and keyboard behavior. Include chart text alternatives, visible focus, and focus restoration when panels close or controls rerender.
 - **Lifecycle:** Updates, destroy, and Web Component reconnection must have explicit state semantics. Release event listeners, observers, and pending work on teardown; verify repeated mount/update/destroy cycles and preserve dashboard edits across temporary element disconnection.
@@ -58,6 +58,7 @@ packages/
 - **Host Integration:** The host application owns authentication, authorization, credentials, data fetching, and durable storage. Studio capability flags control UI behavior; they are not a security boundary. Keep data transmission and optional remote services explicit, and keep credentials out of serialized configs and shareable URLs.
 - **Performance Claims:** Measure bundle size, initialization, interaction latency, rendering, and memory on documented workloads and devices. Treat targets as targets until verified; a large demo dataset alone does not establish production capacity.
 - **Documentation & Backlog:** Keep `README.md` and per-package READMEs in sync when public APIs or user-facing features change. Track planned work, wishlist items, and known fixes in `BACKLOG.md`, updating status as items are completed or discovered.
+- **Bug Tracking:** Use one GitHub issue per distinct bug, with severity, affected product, reproduction steps, expected/actual behavior, affected code, and regression-test acceptance criteria. Keep `BACKLOG.md` as the roadmap with short links to open issues. Link fixes and tests from the closing PR; retain completed milestones with follow-up issue links unless their acceptance criteria were never met.
 
 ## Writing Preferences
 
