@@ -1,0 +1,748 @@
+import { execFileSync } from 'node:child_process';
+import { createRequire } from 'node:module';
+import {
+  existsSync,
+  mkdtempSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { extname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { gzipSync } from 'node:zlib';
+
+const __dirname = fileURLToPath(new URL('.', import.meta.url));
+const ROOT = resolve(__dirname, '..');
+const TSC_BIN = join(ROOT, 'node_modules', '.bin', process.platform === 'win32' ? 'tsc.cmd' : 'tsc');
+
+const PACKAGES = [
+  { dir: 'packages/data', name: '@pallattu/data', foundation: true },
+  { dir: 'packages/layout', name: '@pallattu/layout', foundation: true },
+  { dir: 'packages/charts', name: '@pallattu/charts', foundation: true },
+  { dir: 'packages/table', name: '@pallattu/table', foundation: true },
+  { dir: 'packages/deck', name: '@pallattu/deck', foundation: false },
+];
+
+function run(cmd, args, cwd) {
+  return execFileSync(cmd, args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+}
+
+function formatKb(bytes) {
+  return `${(bytes / 1024).toFixed(2)} kB`;
+}
+
+function measureFile(filePath) {
+  const buf = readFileSync(filePath);
+  return { raw: buf.byteLength, gzip: gzipSync(buf).byteLength };
+}
+
+function assert(condition, message) {
+  if (!condition) {
+    throw new Error(`Verification failed: ${message}`);
+  }
+}
+
+function writeConsumerTsConfig(dir) {
+  writeFileSync(
+    join(dir, 'tsconfig.json'),
+    JSON.stringify(
+      {
+        compilerOptions: {
+          target: 'ES2022',
+          module: 'NodeNext',
+          moduleResolution: 'NodeNext',
+          strict: true,
+          noEmit: true,
+          skipLibCheck: false,
+          lib: ['ES2022', 'DOM', 'DOM.Iterable'],
+        },
+        include: ['consumer.ts'],
+      },
+      null,
+      2
+    )
+  );
+}
+
+function buildBrowserHarness(consumersDir) {
+  const harnessDir = join(consumersDir, 'browser-harness');
+  mkdirSync(harnessDir, { recursive: true });
+
+  // 1. Table-only consumer (NO studio imports, CSS, or globals)
+  writeFileSync(
+    join(harnessDir, 'table-only.html'),
+    `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Packed Consumer: Table Only</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 16px; background: #fff; color: #0f172a; }
+    body.dark { background: #0f172a; color: #f8fafc; --pd-surface: #1e293b; --pd-surface-subtle: #334155; --pd-border: #475569; --pd-text: #f8fafc; --pd-text-muted: #94a3b8; }
+    #mount { height: 320px; width: 760px; margin-top: 12px; }
+  </style>
+  <script type="importmap">
+    { "imports": { "@pallattu/table": "/table-only/node_modules/@pallattu/table/dist/index.es.js" } }
+  </script>
+</head>
+<body>
+  <h1>Table-Only Packed Consumer</h1>
+  <button id="btn-theme" type="button">Toggle Theme</button>
+  <button id="btn-remount" type="button">Remount Cycle (3x)</button>
+  <pre id="metrics"></pre>
+  <div id="mount"></div>
+  <script type="module">
+    import { PallattuTable } from '@pallattu/table';
+
+    const rows = Array.from({ length: 1000 }, (_, i) => ({
+      id: 'ROW-' + (i + 1),
+      region: ['North', 'South', 'East', 'West'][i % 4],
+      revenue: (i + 1) * 125,
+      units: (i % 25) + 1,
+    }));
+
+    const mountEl = document.getElementById('mount');
+    const metricsEl = document.getElementById('metrics');
+    let selectEvents = 0;
+
+    function createTable() {
+      const t0 = performance.now();
+      const tbl = new PallattuTable(mountEl, {
+        rows,
+        searchable: true,
+        columnFilters: true,
+        selectable: true,
+        exportable: true,
+        columns: [
+          { key: 'id', label: 'ID', width: 110, pinned: 'left' },
+          { key: 'region', label: 'Region', width: 120 },
+          { key: 'units', label: 'Units', width: 90, align: 'right' },
+          { key: 'revenue', label: 'Revenue', width: 140, align: 'right', valueFormat: 'currency', dataBar: true },
+        ],
+        onSelectionChange: () => { selectEvents += 1; },
+      });
+      const initMs = +(performance.now() - t0).toFixed(2);
+      return { tbl, initMs };
+    }
+
+    let { tbl, initMs } = createTable();
+    let remountCycles = 0;
+
+    function report() {
+      metricsEl.textContent = JSON.stringify({
+        product: 'table-only',
+        initMs,
+        rows: rows.length,
+        remountCycles,
+        selectEvents,
+        hasStudioCss: Boolean(document.querySelector('.pd-root')),
+        domRows: mountEl.querySelectorAll('.pt-table-row').length,
+      });
+    }
+    report();
+
+    document.getElementById('btn-theme').addEventListener('click', () => {
+      document.body.classList.toggle('dark');
+    });
+
+    document.getElementById('btn-remount').addEventListener('click', () => {
+      for (let i = 0; i < 3; i++) {
+        tbl.destroy();
+        const next = createTable();
+        tbl = next.tbl;
+        initMs = next.initMs;
+        remountCycles += 1;
+      }
+      report();
+    });
+  </script>
+</body>
+</html>`
+  );
+
+  // 2. Charts-only consumer (NO studio imports, CSS, or globals)
+  writeFileSync(
+    join(harnessDir, 'charts-only.html'),
+    `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Packed Consumer: Charts Only</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 16px; background: #fff; color: #0f172a; }
+    body.dark { background: #0f172a; color: #f8fafc; --pd-border: #475569; --pd-text: #f8fafc; --pd-text-muted: #94a3b8; }
+    #mount { height: 320px; width: 640px; margin-top: 12px; border: 1px solid #cbd5e1; padding: 12px; }
+  </style>
+  <script type="importmap">
+    { "imports": { "@pallattu/charts": "/charts-only/node_modules/@pallattu/charts/dist/index.es.js" } }
+  </script>
+</head>
+<body>
+  <h1>Charts-Only Packed Consumer</h1>
+  <button id="btn-theme" type="button">Toggle Theme</button>
+  <button id="btn-remount" type="button">Remount Cycle (3x)</button>
+  <pre id="metrics"></pre>
+  <div id="mount"></div>
+  <script type="module">
+    import { PallattuChart } from '@pallattu/charts';
+
+    const data = [
+      { month: 'Jan', platform: 42000, analytics: 28500, services: 19200 },
+      { month: 'Feb', platform: 51000, analytics: 36400, services: 22400 },
+      { month: 'Mar', platform: 58900, analytics: 41200, services: 27600 },
+    ];
+
+    const mountEl = document.getElementById('mount');
+    const metricsEl = document.getElementById('metrics');
+    let selectCount = 0;
+
+    function createChart() {
+      const t0 = performance.now();
+      const chart = new PallattuChart(mountEl, {
+        type: 'horizontalBar',
+        data,
+        xField: 'month',
+        series: [
+          { key: 'platform', label: 'Platform' },
+          { key: 'analytics', label: 'Analytics' },
+          { key: 'services', label: 'Services' },
+        ],
+        valueFormat: 'currency',
+        showLegend: true,
+        onSelect: () => { selectCount += 1; report(); },
+      });
+      const initMs = +(performance.now() - t0).toFixed(2);
+      return { chart, initMs };
+    }
+
+    let { chart, initMs } = createChart();
+    let remountCycles = 0;
+
+    function report() {
+      const svg = chart.exportSvg();
+      metricsEl.textContent = JSON.stringify({
+        product: 'charts-only',
+        initMs,
+        remountCycles,
+        selectCount,
+        hasSvgExport: Boolean(svg && svg.includes('<svg')),
+        hasStudioCss: Boolean(document.querySelector('.pd-root')),
+      });
+    }
+    report();
+
+    document.getElementById('btn-theme').addEventListener('click', () => {
+      document.body.classList.toggle('dark');
+    });
+
+    document.getElementById('btn-remount').addEventListener('click', () => {
+      for (let i = 0; i < 3; i++) {
+        chart.destroy();
+        const next = createChart();
+        chart = next.chart;
+        initMs = next.initMs;
+        remountCycles += 1;
+      }
+      report();
+    });
+  </script>
+</body>
+</html>`
+  );
+
+  // 3. Full Studio consumer (packed @pallattu/deck + foundation packages + Web Component)
+  writeFileSync(
+    join(harnessDir, 'studio.html'),
+    `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Packed Consumer: Full Studio</title>
+  <link rel="stylesheet" href="/studio/node_modules/@pallattu/deck/dist/pallattu-deck.css" />
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 16px; }
+    .controls { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+    #wc-host { margin-top: 20px; border-top: 2px solid #cbd5e1; padding-top: 16px; }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "@pallattu/data": "/studio/node_modules/@pallattu/data/dist/index.es.js",
+        "@pallattu/layout": "/studio/node_modules/@pallattu/layout/dist/index.es.js",
+        "@pallattu/charts": "/studio/node_modules/@pallattu/charts/dist/index.es.js",
+        "@pallattu/table": "/studio/node_modules/@pallattu/table/dist/index.es.js",
+        "@pallattu/deck": "/studio/node_modules/@pallattu/deck/dist/index.es.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <h1>Studio Packed Consumer</h1>
+  <div class="controls">
+    <button id="btn-update-data" type="button">Update Dataset</button>
+    <button id="btn-save-reload" type="button">Save & Reload JSON</button>
+    <button id="btn-remount" type="button">Remount Cycle (2x)</button>
+    <button id="btn-wc-reconnect" type="button">Reconnect Web Component</button>
+  </div>
+  <pre id="metrics"></pre>
+  <div id="deck-mount"></div>
+  <div id="wc-host">
+    <h2>Web Component (&lt;pallattu-deck&gt;)</h2>
+    <div id="wc-slot"></div>
+  </div>
+  <script type="module">
+    import {
+      PallattuDeck,
+      createDefaultConfig,
+      parseDeckConfig,
+      registerPallattuDeckElement,
+      serializeDeckConfig,
+    } from '@pallattu/deck';
+
+    registerPallattuDeckElement();
+
+    const initialRows = [
+      { id: '1', region: 'North', revenue: 40000, units: 10 },
+      { id: '2', region: 'South', revenue: 28000, units: 8 },
+    ];
+
+    const customWidget = {
+      type: 'custom-note',
+      label: 'Custom Note',
+      defaultSize: { w: 4, h: 2 },
+      mount(ctx) {
+        const el = document.createElement('div');
+        el.className = 'custom-note-body';
+        el.textContent = String(ctx.widget.options?.note ?? 'Custom widget mounted');
+        ctx.container.appendChild(el);
+        return {
+          update(next) {
+            el.textContent = String(next.options?.note ?? 'Custom widget updated');
+          },
+          destroy() {
+            el.remove();
+          },
+        };
+      },
+    };
+
+    const initialConfig = createDefaultConfig({
+      id: 'packed-studio',
+      title: 'Packed Studio Dashboard',
+      widgets: [
+        {
+          id: 'kpi-rev',
+          type: 'kpi',
+          title: 'Revenue',
+          position: { x: 0, y: 0, w: 4, h: 2 },
+          query: { datasetId: 'sales', aggregations: [{ field: 'revenue', op: 'sum', as: 'rev' }] },
+          options: { yField: 'rev', valueFormat: 'currency' },
+        },
+        {
+          id: 'chart-reg',
+          type: 'chart',
+          title: 'By Region',
+          position: { x: 4, y: 0, w: 4, h: 3 },
+          query: { datasetId: 'sales', groupBy: ['region'], aggregations: [{ field: 'revenue', op: 'sum', as: 'rev' }] },
+          options: { chartType: 'bar', xField: 'region', yField: 'rev', valueFormat: 'currency' },
+        },
+        {
+          id: 'custom-1',
+          type: 'custom-note',
+          title: 'Custom Plugin',
+          position: { x: 8, y: 0, w: 4, h: 2 },
+          options: { note: 'Loaded from packed tarball' },
+        },
+      ],
+    });
+
+    const mountEl = document.getElementById('deck-mount');
+    const metricsEl = document.getElementById('metrics');
+    let changeEvents = 0;
+    let savedEvents = 0;
+    let remounts = 0;
+
+    const t0 = performance.now();
+    const deck = new PallattuDeck({
+      config: initialConfig,
+      datasets: [{ id: 'sales', rows: initialRows }],
+      widgets: [customWidget],
+      onSave: () => { savedEvents += 1; },
+    });
+    deck.on('change', () => { changeEvents += 1; report(); });
+    deck.mount(mountEl);
+    const initMs = +(performance.now() - t0).toFixed(2);
+
+    // Mount Web Component
+    const wcSlot = document.getElementById('wc-slot');
+    const wc = document.createElement('pallattu-deck');
+    wc.setAttribute('mode', 'view');
+    wc.datasets = [{ id: 'sales', rows: initialRows }];
+    wc.config = createDefaultConfig({
+      id: 'wc-demo',
+      title: 'WC Dashboard',
+      widgets: [
+        { id: 'wc-text', type: 'text', title: 'Initial WC Title', position: { x: 0, y: 0, w: 6, h: 2 }, options: { content: 'WC active' } },
+      ],
+    });
+    wcSlot.appendChild(wc);
+
+    let wcReconnectRestoredTitle = null;
+
+    function report() {
+      metricsEl.textContent = JSON.stringify({
+        product: 'studio',
+        initMs,
+        changeEvents,
+        savedEvents,
+        remounts,
+        widgetCount: deck.exportConfig().widgets.length,
+        wcMounted: Boolean(wc.deck),
+        wcReconnectRestoredTitle,
+      });
+    }
+    report();
+
+    document.getElementById('btn-update-data').addEventListener('click', () => {
+      deck.updateDatasetRows('sales', [
+        ...initialRows,
+        { id: '3', region: 'West', revenue: 52000, units: 14 },
+      ]);
+      report();
+    });
+
+    document.getElementById('btn-save-reload').addEventListener('click', async () => {
+      await deck.save();
+      const json = serializeDeckConfig(deck.exportConfig());
+      const restored = parseDeckConfig(json);
+      deck.loadConfig(restored);
+      report();
+    });
+
+    document.getElementById('btn-remount').addEventListener('click', () => {
+      for (let i = 0; i < 2; i++) {
+        deck.destroy();
+        deck.mount(mountEl);
+        remounts += 1;
+      }
+      report();
+    });
+
+    document.getElementById('btn-wc-reconnect').addEventListener('click', () => {
+      wc.deck.updateWidget('wc-text', { title: 'Edited Before Reconnect' });
+      wc.remove();
+      wcSlot.appendChild(wc);
+      wcReconnectRestoredTitle = wc.deck.exportConfig().widgets[0]?.title ?? null;
+      report();
+    });
+  </script>
+</body>
+</html>`
+  );
+
+  return harnessDir;
+}
+
+async function main() {
+  const serveMode = process.argv.includes('--serve');
+  const portIndex = process.argv.indexOf('--port');
+  const port = portIndex !== -1 ? Number(process.argv[portIndex + 1]) || 4179 : 4179;
+
+  const workDir = mkdtempSync(join(tmpdir(), 'pallattu-packed-consumer-'));
+  const tarballsDir = join(workDir, 'tarballs');
+  const consumersDir = join(workDir, 'consumers');
+  mkdirSync(tarballsDir, { recursive: true });
+  mkdirSync(consumersDir, { recursive: true });
+
+  console.log(`\n[1/5] Packing all 5 workspaces into ${tarballsDir}`);
+  const packed = {};
+  const bundleBaseline = [];
+
+  for (const pkg of PACKAGES) {
+    const pkgDir = join(ROOT, pkg.dir);
+    const manifest = JSON.parse(readFileSync(join(pkgDir, 'package.json'), 'utf8'));
+
+    if (pkg.foundation) {
+      const deps = manifest.dependencies ?? {};
+      assert(
+        Object.keys(deps).length === 0,
+        `${pkg.name} must keep empty runtime dependencies, found: ${JSON.stringify(deps)}`
+      );
+    }
+
+    const esPath = join(pkgDir, 'dist', 'index.es.js');
+    const umdPath = join(pkgDir, 'dist', 'index.umd.cjs');
+    const dtsPath = join(pkgDir, 'dist', 'index.d.ts');
+    assert(existsSync(esPath), `${pkg.name} missing dist/index.es.js (run npm run build first)`);
+    assert(existsSync(umdPath), `${pkg.name} missing dist/index.umd.cjs`);
+    assert(existsSync(dtsPath), `${pkg.name} missing dist/index.d.ts`);
+
+    const esSize = measureFile(esPath);
+    const umdSize = measureFile(umdPath);
+    const cssPath = join(pkgDir, 'dist', 'pallattu-deck.css');
+    const cssSize = existsSync(cssPath) ? measureFile(cssPath) : null;
+
+    bundleBaseline.push({
+      package: pkg.name,
+      esm: `${formatKb(esSize.raw)} (${formatKb(esSize.gzip)} gzip)`,
+      umd: `${formatKb(umdSize.raw)} (${formatKb(umdSize.gzip)} gzip)`,
+      css: cssSize ? `${formatKb(cssSize.raw)} (${formatKb(cssSize.gzip)} gzip)` : '-',
+    });
+
+    const filename = run('npm', ['pack', '--silent', '--pack-destination', tarballsDir], pkgDir)
+      .split('\n')
+      .pop()
+      .trim();
+    const tarballPath = join(tarballsDir, filename);
+    assert(existsSync(tarballPath), `Tarball not created for ${pkg.name}: ${tarballPath}`);
+    packed[pkg.name] = tarballPath;
+  }
+
+  console.log('\nBundle Size Baseline:');
+  console.table(bundleBaseline);
+
+  // 2. Table-only isolated consumer
+  console.log('[2/5] Verifying table-only packed consumer...');
+  const tableDir = join(consumersDir, 'table-only');
+  mkdirSync(tableDir, { recursive: true });
+  writeFileSync(
+    join(tableDir, 'package.json'),
+    JSON.stringify({ name: 'consumer-table-only', private: true, type: 'module' }, null, 2)
+  );
+  run('npm', ['install', '--no-audit', '--no-fund', packed['@pallattu/table']], tableDir);
+  assert(
+    !existsSync(join(tableDir, 'node_modules', '@pallattu', 'deck')),
+    'table-only consumer must not install @pallattu/deck'
+  );
+  writeConsumerTsConfig(tableDir);
+  writeFileSync(
+    join(tableDir, 'consumer.ts'),
+    `import { PallattuTable, toCsv, formatTableCellValue, type TableOptions } from '@pallattu/table';
+const csv: string = toCsv([{ a: 1 }], [{ key: 'a', label: 'A' }]);
+const formatted: string = formatTableCellValue(42, 'currency');
+const checkType = (opts: TableOptions) => [PallattuTable, csv, formatted, opts];
+void checkType;
+`
+  );
+  run(TSC_BIN, ['-p', join(tableDir, 'tsconfig.json')], tableDir);
+  writeFileSync(
+    join(tableDir, 'consumer-esm.mjs'),
+    `import { PallattuTable, toCsv } from '@pallattu/table';
+if (typeof PallattuTable !== 'function') throw new Error('ESM missing PallattuTable');
+if (!toCsv([{ a: 1 }], [{ key: 'a', label: 'A' }]).includes('A')) throw new Error('ESM toCsv failed');
+`
+  );
+  writeFileSync(
+    join(tableDir, 'consumer-cjs.cjs'),
+    `const { PallattuTable } = require('@pallattu/table');
+if (typeof PallattuTable !== 'function') throw new Error('CJS/UMD missing PallattuTable');
+`
+  );
+  run(process.execPath, ['consumer-esm.mjs'], tableDir);
+  run(process.execPath, ['consumer-cjs.cjs'], tableDir);
+
+  // 3. Charts-only isolated consumer
+  console.log('[3/5] Verifying charts-only packed consumer...');
+  const chartsDir = join(consumersDir, 'charts-only');
+  mkdirSync(chartsDir, { recursive: true });
+  writeFileSync(
+    join(chartsDir, 'package.json'),
+    JSON.stringify({ name: 'consumer-charts-only', private: true, type: 'module' }, null, 2)
+  );
+  run('npm', ['install', '--no-audit', '--no-fund', packed['@pallattu/charts']], chartsDir);
+  assert(
+    !existsSync(join(chartsDir, 'node_modules', '@pallattu', 'deck')),
+    'charts-only consumer must not install @pallattu/deck'
+  );
+  writeConsumerTsConfig(chartsDir);
+  writeFileSync(
+    join(chartsDir, 'consumer.ts'),
+    `import { PallattuChart, CHART_PALETTES, computeLinearScale, formatChartValue, type ChartOptions } from '@pallattu/charts';
+const scale = computeLinearScale(0, 100, 4);
+const val: string = formatChartValue(1500, 'currency');
+const checkType = (opts: ChartOptions) => [PallattuChart, CHART_PALETTES.ocean, scale, val, opts];
+void checkType;
+`
+  );
+  run(TSC_BIN, ['-p', join(chartsDir, 'tsconfig.json')], chartsDir);
+  writeFileSync(
+    join(chartsDir, 'consumer-esm.mjs'),
+    `import { PallattuChart, computeLinearScale } from '@pallattu/charts';
+if (typeof PallattuChart !== 'function') throw new Error('ESM missing PallattuChart');
+if (computeLinearScale(0, 100, 4).ticks.length === 0) throw new Error('ESM scale helper failed');
+`
+  );
+  writeFileSync(
+    join(chartsDir, 'consumer-cjs.cjs'),
+    `const { PallattuChart } = require('@pallattu/charts');
+if (typeof PallattuChart !== 'function') throw new Error('CJS/UMD missing PallattuChart');
+`
+  );
+  run(process.execPath, ['consumer-esm.mjs'], chartsDir);
+  run(process.execPath, ['consumer-cjs.cjs'], chartsDir);
+
+  // 4. Full Studio isolated consumer
+  console.log('[4/5] Verifying full studio packed consumer...');
+  const studioDir = join(consumersDir, 'studio');
+  mkdirSync(studioDir, { recursive: true });
+  writeFileSync(
+    join(studioDir, 'package.json'),
+    JSON.stringify({ name: 'consumer-studio', private: true, type: 'module' }, null, 2)
+  );
+  run(
+    'npm',
+    [
+      'install',
+      '--no-audit',
+      '--no-fund',
+      packed['@pallattu/data'],
+      packed['@pallattu/layout'],
+      packed['@pallattu/charts'],
+      packed['@pallattu/table'],
+      packed['@pallattu/deck'],
+    ],
+    studioDir
+  );
+  writeConsumerTsConfig(studioDir);
+  writeFileSync(
+    join(studioDir, 'consumer.ts'),
+    `import {
+  PallattuDeck,
+  PallattuDeckElement,
+  createDefaultConfig,
+  decodeConfigFromHash,
+  encodeConfigToHash,
+  parseDeckConfig,
+  registerPallattuDeckElement,
+  serializeDeckConfig,
+  type DeckConfig,
+  type WidgetDefinition,
+} from '@pallattu/deck';
+
+const cfg: DeckConfig = createDefaultConfig({ title: 'Consumer' });
+const custom: WidgetDefinition = { type: 'x', label: 'X', mount: () => ({}) };
+const checkType = () => [
+  PallattuDeck,
+  PallattuDeckElement,
+  cfg,
+  custom,
+  serializeDeckConfig,
+  parseDeckConfig,
+  encodeConfigToHash,
+  decodeConfigFromHash,
+  registerPallattuDeckElement,
+];
+void checkType;
+`
+  );
+  run(TSC_BIN, ['-p', join(studioDir, 'tsconfig.json')], studioDir);
+  const studioReq = createRequire(join(studioDir, 'package.json'));
+  const cssResolved = studioReq.resolve('@pallattu/deck/style.css');
+  assert(statSync(cssResolved).size > 0, '@pallattu/deck/style.css must resolve to a non-empty file');
+
+  writeFileSync(
+    join(studioDir, 'consumer-cjs.cjs'),
+    `const { PallattuDeck } = require('@pallattu/deck');
+if (typeof PallattuDeck !== 'function') throw new Error('CJS/UMD missing PallattuDeck');
+`
+  );
+  writeFileSync(
+    join(studioDir, 'consumer-esm.mjs'),
+    `import {
+  PallattuDeck,
+  PallattuDeckElement,
+  createDefaultConfig,
+  parseDeckConfig,
+  serializeDeckConfig,
+} from '@pallattu/deck';
+
+if (typeof PallattuDeck !== 'function') throw new Error('ESM missing PallattuDeck');
+if (typeof PallattuDeckElement !== 'function') throw new Error('ESM missing PallattuDeckElement');
+
+let addCount = 0;
+let saveCount = 0;
+const deck = new PallattuDeck({
+  config: createDefaultConfig({ id: 'packed-test', title: 'Packed Studio' }),
+  datasets: [{ id: 'sales', rows: [{ region: 'North', revenue: 100 }] }],
+  onSave: () => { saveCount += 1; },
+});
+deck.registerWidget({ type: 'custom-card', label: 'Custom Card', mount: () => ({}) });
+deck.on('widgetAdd', () => { addCount += 1; });
+deck.addWidget({
+  id: 'w1',
+  type: 'custom-card',
+  title: 'Initial',
+  position: { x: 0, y: 0, w: 4, h: 2 },
+  options: { note: 'hello' },
+});
+deck.updateWidget('w1', { title: 'Updated' });
+deck.updateDatasetRows('sales', [
+  { region: 'North', revenue: 100 },
+  { region: 'South', revenue: 250 },
+]);
+await deck.save();
+const persisted = parseDeckConfig(serializeDeckConfig(deck.exportConfig()));
+if (addCount !== 1) throw new Error('Expected 1 widgetAdd event, got ' + addCount);
+if (saveCount !== 1) throw new Error('Expected 1 save call, got ' + saveCount);
+if (persisted.widgets[0]?.title !== 'Updated') throw new Error('Persisted widget title mismatch');
+if (deck.query({ datasetId: 'sales' }).totalRows !== 2) throw new Error('Dataset update did not take effect');
+`
+  );
+  run(process.execPath, ['consumer-cjs.cjs'], studioDir);
+  run(process.execPath, ['consumer-esm.mjs'], studioDir);
+
+  console.log('[5/5] All packed-package consumer checks passed!');
+
+  if (serveMode) {
+    const harnessDir = buildBrowserHarness(consumersDir);
+    const mimeTypes = {
+      '.html': 'text/html; charset=utf-8',
+      '.js': 'application/javascript; charset=utf-8',
+      '.cjs': 'application/javascript; charset=utf-8',
+      '.css': 'text/css; charset=utf-8',
+      '.json': 'application/json; charset=utf-8',
+    };
+
+    const server = createServer((req, res) => {
+      const urlPath = (req.url || '/').split('?')[0];
+      const target =
+        urlPath === '/table-only.html' || urlPath === '/charts-only.html' || urlPath === '/studio.html'
+          ? join(harnessDir, urlPath.slice(1))
+          : join(consumersDir, urlPath.slice(1));
+      if (!target.startsWith(consumersDir) || !existsSync(target) || statSync(target).isDirectory()) {
+        res.writeHead(404);
+        res.end('Not found');
+        return;
+      }
+      res.writeHead(200, { 'Content-Type': mimeTypes[extname(target)] ?? 'application/octet-stream' });
+      res.end(readFileSync(target));
+    });
+
+    server.listen(port, '127.0.0.1', () => {
+      console.log(`Serving isolated packed-consumer browser harness on http://127.0.0.1:${port}/`);
+      console.log(`  - http://127.0.0.1:${port}/table-only.html`);
+      console.log(`  - http://127.0.0.1:${port}/charts-only.html`);
+      console.log(`  - http://127.0.0.1:${port}/studio.html`);
+    });
+
+    const cleanup = () => {
+      server.close();
+      rmSync(workDir, { recursive: true, force: true });
+      process.exit(0);
+    };
+    process.on('SIGINT', cleanup);
+    process.on('SIGTERM', cleanup);
+    return;
+  }
+
+  rmSync(workDir, { recursive: true, force: true });
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

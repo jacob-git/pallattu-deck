@@ -12,7 +12,8 @@
     "build:demo": "vite build --base=./ --outDir dist-demo",
     "typecheck": "npm run typecheck -w @pallattu/data && npm run typecheck -w @pallattu/layout && npm run typecheck -w @pallattu/charts && npm run typecheck -w @pallattu/table && npm run typecheck -w @pallattu/deck",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "verify:packages": "node scripts/verify-packed-consumer.mjs"
   },
   "devDependencies": {
     "typescript": "^5.8.0",

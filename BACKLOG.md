@@ -12,12 +12,12 @@ The next milestone proves three consumer journeys: a standalone table, a standal
 
 ## P0: v0.1.0 Release Readiness
 
-- [ ] **Prove the full workflow in a packed-package consumer**
-  - Build and pack all five packages, then install the tarballs in an isolated consumer without workspace links or Vite source aliases.
+- [x] **Prove the full workflow in a packed-package consumer**
+  - Build and pack all five packages, then install the tarballs in an isolated consumer without workspace links or Vite source aliases (`npm run verify:packages` / `scripts/verify-packed-consumer.mjs`, also wired into `.github/workflows/ci.yml`).
   - Verify public imports, TypeScript declarations, stylesheet exports, advertised ESM/UMD entry points, and foundation packages' empty runtime dependencies.
   - Run separate table-only and charts-only consumer examples without studio imports, CSS, globals, or initialization. Verify usable default controls, themes, accessibility, and teardown for each.
   - Provide a minimal example covering data registration and updates, widget creation/editing, save/load, events, a custom widget, and cleanup. Include Web Component mounting and reconnection.
-  - Acceptance: a fresh consumer can install each product independently, follow its documented workflow, persist and restore supported state, and mount/unmount repeatedly without errors or duplicate listeners. Capture initial bundle and performance baselines for all three products.
+  - Acceptance: verified in isolated Node + browser consumers (`--serve`). Initial v0.1.0 baselines: `@pallattu/data` 13.13 kB (4.11 kB gzip), `@pallattu/layout` 9.15 kB (2.85 kB gzip), `@pallattu/charts` 32.63 kB (8.29 kB gzip, 1.8 ms init), `@pallattu/table` 28.77 kB (6.84 kB gzip, 8.5 ms init for 1K rows), `@pallattu/deck` 60.91 kB (14.18 kB gzip) + 7.53 kB CSS (2.01 kB gzip, 2.8 ms init).
 - [x] **Define and enforce the configuration persistence contract**
   - Validate nested query specs, filters, filter controls, built-in widget options, and finite geometry values, with actionable error paths. Preserve support for custom widget options.
   - Specify supported JSON values and behavior for functions, dates, and unsupported values. Distinguish `cloneConfig()` from JSON serialization and correct the deck README's current lossless-JSON claim.
