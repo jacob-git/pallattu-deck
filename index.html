@@ -146,6 +146,144 @@
         background: var(--bg-subtle);
       }
 
+      /* App Shell with Collapsible Sidebar */
+      .app-frame {
+        display: flex;
+        min-height: calc(100vh - 55px);
+      }
+      .sidebar {
+        width: 248px;
+        flex: 0 0 248px;
+        background: var(--bg-elevated);
+        border-right: 1px solid var(--border);
+        padding: 16px 12px 24px;
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+        position: sticky;
+        top: 55px;
+        height: calc(100vh - 55px);
+        overflow-y: auto;
+        transition: margin-left 0.2s ease, transform 0.2s ease;
+      }
+      body.sidebar-collapsed .sidebar {
+        margin-left: -248px;
+      }
+      .sidebar-section {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+      }
+      .sidebar-heading {
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--text-muted);
+        padding: 4px 10px 6px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .sidebar-heading code {
+        font-size: 10px;
+        font-weight: 600;
+        text-transform: none;
+        letter-spacing: 0;
+        color: var(--accent);
+        background: var(--accent-soft);
+        padding: 1px 6px;
+        border-radius: 999px;
+      }
+      .sidebar-item {
+        width: 100%;
+        text-align: left;
+        border: none;
+        background: transparent;
+        color: var(--text);
+        padding: 8px 10px;
+        border-radius: 8px;
+        font-size: 13px;
+        font-weight: 500;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        transition: background-color 0.14s ease, color 0.14s ease;
+      }
+      .sidebar-item:hover {
+        background: var(--bg-subtle);
+      }
+      .sidebar-item.active {
+        background: var(--accent-soft);
+        color: var(--accent);
+        font-weight: 600;
+      }
+      .sidebar-subitem {
+        padding: 6px 10px 6px 22px;
+        font-size: 12px;
+        color: var(--text-muted);
+      }
+      .sidebar-subitem:hover {
+        color: var(--text);
+      }
+      .sidebar-footer {
+        margin-top: auto;
+        padding: 12px;
+        border-radius: 10px;
+        background: var(--bg-subtle);
+        border: 1px solid var(--border);
+        font-size: 11px;
+        color: var(--text-muted);
+        line-height: 1.5;
+      }
+      .sidebar-backdrop {
+        display: none;
+      }
+      .main-content {
+        flex: 1;
+        min-width: 0;
+      }
+      .sidebar-toggle-btn {
+        border: 1px solid var(--border-strong);
+        background: var(--bg-elevated);
+        color: var(--text);
+        width: 32px;
+        height: 32px;
+        border-radius: 7px;
+        display: grid;
+        place-items: center;
+        cursor: pointer;
+        font-size: 15px;
+        line-height: 1;
+      }
+      .sidebar-toggle-btn:hover {
+        border-color: var(--accent);
+        background: var(--bg-subtle);
+      }
+      @media (max-width: 900px) {
+        .sidebar {
+          position: fixed;
+          left: 0;
+          top: 55px;
+          z-index: 50;
+          transform: translateX(-100%);
+          margin-left: 0 !important;
+          box-shadow: var(--shadow-md);
+        }
+        body.sidebar-mobile-open .sidebar {
+          transform: translateX(0);
+        }
+        body.sidebar-mobile-open .sidebar-backdrop {
+          display: block;
+          position: fixed;
+          inset: 55px 0 0 0;
+          background: rgba(2, 6, 23, 0.45);
+          z-index: 45;
+        }
+      }
+
       /* Hero band */
       .hero {
         max-width: 1320px;
@@ -524,6 +662,8 @@
 
       @media print {
         .site-nav,
+        .sidebar,
+        .sidebar-backdrop,
         .hero,
         .playground-bar,
         .code-drawer,
@@ -540,13 +680,16 @@
   <body>
     <header class="site-nav">
       <div class="site-nav-inner">
-        <a class="brand" href="#">
-          <span class="brand-mark">P</span>
-          <span class="brand-text">
-            <span class="brand-name">Pallattu</span>
-            <span class="brand-sub">Open-Source Analytics & Data Grid Suite</span>
-          </span>
-        </a>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <button id="btn-toggle-sidebar" class="sidebar-toggle-btn" type="button" aria-label="Toggle sidebar navigation" aria-expanded="true" title="Toggle sidebar">☰</button>
+          <a class="brand" href="#">
+            <span class="brand-mark">P</span>
+            <span class="brand-text">
+              <span class="brand-name">Pallattu</span>
+              <span class="brand-sub">Open-Source Analytics & Data Grid Suite</span>
+            </span>
+          </a>
+        </div>
         <div class="nav-right">
           <button id="btn-copy-install" class="install-pill" type="button" title="Copy install command">
             <span>npm i @pallattu/deck</span>
@@ -558,52 +701,77 @@
       </div>
     </header>
 
-    <section class="hero">
-      <div class="hero-copy">
-        <span class="hero-eyebrow">Zero Runtime Dependencies · Native Browser APIs · TypeScript</span>
-        <h1>Embeddable Tables, Charts, and Dashboard Studio</h1>
-        <p>
-          Adopt <strong>@pallattu/table</strong> or <strong>@pallattu/charts</strong> standalone with zero studio CSS, or compose multi-page, user-editable reports with <strong>@pallattu/deck</strong>.
-        </p>
-      </div>
-      <div class="hero-metrics">
-        <div class="metric-chip">
-          <div class="metric-val">0 deps</div>
-          <div class="metric-lbl">Foundation packages</div>
-        </div>
-        <div class="metric-chip">
-          <div class="metric-val">50,000+</div>
-          <div class="metric-lbl">Virtualized rows</div>
-        </div>
-        <div class="metric-chip">
-          <div class="metric-val">16 types</div>
-          <div class="metric-lbl">Native SVG charts</div>
-        </div>
-      </div>
-    </section>
+    <div class="app-frame">
+      <aside id="app-sidebar" class="sidebar" aria-label="Product navigation">
+        <div class="sidebar-section" role="tablist" aria-label="Product demos">
+          <div class="sidebar-heading"><span>Studio</span><code>@pallattu/deck</code></div>
+          <button type="button" class="sidebar-item active" data-tab="studio" aria-label="Full Studio (@pallattu/deck)">Full Studio</button>
+          <button type="button" class="sidebar-item sidebar-subitem" data-template-jump="executive-kpi">Executive KPI Template</button>
+          <button type="button" class="sidebar-item sidebar-subitem" data-template-jump="analytics-grid">Multi-Page Report</button>
+          <button type="button" class="sidebar-item sidebar-subitem" data-template-jump="blank">Blank Canvas</button>
 
-    <div class="playground-shell">
-      <div class="playground-bar">
-        <div class="playground-tabs" role="tablist" aria-label="Product demos">
-          <button type="button" class="active" data-tab="studio">Full Studio (@pallattu/deck)</button>
-          <button type="button" data-tab="charts">Standalone Charts</button>
-          <button type="button" data-tab="table">50K Row Table</button>
-          <button type="button" data-tab="layout">Standalone Layout</button>
+          <div class="sidebar-heading" style="margin-top:12px;"><span>Charts</span><code>@pallattu/charts</code></div>
+          <button type="button" class="sidebar-item" data-tab="charts">Standalone Charts</button>
+          <button type="button" class="sidebar-item sidebar-subitem" data-tab-jump="charts" data-scroll-target="standalone-explorer">Interactive Explorer</button>
+          <button type="button" class="sidebar-item sidebar-subitem" data-tab-jump="charts" data-scroll-target="standalone-dense">10K Downsampling</button>
+          <button type="button" class="sidebar-item sidebar-subitem" data-tab-jump="charts" data-scroll-target="standalone-waterfall">Analytical Families</button>
+
+          <div class="sidebar-heading" style="margin-top:12px;"><span>Data Grid</span><code>@pallattu/table</code></div>
+          <button type="button" class="sidebar-item" data-tab="table">50K Row Table</button>
+          <button type="button" class="sidebar-item sidebar-subitem" data-tab-jump="table" data-scroll-target="standalone-tree-table">Tree & Detail Rows</button>
+          <button type="button" class="sidebar-item sidebar-subitem" data-tab-jump="table" data-scroll-target="standalone-wide-table">120-Col Virtualization</button>
+
+          <div class="sidebar-heading" style="margin-top:12px;"><span>Foundations</span><code>@pallattu/layout</code></div>
+          <button type="button" class="sidebar-item" data-tab="layout">Standalone Layout</button>
         </div>
-        <div class="playground-controls">
-          <select id="select-template" aria-label="Dashboard template">
-            <option value="default">Template: Sales Analytics</option>
-            <option value="executive-kpi">Template: Executive KPI</option>
-            <option value="analytics-grid">Template: Multi-Page Analytics</option>
-            <option value="blank">Template: Blank Canvas</option>
-          </select>
-          <button id="btn-load-csv" type="button">Load CSV / JSON</button>
-          <input id="input-csv-file" type="file" accept=".csv,.json,text/csv,application/json" style="display:none;" />
-          <button id="btn-share-link" type="button">Share Link</button>
-          <button id="btn-json-modal" type="button">Import / Export JSON</button>
-          <button id="btn-reset-demo" type="button">Reset Demo</button>
+
+        <div class="sidebar-footer">
+          <strong>Zero runtime dependencies</strong> on all foundation packages. Native SVG, DOM, Pointer Events, and ResizeObserver.
         </div>
-      </div>
+      </aside>
+      <div id="sidebar-backdrop" class="sidebar-backdrop"></div>
+
+      <main class="main-content">
+        <section class="hero">
+          <div class="hero-copy">
+            <span class="hero-eyebrow">Zero Runtime Dependencies · Native Browser APIs · TypeScript</span>
+            <h1>Embeddable Tables, Charts, and Dashboard Studio</h1>
+            <p>
+              Adopt <strong>@pallattu/table</strong> or <strong>@pallattu/charts</strong> standalone with zero studio CSS, or compose multi-page, user-editable reports with <strong>@pallattu/deck</strong>.
+            </p>
+          </div>
+          <div class="hero-metrics">
+            <div class="metric-chip">
+              <div class="metric-val">0 deps</div>
+              <div class="metric-lbl">Foundation packages</div>
+            </div>
+            <div class="metric-chip">
+              <div class="metric-val">50,000+</div>
+              <div class="metric-lbl">Virtualized rows</div>
+            </div>
+            <div class="metric-chip">
+              <div class="metric-val">16 types</div>
+              <div class="metric-lbl">Native SVG charts</div>
+            </div>
+          </div>
+        </section>
+
+        <div class="playground-shell">
+          <div class="playground-bar">
+            <div class="playground-controls">
+              <select id="select-template" aria-label="Dashboard template">
+                <option value="default">Template: Sales Analytics</option>
+                <option value="executive-kpi">Template: Executive KPI</option>
+                <option value="analytics-grid">Template: Multi-Page Analytics</option>
+                <option value="blank">Template: Blank Canvas</option>
+              </select>
+              <button id="btn-load-csv" type="button">Load CSV / JSON</button>
+              <input id="input-csv-file" type="file" accept=".csv,.json,text/csv,application/json" style="display:none;" />
+              <button id="btn-share-link" type="button">Share Link</button>
+              <button id="btn-json-modal" type="button">Import / Export JSON</button>
+              <button id="btn-reset-demo" type="button">Reset Demo</button>
+            </div>
+          </div>
 
       <!-- TAB 1: FULL STUDIO -->
       <section id="tab-studio" class="tab-panel active">
@@ -812,6 +980,8 @@ const table = new PallattuTable(document.querySelector('#table')!, {
           <div id="standalone-layout" class="demo-layout-grid"></div>
         </div>
       </section>
+        </div>
+      </main>
     </div>
 
     <div id="demo-toast" class="toast-banner" role="status" aria-live="polite"></div>

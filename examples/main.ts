@@ -807,17 +807,69 @@ function initStandaloneLayout(): void {
   });
 }
 
-// Tab switching
+// Tab switching & sidebar navigation
 const tabButtons = document.querySelectorAll<HTMLButtonElement>('[data-tab]');
 const tabPanels = document.querySelectorAll<HTMLElement>('.tab-panel');
+const sidebarToggleBtn = document.getElementById('btn-toggle-sidebar');
+const sidebarBackdrop = document.getElementById('sidebar-backdrop');
+
+function closeMobileSidebar(): void {
+  document.body.classList.remove('sidebar-mobile-open');
+}
+
+function activateTab(target: string): void {
+  tabButtons.forEach((b) => b.classList.toggle('active', b.dataset.tab === target));
+  tabPanels.forEach((p) => p.classList.toggle('active', p.id === `tab-${target}`));
+  if (target === 'charts') initStandaloneCharts();
+  if (target === 'table') initStandaloneTable();
+  if (target === 'layout') initStandaloneLayout();
+  closeMobileSidebar();
+}
 
 tabButtons.forEach((btn) => {
   btn.addEventListener('click', () => {
-    const target = btn.dataset.tab!;
-    tabButtons.forEach((b) => b.classList.toggle('active', b === btn));
-    tabPanels.forEach((p) => p.classList.toggle('active', p.id === `tab-${target}`));
-    if (target === 'charts') initStandaloneCharts();
-    if (target === 'table') initStandaloneTable();
-    if (target === 'layout') initStandaloneLayout();
+    activateTab(btn.dataset.tab!);
   });
 });
+
+// Sidebar sub-item jump links (switch tab + scroll smoothly to demo card)
+document.querySelectorAll<HTMLButtonElement>('[data-tab-jump]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const tab = btn.dataset.tabJump!;
+    const targetId = btn.dataset.scrollTarget;
+    activateTab(tab);
+    if (targetId) {
+      requestAnimationFrame(() => {
+        document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      });
+    }
+  });
+});
+
+// Sidebar template shortcuts
+document.querySelectorAll<HTMLButtonElement>('[data-template-jump]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const tpl = btn.dataset.templateJump as DashboardTemplateId;
+    activateTab('studio');
+    if (templateSelect) {
+      templateSelect.value = tpl;
+      templateSelect.dispatchEvent(new Event('change'));
+    }
+  });
+});
+
+// Sidebar collapse (desktop) & slide-over drawer (mobile)
+sidebarToggleBtn?.addEventListener('click', () => {
+  const isMobile = window.matchMedia('(max-width: 900px)').matches;
+  if (isMobile) {
+    const open = document.body.classList.toggle('sidebar-mobile-open');
+    sidebarToggleBtn.setAttribute('aria-expanded', String(open));
+  } else {
+    const collapsed = document.body.classList.toggle('sidebar-collapsed');
+    sidebarToggleBtn.setAttribute('aria-expanded', String(!collapsed));
+    // Trigger resize so responsive charts/tables reflow cleanly into the wider canvas
+    setTimeout(() => window.dispatchEvent(new Event('resize')), 220);
+  }
+});
+
+sidebarBackdrop?.addEventListener('click', closeMobileSidebar);
