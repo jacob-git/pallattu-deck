@@ -1,50 +1,188 @@
 # Pallattu Deck
 
-Pallattu Deck is an open-source, zero-runtime-dependency TypeScript monorepo for embedding interactive dashboards, charts, and data tables into web applications.
+Pallattu is an open-source TypeScript product family for embedding interactive data tables, native SVG charts, and user-editable dashboards into web applications.
 
-All runtime features (grid layout, drag-and-drop, charts, data tables, filtering, grouping, and aggregations) are built from scratch using native browser APIs. Every core subsystem is published as an independent package so you can use a single module on its own or compose the full dashboard studio.
+All runtime features are built from scratch on native browser APIs (DOM, Pointer Events, ResizeObserver, SVG, CSS Grid) with zero third-party runtime dependencies. Every foundation package is independently installable and usable without studio CSS or globals.
 
 ## Packages
 
-- `@pallattu/data`: Standalone in-memory data engine (schema inference, filtering, grouping, aggregations).
-- `@pallattu/layout`: Standalone responsive drag-and-drop and resizable grid layout engine.
-- `@pallattu/charts`: Standalone interactive native SVG charting library.
-- `@pallattu/table`: Standalone virtualized interactive data table.
-- `@pallattu/deck`: Full embeddable dashboard builder composing the packages above with save/load JSON config and custom widget plugins.
+| Package | Purpose | Runtime Dependencies |
+| --- | --- | --- |
+| `@pallattu/table` | Standalone virtualized interactive data table (multi-sort, column resize/pinning, search, column filters, grouping, selection, data bars, thresholds, CSV export) | None (`{}`) |
+| `@pallattu/charts` | Standalone native SVG charts (bar, stacked bar, horizontal bar, line, area, pie, donut, scatter, KPI cards, interactive legends, trendlines, reference lines, SVG/PNG export) | None (`{}`) |
+| `@pallattu/deck` | Embeddable dashboard studio composing tables, charts, filters, KPI cards, custom widgets, undo/redo, JSON config save/load, shareable URL hashes, and `<pallattu-deck>` Web Component | `@pallattu/*` workspace packages only |
+| `@pallattu/data` | Standalone in-memory data engine (schema inference, filtering, grouping, aggregations, sorting, pivoting, computed fields, CSV parser, async adapter interface) | None (`{}`) |
+| `@pallattu/layout` | Standalone responsive grid layout math (collision resolution, vertical compaction, breakpoints) and Pointer Events drag/resize controller | None (`{}`) |
 
-## Quick Start
+Note: the initial v0.1.0 release of `@pallattu/deck` is focused on in-memory datasets. End-to-end async/remote data source integration in the studio UI is planned in `BACKLOG.md`.
+
+## Quick Start: Studio (`@pallattu/deck`)
+
+```bash
+npm install @pallattu/deck
+```
 
 ```ts
-import { PallattuDeck, createDefaultConfig } from '@pallattu/deck';
+import {
+  PallattuDeck,
+  createDefaultConfig,
+  parseDeckConfig,
+  serializeDeckConfig,
+} from '@pallattu/deck';
 import '@pallattu/deck/style.css';
 
 const deck = new PallattuDeck({
   config: createDefaultConfig({
+    id: 'operations-overview',
     title: 'Operations Overview',
     widgets: [
       {
-        id: 'intro',
-        type: 'text',
-        title: 'Summary',
-        position: { x: 0, y: 0, w: 6, h: 2 },
-        options: { content: 'Embedded dashboard powered by Pallattu Deck.' },
+        id: 'kpi-revenue',
+        type: 'kpi',
+        title: 'Total Revenue',
+        position: { x: 0, y: 0, w: 4, h: 2 },
+        query: {
+          datasetId: 'sales',
+          aggregations: [{ field: 'revenue', op: 'sum', as: 'totalRevenue' }],
+        },
+        options: { yField: 'totalRevenue', valueFormat: 'currency' },
+      },
+      {
+        id: 'chart-region',
+        type: 'chart',
+        title: 'Revenue by Region',
+        position: { x: 4, y: 0, w: 8, h: 4 },
+        query: {
+          datasetId: 'sales',
+          groupBy: ['region'],
+          aggregations: [{ field: 'revenue', op: 'sum', as: 'revenue' }],
+        },
+        options: { chartType: 'bar', xField: 'region', yField: 'revenue', valueFormat: 'currency' },
       },
     ],
   }),
+  datasets: [
+    {
+      id: 'sales',
+      rows: [
+        { region: 'North', revenue: 42000 },
+        { region: 'South', revenue: 28500 },
+      ],
+    },
+  ],
+  onSave: async (config) => {
+    const json = serializeDeckConfig(config);
+    localStorage.setItem('my-dashboard', json);
+  },
 });
 
 deck.mount('#app');
+
+// Live dataset update
+deck.updateDatasetRows('sales', [
+  { region: 'North', revenue: 58000 },
+  { region: 'South', revenue: 31000 },
+]);
+
+// Restore persisted config
+const saved = localStorage.getItem('my-dashboard');
+if (saved) {
+  deck.loadConfig(parseDeckConfig(saved));
+}
+
+// Clean teardown
+deck.destroy();
 ```
 
-## Development
+## Standalone Usage
+
+### Table Only (`@pallattu/table`)
+
+```bash
+npm install @pallattu/table
+```
+
+```ts
+import { PallattuTable } from '@pallattu/table';
+
+const table = new PallattuTable(document.querySelector('#table')!, {
+  rows: [
+    { id: 'ORD-101', region: 'North', revenue: 42000 },
+    { id: 'ORD-102', region: 'South', revenue: 28500 },
+  ],
+  searchable: true,
+  columnFilters: true,
+  selectable: true,
+  columns: [
+    { key: 'id', label: 'Order ID', width: 110, pinned: 'left' },
+    { key: 'region', label: 'Region', width: 110 },
+    { key: 'revenue', label: 'Revenue', width: 130, align: 'right', valueFormat: 'currency', dataBar: true },
+  ],
+});
+
+// Clean teardown
+table.destroy();
+```
+
+### Charts Only (`@pallattu/charts`)
+
+```bash
+npm install @pallattu/charts
+```
+
+```ts
+import { PallattuChart } from '@pallattu/charts';
+
+const chart = new PallattuChart(document.querySelector('#chart')!, {
+  type: 'bar',
+  xField: 'region',
+  yField: 'revenue',
+  valueFormat: 'currency',
+  data: [
+    { region: 'North', revenue: 42000 },
+    { region: 'South', revenue: 28500 },
+  ],
+  onSelect: (event) => {
+    console.log('Selected:', event.field, event.value);
+  },
+});
+
+// Clean teardown
+chart.destroy();
+```
+
+### Web Component (`<pallattu-deck>`)
+
+```ts
+import { createDefaultConfig, registerPallattuDeckElement } from '@pallattu/deck';
+import '@pallattu/deck/style.css';
+
+registerPallattuDeckElement();
+
+const el = document.createElement('pallattu-deck');
+el.setAttribute('mode', 'view');
+el.datasets = [{ id: 'sales', rows: [{ region: 'North', revenue: 42000 }] }];
+el.config = createDefaultConfig({ title: 'Embedded View' });
+document.body.appendChild(el);
+```
+
+## Supported Browsers
+
+Modern evergreen browsers supporting ES2022, CSS Grid, CSS Custom Properties, Pointer Events, ResizeObserver, SVG, and Custom Elements (Chromium, Firefox, and Safari).
+
+## Development & Verification
 
 ```bash
 npm install
-npm run dev        # Start the local Vite playground
-npm run typecheck  # Run strict TypeScript checks across all packages
-npm test           # Run Vitest unit tests across all packages
-npm run build      # Build ESM/UMD bundles and .d.ts declarations for all packages
+npm run dev             # Start the local Vite interactive playground
+npm run build           # Build ESM/UMD bundles and .d.ts declarations in dependency order
+npm run build:demo      # Build static demo bundle into dist-demo/
+npm run typecheck       # Run strict TypeScript checks across all 5 packages
+npm test                # Run Vitest unit tests across packages/*/tests
+npm run verify:packages # Pack tarballs and verify isolated table, charts, and studio consumers
 ```
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for development workflow and [BACKLOG.md](BACKLOG.md) for the roadmap.
 
 ## License
 

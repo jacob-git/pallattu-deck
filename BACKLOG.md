@@ -33,8 +33,8 @@ The next milestone proves three consumer journeys: a standalone table, a standal
   - Verify keyboard operation of filters, sort controls, and chart selection, with meaningful accessible names. Detailed component semantics and assistive-technology checks remain under P2.
 - [x] **Resolve release-blocking correctness issues**
   - Complete the P0 entries in Known Fixes & Maintenance below and add regression coverage before release.
-- [ ] **Expand documentation for v0.1.0**
-  - Update root `README.md` with full feature overview, screenshots/GIFs, standalone package examples, and `<pallattu-deck>` Web Component usage.
+- [x] **Expand documentation for v0.1.0**
+  - Update root `README.md` with full feature overview, standalone package examples, and `<pallattu-deck>` Web Component usage.
   - Expand per-package READMEs (`data`, `layout`, `charts`, `table`, `deck`) with install instructions, API summaries, and usage examples.
   - Cover CSS setup, data updates, event payloads, save failures, cleanup, custom widget lifecycle, config limitations, and supported browsers. Use the packed consumer as the executable quick start.
   - Add `CHANGELOG.md` and `CONTRIBUTING.md`.
