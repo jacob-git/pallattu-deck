@@ -1,0 +1,561 @@
+export interface DemoCodeSnippet {
+  ts: string;
+  react?: string;
+}
+
+export const DEMO_CODE_SNIPPETS: Record<string, DemoCodeSnippet> = {
+  'deck-mount': {
+    ts: `import '@pallattu/deck/style.css';
+import { PallattuDeck, createConfigFromTemplate } from '@pallattu/deck';
+
+const config = createConfigFromTemplate('analytics-grid', {
+  datasetId: 'sales',
+  dimensionField: 'region',
+  measureField: 'revenue',
+});
+
+const deck = new PallattuDeck({
+  config,
+  datasets: [{ id: 'sales', rows }],
+  mode: 'view',
+  theme: 'light',
+  autosaveDelayMs: 800,
+  onSave: (cfg, { revision }) => saveToBackend(cfg, revision),
+}).mount('#deck-mount');`,
+    react: `import '@pallattu/deck/style.css';
+import { PallattuDeckView } from '@pallattu/react';
+import { createConfigFromTemplate } from '@pallattu/deck';
+
+const config = createConfigFromTemplate('analytics-grid', {
+  datasetId: 'sales',
+  dimensionField: 'region',
+  measureField: 'revenue',
+});
+
+export function SalesStudio({ rows }: { rows: Record<string, unknown>[] }) {
+  return (
+    <PallattuDeckView
+      config={config}
+      datasets={[{ id: 'sales', rows }]}
+      mode="view"
+      theme="light"
+      onChange={(next) => console.log('Updated:', next)}
+    />
+  );
+}`,
+  },
+  'standalone-explorer': {
+    ts: `import { PallattuChart } from '@pallattu/charts';
+
+const chart = new PallattuChart(document.getElementById('standalone-explorer')!, {
+  type: 'combo',
+  xField: 'month',
+  series: [
+    { key: 'revenue', label: 'Revenue', type: 'bar', yAxis: 'left' },
+    { key: 'margin', label: 'Margin %', type: 'line', yAxis: 'right' },
+  ],
+  valueFormat: 'currency',
+  y2Axis: { valueFormat: 'percent', title: 'Margin %' },
+  interactiveZoom: true,
+  showNavigator: true,
+  crosshair: true,
+  sharedTooltip: true,
+  annotations: [
+    { type: 'line', axis: 'y', value: 260000, label: 'Target' },
+    { type: 'band', axis: 'x', from: 'Jul', to: 'Sep', label: 'Q3 Peak' },
+  ],
+  data,
+});`,
+    react: `import { PallattuChartView } from '@pallattu/react';
+
+export function RevenueExplorer({ data }: { data: Record<string, unknown>[] }) {
+  return (
+    <div style={{ height: 360 }}>
+      <PallattuChartView
+        type="combo"
+        xField="month"
+        series={[
+          { key: 'revenue', label: 'Revenue', type: 'bar', yAxis: 'left' },
+          { key: 'margin', label: 'Margin %', type: 'line', yAxis: 'right' },
+        ]}
+        valueFormat="currency"
+        interactiveZoom
+        showNavigator
+        crosshair
+        sharedTooltip
+        data={data}
+      />
+    </div>
+  );
+}`,
+  },
+  'standalone-dense': {
+    ts: `import { PallattuChart } from '@pallattu/charts';
+
+const chart = new PallattuChart(document.getElementById('standalone-dense')!, {
+  type: 'line',
+  xField: 'tick',
+  yField: 'latency',
+  downsample: { enabled: true, maxPoints: 500, strategy: 'minmax' },
+  data: tenThousandPoints, // automatically preserves spikes & troughs
+});`,
+    react: `import { PallattuChartView } from '@pallattu/react';
+
+export function DenseTelemetry({ data }: { data: Record<string, unknown>[] }) {
+  return (
+    <div style={{ height: 260 }}>
+      <PallattuChartView
+        type="line"
+        xField="tick"
+        yField="latency"
+        downsample={{ enabled: true, maxPoints: 500, strategy: 'minmax' }}
+        data={data}
+      />
+    </div>
+  );
+}`,
+  },
+  'standalone-waterfall': {
+    ts: `import { PallattuChart } from '@pallattu/charts';
+
+new PallattuChart(document.getElementById('standalone-waterfall')!, {
+  type: 'waterfall',
+  xField: 'stage',
+  yField: 'amount',
+  totalField: 'isTotal',
+  valueFormat: 'currency',
+  data: [
+    { stage: 'Gross ARR', amount: 820000 },
+    { stage: 'Expansion', amount: 185000 },
+    { stage: 'Discounts', amount: -92000 },
+    { stage: 'Churn', amount: -64000 },
+    { stage: 'Net ARR', amount: 0, isTotal: true },
+  ],
+});`,
+    react: `import { PallattuChartView } from '@pallattu/react';
+
+export function ArrBridge({ data }: { data: Record<string, unknown>[] }) {
+  return (
+    <div style={{ height: 260 }}>
+      <PallattuChartView
+        type="waterfall"
+        xField="stage"
+        yField="amount"
+        totalField="isTotal"
+        valueFormat="currency"
+        data={data}
+      />
+    </div>
+  );
+}`,
+  },
+  'standalone-boxplot': {
+    ts: `import { PallattuChart } from '@pallattu/charts';
+
+new PallattuChart(document.getElementById('standalone-boxplot')!, {
+  type: 'boxPlot',
+  xField: 'service',
+  yField: 'ms',
+  data: latencySamples, // computes min, Q1, median, Q3, max & outliers
+});`,
+    react: `import { PallattuChartView } from '@pallattu/react';
+
+export function ServiceLatencyBoxPlot({ data }: { data: Record<string, unknown>[] }) {
+  return (
+    <div style={{ height: 260 }}>
+      <PallattuChartView type="boxPlot" xField="service" yField="ms" data={data} />
+    </div>
+  );
+}`,
+  },
+  'standalone-heatmap': {
+    ts: `import { PallattuChart } from '@pallattu/charts';
+
+new PallattuChart(document.getElementById('standalone-heatmap')!, {
+  type: 'heatmap',
+  xField: 'day',
+  yField: 'slot',
+  valueField: 'sessions',
+  data: sessionMatrix,
+});`,
+    react: `import { PallattuChartView } from '@pallattu/react';
+
+export function SessionHeatmap({ data }: { data: Record<string, unknown>[] }) {
+  return (
+    <div style={{ height: 260 }}>
+      <PallattuChartView
+        type="heatmap"
+        xField="day"
+        yField="slot"
+        valueField="sessions"
+        data={data}
+      />
+    </div>
+  );
+}`,
+  },
+  'standalone-histogram': {
+    ts: `import { PallattuChart } from '@pallattu/charts';
+
+new PallattuChart(document.getElementById('standalone-histogram')!, {
+  type: 'histogram',
+  yField: 'ms',
+  bins: 8,
+  data: responseTimes,
+});`,
+    react: `import { PallattuChartView } from '@pallattu/react';
+
+export function LatencyHistogram({ data }: { data: Record<string, unknown>[] }) {
+  return (
+    <div style={{ height: 260 }}>
+      <PallattuChartView type="histogram" yField="ms" bins={8} data={data} />
+    </div>
+  );
+}`,
+  },
+  'standalone-stacked': {
+    ts: `import { PallattuChart } from '@pallattu/charts';
+
+new PallattuChart(document.getElementById('standalone-stacked')!, {
+  type: 'stackedBar',
+  xField: 'quarter',
+  series: [
+    { key: 'Platform', label: 'Platform' },
+    { key: 'Analytics', label: 'Analytics' },
+    { key: 'Services', label: 'Services' },
+  ],
+  valueFormat: 'currency',
+  data: quarterlyData,
+});`,
+    react: `import { PallattuChartView } from '@pallattu/react';
+
+export function QuarterlyMix({ data }: { data: Record<string, unknown>[] }) {
+  return (
+    <div style={{ height: 260 }}>
+      <PallattuChartView
+        type="stackedBar"
+        xField="quarter"
+        series={[
+          { key: 'Platform', label: 'Platform' },
+          { key: 'Analytics', label: 'Analytics' },
+          { key: 'Services', label: 'Services' },
+        ]}
+        valueFormat="currency"
+        data={data}
+      />
+    </div>
+  );
+}`,
+  },
+  'standalone-horizontal': {
+    ts: `import { PallattuChart } from '@pallattu/charts';
+
+new PallattuChart(document.getElementById('standalone-horizontal')!, {
+  type: 'horizontalBar',
+  xField: 'rep',
+  yField: 'revenue',
+  valueFormat: 'currency',
+  data: repLeaderboard,
+});`,
+    react: `import { PallattuChartView } from '@pallattu/react';
+
+export function RepLeaderboard({ data }: { data: Record<string, unknown>[] }) {
+  return (
+    <div style={{ height: 260 }}>
+      <PallattuChartView
+        type="horizontalBar"
+        xField="rep"
+        yField="revenue"
+        valueFormat="currency"
+        data={data}
+      />
+    </div>
+  );
+}`,
+  },
+  'standalone-scatter': {
+    ts: `import { PallattuChart } from '@pallattu/charts';
+
+new PallattuChart(document.getElementById('standalone-scatter')!, {
+  type: 'scatter',
+  xField: 'units',
+  yField: 'revenue',
+  valueFormat: 'currency',
+  showTrendline: true,
+  data: salesRows,
+});`,
+    react: `import { PallattuChartView } from '@pallattu/react';
+
+export function UnitsVsRevenue({ data }: { data: Record<string, unknown>[] }) {
+  return (
+    <div style={{ height: 260 }}>
+      <PallattuChartView
+        type="scatter"
+        xField="units"
+        yField="revenue"
+        valueFormat="currency"
+        showTrendline
+        data={data}
+      />
+    </div>
+  );
+}`,
+  },
+  'standalone-donut': {
+    ts: `import { PallattuChart } from '@pallattu/charts';
+
+new PallattuChart(document.getElementById('standalone-donut')!, {
+  type: 'donut',
+  xField: 'category',
+  yField: 'revenue',
+  valueFormat: 'currency',
+  data: categoryTotals,
+});`,
+    react: `import { PallattuChartView } from '@pallattu/react';
+
+export function CategoryShare({ data }: { data: Record<string, unknown>[] }) {
+  return (
+    <div style={{ height: 260 }}>
+      <PallattuChartView
+        type="donut"
+        xField="category"
+        yField="revenue"
+        valueFormat="currency"
+        data={data}
+      />
+    </div>
+  );
+}`,
+  },
+  'standalone-table': {
+    ts: `import { PallattuTable } from '@pallattu/table';
+
+const table = new PallattuTable(document.getElementById('standalone-table')!, {
+  rows: fiftyThousandRows,
+  rowKey: 'id',
+  searchable: true,
+  columnFilters: true,
+  selectable: true,
+  editable: true,
+  pinnedTotals: true,
+  columns: [
+    { key: 'id', label: 'Order ID', width: 110, pinned: 'left', editable: false },
+    { key: 'region', label: 'Region', width: 110, editor: 'select', editorOptions: ['North', 'South', 'East', 'West'] },
+    { key: 'revenue', label: 'Revenue', width: 130, pinned: 'right', valueFormat: 'currency', dataBar: true, aggFunc: 'sum' },
+  ],
+});`,
+    react: `import { PallattuTableView } from '@pallattu/react';
+
+export function OrdersGrid({ rows }: { rows: Record<string, unknown>[] }) {
+  return (
+    <div style={{ height: 480 }}>
+      <PallattuTableView
+        rows={rows}
+        rowKey="id"
+        searchable
+        columnFilters
+        selectable
+        editable
+        pinnedTotals
+        columns={[
+          { key: 'id', label: 'Order ID', width: 110, pinned: 'left', editable: false },
+          { key: 'region', label: 'Region', width: 110, editor: 'select', editorOptions: ['North', 'South', 'East', 'West'] },
+          { key: 'revenue', label: 'Revenue', width: 130, pinned: 'right', valueFormat: 'currency', dataBar: true, aggFunc: 'sum' },
+        ]}
+      />
+    </div>
+  );
+}`,
+  },
+  'standalone-tree-table': {
+    ts: `import { PallattuTable } from '@pallattu/table';
+
+new PallattuTable(document.getElementById('standalone-tree-table')!, {
+  rows: orgRows,
+  rowKey: 'id',
+  treeData: { idField: 'id', parentField: 'parentId' },
+  pinnedTotals: true,
+  detailRenderer: (row) => {
+    const el = document.createElement('div');
+    el.textContent = \`Lead: \${row.lead} · Budget: $\${Number(row.budget).toLocaleString()}\`;
+    return el;
+  },
+});`,
+    react: `import { PallattuTableView } from '@pallattu/react';
+
+export function OrgTreeTable({ rows }: { rows: Record<string, unknown>[] }) {
+  return (
+    <div style={{ height: 320 }}>
+      <PallattuTableView
+        rows={rows}
+        rowKey="id"
+        treeData={{ idField: 'id', parentField: 'parentId' }}
+        pinnedTotals
+      />
+    </div>
+  );
+}`,
+  },
+  'standalone-wide-table': {
+    ts: `import { PallattuTable } from '@pallattu/table';
+
+new PallattuTable(document.getElementById('standalone-wide-table')!, {
+  rows: wideRows,
+  columns: oneHundredTwentyColumns, // virtualizes horizontal columns automatically
+  virtualizeColumns: true,
+  columnOverscan: 3,
+});`,
+    react: `import { PallattuTableView } from '@pallattu/react';
+
+export function WideMetricsTable({ rows, columns }: { rows: Record<string, unknown>[]; columns: any[] }) {
+  return (
+    <div style={{ height: 300 }}>
+      <PallattuTableView rows={rows} columns={columns} virtualizeColumns columnOverscan={3} />
+    </div>
+  );
+}`,
+  },
+  'standalone-layout': {
+    ts: `import { GridInteractionController } from '@pallattu/layout';
+
+new GridInteractionController({
+  container: document.getElementById('standalone-layout')!,
+  metrics: { columns: 12, rowHeight: 76, gap: 12 },
+  getItems: () => items,
+  onPreview: (next) => applyPositions(next),
+  onCommit: (next) => {
+    items = next;
+    applyPositions(next);
+  },
+});`,
+  },
+};
+
+function createCodePanel(snippet: DemoCodeSnippet): HTMLElement {
+  const panel = document.createElement('div');
+  panel.className = 'card-code-panel';
+  panel.hidden = true;
+
+  const bar = document.createElement('div');
+  bar.className = 'card-code-bar';
+
+  const tabsWrap = document.createElement('div');
+  tabsWrap.className = 'card-code-tabs';
+
+  let activeLang: 'ts' | 'react' = 'ts';
+
+  const tsBtn = document.createElement('button');
+  tsBtn.type = 'button';
+  tsBtn.className = 'card-code-tab active';
+  tsBtn.textContent = 'TypeScript';
+  tabsWrap.appendChild(tsBtn);
+
+  let reactBtn: HTMLButtonElement | null = null;
+  if (snippet.react) {
+    reactBtn = document.createElement('button');
+    reactBtn.type = 'button';
+    reactBtn.className = 'card-code-tab';
+    reactBtn.textContent = 'React';
+    tabsWrap.appendChild(reactBtn);
+  }
+
+  const copyBtn = document.createElement('button');
+  copyBtn.type = 'button';
+  copyBtn.className = 'demo-btn';
+  copyBtn.textContent = 'Copy';
+
+  bar.append(tabsWrap, copyBtn);
+
+  const pre = document.createElement('pre');
+  const code = document.createElement('code');
+  code.textContent = snippet.ts;
+  pre.appendChild(code);
+
+  tsBtn.addEventListener('click', () => {
+    activeLang = 'ts';
+    tsBtn.classList.add('active');
+    reactBtn?.classList.remove('active');
+    code.textContent = snippet.ts;
+  });
+
+  reactBtn?.addEventListener('click', () => {
+    if (!snippet.react) return;
+    activeLang = 'react';
+    reactBtn?.classList.add('active');
+    tsBtn.classList.remove('active');
+    code.textContent = snippet.react;
+  });
+
+  copyBtn.addEventListener('click', async () => {
+    const text = activeLang === 'react' && snippet.react ? snippet.react : snippet.ts;
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      // Clipboard may be unavailable in non-HTTPS contexts
+    }
+    copyBtn.textContent = 'Copied!';
+    setTimeout(() => {
+      copyBtn.textContent = 'Copy';
+    }, 1400);
+  });
+
+  panel.append(bar, pre);
+  return panel;
+}
+
+/**
+ * Attaches an inline `</> Code` toggle button and copyable TypeScript/React code panel
+ * to every demo card and to the Full Studio toolbar.
+ */
+export function attachDemoCodeDrawers(): void {
+  for (const [mountId, snippet] of Object.entries(DEMO_CODE_SNIPPETS)) {
+    const mountEl = document.getElementById(mountId);
+    if (!mountEl) continue;
+
+    // Special case: Full Studio has a top playground-controls bar instead of a .demo-card wrapper
+    if (mountId === 'deck-mount') {
+      const studioPanel = document.getElementById('tab-studio');
+      const controlsBar = document.querySelector('.playground-controls');
+      if (!studioPanel || !controlsBar) continue;
+
+      const panel = createCodePanel(snippet);
+      panel.id = 'studio-code-panel';
+      panel.style.marginTop = '12px';
+
+      const toggleBtn = document.createElement('button');
+      toggleBtn.type = 'button';
+      toggleBtn.id = 'btn-studio-code';
+      toggleBtn.setAttribute('data-code-toggle', mountId);
+      toggleBtn.setAttribute('aria-expanded', 'false');
+      toggleBtn.textContent = '</> Code';
+      toggleBtn.addEventListener('click', () => {
+        const nextOpen = panel.hidden;
+        panel.hidden = !nextOpen;
+        toggleBtn.setAttribute('aria-expanded', String(nextOpen));
+      });
+      controlsBar.appendChild(toggleBtn);
+      mountEl.insertAdjacentElement('afterend', panel);
+      continue;
+    }
+
+    const card = mountEl.closest<HTMLElement>('.demo-card');
+    const header = card?.querySelector<HTMLElement>('.demo-card-header');
+    if (!card || !header) continue;
+
+    const panel = createCodePanel(snippet);
+    const toggleBtn = document.createElement('button');
+    toggleBtn.type = 'button';
+    toggleBtn.className = 'demo-btn card-code-toggle';
+    toggleBtn.setAttribute('data-code-toggle', mountId);
+    toggleBtn.setAttribute('aria-expanded', 'false');
+    toggleBtn.textContent = '</> Code';
+    toggleBtn.addEventListener('click', () => {
+      const nextOpen = panel.hidden;
+      panel.hidden = !nextOpen;
+      toggleBtn.setAttribute('aria-expanded', String(nextOpen));
+    });
+
+    header.appendChild(toggleBtn);
+    card.appendChild(panel);
+  }
+}

@@ -66,4 +66,30 @@ test.describe('Docs Portal, Interactive Theme Builder, and Quick Search', () => 
     await expect(page.locator('#quick-search-modal')).not.toBeVisible();
     await expect(page.locator('#docs-content-root h2')).toHaveText('Table API (@pallattu/table)');
   });
+
+  test('every demo card exposes an inline </> Code toggle with TypeScript and React tabs', async ({
+    page,
+  }) => {
+    await page.goto(DEV_BASE);
+    await page.waitForSelector('.pd-root');
+
+    // Studio code toggle
+    await page.locator('[data-code-toggle="deck-mount"]').click();
+    await expect(page.locator('#studio-code-panel')).toBeVisible();
+    await expect(page.locator('#studio-code-panel pre')).toContainText('PallattuDeck');
+    await page.locator('#studio-code-panel .card-code-tab', { hasText: 'React' }).click();
+    await expect(page.locator('#studio-code-panel pre')).toContainText('PallattuDeckView');
+
+    // Charts tab: Waterfall card code toggle
+    await page.locator('[data-tab="charts"]').click();
+    const wfToggle = page.locator('[data-code-toggle="standalone-waterfall"]');
+    await wfToggle.click();
+    await expect(wfToggle).toHaveAttribute('aria-expanded', 'true');
+
+    // Layout tab: Layout card code toggle
+    await page.locator('[data-tab="layout"]').click();
+    const layoutToggle = page.locator('[data-code-toggle="standalone-layout"]');
+    await layoutToggle.click();
+    await expect(layoutToggle).toHaveAttribute('aria-expanded', 'true');
+  });
 });

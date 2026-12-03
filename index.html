@@ -553,6 +553,59 @@
         max-height: 280px;
       }
 
+      /* Per-card inline code viewer */
+      .card-code-toggle {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 11.5px;
+        padding: 4px 9px;
+        flex-shrink: 0;
+      }
+      .card-code-panel {
+        margin-top: 12px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        overflow: hidden;
+      }
+      .card-code-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 6px 10px;
+        background: var(--bg-subtle);
+        border-bottom: 1px solid var(--border);
+      }
+      .card-code-tabs {
+        display: inline-flex;
+        gap: 4px;
+      }
+      .card-code-tab {
+        border: 1px solid transparent;
+        background: transparent;
+        color: var(--text-muted);
+        font-size: 12px;
+        font-weight: 600;
+        padding: 3px 9px;
+        border-radius: 5px;
+        cursor: pointer;
+      }
+      .card-code-tab.active {
+        background: var(--bg-elevated);
+        border-color: var(--border-strong);
+        color: var(--text);
+      }
+      .card-code-panel pre {
+        margin: 0;
+        padding: 12px 14px;
+        background: #0b1120;
+        color: #e2e8f0;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 12px;
+        line-height: 1.5;
+        overflow-x: auto;
+        max-height: 260px;
+      }
+
       .demo-layout-grid {
         display: grid;
         grid-template-columns: repeat(12, minmax(0, 1fr));

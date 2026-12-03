@@ -16,6 +16,7 @@ import { GridInteractionController, type LayoutItem } from '@pallattu/layout';
 import { PallattuTable, type TableColumn } from '@pallattu/table';
 import { DOC_PAGES } from './docs-content.js';
 import { DocsController, initQuickSearch, type SearchEntry } from './docs-ui.js';
+import { attachDemoCodeDrawers } from './demo-code.js';
 
 registerPallattuDeckElement();
 
@@ -1138,3 +1139,5 @@ sidebarToggleBtn?.addEventListener('click', () => {
 });
 
 sidebarBackdrop?.addEventListener('click', closeMobileSidebar);
+
+attachDemoCodeDrawers();
