@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  buildDisplayRows,
   clampColumnWidth,
   computePinnedOffsets,
   getTableRowKey,
@@ -89,5 +90,53 @@ describe('@pallattu/table row model & T1 filters/pinning', () => {
       [{ key: 'revenue', direction: 'asc' }]
     );
     expect(processedRows.map((r) => r.code)).toEqual(['C3', 'A1']);
+  });
+
+  it('preserves original source dataIndex for rows without IDs after sorting and grouping (issue #1)', () => {
+    const rows = [
+      { name: 'A', group: 'G1', value: 20 },
+      { name: 'B', group: 'G2', value: 10 },
+      { name: 'C', group: 'G1', value: 5 },
+    ];
+    const sourceIndexMap = new Map(rows.map((r, idx) => [r, idx]));
+    const { processedRows } = processTableRows(
+      rows,
+      [{ key: 'name' }, { key: 'group' }, { key: 'value' }],
+      '',
+      new Map(),
+      [{ key: 'value', direction: 'asc' }]
+    );
+    const displaySorted = buildDisplayRows(
+      processedRows,
+      [{ key: 'name' }, { key: 'value' }],
+      undefined,
+      new Set(),
+      sourceIndexMap
+    );
+    expect(
+      displaySorted.map((d) =>
+        d.kind === 'data' ? [d.row.name, getTableRowKey({ rows }, d.row, d.dataIndex)] : null
+      )
+    ).toEqual([
+      ['C', '__row_2'],
+      ['B', '__row_1'],
+      ['A', '__row_0'],
+    ]);
+
+    const displayGrouped = buildDisplayRows(
+      processedRows,
+      [{ key: 'name' }, { key: 'group' }, { key: 'value' }],
+      'group',
+      new Set(),
+      sourceIndexMap
+    );
+    const groupedDataKeys = displayGrouped
+      .filter((d) => d.kind === 'data')
+      .map((d) => [d.row.name, getTableRowKey({ rows }, d.row, d.dataIndex)]);
+    expect(groupedDataKeys).toEqual([
+      ['C', '__row_2'],
+      ['A', '__row_0'],
+      ['B', '__row_1'],
+    ]);
   });
 });

@@ -75,6 +75,10 @@ export class PallattuTable {
   private spacerEl: HTMLElement;
   private viewportEl: HTMLElement;
   private resizeObserver: ResizeObserver | null = null;
+  private destroyed = false;
+  private dataEpoch = 0;
+  private commitSeq = 0;
+  private latestCellCommitId = new Map<string, number>();
 
   constructor(container: HTMLElement, options: TableOptions) {
     this.container = container;
@@ -213,10 +217,22 @@ export class PallattuTable {
   }
 
   update(nextOptions: TableOptions): void {
+    const rowsChanged = nextOptions.rows !== this.options.rows;
     this.options = nextOptions;
+    if (rowsChanged) {
+      this.dataEpoch += 1;
+      this.latestCellCommitId.clear();
+      this.editingCell = null;
+    }
     this.groupBy = nextOptions.groupBy;
     this.columns = resolveTableColumns(nextOptions);
     this.syncColumnOrderWithColumns();
+    if (nextOptions.columns && !nextOptions.state?.hiddenColumns) {
+      for (const col of this.columns) {
+        if (col.hidden === true) this.hiddenColumns.add(col.key);
+        else if (col.hidden === false) this.hiddenColumns.delete(col.key);
+      }
+    }
     if (nextOptions.state) {
       this.applyStatePatch(nextOptions.state, false);
     }
@@ -227,6 +243,9 @@ export class PallattuTable {
   }
 
   setRows(rows: TableRow[]): void {
+    this.dataEpoch += 1;
+    this.latestCellCommitId.clear();
+    this.editingCell = null;
     this.options = { ...this.options, rows };
     this.columns = resolveTableColumns(this.options);
     this.syncColumnOrderWithColumns();
@@ -408,6 +427,9 @@ export class PallattuTable {
   }
 
   destroy(): void {
+    this.destroyed = true;
+    this.dataEpoch += 1;
+    this.latestCellCommitId.clear();
     this.runCellCleanups();
     this.resizeObserver?.disconnect();
     this.resizeObserver = null;
@@ -452,10 +474,16 @@ export class PallattuTable {
     changes: TableCellChange[],
     recordHistory = true
   ): Promise<boolean> {
-    if (changes.length === 0) return true;
-    const prevRows = this.options.rows;
+    if (changes.length === 0 || this.destroyed) return true;
+    const commitId = ++this.commitSeq;
+    const epoch = this.dataEpoch;
     const mutate = Boolean(this.options.mutateRows);
-    const nextRows = applyChangesToRows(prevRows, this.options, changes, mutate);
+
+    for (const ch of changes) {
+      this.latestCellCommitId.set(`${ch.rowKey}\0${ch.columnKey}`, commitId);
+    }
+
+    const nextRows = applyChangesToRows(this.options.rows, this.options, changes, mutate);
 
     this.options = { ...this.options, rows: nextRows };
     this.editingCell = null;
@@ -466,15 +494,29 @@ export class PallattuTable {
     if (this.options.onBeforeEditCommit) {
       try {
         const allowed = await this.options.onBeforeEditCommit(changes);
+        if (this.destroyed || epoch !== this.dataEpoch) {
+          return false;
+        }
         if (allowed === false) {
           throw new Error('Save rejected by host.');
         }
       } catch (err) {
+        if (this.destroyed || epoch !== this.dataEpoch) {
+          return false;
+        }
         const error = err instanceof Error ? err : new Error(String(err));
-        const rolledBack = mutate
-          ? applyChangesToRows(this.options.rows, this.options, invertChanges(changes), true)
-          : prevRows;
-        this.options = { ...this.options, rows: rolledBack };
+        const changesToRollback = changes.filter(
+          (ch) => this.latestCellCommitId.get(`${ch.rowKey}\0${ch.columnKey}`) === commitId
+        );
+        if (changesToRollback.length > 0) {
+          const rolledBack = applyChangesToRows(
+            this.options.rows,
+            this.options,
+            invertChanges(changesToRollback),
+            mutate
+          );
+          this.options = { ...this.options, rows: rolledBack };
+        }
         this.lastFailedBatch = changes;
         this.lastEditError = error.message;
         this.recomputeRows();
@@ -483,6 +525,10 @@ export class PallattuTable {
         this.options.onEditError?.(error, changes);
         return false;
       }
+    }
+
+    if (this.destroyed || epoch !== this.dataEpoch) {
+      return false;
     }
 
     this.lastFailedBatch = null;
@@ -1036,11 +1082,16 @@ export class PallattuTable {
   }
 
   private rebuildDisplayRows(): void {
+    const sourceIndexMap = new Map<TableRow, number>();
+    for (let i = 0; i < this.options.rows.length; i++) {
+      sourceIndexMap.set(this.options.rows[i]!, i);
+    }
     this.displayRows = buildDisplayRows(
       this.processedRows,
       this.columns,
       this.groupBy,
-      this.collapsedGroups
+      this.collapsedGroups,
+      sourceIndexMap
     );
     this.spacerEl.style.height = `${this.displayRows.length * this.rowHeight}px`;
     const colCount = this.getVisibleColumns().length + (this.options.selectable ? 1 : 0);

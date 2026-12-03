@@ -179,16 +179,20 @@ export function renderInspector(
       label: f.label ?? f.name,
     }));
 
+    const currentSeriesField =
+      typeof widget.options?.seriesField === 'string' ? widget.options.seriesField : '';
+
     const xSelect = createSelect(fieldOptions, currentX, (nextX) => {
       const currentAgg = widget.query?.aggregations?.[0] ?? {
         field: activeDataset.schema.find((f) => f.role === 'measure')?.name ?? nextX,
         op: 'sum' as AggregationOp,
       };
+      const nextGroupBy = Array.from(new Set([nextX, currentSeriesField].filter(Boolean)));
       callbacks.onUpdate(widget.id, {
         query: {
           ...(widget.query ?? { datasetId: activeDataset.id }),
           datasetId: activeDataset.id,
-          groupBy: [nextX],
+          groupBy: nextGroupBy,
           aggregations: [currentAgg],
         },
         options: { xField: nextX },
@@ -196,13 +200,11 @@ export function renderInspector(
     });
     form.appendChild(createFieldGroup('Category / X-Axis', xSelect));
 
-    const currentSeriesField =
-      typeof widget.options?.seriesField === 'string' ? widget.options.seriesField : '';
     const seriesSelect = createSelect(
       [{ value: '', label: 'None (Single Series)' }, ...fieldOptions],
       currentSeriesField,
       (nextSeries) => {
-        const nextGroupBy = [currentX, nextSeries].filter(Boolean);
+        const nextGroupBy = Array.from(new Set([currentX, nextSeries].filter(Boolean)));
         callbacks.onUpdate(widget.id, {
           query: {
             ...(widget.query ?? { datasetId: activeDataset.id }),
@@ -349,12 +351,17 @@ export function renderInspector(
     makeToggle('Enable Column Filters', 'columnFilters', false);
     makeToggle('Enable Row Selection', 'selectable', false);
 
-    // Column visibility selector
+    // Column visibility selector (preserves all existing column definitions and order)
     const existingCols = Array.isArray(widget.options?.columns)
-      ? (widget.options.columns as Array<{ key: string; label?: string }>)
+      ? (widget.options.columns as Array<Record<string, unknown> & { key: string; label?: string; hidden?: boolean }>)
       : null;
+    const existingByKey = new Map(
+      (existingCols ?? []).map((col) => [col.key, col])
+    );
     const activeKeys = new Set(
-      existingCols ? existingCols.map((c) => c.key) : activeDataset.schema.map((f) => f.name)
+      existingCols
+        ? existingCols.filter((c) => c.hidden !== true).map((c) => c.key)
+        : activeDataset.schema.map((f) => f.name)
     );
     const colsWrap = document.createElement('div');
     colsWrap.style.display = 'flex';
@@ -368,6 +375,7 @@ export function renderInspector(
       })),
     ];
     for (const field of allFields) {
+      const existingDef = existingByKey.get(field.key);
       const item = document.createElement('label');
       item.className = 'pd-multiselect-item';
       const chk = document.createElement('input');
@@ -381,13 +389,23 @@ export function renderInspector(
           chk.checked = true;
           return;
         }
-        const nextCols = allFields
-          .filter((f) => nextKeys.has(f.key))
-          .map((f) => ({ key: f.key, label: f.label }));
-        callbacks.onUpdate(widget.id, { options: { columns: nextCols } });
+        const baseCols = existingCols
+          ? existingCols.map((c) => ({ ...c, hidden: !nextKeys.has(c.key) }))
+          : allFields.map((f) => ({ key: f.key, label: f.label, hidden: !nextKeys.has(f.key) }));
+
+        const seen = new Set(baseCols.map((c) => c.key));
+        for (const f of allFields) {
+          if (nextKeys.has(f.key) && !seen.has(f.key)) {
+            baseCols.push({ key: f.key, label: f.label, hidden: false });
+          }
+        }
+        callbacks.onUpdate(widget.id, { options: { columns: baseCols } });
       });
       const span = document.createElement('span');
-      span.textContent = field.label;
+      span.textContent =
+        typeof existingDef?.label === 'string' && existingDef.label.length > 0
+          ? existingDef.label
+          : field.label;
       item.append(chk, span);
       colsWrap.appendChild(item);
     }

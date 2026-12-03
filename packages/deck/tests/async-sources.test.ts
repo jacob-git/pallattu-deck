@@ -242,4 +242,60 @@ describe('Async data sources in @pallattu/deck', () => {
     expect(rows).toEqual([{ region: 'West', revenue: 123 }]);
     expect(states).toEqual([{ status: 'ready', rows: [{ region: 'West', revenue: 123 }] }]);
   });
+
+  it('ignores late remote resolutions and rejections after switching to a local dataset or no query (issue #3)', async () => {
+    const reqResolve = deferred<QueryResult>();
+    const reqReject = deferred<QueryResult>();
+    let call = 0;
+
+    const deck = new PallattuDeck({
+      config: createDefaultConfig({ id: 'async-to-local', widgets: [makeWidget('remote')] }),
+      datasets: [{ id: 'local', rows: [{ region: 'Local', revenue: 42 }] }],
+      asyncSources: [
+        {
+          id: 'remote',
+          query: () => {
+            call += 1;
+            // Deliberately ignore AbortSignal to verify generation invalidation
+            return call === 1 ? reqResolve.promise : reqReject.promise;
+          },
+        },
+      ],
+    });
+
+    const remoteWidget = deck.exportConfig().widgets[0]!;
+    const receivedRows: DatasetRow[][] = [];
+    const states: WidgetDataState[] = [];
+    const loader = new AsyncWidgetLoader(
+      makeContext(deck, remoteWidget),
+      (_w, rows) => receivedRows.push(rows),
+      (state) => states.push(state)
+    );
+
+    // 1. Start async load, then switch to local dataset before remote resolves
+    loader.load(remoteWidget);
+    const localWidget: WidgetConfig = { ...remoteWidget, query: { datasetId: 'local' } };
+    const localRows = loader.load(localWidget);
+    expect(localRows).toEqual([{ region: 'Local', revenue: 42 }]);
+
+    reqResolve.resolve({ rows: [{ region: 'StaleRemote', revenue: 999 }], totalRows: 1, schema: [] });
+    await flushMicrotasks();
+
+    expect(receivedRows).toEqual([]);
+    expect(states[states.length - 1]).toEqual({
+      status: 'ready',
+      rows: [{ region: 'Local', revenue: 42 }],
+    });
+
+    // 2. Start another async load, then remove query (no-query transition), then reject old remote
+    loader.load(remoteWidget);
+    const noQueryWidget: WidgetConfig = { ...remoteWidget, query: undefined, datasetId: undefined };
+    expect(loader.load(noQueryWidget)).toEqual([]);
+
+    reqReject.reject(new Error('Late remote failure'));
+    await flushMicrotasks();
+
+    expect(receivedRows).toEqual([]);
+    expect(states[states.length - 1]).toEqual({ status: 'ready', rows: [] });
+  });
 });

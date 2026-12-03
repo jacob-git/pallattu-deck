@@ -287,13 +287,14 @@ export function buildDisplayRows(
   processedRows: TableRow[],
   columns: TableColumn[],
   groupBy: string | undefined,
-  collapsedGroups: ReadonlySet<string>
+  collapsedGroups: ReadonlySet<string>,
+  sourceIndexMap?: ReadonlyMap<TableRow, number>
 ): DisplayRow[] {
   if (!groupBy) {
-    return processedRows.map((row, dataIndex) => ({
+    return processedRows.map((row, idx) => ({
       kind: 'data',
       row,
-      dataIndex,
+      dataIndex: sourceIndexMap?.get(row) ?? idx,
     }));
   }
 
@@ -340,7 +341,11 @@ export function buildDisplayRows(
 
     if (!collapsed) {
       bucket.rows.forEach((row, idx) => {
-        result.push({ kind: 'data', row, dataIndex: idx });
+        result.push({
+          kind: 'data',
+          row,
+          dataIndex: sourceIndexMap?.get(row) ?? idx,
+        });
       });
     }
   }

@@ -297,7 +297,14 @@ export function renderCartesianChart(
   // X-axis positioning (category, linear, or time)
   const xAxisType = ctx.options.xAxis?.type ?? 'category';
   const slotW = plotW / Math.max(1, data.length);
+  const hasBarSeries =
+    isStacked ||
+    ctx.options.type === 'bar' ||
+    (isCombo && seriesList.some((s) => (s.type ?? 'bar') === 'bar'));
   let xScale: LinearScale | null = null;
+  let continuousGroupW = Math.max(6, Math.min(36, slotW * 0.72));
+  let xRangeStart = 0;
+  let xRangeEnd = plotW;
 
   if (xAxisType === 'time') {
     const timestamps = data
@@ -319,13 +326,46 @@ export function renderCartesianChart(
     });
   }
 
+  if (xScale && hasBarSeries) {
+    const uniqueXs = Array.from(
+      new Set(
+        data
+          .map((row) => {
+            const raw = xField ? row[xField] : null;
+            return xAxisType === 'time' ? parseTimestampOrNull(raw) : parseNumericOrNull(raw);
+          })
+          .filter((v): v is number => v !== null)
+      )
+    ).sort((a, b) => a - b);
+
+    if (uniqueXs.length <= 1) {
+      continuousGroupW = Math.max(8, Math.min(48, plotW * 0.25));
+    } else {
+      let minGapPx = plotW;
+      for (let idx = 1; idx < uniqueXs.length; idx++) {
+        const p1 = xScale.map(uniqueXs[idx - 1]!, 0, plotW);
+        const p2 = xScale.map(uniqueXs[idx]!, 0, plotW);
+        const gap = Math.abs(p2 - p1);
+        if (gap > 0.001 && gap < minGapPx) minGapPx = gap;
+      }
+      continuousGroupW = Math.max(6, Math.min(36, minGapPx * 0.72, slotW * 0.72));
+    }
+
+    const edgePad = Math.min(continuousGroupW / 2 + 2, plotW * 0.15);
+    xRangeStart = edgePad;
+    xRangeEnd = Math.max(edgePad + 1, plotW - edgePad);
+  }
+
   const getRowX = (row: ChartDatum, i: number, forBar: boolean): number => {
     if (xScale) {
       const raw = xField ? row[xField] : i;
       const numeric =
         xAxisType === 'time' ? parseTimestampOrNull(raw) : parseNumericOrNull(raw);
       if (numeric !== null) {
-        return xScale.map(numeric, 0, plotW);
+        if (xScale.domain[0] === xScale.domain[1]) {
+          return (xRangeStart + xRangeEnd) / 2;
+        }
+        return xScale.map(numeric, xRangeStart, xRangeEnd);
       }
     }
     if (forBar) return i * slotW + slotW / 2;
@@ -353,7 +393,10 @@ export function renderCartesianChart(
       const labelStep = Math.max(1, Math.ceil((xScale.ticks.length * 64) / plotW));
       xScale.ticks.forEach((tick, idx) => {
         if (idx % labelStep !== 0 && idx !== xScale!.ticks.length - 1) return;
-        const x = xScale!.map(tick, 0, plotW);
+        const x =
+          xScale!.domain[0] === xScale!.domain[1]
+            ? (xRangeStart + xRangeEnd) / 2
+            : xScale!.map(tick, xRangeStart, xRangeEnd);
         const text = ctx.options.xAxis?.format
           ? ctx.options.xAxis.format(tick)
           : xAxisType === 'time'
@@ -482,7 +525,7 @@ export function renderCartesianChart(
 
   if (isStacked) {
     const groupPad = Math.min(20, slotW * 0.28);
-    const barW = Math.max(6, slotW - groupPad);
+    const barW = xScale ? continuousGroupW : Math.max(6, slotW - groupPad);
 
     data.forEach((row, i) => {
       const category = xField ? row[xField] : i;
@@ -505,7 +548,10 @@ export function renderCartesianChart(
 
       let posAccum = 0;
       let negAccum = 0;
-      const rectX = i * slotW + groupPad / 2;
+      const rectX = xScale
+        ? getRowX(row, i, true) - barW / 2
+        : i * slotW + groupPad / 2;
+      if (xScale && (rectX + barW < 0 || rectX > plotW)) return;
 
       seriesList.forEach((series) => {
         const rawVal = parseNumericOrNull(row[series.key]);
@@ -583,10 +629,16 @@ export function renderCartesianChart(
     if (barSeries.length > 0) {
       const groupPad = Math.min(16, slotW * 0.22);
       const barGap = barSeries.length > 1 ? 3 : 0;
-      const barW = Math.max(
-        4,
-        (slotW - groupPad - barGap * (barSeries.length - 1)) / barSeries.length
-      );
+      const barW = xScale
+        ? Math.max(
+            3,
+            (continuousGroupW - barGap * (barSeries.length - 1)) / barSeries.length
+          )
+        : Math.max(
+            4,
+            (slotW - groupPad - barGap * (barSeries.length - 1)) / barSeries.length
+          );
+      const totalGroupW = barSeries.length * barW + barGap * (barSeries.length - 1);
 
       data.forEach((row, i) => {
         const category = xField ? row[xField] : i;
@@ -598,6 +650,10 @@ export function renderCartesianChart(
           activeSelectedCategory !== undefined &&
           activeSelectedCategory !== null &&
           !isSelected;
+        const centerX = xScale ? getRowX(row, i, true) : 0;
+        if (xScale && (centerX + totalGroupW / 2 < 0 || centerX - totalGroupW / 2 > plotW)) {
+          return;
+        }
 
         barSeries.forEach((series, sIdx) => {
           const val = parseNumericOrNull(row[series.key]);
@@ -612,7 +668,9 @@ export function renderCartesianChart(
           const yVal = axisScale.map(val, plotH, 0);
           const rectY = Math.min(yVal, axisZeroY);
           const rectH = Math.max(1, Math.abs(axisZeroY - yVal));
-          const rectX = i * slotW + groupPad / 2 + sIdx * (barW + barGap);
+          const rectX = xScale
+            ? centerX - totalGroupW / 2 + sIdx * (barW + barGap)
+            : i * slotW + groupPad / 2 + sIdx * (barW + barGap);
           const color = seriesColorMap.get(series.key)!;
 
           const bar = createSvgEl('rect', {
@@ -717,7 +775,11 @@ export function renderCartesianChart(
         if (xScale) {
           const numeric =
             xAxisType === 'time' ? parseTimestampOrNull(val) : parseNumericOrNull(val);
-          if (numeric !== null) return xScale.map(numeric, 0, plotW);
+          if (numeric !== null) {
+            return xScale.domain[0] === xScale.domain[1]
+              ? (xRangeStart + xRangeEnd) / 2
+              : xScale.map(numeric, xRangeStart, xRangeEnd);
+          }
         }
         const idx = data.findIndex((row, i) => String(xField ? row[xField] : i) === String(val));
         if (idx >= 0) return getRowX(data[idx]!, idx, isBarLayout);

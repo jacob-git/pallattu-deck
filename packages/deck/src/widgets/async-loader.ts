@@ -83,6 +83,7 @@ export class AsyncWidgetLoader {
   }
 
   private abortPending(): void {
+    this.requestSeq += 1;
     if (this.activeController) {
       this.activeController.abort();
       this.activeController = null;
