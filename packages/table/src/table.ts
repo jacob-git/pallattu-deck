@@ -40,7 +40,8 @@ export class PallattuTable {
   private options: TableOptions;
   private columns: TableColumn[] = [];
   private columnWidths = new Map<string, number>();
-  private sort: TableSort | null = null;
+  private hiddenColumns = new Set<string>();
+  private sorts: TableSort[] = [];
   private searchQuery = '';
   private processedRows: TableRow[] = [];
   private displayRows: DisplayRow[] = [];
@@ -60,6 +61,9 @@ export class PallattuTable {
     this.container = container;
     this.options = options;
     this.columns = this.resolveColumns(options);
+    for (const col of this.columns) {
+      if (col.hidden) this.hiddenColumns.add(col.key);
+    }
 
     this.rootEl = document.createElement('div');
     this.rootEl.className = 'pt-table-root';
@@ -146,7 +150,7 @@ export class PallattuTable {
   }
 
   exportCsv(): string {
-    return toCsv(this.processedRows, this.columns);
+    return toCsv(this.processedRows, this.getVisibleColumns());
   }
 
   resize(): void {
@@ -186,12 +190,31 @@ export class PallattuTable {
     }));
   }
 
+  private getVisibleColumns(): TableColumn[] {
+    const visible = this.columns.filter((col) => !this.hiddenColumns.has(col.key));
+    const pinned = visible.filter((c) => c.pinned === 'left');
+    const rest = visible.filter((c) => c.pinned !== 'left');
+    return [...pinned, ...rest];
+  }
+
+  private getPinnedLeftOffsets(cols: TableColumn[]): Map<string, number> {
+    const offsets = new Map<string, number>();
+    let acc = 0;
+    for (const col of cols) {
+      if (col.pinned === 'left') {
+        offsets.set(col.key, acc);
+        acc += this.getColumnWidth(col);
+      }
+    }
+    return offsets;
+  }
+
   private getColumnWidth(col: TableColumn): number {
     return this.columnWidths.get(col.key) ?? col.width ?? 140;
   }
 
   private getTotalWidth(): number {
-    return this.columns.reduce((sum, col) => sum + this.getColumnWidth(col), 0);
+    return this.getVisibleColumns().reduce((sum, col) => sum + this.getColumnWidth(col), 0);
   }
 
   private buildControls(): void {
@@ -229,6 +252,72 @@ export class PallattuTable {
     left.appendChild(this.countEl);
     this.controlsEl.appendChild(left);
 
+    const right = document.createElement('div');
+    right.style.display = 'flex';
+    right.style.alignItems = 'center';
+    right.style.gap = '6px';
+
+    if (this.columns.length > 1) {
+      const details = document.createElement('details');
+      details.style.position = 'relative';
+
+      const summary = document.createElement('summary');
+      summary.className = 'pd-btn';
+      summary.textContent = 'Columns';
+      summary.style.listStyle = 'none';
+      summary.style.padding = '4px 10px';
+      summary.style.fontSize = '12px';
+
+      const menu = document.createElement('div');
+      menu.style.position = 'absolute';
+      menu.style.right = '0';
+      menu.style.top = 'calc(100% + 4px)';
+      menu.style.zIndex = '25';
+      menu.style.minWidth = '150px';
+      menu.style.padding = '8px';
+      menu.style.borderRadius = '6px';
+      menu.style.border = '1px solid var(--pd-border, #cbd5e1)';
+      menu.style.background = 'var(--pd-surface, #ffffff)';
+      menu.style.boxShadow = '0 6px 18px rgba(15, 23, 42, 0.16)';
+      menu.style.display = 'flex';
+      menu.style.flexDirection = 'column';
+      menu.style.gap = '6px';
+
+      for (const col of this.columns) {
+        const item = document.createElement('label');
+        item.style.display = 'flex';
+        item.style.alignItems = 'center';
+        item.style.gap = '6px';
+        item.style.fontSize = '12px';
+        item.style.cursor = 'pointer';
+
+        const chk = document.createElement('input');
+        chk.type = 'checkbox';
+        chk.checked = !this.hiddenColumns.has(col.key);
+        chk.addEventListener('change', () => {
+          if (chk.checked) {
+            this.hiddenColumns.delete(col.key);
+          } else if (this.getVisibleColumns().length > 1) {
+            this.hiddenColumns.add(col.key);
+          } else {
+            chk.checked = true;
+            return;
+          }
+          this.recomputeRows();
+          this.renderHeader();
+          this.renderVisibleRows();
+        });
+
+        const text = document.createElement('span');
+        text.textContent = col.label ?? col.key;
+        item.append(chk, text);
+        menu.appendChild(item);
+      }
+
+      details.append(summary, menu);
+      right.appendChild(details);
+    }
+
     if (showExport) {
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -239,8 +328,10 @@ export class PallattuTable {
       btn.addEventListener('click', () => {
         this.downloadCsv();
       });
-      this.controlsEl.appendChild(btn);
+      right.appendChild(btn);
     }
+
+    this.controlsEl.appendChild(right);
   }
 
   private downloadCsv(): void {
@@ -267,11 +358,16 @@ export class PallattuTable {
       );
     }
 
-    if (this.sort) {
-      const { key, direction } = this.sort;
+    if (this.sorts.length > 0) {
+      const activeSorts = this.sorts;
       rows = [...rows].sort((a, b) => {
-        const cmp = compareCells(a[key], b[key]);
-        return direction === 'desc' ? -cmp : cmp;
+        for (const s of activeSorts) {
+          const cmp = compareCells(a[s.key], b[s.key]);
+          if (cmp !== 0) {
+            return s.direction === 'desc' ? -cmp : cmp;
+          }
+        }
+        return 0;
       });
     }
 
@@ -354,15 +450,25 @@ export class PallattuTable {
 
   private renderHeader(): void {
     this.headerEl.innerHTML = '';
+    const visibleCols = this.getVisibleColumns();
+    const pinnedOffsets = this.getPinnedLeftOffsets(visibleCols);
     const totalWidth = Math.max(this.getTotalWidth(), this.scrollerEl.clientWidth);
     this.headerEl.style.minWidth = `${totalWidth}px`;
 
-    for (let colIdx = 0; colIdx < this.columns.length; colIdx++) {
-      const col = this.columns[colIdx]!;
-      const isLast = colIdx === this.columns.length - 1;
+    for (let colIdx = 0; colIdx < visibleCols.length; colIdx++) {
+      const col = visibleCols[colIdx]!;
+      const isLast = colIdx === visibleCols.length - 1;
       const cell = document.createElement('div');
       const width = this.getColumnWidth(col);
-      cell.style.position = 'relative';
+      const pinnedLeft = pinnedOffsets.get(col.key);
+
+      cell.style.position = pinnedLeft !== undefined ? 'sticky' : 'relative';
+      if (pinnedLeft !== undefined) {
+        cell.style.left = `${pinnedLeft}px`;
+        cell.style.zIndex = '3';
+        cell.style.background = 'var(--pd-surface-subtle, #f1f5f9)';
+        cell.style.borderRight = '1px solid var(--pd-border, #cbd5e1)';
+      }
       cell.style.width = `${width}px`;
       cell.style.minWidth = `${width}px`;
       cell.style.flex = isLast ? '1 0 auto' : '0 0 auto';
@@ -373,25 +479,47 @@ export class PallattuTable {
       cell.style.gap = '4px';
       cell.style.userSelect = 'none';
       cell.style.cursor = col.sortable ? 'pointer' : 'default';
+      if (col.sortable) {
+        cell.title = 'Click to sort, Shift+click to add secondary sort';
+      }
 
       const labelSpan = document.createElement('span');
       labelSpan.style.overflow = 'hidden';
       labelSpan.style.textOverflow = 'ellipsis';
       labelSpan.style.whiteSpace = 'nowrap';
-      const sortIndicator =
-        this.sort?.key === col.key ? (this.sort.direction === 'asc' ? ' ▲' : ' ▼') : '';
+
+      const sortIdx = this.sorts.findIndex((s) => s.key === col.key);
+      let sortIndicator = '';
+      if (sortIdx !== -1) {
+        const s = this.sorts[sortIdx]!;
+        const arrow = s.direction === 'asc' ? '▲' : '▼';
+        sortIndicator = this.sorts.length > 1 ? ` ${sortIdx + 1}${arrow}` : ` ${arrow}`;
+      }
       labelSpan.textContent = `${col.label ?? col.key}${sortIndicator}`;
       cell.appendChild(labelSpan);
 
       if (col.sortable) {
         cell.addEventListener('click', (ev) => {
           if ((ev.target as HTMLElement).dataset.ptColResize === 'true') return;
-          if (!this.sort || this.sort.key !== col.key) {
-            this.sort = { key: col.key, direction: 'asc' };
-          } else if (this.sort.direction === 'asc') {
-            this.sort = { key: col.key, direction: 'desc' };
+          const existingIdx = this.sorts.findIndex((s) => s.key === col.key);
+          if (ev.shiftKey) {
+            if (existingIdx === -1) {
+              this.sorts = [...this.sorts, { key: col.key, direction: 'asc' }];
+            } else if (this.sorts[existingIdx]!.direction === 'asc') {
+              this.sorts = this.sorts.map((s, idx) =>
+                idx === existingIdx ? { ...s, direction: 'desc' } : s
+              );
+            } else {
+              this.sorts = this.sorts.filter((_, idx) => idx !== existingIdx);
+            }
           } else {
-            this.sort = null;
+            if (existingIdx === -1 || this.sorts.length > 1) {
+              this.sorts = [{ key: col.key, direction: 'asc' }];
+            } else if (this.sorts[0]!.direction === 'asc') {
+              this.sorts = [{ key: col.key, direction: 'desc' }];
+            } else {
+              this.sorts = [];
+            }
           }
           this.recomputeRows();
           this.renderHeader();
@@ -460,6 +588,8 @@ export class PallattuTable {
       return;
     }
 
+    const visibleCols = this.getVisibleColumns();
+    const pinnedOffsets = this.getPinnedLeftOffsets(visibleCols);
     const fragment = document.createDocumentFragment();
     for (let i = startIndex; i < endIndex; i++) {
       const entry = this.displayRows[i]!;
@@ -483,11 +613,19 @@ export class PallattuTable {
           this.renderVisibleRows();
         });
 
-        for (let colIdx = 0; colIdx < this.columns.length; colIdx++) {
-          const col = this.columns[colIdx]!;
-          const isLast = colIdx === this.columns.length - 1;
+        for (let colIdx = 0; colIdx < visibleCols.length; colIdx++) {
+          const col = visibleCols[colIdx]!;
+          const isLast = colIdx === visibleCols.length - 1;
           const cell = document.createElement('div');
           const width = this.getColumnWidth(col);
+          const pinnedLeft = pinnedOffsets.get(col.key);
+          if (pinnedLeft !== undefined) {
+            cell.style.position = 'sticky';
+            cell.style.left = `${pinnedLeft}px`;
+            cell.style.zIndex = '1';
+            cell.style.background = 'var(--pd-surface-subtle, #f1f5f9)';
+            cell.style.borderRight = '1px solid var(--pd-border, #cbd5e1)';
+          }
           cell.style.width = `${width}px`;
           cell.style.minWidth = `${width}px`;
           cell.style.flex = isLast ? '1 0 auto' : '0 0 auto';
@@ -516,8 +654,11 @@ export class PallattuTable {
       }
 
       const row = entry.row;
-      rowEl.style.background =
-        i % 2 === 1 ? 'color-mix(in srgb, var(--pd-surface-subtle, #f1f5f9) 45%, transparent)' : 'transparent';
+      const rowBg =
+        i % 2 === 1
+          ? 'color-mix(in srgb, var(--pd-surface-subtle, #f1f5f9) 45%, var(--pd-surface, #ffffff))'
+          : 'var(--pd-surface, #ffffff)';
+      rowEl.style.background = rowBg;
 
       if (this.options.onRowClick) {
         rowEl.style.cursor = 'pointer';
@@ -526,11 +667,19 @@ export class PallattuTable {
         });
       }
 
-      for (let colIdx = 0; colIdx < this.columns.length; colIdx++) {
-        const col = this.columns[colIdx]!;
-        const isLast = colIdx === this.columns.length - 1;
+      for (let colIdx = 0; colIdx < visibleCols.length; colIdx++) {
+        const col = visibleCols[colIdx]!;
+        const isLast = colIdx === visibleCols.length - 1;
         const cell = document.createElement('div');
         const width = this.getColumnWidth(col);
+        const pinnedLeft = pinnedOffsets.get(col.key);
+        if (pinnedLeft !== undefined) {
+          cell.style.position = 'sticky';
+          cell.style.left = `${pinnedLeft}px`;
+          cell.style.zIndex = '1';
+          cell.style.background = rowBg;
+          cell.style.borderRight = '1px solid var(--pd-border, #e2e8f0)';
+        }
         cell.style.width = `${width}px`;
         cell.style.minWidth = `${width}px`;
         cell.style.flex = isLast ? '1 0 auto' : '0 0 auto';

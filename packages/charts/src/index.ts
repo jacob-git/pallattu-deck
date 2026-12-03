@@ -1,4 +1,4 @@
-export { DEFAULT_CHART_PALETTE, PallattuChart } from './chart.js';
+export { CHART_PALETTES, DEFAULT_CHART_PALETTE, PallattuChart } from './chart.js';
 export { formatChartValue } from './format.js';
 export {
   computeLinearScale,

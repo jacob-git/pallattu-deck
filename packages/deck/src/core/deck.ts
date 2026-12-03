@@ -1,7 +1,9 @@
 import { DataEngine } from '@pallattu/data';
 import {
   GridInteractionController,
+  computeResponsiveColumns,
   findFirstAvailablePosition,
+  reflowForColumns,
   type LayoutItem,
 } from '@pallattu/layout';
 import {
@@ -57,7 +59,9 @@ export class PallattuDeck {
   private inspectorEl: HTMLElement | null = null;
   private unsubscribeStore: (() => void) | null = null;
   private resizeObserver: ResizeObserver | null = null;
+  private resizeRafId: number | null = null;
   private layoutController: GridInteractionController | null = null;
+  private activeColumns: number | null = null;
 
   private showToolbar: boolean;
   private onSave?: (config: DeckConfig) => void | Promise<void>;
@@ -123,9 +127,23 @@ export class PallattuDeck {
 
     if (typeof ResizeObserver !== 'undefined') {
       this.resizeObserver = new ResizeObserver(() => {
-        for (const mounted of this.mountedWidgets.values()) {
-          mounted.instance?.resize?.();
+        if (this.resizeRafId !== null) {
+          cancelAnimationFrame(this.resizeRafId);
         }
+        this.resizeRafId = requestAnimationFrame(() => {
+          this.resizeRafId = null;
+          if (!this.gridEl) return;
+          const baseCols = this.store.getConfig().layout.columns;
+          const nextCols = computeResponsiveColumns(this.gridEl.clientWidth, baseCols);
+          if (this.activeColumns !== nextCols) {
+            this.activeColumns = nextCols;
+            this.render();
+            return;
+          }
+          for (const mounted of this.mountedWidgets.values()) {
+            mounted.instance?.resize?.();
+          }
+        });
       });
       this.resizeObserver.observe(this.gridEl);
     }
@@ -167,6 +185,11 @@ export class PallattuDeck {
 
     this.layoutController?.destroy();
     this.layoutController = null;
+
+    if (this.resizeRafId !== null) {
+      cancelAnimationFrame(this.resizeRafId);
+      this.resizeRafId = null;
+    }
 
     this.resizeObserver?.disconnect();
     this.resizeObserver = null;
@@ -363,12 +386,18 @@ export class PallattuDeck {
     this.rootEl.dataset.mode = mode;
     this.rootEl.dataset.theme = config.theme ?? 'light';
 
-    this.gridEl.style.setProperty('--pd-columns', String(config.layout.columns));
+    const effectiveColumns =
+      this.activeColumns ??
+      computeResponsiveColumns(this.gridEl.clientWidth, config.layout.columns);
+    this.activeColumns = effectiveColumns;
+
+    this.gridEl.style.setProperty('--pd-columns', String(effectiveColumns));
     this.gridEl.style.setProperty('--pd-row-height', `${config.layout.rowHeight}px`);
     this.gridEl.style.setProperty('--pd-gap', `${config.layout.gap}px`);
 
-    this.layoutController?.setMetrics(config.layout);
-    this.layoutController?.setEnabled(mode === 'edit');
+    this.layoutController?.setMetrics({ ...config.layout, columns: effectiveColumns });
+    // Disable drag/resize only when collapsed to 1-column mobile stack
+    this.layoutController?.setEnabled(mode === 'edit' && effectiveColumns > 1);
 
     if (this.toolbarEl) {
       this.renderToolbar(config, mode);
@@ -509,6 +538,14 @@ export class PallattuDeck {
 
     this.gridEl.querySelector('.pd-empty')?.remove();
 
+    const config = this.store.getConfig();
+    const effectiveColumns = this.activeColumns ?? config.layout.columns;
+    const layoutMap = new Map(
+      reflowForColumns(this.toLayoutItems(), effectiveColumns, config.layout.columns).map(
+        (item) => [item.id, item]
+      )
+    );
+
     for (const widget of widgets) {
       let mounted = this.mountedWidgets.get(widget.id);
 
@@ -528,7 +565,13 @@ export class PallattuDeck {
         mounted.instance?.update?.(widget, mode);
       }
 
-      this.applyGridPosition(mounted.cardEl, widget);
+      const placed = layoutMap.get(widget.id);
+      if (placed) {
+        mounted.cardEl.style.gridColumn = `${placed.x + 1} / span ${placed.w}`;
+        mounted.cardEl.style.gridRow = `${placed.y + 1} / span ${placed.h}`;
+      } else {
+        this.applyGridPosition(mounted.cardEl, widget);
+      }
       mounted.cardEl.classList.toggle('pd-widget-selected', widget.id === selectedWidgetId);
     }
   }

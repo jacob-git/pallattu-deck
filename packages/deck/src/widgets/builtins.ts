@@ -1,4 +1,5 @@
 import {
+  CHART_PALETTES,
   PallattuChart,
   type ChartOptions,
   type ChartSeries,
@@ -38,7 +39,12 @@ function buildChartOptions(ctx: WidgetContext, widget: WidgetConfig): ChartOptio
     series = pivoted.seriesKeys.map((key) => ({ key, label: key }));
   }
 
-  const colors = Array.isArray(opts.colors) ? (opts.colors as string[]) : undefined;
+  const paletteName = typeof opts.palette === 'string' ? opts.palette : undefined;
+  const colors = Array.isArray(opts.colors)
+    ? (opts.colors as string[])
+    : paletteName && CHART_PALETTES[paletteName]
+      ? CHART_PALETTES[paletteName]
+      : undefined;
   const valueFormat = opts.valueFormat as ValueFormatSpec | undefined;
   const formatValue =
     typeof opts.formatValue === 'function' ? (opts.formatValue as (v: number) => string) : undefined;
@@ -89,14 +95,42 @@ export const chartWidgetDefinition: WidgetDefinition = {
   defaultSize: { w: 6, h: 4 },
   mount(ctx) {
     const chart = new PallattuChart(ctx.container, buildChartOptions(ctx, ctx.widget));
+    let currentWidget = ctx.widget;
+
+    const actions = document.createElement('div');
+    actions.className = 'pd-chart-export-bar';
+    const svgBtn = document.createElement('button');
+    svgBtn.type = 'button';
+    svgBtn.className = 'pd-btn-mini';
+    svgBtn.textContent = 'SVG';
+    svgBtn.title = 'Download chart as SVG';
+    svgBtn.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      chart.downloadSvg(`${currentWidget.id}.svg`);
+    });
+    const pngBtn = document.createElement('button');
+    pngBtn.type = 'button';
+    pngBtn.className = 'pd-btn-mini';
+    pngBtn.textContent = 'PNG';
+    pngBtn.title = 'Download chart as PNG';
+    pngBtn.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      void chart.downloadPng(`${currentWidget.id}.png`);
+    });
+    actions.append(svgBtn, pngBtn);
+    ctx.container.style.position = 'relative';
+    ctx.container.appendChild(actions);
+
     return {
       update(nextWidget) {
+        currentWidget = nextWidget;
         chart.update(buildChartOptions(ctx, nextWidget));
       },
       resize() {
         chart.resize();
       },
       destroy() {
+        actions.remove();
         chart.destroy();
       },
     };

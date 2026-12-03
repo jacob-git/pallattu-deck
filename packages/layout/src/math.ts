@@ -171,3 +171,44 @@ export function pixelDeltaToGridDelta(
     dRows: Math.round(dy / rowStep),
   };
 }
+
+export function computeResponsiveColumns(
+  containerWidth: number,
+  baseColumns: number
+): number {
+  if (containerWidth <= 0) return baseColumns;
+  if (containerWidth < 600) return 1;
+  if (containerWidth < 900) return Math.min(baseColumns, 6);
+  return baseColumns;
+}
+
+export function reflowForColumns(
+  items: LayoutItem[],
+  targetColumns: number,
+  baseColumns = 12
+): LayoutItem[] {
+  if (targetColumns >= baseColumns) {
+    return cloneLayout(items);
+  }
+
+  const sorted = sortLayoutItems(items);
+  const placed: LayoutItem[] = [];
+
+  for (const item of sorted) {
+    if (targetColumns === 1) {
+      const y = placed.reduce((max, p) => Math.max(max, p.y + p.h), 0);
+      placed.push({ ...item, x: 0, y, w: 1 });
+      continue;
+    }
+
+    const scaledW = Math.min(
+      targetColumns,
+      Math.max(1, Math.round((item.w / Math.max(1, baseColumns)) * targetColumns))
+    );
+    const slot = findFirstAvailablePosition(placed, scaledW, item.h, targetColumns);
+    placed.push({ ...item, x: slot.x, y: slot.y, w: scaledW });
+  }
+
+  const byId = new Map(placed.map((p) => [p.id, p]));
+  return items.map((orig) => byId.get(orig.id) ?? orig);
+}

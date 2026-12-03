@@ -17,6 +17,8 @@ export interface TableColumn {
   width?: number;
   align?: 'left' | 'right' | 'center';
   sortable?: boolean;
+  pinned?: 'left';
+  hidden?: boolean;
   valueFormat?: TableValueFormat;
   format?: (value: unknown, row: TableRow) => string;
 }

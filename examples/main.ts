@@ -1,9 +1,10 @@
 import { PallattuChart } from '@pallattu/charts';
+import { parseCsv } from '@pallattu/data';
 import { PallattuDeck, createDefaultConfig } from '@pallattu/deck';
 import { GridInteractionController, type LayoutItem } from '@pallattu/layout';
 import { PallattuTable } from '@pallattu/table';
 
-const STORAGE_KEY = 'pallattu-deck-demo-v2';
+const STORAGE_KEY = 'pallattu-deck-demo-v3';
 
 const salesRows = [
   { id: 'ORD-101', month: 'Jan', region: 'North', category: 'Platform', revenue: 42000, units: 14, rep: 'A. Patel' },
@@ -146,7 +147,7 @@ function makeDefaultDemoConfig() {
         },
         options: {
           columns: [
-            { key: 'id', label: 'Order ID', width: 100 },
+            { key: 'id', label: 'Order ID', width: 100, pinned: 'left' },
             { key: 'month', label: 'Month', width: 80 },
             { key: 'region', label: 'Region', width: 95 },
             { key: 'category', label: 'Category', width: 110 },
@@ -222,6 +223,53 @@ document.getElementById('btn-toggle-theme')?.addEventListener('click', () => {
   const nextTheme = currentTheme === 'light' ? 'dark' : 'light';
   deck.setTheme(nextTheme);
   document.body.classList.toggle('dark', nextTheme === 'dark');
+});
+
+// Load CSV / JSON file into live DataEngine
+const fileInput = document.getElementById('input-csv-file') as HTMLInputElement;
+document.getElementById('btn-load-csv')?.addEventListener('click', () => fileInput.click());
+fileInput?.addEventListener('change', async () => {
+  const file = fileInput.files?.[0];
+  if (!file) return;
+  const text = await file.text();
+  const baseName = file.name.replace(/\.(csv|json)$/i, '');
+  const datasetId = baseName.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'uploaded-data';
+
+  let rows: Record<string, unknown>[];
+  if (file.name.toLowerCase().endsWith('.json')) {
+    const parsed = JSON.parse(text);
+    rows = Array.isArray(parsed) ? parsed : [];
+  } else {
+    rows = parseCsv(text);
+  }
+
+  if (rows.length > 0) {
+    const registered = deck.registerDataset({ id: datasetId, name: baseName, rows });
+    const firstDim = registered.schema.find((f) => f.role === 'dimension')?.name;
+    const firstMeasure = registered.schema.find((f) => f.role === 'measure')?.name;
+
+    if (firstDim && firstMeasure) {
+      deck.addWidget({
+        id: `w-${datasetId}-chart-${Date.now().toString(36)}`,
+        type: 'chart',
+        title: `${baseName}: ${firstMeasure} by ${firstDim}`,
+        query: {
+          datasetId,
+          groupBy: [firstDim],
+          aggregations: [{ field: firstMeasure, op: 'sum', as: firstMeasure }],
+        },
+        options: { chartType: 'bar', xField: firstDim, yField: firstMeasure },
+      });
+    }
+
+    deck.addWidget({
+      id: `w-${datasetId}-table-${Date.now().toString(36)}`,
+      type: 'table',
+      title: `${baseName} (${rows.length.toLocaleString()} rows)`,
+      query: { datasetId },
+    });
+  }
+  fileInput.value = '';
 });
 
 // 2. Standalone Charts Demo (lazy-initialized on tab click)
@@ -300,7 +348,7 @@ function initStandaloneTable(): void {
   }));
 
   const columns = [
-    { key: 'id', label: 'Order ID', width: 120 },
+    { key: 'id', label: 'Order ID', width: 120, pinned: 'left' as const },
     { key: 'region', label: 'Region', width: 110 },
     { key: 'category', label: 'Category', width: 120 },
     { key: 'rep', label: 'Rep', width: 120 },

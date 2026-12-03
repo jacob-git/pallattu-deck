@@ -381,3 +381,37 @@
   color: var(--pd-text-muted);
   font-style: italic;
 }
+
+.pd-chart-export-bar {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  display: flex;
+  gap: 4px;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+  z-index: 5;
+}
+
+.pd-widget:hover .pd-chart-export-bar,
+.pd-widget:focus-within .pd-chart-export-bar {
+  opacity: 1;
+}
+
+.pd-btn-mini {
+  appearance: none;
+  border: 1px solid var(--pd-border);
+  background: var(--pd-surface);
+  color: var(--pd-text-muted);
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.pd-btn-mini:hover {
+  color: var(--pd-text);
+  border-color: var(--pd-accent);
+}

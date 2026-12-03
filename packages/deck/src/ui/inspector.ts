@@ -29,6 +29,15 @@ const VALUE_FORMATS = [
   { value: 'percent', label: 'Percent' },
 ];
 
+const PALETTE_OPTIONS = [
+  { value: 'default', label: 'Default' },
+  { value: 'ocean', label: 'Ocean' },
+  { value: 'emerald', label: 'Emerald' },
+  { value: 'sunset', label: 'Sunset' },
+  { value: 'violet', label: 'Violet' },
+  { value: 'slate', label: 'Slate' },
+];
+
 const AGG_OPS: Array<{ value: AggregationOp; label: string }> = [
   { value: 'sum', label: 'Sum' },
   { value: 'avg', label: 'Average' },
@@ -228,6 +237,15 @@ export function renderInspector(
       callbacks.onUpdate(widget.id, { options: { valueFormat: nextFmt } });
     });
     form.appendChild(createFieldGroup('Value Format', fmtSelect));
+
+    const currentPalette =
+      typeof widget.options?.palette === 'string' ? widget.options.palette : 'default';
+    const paletteSelect = createSelect(PALETTE_OPTIONS, currentPalette, (nextPalette) => {
+      callbacks.onUpdate(widget.id, {
+        options: { palette: nextPalette === 'default' ? undefined : nextPalette },
+      });
+    });
+    form.appendChild(createFieldGroup('Color Palette', paletteSelect));
   }
 
   if (widget.type === 'table' && activeDataset) {

@@ -15,6 +15,14 @@ export const DEFAULT_CHART_PALETTE = [
   '#f97316',
 ];
 
+export const CHART_PALETTES: Record<string, string[]> = {
+  ocean: ['#2563eb', '#0ea5e9', '#06b6d4', '#14b8a6', '#3b82f6', '#6366f1'],
+  emerald: ['#059669', '#10b981', '#34d399', '#0d9488', '#84cc16', '#16a34a'],
+  sunset: ['#ea580c', '#f59e0b', '#ef4444', '#ec4899', '#d97706', '#f43f5e'],
+  violet: ['#7c3aed', '#8b5cf6', '#a855f7', '#6366f1', '#ec4899', '#c084fc'],
+  slate: ['#334155', '#475569', '#64748b', '#94a3b8', '#1e293b', '#0f172a'],
+};
+
 function createSvgEl<K extends keyof SVGElementTagNameMap>(
   tag: K,
   attrs: Record<string, string | number> = {}
@@ -145,6 +153,66 @@ export class PallattuChart {
 
   resize(): void {
     this.render();
+  }
+
+  exportSvg(): string | null {
+    const svg = this.canvasEl.querySelector('svg');
+    if (!svg) return null;
+    const clone = svg.cloneNode(true) as SVGSVGElement;
+    clone.setAttribute('xmlns', SVG_NS);
+    return new XMLSerializer().serializeToString(clone);
+  }
+
+  downloadSvg(filename = 'pallattu-chart.svg'): boolean {
+    const markup = this.exportSvg();
+    if (!markup) return false;
+    const blob = new Blob([markup], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    link.click();
+    URL.revokeObjectURL(url);
+    return true;
+  }
+
+  async downloadPng(filename = 'pallattu-chart.png', scale = 2): Promise<boolean> {
+    const markup = this.exportSvg();
+    if (!markup) return false;
+    const svg = this.canvasEl.querySelector('svg');
+    const width = Number(svg?.getAttribute('width')) || 600;
+    const height = Number(svg?.getAttribute('height')) || 360;
+
+    const blob = new Blob([markup], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+
+    try {
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const el = new Image();
+        el.onload = () => resolve(el);
+        el.onerror = reject;
+        el.src = url;
+      });
+
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(width * scale);
+      canvas.height = Math.round(height * scale);
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return false;
+      ctx.fillStyle = getComputedStyle(this.rootEl).backgroundColor || '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.scale(scale, scale);
+      ctx.drawImage(img, 0, 0, width, height);
+
+      const pngUrl = canvas.toDataURL('image/png');
+      const link = document.createElement('a');
+      link.href = pngUrl;
+      link.download = filename;
+      link.click();
+      return true;
+    } finally {
+      URL.revokeObjectURL(url);
+    }
   }
 
   destroy(): void {
