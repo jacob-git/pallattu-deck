@@ -1,0 +1,32 @@
+{
+  "name": "@pallattu/deck",
+  "version": "0.1.0",
+  "description": "Dependency-free TypeScript toolkit for embedding interactive, user-editable dashboards into web applications.",
+  "type": "module",
+  "main": "./dist/index.umd.cjs",
+  "module": "./dist/index.es.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.es.js",
+      "require": "./dist/index.umd.cjs"
+    },
+    "./style.css": "./dist/pallattu-deck.css"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "vite build && tsc --emitDeclarationOnly --declarationDir dist",
+    "typecheck": "tsc --noEmit"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "@pallattu/data": "0.1.0",
+    "@pallattu/layout": "0.1.0",
+    "@pallattu/charts": "0.1.0",
+    "@pallattu/table": "0.1.0"
+  }
+}

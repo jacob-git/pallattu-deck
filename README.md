@@ -1,23 +1,22 @@
 # Pallattu Deck
 
-Pallattu Deck is an open-source, zero-runtime-dependency TypeScript toolkit for embedding interactive, user-editable dashboards into web applications.
+Pallattu Deck is an open-source, zero-runtime-dependency TypeScript monorepo for embedding interactive dashboards, charts, and data tables into web applications.
 
-All runtime features (grid layout, drag-and-drop, charts, data tables, filtering, grouping, and aggregations) are built from scratch using native browser APIs.
+All runtime features (grid layout, drag-and-drop, charts, data tables, filtering, grouping, and aggregations) are built from scratch using native browser APIs. Every core subsystem is published as an independent package so you can use a single module on its own or compose the full dashboard studio.
 
-## Planned Features
+## Packages
 
-- Drag-and-drop dashboard builder with responsive grid layout
-- Interactive native SVG charts and KPI cards
-- Virtualized interactive data tables
-- In-memory filtering, grouping, aggregations, and cross-filtering
-- Extensible widget plugin API (`registerWidget`)
-- Versioned JSON configuration export and import (`exportConfig` / `loadConfig`)
+- `@pallattu/data`: Standalone in-memory data engine (schema inference, filtering, grouping, aggregations).
+- `@pallattu/layout`: Standalone responsive drag-and-drop and resizable grid layout engine.
+- `@pallattu/charts`: Standalone interactive native SVG charting library.
+- `@pallattu/table`: Standalone virtualized interactive data table.
+- `@pallattu/deck`: Full embeddable dashboard builder composing the packages above with save/load JSON config and custom widget plugins.
 
 ## Quick Start
 
 ```ts
-import { PallattuDeck, createDefaultConfig } from 'pallattu-deck';
-import 'pallattu-deck/style.css';
+import { PallattuDeck, createDefaultConfig } from '@pallattu/deck';
+import '@pallattu/deck/style.css';
 
 const deck = new PallattuDeck({
   config: createDefaultConfig({
@@ -42,9 +41,9 @@ deck.mount('#app');
 ```bash
 npm install
 npm run dev        # Start the local Vite playground
-npm run typecheck  # Run TypeScript strict type checks
-npm test           # Run unit tests with Vitest
-npm run build      # Build ESM/UMD bundles and .d.ts declarations
+npm run typecheck  # Run strict TypeScript checks across all packages
+npm test           # Run Vitest unit tests across all packages
+npm run build      # Build ESM/UMD bundles and .d.ts declarations for all packages
 ```
 
 ## License

@@ -14,10 +14,6 @@
     "sourceMap": true,
     "isolatedModules": true,
     "esModuleInterop": true,
-    "skipLibCheck": true,
-    "rootDir": "src",
-    "outDir": "dist"
-  },
-  "include": ["src"],
-  "exclude": ["dist", "node_modules"]
+    "skipLibCheck": true
+  }
 }

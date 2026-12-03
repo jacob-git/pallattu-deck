@@ -2,16 +2,13 @@ import { defineConfig } from 'vite';
 import { resolve } from 'node:path';
 
 export default defineConfig({
-  build: {
-    lib: {
-      entry: resolve(__dirname, 'src/index.ts'),
-      name: 'PallattuDeck',
-      formats: ['es', 'umd'],
-      fileName: (format) =>
-        format === 'es' ? 'pallattu-deck.es.js' : 'pallattu-deck.umd.cjs',
-      cssFileName: 'pallattu-deck',
+  resolve: {
+    alias: {
+      '@pallattu/data': resolve(__dirname, 'packages/data/src/index.ts'),
+      '@pallattu/layout': resolve(__dirname, 'packages/layout/src/index.ts'),
+      '@pallattu/charts': resolve(__dirname, 'packages/charts/src/index.ts'),
+      '@pallattu/table': resolve(__dirname, 'packages/table/src/index.ts'),
+      '@pallattu/deck': resolve(__dirname, 'packages/deck/src/index.ts'),
     },
-    sourcemap: true,
-    emptyOutDir: true,
   },
 });

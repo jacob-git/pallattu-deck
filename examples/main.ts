@@ -1,4 +1,4 @@
-import { PallattuDeck, createDefaultConfig } from '../src/index.js';
+import { PallattuDeck, createDefaultConfig } from '@pallattu/deck';
 
 const initialConfig = createDefaultConfig({
   id: 'demo-overview',
