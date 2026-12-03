@@ -9,10 +9,20 @@ export const DEFAULT_LAYOUT: DeckLayoutConfig = {
 };
 
 export function cloneConfig<T>(value: T): T {
-  if (typeof structuredClone === 'function') {
-    return structuredClone(value);
+  if (value === null || typeof value !== 'object') {
+    return value;
   }
-  return JSON.parse(JSON.stringify(value)) as T;
+  if (value instanceof Date) {
+    return new Date(value.getTime()) as unknown as T;
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => cloneConfig(item)) as unknown as T;
+  }
+  const copy: Record<string, unknown> = {};
+  for (const [key, val] of Object.entries(value as Record<string, unknown>)) {
+    copy[key] = cloneConfig(val);
+  }
+  return copy as T;
 }
 
 export function createDefaultConfig(overrides?: Partial<DeckConfig>): DeckConfig {

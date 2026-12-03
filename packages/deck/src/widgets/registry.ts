@@ -1,4 +1,9 @@
 import type { WidgetDefinition } from '../core/types.js';
+import {
+  chartWidgetDefinition,
+  kpiWidgetDefinition,
+  tableWidgetDefinition,
+} from './builtins.js';
 
 export const textWidgetDefinition: WidgetDefinition = {
   type: 'text',
@@ -27,10 +32,17 @@ export const textWidgetDefinition: WidgetDefinition = {
   },
 };
 
+export const DEFAULT_WIDGETS: WidgetDefinition[] = [
+  textWidgetDefinition,
+  chartWidgetDefinition,
+  kpiWidgetDefinition,
+  tableWidgetDefinition,
+];
+
 export class WidgetRegistry {
   private definitions = new Map<string, WidgetDefinition>();
 
-  constructor(initial: WidgetDefinition[] = [textWidgetDefinition]) {
+  constructor(initial: WidgetDefinition[] = DEFAULT_WIDGETS) {
     for (const def of initial) {
       this.register(def);
     }

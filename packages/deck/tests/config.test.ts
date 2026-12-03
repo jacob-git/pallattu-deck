@@ -59,4 +59,21 @@ describe('DeckConfig utilities', () => {
   it('throws on malformed JSON in parseDeckConfig', () => {
     expect(() => parseDeckConfig('{not-json')).toThrow(/Invalid DeckConfig JSON/);
   });
+
+  it('clones configs safely even when widget options contain formatter functions', () => {
+    const formatter = (v: number) => `$${v}`;
+    const original = createDefaultConfig({
+      id: 'fn-test',
+      widgets: [
+        {
+          id: 'w1',
+          type: 'kpi',
+          title: 'Revenue',
+          position: { x: 0, y: 0, w: 4, h: 2 },
+          options: { formatValue: formatter },
+        },
+      ],
+    });
+    expect(original.widgets[0]?.options?.formatValue).toBe(formatter);
+  });
 });

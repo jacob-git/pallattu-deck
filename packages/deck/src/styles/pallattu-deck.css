@@ -58,7 +58,19 @@
 .pd-toolbar-actions {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
+}
+
+.pd-filter-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+  background: color-mix(in srgb, var(--pd-accent) 14%, transparent);
+  color: var(--pd-accent);
 }
 
 .pd-btn {

@@ -195,7 +195,6 @@ export class DeckStore {
   }
 
   setFilters(filters: FilterRule[]): void {
-    this.pushHistory();
     this.state = {
       ...this.state,
       config: {

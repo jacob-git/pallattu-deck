@@ -370,6 +370,17 @@ export class PallattuDeck {
     const actionsEl = document.createElement('div');
     actionsEl.className = 'pd-toolbar-actions';
 
+    if (config.filters.length > 0) {
+      for (const rule of config.filters) {
+        const pill = document.createElement('span');
+        pill.className = 'pd-filter-pill';
+        pill.textContent = `${rule.field}: ${String(rule.value)}`;
+        actionsEl.appendChild(pill);
+      }
+      const clearBtn = this.createButton('Clear Filters', () => this.setFilters([]));
+      actionsEl.appendChild(clearBtn);
+    }
+
     if (mode === 'edit') {
       const undoBtn = this.createButton('Undo', () => this.undo(), !this.store.canUndo);
       const redoBtn = this.createButton('Redo', () => this.redo(), !this.store.canRedo);
@@ -498,6 +509,7 @@ export class PallattuDeck {
         widget,
         mode,
         filters: this.store.getConfig().filters,
+        getFilters: () => this.store.getConfig().filters,
         getDataset: (id) => this.dataEngine.getDataset(id),
         query: (spec) => this.query(spec, widget.id),
         emitFilter: (rule) => {

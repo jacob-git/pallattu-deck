@@ -74,6 +74,7 @@ export interface WidgetContext {
   widget: WidgetConfig;
   mode: DeckMode;
   filters: FilterRule[];
+  getFilters: () => FilterRule[];
   getDataset: (datasetId: string) => RegisteredDataset | undefined;
   query: (spec: QuerySpec) => QueryResult;
   emitFilter: (rule: FilterRule | null) => void;
