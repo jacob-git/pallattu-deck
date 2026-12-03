@@ -153,3 +153,44 @@ export function parseDeckConfig(raw: string): DeckConfig {
 
   return cloneConfig(parsed as DeckConfig);
 }
+
+function bytesToBase64Url(bytes: Uint8Array): string {
+  let binary = '';
+  for (let i = 0; i < bytes.length; i++) {
+    binary += String.fromCharCode(bytes[i]!);
+  }
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+}
+
+function base64UrlToBytes(input: string): Uint8Array {
+  const padded = input.replace(/-/g, '+').replace(/_/g, '/');
+  const mod = padded.length % 4;
+  const full = mod === 0 ? padded : padded + '='.repeat(4 - mod);
+  const binary = atob(full);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes;
+}
+
+export function encodeConfigToHash(config: DeckConfig, prefix = 'deck='): string {
+  const json = serializeDeckConfig(config, false);
+  const bytes = new TextEncoder().encode(json);
+  return `#${prefix}${bytesToBase64Url(bytes)}`;
+}
+
+export function decodeConfigFromHash(hash: string, prefix = 'deck='): DeckConfig | null {
+  const cleaned = hash.startsWith('#') ? hash.slice(1) : hash;
+  if (!cleaned.startsWith(prefix)) return null;
+  const payload = cleaned.slice(prefix.length);
+  if (!payload) return null;
+
+  try {
+    const bytes = base64UrlToBytes(payload);
+    const json = new TextDecoder().decode(bytes);
+    return parseDeckConfig(json);
+  } catch {
+    return null;
+  }
+}

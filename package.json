@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "vite",
     "build": "npm run build -w @pallattu/data && npm run build -w @pallattu/layout && npm run build -w @pallattu/charts && npm run build -w @pallattu/table && npm run build -w @pallattu/deck",
+    "build:demo": "vite build --base=./ --outDir dist-demo",
     "typecheck": "npm run typecheck -w @pallattu/data && npm run typecheck -w @pallattu/layout && npm run typecheck -w @pallattu/charts && npm run typecheck -w @pallattu/table && npm run typecheck -w @pallattu/deck",
     "test": "vitest run",
     "test:watch": "vitest"

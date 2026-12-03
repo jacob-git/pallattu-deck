@@ -89,6 +89,7 @@ export class PallattuChart {
   private legendEl: HTMLElement;
   private tooltipEl: HTMLElement;
   private resizeObserver: ResizeObserver | null = null;
+  private hiddenSeries = new Set<string>();
 
   constructor(container: HTMLElement, options: ChartOptions) {
     this.container = container;
@@ -346,12 +347,20 @@ export class PallattuChart {
 
   private renderCartesian(data: ChartDatum[], width: number, height: number): void {
     const xField = this.options.xField ?? '';
-    const seriesList = this.resolveSeries();
-    if (seriesList.length === 0) return;
-
+    const allSeries = this.resolveSeries();
+    if (allSeries.length === 0) return;
+    const seriesList =
+      allSeries.length > 1
+        ? allSeries.filter((s) => !this.hiddenSeries.has(s.key))
+        : allSeries;
+    const seriesColorMap = new Map<string, string>();
     const palette = this.getPalette();
+    allSeries.forEach((s, idx) => {
+      seriesColorMap.set(s.key, s.color ?? palette[idx % palette.length]!);
+    });
+
     const showGrid = this.options.showGrid ?? true;
-    const showLegend = this.options.showLegend ?? seriesList.length > 1;
+    const showLegend = this.options.showLegend ?? allSeries.length > 1;
     this.legendEl.style.display = showLegend ? 'flex' : 'none';
 
     let minVal = 0;
@@ -480,7 +489,7 @@ export class PallattuChart {
           const yTop = yScale.map(top, plotH, 0);
           const rectY = Math.min(yBase, yTop);
           const rectH = Math.max(1, Math.abs(yBase - yTop));
-          const color = series.color ?? palette[sIdx % palette.length]!;
+          const color = seriesColorMap.get(series.key) ?? palette[sIdx % palette.length]!;
 
           const bar = createSvgEl('rect', {
             x: rectX,
@@ -545,7 +554,7 @@ export class PallattuChart {
           const rectY = Math.min(yVal, zeroY);
           const rectH = Math.max(1, Math.abs(zeroY - yVal));
           const rectX = i * slotW + groupPad / 2 + sIdx * (barW + barGap);
-          const color = series.color ?? palette[sIdx % palette.length]!;
+          const color = seriesColorMap.get(series.key) ?? palette[sIdx % palette.length]!;
 
           const bar = createSvgEl('rect', {
             x: rectX,
@@ -591,7 +600,7 @@ export class PallattuChart {
       const stepX = data.length > 1 ? plotW / (data.length - 1) : 0;
 
       seriesList.forEach((series, sIdx) => {
-        const color = series.color ?? palette[sIdx % palette.length]!;
+        const color = seriesColorMap.get(series.key) ?? palette[sIdx % palette.length]!;
         const points: Array<[number, number, ChartDatum, unknown, number]> = data.map((row, i) => {
           const x = data.length > 1 ? i * stepX : plotW / 2;
           const val = toNumber(row[series.key]);
@@ -701,10 +710,25 @@ export class PallattuChart {
     }
 
     if (showLegend) {
-      seriesList.forEach((series, idx) => {
+      allSeries.forEach((series, idx) => {
+        const isHidden = this.hiddenSeries.has(series.key);
+        const color = seriesColorMap.get(series.key) ?? palette[idx % palette.length]!;
         this.appendLegendItem(
           series.label ?? series.key,
-          series.color ?? palette[idx % palette.length]!
+          color,
+          allSeries.length > 1
+            ? {
+                hidden: isHidden,
+                onToggle: () => {
+                  if (this.hiddenSeries.has(series.key)) {
+                    this.hiddenSeries.delete(series.key);
+                  } else if (allSeries.length - this.hiddenSeries.size > 1) {
+                    this.hiddenSeries.add(series.key);
+                  }
+                  this.render();
+                },
+              }
+            : undefined
         );
       });
     }
@@ -714,12 +738,19 @@ export class PallattuChart {
 
   private renderHorizontalBar(data: ChartDatum[], width: number, height: number): void {
     const xField = this.options.xField ?? '';
-    const seriesList = this.resolveSeries();
-    if (seriesList.length === 0) return;
-
+    const allSeries = this.resolveSeries();
+    if (allSeries.length === 0) return;
+    const seriesList =
+      allSeries.length > 1
+        ? allSeries.filter((s) => !this.hiddenSeries.has(s.key))
+        : allSeries;
     const palette = this.getPalette();
+    const seriesColorMap = new Map<string, string>();
+    allSeries.forEach((s, idx) => {
+      seriesColorMap.set(s.key, s.color ?? palette[idx % palette.length]!);
+    });
     const showGrid = this.options.showGrid ?? true;
-    const showLegend = this.options.showLegend ?? seriesList.length > 1;
+    const showLegend = this.options.showLegend ?? allSeries.length > 1;
     this.legendEl.style.display = showLegend ? 'flex' : 'none';
 
     let minVal = 0;
@@ -866,10 +897,25 @@ export class PallattuChart {
     });
 
     if (showLegend) {
-      seriesList.forEach((series, idx) => {
+      allSeries.forEach((series, idx) => {
+        const isHidden = this.hiddenSeries.has(series.key);
+        const color = seriesColorMap.get(series.key) ?? palette[idx % palette.length]!;
         this.appendLegendItem(
           series.label ?? series.key,
-          series.color ?? palette[idx % palette.length]!
+          color,
+          allSeries.length > 1
+            ? {
+                hidden: isHidden,
+                onToggle: () => {
+                  if (this.hiddenSeries.has(series.key)) {
+                    this.hiddenSeries.delete(series.key);
+                  } else if (allSeries.length - this.hiddenSeries.size > 1) {
+                    this.hiddenSeries.add(series.key);
+                  }
+                  this.render();
+                },
+              }
+            : undefined
         );
       });
     }
@@ -1212,8 +1258,28 @@ export class PallattuChart {
     group.appendChild(el);
   }
 
-  private appendLegendItem(label: string, color: string): void {
-    const item = document.createElement('span');
+  private appendLegendItem(
+    label: string,
+    color: string,
+    interactive?: { hidden: boolean; onToggle: () => void }
+  ): void {
+    const item = document.createElement(interactive ? 'button' : 'span');
+    if (interactive) {
+      (item as HTMLButtonElement).type = 'button';
+      item.style.border = 'none';
+      item.style.background = 'transparent';
+      item.style.padding = '2px 4px';
+      item.style.cursor = 'pointer';
+      item.style.fontFamily = 'inherit';
+      item.style.fontSize = 'inherit';
+      item.style.opacity = interactive.hidden ? '0.45' : '1';
+      item.style.textDecoration = interactive.hidden ? 'line-through' : 'none';
+      item.title = interactive.hidden ? `Show ${label}` : `Hide ${label}`;
+      item.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        interactive.onToggle();
+      });
+    }
     item.style.display = 'inline-flex';
     item.style.alignItems = 'center';
     item.style.gap = '6px';

@@ -18,6 +18,16 @@
     "dist",
     "README.md"
   ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jacob-git/pallattu-deck.git",
+    "directory": "packages/deck"
+  },
+  "homepage": "https://github.com/jacob-git/pallattu-deck#readme",
+  "bugs": "https://github.com/jacob-git/pallattu-deck/issues",
   "scripts": {
     "build": "vite build && tsc --emitDeclarationOnly --declarationDir dist",
     "typecheck": "tsc --noEmit"

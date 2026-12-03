@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   DECK_CONFIG_VERSION,
   createDefaultConfig,
+  decodeConfigFromHash,
+  encodeConfigToHash,
   parseDeckConfig,
   serializeDeckConfig,
   validateDeckConfig,
@@ -75,5 +77,25 @@ describe('DeckConfig utilities', () => {
       ],
     });
     expect(original.widgets[0]?.options?.formatValue).toBe(formatter);
+  });
+
+  it('encodes and decodes DeckConfig cleanly via URL hash', () => {
+    const config = createDefaultConfig({
+      id: 'shared-1',
+      title: 'Shared Dashboard — Q4',
+      widgets: [
+        {
+          id: 'w1',
+          type: 'text',
+          title: 'Summary',
+          position: { x: 0, y: 0, w: 6, h: 2 },
+          options: { content: 'Unicode test: €100' },
+        },
+      ],
+    });
+    const hash = encodeConfigToHash(config);
+    expect(hash.startsWith('#deck=')).toBe(true);
+    expect(decodeConfigFromHash(hash)).toEqual(config);
+    expect(decodeConfigFromHash('#invalid')).toBeNull();
   });
 });

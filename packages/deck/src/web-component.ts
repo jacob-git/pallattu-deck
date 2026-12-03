@@ -1,0 +1,87 @@
+import { PallattuDeck } from './core/deck.js';
+import type { DatasetDefinition, DeckConfig, DeckMode, DeckTheme } from './core/types.js';
+
+const BaseElement: typeof HTMLElement =
+  typeof HTMLElement !== 'undefined' ? HTMLElement : (class {} as typeof HTMLElement);
+
+export class PallattuDeckElement extends BaseElement {
+  static observedAttributes = ['mode', 'theme', 'show-toolbar'];
+
+  private _deck: PallattuDeck | null = null;
+  private _config: DeckConfig | string | undefined;
+  private _datasets: DatasetDefinition[] = [];
+
+  get deck(): PallattuDeck | null {
+    return this._deck;
+  }
+
+  get config(): DeckConfig | string | undefined {
+    return this._deck ? this._deck.exportConfig() : this._config;
+  }
+
+  set config(value: DeckConfig | string | undefined) {
+    this._config = value;
+    if (this._deck && value) {
+      this._deck.loadConfig(value);
+    }
+  }
+
+  get datasets(): DatasetDefinition[] {
+    return this._datasets;
+  }
+
+  set datasets(value: DatasetDefinition[]) {
+    this._datasets = value ?? [];
+    if (this._deck) {
+      for (const ds of this._datasets) {
+        this._deck.registerDataset(ds);
+      }
+    }
+  }
+
+  connectedCallback(): void {
+    if (this._deck) return;
+    const mode = (this.getAttribute('mode') as DeckMode | null) ?? 'view';
+    const theme = (this.getAttribute('theme') as DeckTheme | null) ?? undefined;
+    const showToolbarAttr = this.getAttribute('show-toolbar');
+    const showToolbar = showToolbarAttr === null ? true : showToolbarAttr !== 'false';
+
+    this._deck = new PallattuDeck({
+      config: this._config,
+      datasets: this._datasets,
+      mode,
+      theme,
+      showToolbar,
+    });
+
+    this._deck.on('change', ({ config }) => {
+      this.dispatchEvent(new CustomEvent('pd-change', { detail: { config }, bubbles: true }));
+    });
+    this._deck.on('save', ({ config }) => {
+      this.dispatchEvent(new CustomEvent('pd-save', { detail: { config }, bubbles: true }));
+    });
+
+    this._deck.mount(this);
+  }
+
+  disconnectedCallback(): void {
+    this._deck?.destroy();
+    this._deck = null;
+  }
+
+  attributeChangedCallback(name: string, _oldValue: string | null, newValue: string | null): void {
+    if (!this._deck || newValue === null) return;
+    if (name === 'mode' && (newValue === 'view' || newValue === 'edit')) {
+      this._deck.setMode(newValue);
+    } else if (name === 'theme' && (newValue === 'light' || newValue === 'dark')) {
+      this._deck.setTheme(newValue);
+    }
+  }
+}
+
+export function registerPallattuDeckElement(tagName = 'pallattu-deck'): void {
+  if (typeof customElements === 'undefined') return;
+  if (!customElements.get(tagName)) {
+    customElements.define(tagName, PallattuDeckElement);
+  }
+}

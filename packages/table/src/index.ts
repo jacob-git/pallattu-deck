@@ -6,5 +6,6 @@ export type {
   TableOptions,
   TableRow,
   TableSort,
+  TableThresholdRule,
   TableValueFormat,
 } from './types.js';

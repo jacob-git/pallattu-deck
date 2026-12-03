@@ -40,6 +40,7 @@ export class PallattuTable {
   private options: TableOptions;
   private columns: TableColumn[] = [];
   private columnWidths = new Map<string, number>();
+  private columnMaxValues = new Map<string, number>();
   private hiddenColumns = new Set<string>();
   private columnFilterValues = new Map<string, string>();
   private selectedRowKeys = new Set<string>();
@@ -425,6 +426,24 @@ export class PallattuTable {
     }
 
     this.processedRows = rows;
+    this.columnMaxValues.clear();
+    for (const col of this.columns) {
+      if (!col.dataBar) continue;
+      const customMax = typeof col.dataBar === 'object' ? col.dataBar.max : undefined;
+      if (customMax !== undefined && customMax > 0) {
+        this.columnMaxValues.set(col.key, customMax);
+        continue;
+      }
+      let maxVal = 0;
+      for (const r of rows) {
+        const v = r[col.key];
+        if (typeof v === 'number' && Number.isFinite(v) && v > maxVal) {
+          maxVal = v;
+        }
+      }
+      if (maxVal > 0) this.columnMaxValues.set(col.key, maxVal);
+    }
+
     this.rebuildDisplayRows();
     this.updateCountText();
 
@@ -953,13 +972,39 @@ export class PallattuTable {
         cell.style.textAlign = col.align ?? 'left';
 
         const raw = row[col.key];
-        cell.textContent = col.format
+        const formatted = col.format
           ? col.format(raw, row)
           : col.valueFormat
             ? formatTableCellValue(raw, col.valueFormat)
             : raw === null || raw === undefined
               ? ''
               : String(raw);
+
+        if (col.thresholds && typeof raw === 'number' && Number.isFinite(raw)) {
+          for (const rule of col.thresholds) {
+            const gteOk = rule.gte === undefined || raw >= rule.gte;
+            const lteOk = rule.lte === undefined || raw <= rule.lte;
+            if (gteOk && lteOk) {
+              cell.style.color = rule.color;
+              cell.style.fontWeight = '600';
+              break;
+            }
+          }
+        }
+
+        if (col.dataBar && typeof raw === 'number' && Number.isFinite(raw) && raw > 0) {
+          const maxVal = this.columnMaxValues.get(col.key) ?? 0;
+          if (maxVal > 0) {
+            const pct = Math.min(100, Math.max(0, (raw / maxVal) * 100));
+            const barColor =
+              typeof col.dataBar === 'object' && col.dataBar.color
+                ? col.dataBar.color
+                : 'color-mix(in srgb, var(--pd-accent, #2563eb) 18%, transparent)';
+            cell.style.backgroundImage = `linear-gradient(to right, ${barColor} ${pct.toFixed(1)}%, transparent ${pct.toFixed(1)}%)`;
+          }
+        }
+
+        cell.textContent = formatted;
         rowEl.appendChild(cell);
       }
 

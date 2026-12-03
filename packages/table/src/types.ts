@@ -11,6 +11,12 @@ export type TableValueFormat =
       locale?: string;
     };
 
+export interface TableThresholdRule {
+  gte?: number;
+  lte?: number;
+  color: string;
+}
+
 export interface TableColumn {
   key: string;
   label?: string;
@@ -19,6 +25,8 @@ export interface TableColumn {
   sortable?: boolean;
   pinned?: 'left';
   hidden?: boolean;
+  dataBar?: boolean | { color?: string; max?: number };
+  thresholds?: TableThresholdRule[];
   valueFormat?: TableValueFormat;
   format?: (value: unknown, row: TableRow) => string;
 }

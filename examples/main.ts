@@ -1,10 +1,18 @@
 import { PallattuChart } from '@pallattu/charts';
 import { parseCsv } from '@pallattu/data';
-import { PallattuDeck, createDefaultConfig } from '@pallattu/deck';
+import {
+  PallattuDeck,
+  createDefaultConfig,
+  decodeConfigFromHash,
+  encodeConfigToHash,
+  registerPallattuDeckElement,
+} from '@pallattu/deck';
 import { GridInteractionController, type LayoutItem } from '@pallattu/layout';
 import { PallattuTable } from '@pallattu/table';
 
-const STORAGE_KEY = 'pallattu-deck-demo-v4';
+registerPallattuDeckElement();
+
+const STORAGE_KEY = 'pallattu-deck-demo-v5';
 
 const salesRows = [
   { id: 'ORD-101', month: 'Jan', orderDate: '2026-01-08', region: 'North', category: 'Platform', revenue: 42000, units: 14, rep: 'A. Patel' },
@@ -160,8 +168,25 @@ function makeDefaultDemoConfig() {
             { key: 'category', label: 'Category', width: 100 },
             { key: 'rep', label: 'Rep', width: 100 },
             { key: 'units', label: 'Units', width: 70, align: 'right', valueFormat: 'number' },
-            { key: 'unitPrice', label: 'Unit Price', width: 95, align: 'right', valueFormat: 'currency' },
-            { key: 'revenue', label: 'Revenue', width: 105, align: 'right', valueFormat: 'currency' },
+            {
+              key: 'unitPrice',
+              label: 'Unit Price',
+              width: 95,
+              align: 'right',
+              valueFormat: 'currency',
+              thresholds: [
+                { gte: 3100, color: '#059669' },
+                { lte: 2900, color: '#dc2626' },
+              ],
+            },
+            {
+              key: 'revenue',
+              label: 'Revenue',
+              width: 115,
+              align: 'right',
+              valueFormat: 'currency',
+              dataBar: true,
+            },
           ],
         },
       },
@@ -170,11 +195,12 @@ function makeDefaultDemoConfig() {
 }
 
 // 1. Full Studio (@pallattu/deck)
+const hashConfig = decodeConfigFromHash(window.location.hash);
 const savedJson = localStorage.getItem(STORAGE_KEY);
 const previewEl = document.getElementById('config-preview')!;
 
 const deck = new PallattuDeck({
-  config: savedJson ?? makeDefaultDemoConfig(),
+  config: hashConfig ?? savedJson ?? makeDefaultDemoConfig(),
   datasets: [{ id: 'sales', name: 'Sales Orders', rows: salesRows }],
   mode: 'view',
   onSave(config) {
@@ -222,8 +248,27 @@ document.getElementById('btn-json-apply')?.addEventListener('click', () => {
 
 document.getElementById('btn-reset-demo')?.addEventListener('click', () => {
   localStorage.removeItem(STORAGE_KEY);
+  if (window.location.hash) {
+    history.replaceState(null, '', window.location.pathname + window.location.search);
+  }
   deck.loadConfig(makeDefaultDemoConfig());
   document.body.classList.remove('dark');
+});
+
+const shareBtn = document.getElementById('btn-share-link');
+shareBtn?.addEventListener('click', async () => {
+  const hash = encodeConfigToHash(deck.exportConfig());
+  history.replaceState(null, '', hash);
+  try {
+    await navigator.clipboard.writeText(window.location.href);
+  } catch {
+    // Clipboard may be unavailable in non-HTTPS contexts
+  }
+  const orig = shareBtn.textContent;
+  shareBtn.textContent = 'Link Copied!';
+  setTimeout(() => {
+    shareBtn.textContent = orig;
+  }, 1500);
 });
 
 document.getElementById('btn-toggle-theme')?.addEventListener('click', () => {

@@ -6,12 +6,18 @@ export {
   DEFAULT_LAYOUT,
   cloneConfig,
   createDefaultConfig,
+  decodeConfigFromHash,
+  encodeConfigToHash,
   parseDeckConfig,
   serializeDeckConfig,
   validateDeckConfig,
 } from './core/config.js';
 export { EventEmitter } from './core/events.js';
 export { DeckStore } from './core/store.js';
+export {
+  PallattuDeckElement,
+  registerPallattuDeckElement,
+} from './web-component.js';
 export { WidgetRegistry, textWidgetDefinition } from './widgets/registry.js';
 
 export type {
