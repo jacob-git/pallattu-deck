@@ -127,6 +127,7 @@ export class PallattuTable {
     this.spacerEl.style.position = 'relative';
 
     this.viewportEl = document.createElement('div');
+    this.viewportEl.className = 'pt-table-viewport';
     this.viewportEl.style.position = 'absolute';
     this.viewportEl.style.left = '0';
     this.viewportEl.style.right = '0';

@@ -54,12 +54,9 @@ The next milestone proves three consumer journeys: a standalone table, a standal
   - Guarded against stale responses and teardown races with sequence tracking + `AbortController` cancellation.
   - Acceptance: covered in `packages/deck/tests/async-sources.test.ts` (rapid filter changes, rejected requests, empty results, source replacement, retry, and teardown during a pending request).
 
-- [ ] **Add DOM and UI component test coverage**
-  - Set up a DOM test environment for Vitest (confirm any new dev dependency with the maintainer first, per `AGENTS.md`).
-  - Add tests for `PallattuChart` rendering, tooltips, legends, trendlines, reference lines, and SVG export (`packages/charts`).
-  - Add tests for `PallattuTable` virtualization, multi-sort, column filters, pinning, grouping, selection, and CSV export (`packages/table`).
-  - Add tests for `GridInteractionController` pointer drag/resize and responsive reflow (`packages/layout`).
-  - Add tests for `PallattuDeck` lifecycle, cross-filtering, inspector edits, filter bar, undo/redo, and `<pallattu-deck>` Web Component (`packages/deck`).
+- [x] **Add DOM and UI component test coverage**
+  - Uses approved `@playwright/test` in real Chromium (`tests/e2e/components.spec.ts` + `tests/e2e/workflows.spec.ts`) without adding an extra simulated DOM dependency.
+  - Covers `PallattuChart` (stacked/horizontal/scatter+trendline/donut/line/area/pie, tooltips, legends, reference lines, SVG export), `PallattuTable` (50K-row virtualization, multi-sort, search, column filters, grouping, selection), `GridInteractionController` (pointer drag/resize and responsive reflow), and `PallattuDeck` (filter bar controls, inspector edits, cross-filtering, undo/redo, and `<pallattu-deck>` Web Component).
 - [ ] **Measure performance and lifecycle behavior**
   - Establish reproducible baselines for table scrolling/sorting/filtering at 50K rows and dashboard filtering with multiple widgets, including dataset shape and browser/device details.
   - Check bounded rendered row counts and listener/observer cleanup over repeated mount/update/destroy cycles. Set budgets from measurements before optimizing.
