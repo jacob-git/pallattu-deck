@@ -96,6 +96,18 @@ test.describe('Docs Portal, Interactive Theme Builder, and Quick Search', () => 
     await remoteCodeToggle.click();
     await expect(remoteCodeToggle).toHaveAttribute('aria-expanded', 'true');
 
+    // Clicking a sidebar example opens a dedicated single-example page without scrolling
+    await page.locator('[data-scroll-target="standalone-remote-table"]').click();
+    expect(page.url()).toContain('#example/standalone-remote-table');
+    await expect(page.locator('.hero')).toBeHidden();
+    await expect(page.locator('#btn-back-to-gallery')).toBeVisible();
+    await expect(page.locator('#standalone-remote-table')).toBeVisible();
+    await expect(page.locator('#standalone-tree-table')).toBeHidden();
+
+    // Returning to gallery restores all Data Grid cards
+    await page.locator('#btn-back-to-gallery').click();
+    await expect(page.locator('#standalone-tree-table')).toBeVisible();
+
     // Layout tab: Layout card code toggle
     await page.locator('[data-tab="layout"]').click();
     const layoutToggle = page.locator('[data-code-toggle="standalone-layout"]');

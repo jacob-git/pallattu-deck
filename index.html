@@ -714,11 +714,37 @@
       }
 
       /* Documentation portal */
-      body.docs-mode .hero {
+      body.docs-mode .hero,
+      body.example-focus-mode .hero,
+      body.example-focus-mode .playground-bar {
         display: none;
       }
-      body.docs-mode .playground-shell {
+      body.docs-mode .playground-shell,
+      body.example-focus-mode .playground-shell {
         padding-top: 24px;
+      }
+      body.example-focus-mode .tab-panel.active .demo-card:not(.focused-example),
+      body.example-focus-mode .tab-panel.active .code-drawer {
+        display: none;
+      }
+      body.example-focus-mode .tab-panel.active .standalone-grid {
+        grid-template-columns: 1fr;
+      }
+      body.example-focus-mode .focused-example .demo-table-box-sm {
+        height: 440px;
+      }
+      body.example-focus-mode .focused-example .demo-chart-box {
+        height: 380px;
+      }
+      .example-focus-bar {
+        display: none;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 14px;
+      }
+      body.example-focus-mode .example-focus-bar {
+        display: flex;
       }
       .docs-layout {
         display: grid;
@@ -1220,6 +1246,10 @@
         </section>
 
         <div class="playground-shell">
+          <div id="example-focus-bar" class="example-focus-bar">
+            <button id="btn-back-to-gallery" class="demo-btn" type="button">← All Examples</button>
+            <span id="example-focus-crumb" class="docs-breadcrumb" style="margin:0;"></span>
+          </div>
           <div class="playground-bar">
             <div class="playground-controls">
               <select id="select-template" aria-label="Dashboard template">

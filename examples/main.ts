@@ -1167,8 +1167,23 @@ const docsController = docsRootEl
     })
   : null;
 
+const jumpButtons = document.querySelectorAll<HTMLButtonElement>('[data-tab-jump]');
+const backToGalleryBtn = document.getElementById('btn-back-to-gallery');
+const exampleFocusCrumb = document.getElementById('example-focus-crumb');
+let activeFocusParentTab: string | null = null;
+
+function clearExampleFocus(): void {
+  document.body.classList.remove('example-focus-mode');
+  document.querySelectorAll('.demo-card.focused-example').forEach((c) => {
+    c.classList.remove('focused-example');
+  });
+  jumpButtons.forEach((b) => b.classList.remove('active'));
+  activeFocusParentTab = null;
+}
+
 function activateTab(target: string): void {
   document.body.classList.remove('docs-mode');
+  clearExampleFocus();
   tabButtons.forEach((b) => b.classList.toggle('active', b.dataset.tab === target));
   docButtons.forEach((b) => b.classList.remove('active'));
   tabPanels.forEach((p) => p.classList.toggle('active', p.id === `tab-${target}`));
@@ -1176,9 +1191,59 @@ function activateTab(target: string): void {
   if (target === 'table') initStandaloneTable();
   if (target === 'layout') initStandaloneLayout();
   closeMobileSidebar();
+  requestAnimationFrame(() => {
+    mountedDemoCharts.forEach((c) => c.resize());
+    window.dispatchEvent(new Event('resize'));
+  });
 }
 
+function activateExamplePage(tab: string, targetId: string, label?: string): void {
+  document.body.classList.remove('docs-mode');
+  clearExampleFocus();
+  tabButtons.forEach((b) => b.classList.remove('active'));
+  docButtons.forEach((b) => b.classList.remove('active'));
+  tabPanels.forEach((p) => p.classList.toggle('active', p.id === `tab-${tab}`));
+  if (tab === 'charts') initStandaloneCharts();
+  if (tab === 'table') initStandaloneTable();
+  if (tab === 'layout') initStandaloneLayout();
+
+  const targetEl = document.getElementById(targetId);
+  const card = targetEl?.closest<HTMLElement>('.demo-card');
+  if (card) {
+    document.body.classList.add('example-focus-mode');
+    card.classList.add('focused-example');
+    activeFocusParentTab = tab;
+    jumpButtons.forEach((b) => b.classList.toggle('active', b.dataset.scrollTarget === targetId));
+    const sectionName = tab === 'charts' ? 'Charts' : tab === 'table' ? 'Data Grid' : 'Layout';
+    if (backToGalleryBtn) {
+      backToGalleryBtn.textContent = `← All ${sectionName} Examples`;
+    }
+    if (exampleFocusCrumb) {
+      const heading = label || card.querySelector('h2')?.textContent || targetId;
+      exampleFocusCrumb.textContent = `${sectionName} / ${heading}`;
+    }
+    if (!window.location.hash.startsWith('#deck=')) {
+      window.history.replaceState(null, '', `#example/${targetId}`);
+    }
+  }
+  window.scrollTo({ top: 0 });
+  closeMobileSidebar();
+  requestAnimationFrame(() => {
+    mountedDemoCharts.forEach((c) => c.resize());
+    window.dispatchEvent(new Event('resize'));
+  });
+}
+
+backToGalleryBtn?.addEventListener('click', () => {
+  const parent = activeFocusParentTab ?? 'studio';
+  if (window.location.hash.startsWith('#example/')) {
+    window.history.replaceState(null, '', window.location.pathname + window.location.search);
+  }
+  activateTab(parent);
+});
+
 function activateDoc(docId: string): void {
+  clearExampleFocus();
   document.body.classList.add('docs-mode');
   tabButtons.forEach((b) => b.classList.remove('active'));
   docButtons.forEach((b) => b.classList.toggle('active', b.dataset.doc === docId));
@@ -1197,12 +1262,24 @@ docButtons.forEach((btn) => {
   });
 });
 
-// Restore doc page if URL hash is #docs/<id> (initial load + hashchange navigation)
+// Restore doc or focused example page if URL hash is #docs/<id> or #example/<id>
 function syncDocFromHash(): void {
   if (window.location.hash.startsWith('#docs/')) {
     const docId = window.location.hash.slice('#docs/'.length);
     if (DOC_PAGES.some((p) => p.id === docId)) {
       activateDoc(docId);
+    }
+  } else if (window.location.hash.startsWith('#example/')) {
+    const targetId = window.location.hash.slice('#example/'.length);
+    const matchingBtn = Array.from(jumpButtons).find(
+      (b) => b.dataset.scrollTarget === targetId
+    );
+    if (matchingBtn?.dataset.tabJump) {
+      activateExamplePage(
+        matchingBtn.dataset.tabJump,
+        targetId,
+        matchingBtn.textContent?.trim()
+      );
     }
   }
 }
@@ -1289,16 +1366,15 @@ tabButtons.forEach((btn) => {
   });
 });
 
-// Sidebar sub-item jump links (switch tab + scroll smoothly to demo card)
-document.querySelectorAll<HTMLButtonElement>('[data-tab-jump]').forEach((btn) => {
+// Sidebar sub-item links open a dedicated full-width page for that single example
+jumpButtons.forEach((btn) => {
   btn.addEventListener('click', () => {
     const tab = btn.dataset.tabJump!;
     const targetId = btn.dataset.scrollTarget;
-    activateTab(tab);
     if (targetId) {
-      requestAnimationFrame(() => {
-        document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      });
+      activateExamplePage(tab, targetId, btn.textContent?.trim());
+    } else {
+      activateTab(tab);
     }
   });
 });
