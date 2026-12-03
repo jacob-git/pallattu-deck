@@ -1168,8 +1168,12 @@
 
           <div class="sidebar-heading" style="margin-top:12px;"><span>Data Grid</span><code>@pallattu/table</code></div>
           <button type="button" class="sidebar-item" data-tab="table">50K Row Table</button>
-          <button type="button" class="sidebar-item sidebar-subitem" data-tab-jump="table" data-scroll-target="standalone-tree-table">Tree & Detail Rows</button>
+          <button type="button" class="sidebar-item sidebar-subitem" data-tab-jump="table" data-scroll-target="standalone-tree-table">Tree &amp; Detail Rows</button>
           <button type="button" class="sidebar-item sidebar-subitem" data-tab-jump="table" data-scroll-target="standalone-wide-table">120-Col Virtualization</button>
+          <button type="button" class="sidebar-item sidebar-subitem" data-tab-jump="table" data-scroll-target="standalone-grouped-table">Multi-Level Grouping</button>
+          <button type="button" class="sidebar-item sidebar-subitem" data-tab-jump="table" data-scroll-target="standalone-stream-table">Live Streaming &amp; Density</button>
+          <button type="button" class="sidebar-item sidebar-subitem" data-tab-jump="table" data-scroll-target="standalone-remote-table">100K Remote Row Model</button>
+          <button type="button" class="sidebar-item sidebar-subitem" data-tab-jump="table" data-scroll-target="standalone-custom-table">Renderers &amp; Validation</button>
 
           <div class="sidebar-heading" style="margin-top:12px;"><span>Foundations</span><code>@pallattu/layout</code></div>
           <button type="button" class="sidebar-item" data-tab="layout">Standalone Layout</button>
@@ -1400,6 +1404,54 @@ const chart = new PallattuChart(document.querySelector('#chart')!, {
             </div>
             <p class="demo-card-subtitle">Scroll horizontally across 120 columns with left/right pinned columns and bounded DOM cells.</p>
             <div id="standalone-wide-table" class="demo-table-box-sm"></div>
+          </div>
+
+          <div class="demo-card">
+            <div class="demo-card-header">
+              <h2>Multi-Level Grouping &amp; Pinned Totals</h2>
+              <span class="badge">groupBy + aggFunc</span>
+            </div>
+            <p class="demo-card-subtitle">Nested Region → Category collapsible groups with per-column sum/avg aggregations and sticky footer totals.</p>
+            <div id="standalone-grouped-table" class="demo-table-box-sm"></div>
+          </div>
+
+          <div class="demo-card">
+            <div class="demo-card-header">
+              <h2>Live Streaming Updates &amp; Density</h2>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+                <button id="btn-stream-toggle" class="demo-btn" type="button">Start Stream</button>
+                <select id="select-stream-density" class="demo-select" aria-label="Streaming table density">
+                  <option value="compact">Compact (30px)</option>
+                  <option value="comfortable" selected>Comfortable (36px)</option>
+                  <option value="spacious">Spacious (44px)</option>
+                </select>
+              </div>
+            </div>
+            <p class="demo-card-subtitle">Incremental <code>applyTransaction()</code> updates every 300ms with zero full-grid rebuilds.</p>
+            <div id="standalone-stream-table" class="demo-table-box-sm"></div>
+          </div>
+
+          <div class="demo-card">
+            <div class="demo-card-header">
+              <h2>Async Remote Row Model (100K Rows)</h2>
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                <span id="remote-fetch-badge" class="badge">0 fetches</span>
+                <label style="font-size:12px;display:inline-flex;align-items:center;gap:4px;">
+                  <input id="chk-remote-error" type="checkbox" /> Simulate error
+                </label>
+              </div>
+            </div>
+            <p class="demo-card-subtitle">Block-based server loading with LRU cache, AbortController cancellation, server sort/search, and retry.</p>
+            <div id="standalone-remote-table" class="demo-table-box-sm"></div>
+          </div>
+
+          <div class="demo-card">
+            <div class="demo-card-header">
+              <h2>Custom Renderers, Validation &amp; Context Menu</h2>
+              <span class="badge">renderer + validator</span>
+            </div>
+            <p class="demo-card-subtitle">Double-click Budget and enter a negative number to test validation rollback, or right-click any row for actions.</p>
+            <div id="standalone-custom-table" class="demo-table-box-sm"></div>
           </div>
         </div>
 

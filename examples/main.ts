@@ -878,6 +878,197 @@ function initStandaloneTable(): void {
       exportable: false,
     });
   }
+
+  // Multi-Level Grouping & Pinned Totals showcase
+  const groupedHost = document.getElementById('standalone-grouped-table');
+  if (groupedHost) {
+    const groupedRows = salesRows.map((r, idx) => ({
+      id: `grp-${idx}`,
+      region: r.region,
+      category: r.category,
+      revenue: r.revenue,
+      margin: Number(((0.22 + ((idx * 7) % 35) / 100)).toFixed(2)),
+    }));
+    new PallattuTable(groupedHost, {
+      rows: groupedRows,
+      rowKey: 'id',
+      groupBy: ['region', 'category'],
+      pinnedTotals: true,
+      searchable: false,
+      exportable: false,
+      columns: [
+        { key: 'region', label: 'Region', width: 100 },
+        { key: 'category', label: 'Category', width: 110 },
+        { key: 'revenue', label: 'Revenue', width: 120, align: 'right', valueFormat: 'currency', aggFunc: 'sum' },
+        { key: 'margin', label: 'Avg Margin', width: 100, align: 'right', valueFormat: 'percent', aggFunc: 'avg' },
+      ],
+    });
+  }
+
+  // Live Streaming Updates & Density Switcher showcase
+  const streamHost = document.getElementById('standalone-stream-table');
+  if (streamHost) {
+    const tickers = [
+      { symbol: 'PLTU', sector: 'Analytics', price: 148.4, change: 0.024, volume: 184200 },
+      { symbol: 'GRID', sector: 'Data', price: 89.15, change: -0.011, volume: 96400 },
+      { symbol: 'SVGC', sector: 'Charts', price: 212.8, change: 0.038, volume: 241500 },
+      { symbol: 'DECK', sector: 'Studio', price: 324.5, change: 0.016, volume: 152900 },
+      { symbol: 'ZDEP', sector: 'Infra', price: 64.9, change: -0.005, volume: 78100 },
+      { symbol: 'EDGE', sector: 'Cloud', price: 175.2, change: 0.019, volume: 133800 },
+    ];
+    let currentDensity: 'compact' | 'comfortable' | 'spacious' = 'comfortable';
+    const streamCols: TableColumn[] = [
+      { key: 'symbol', label: 'Symbol', width: 88 },
+      { key: 'sector', label: 'Sector', width: 96 },
+      { key: 'price', label: 'Price', width: 100, align: 'right', valueFormat: 'currency' },
+      { key: 'change', label: 'Delta', width: 90, align: 'right', valueFormat: 'percent' },
+      { key: 'volume', label: 'Volume', width: 100, align: 'right', valueFormat: 'number' },
+    ];
+    const streamTable = new PallattuTable(streamHost, {
+      rows: tickers.map((t) => ({ ...t })),
+      rowKey: 'symbol',
+      density: currentDensity,
+      searchable: false,
+      exportable: false,
+      columns: streamCols,
+    });
+
+    let streamTimer: ReturnType<typeof setInterval> | null = null;
+    const streamBtn = document.getElementById('btn-stream-toggle');
+    streamBtn?.addEventListener('click', () => {
+      if (streamTimer) {
+        clearInterval(streamTimer);
+        streamTimer = null;
+        streamBtn.textContent = 'Start Stream';
+      } else {
+        streamBtn.textContent = 'Stop Stream';
+        streamTimer = setInterval(() => {
+          const idx = Math.floor(Math.random() * tickers.length);
+          const item = tickers[idx]!;
+          const delta = (Math.random() - 0.48) * 0.02;
+          item.price = Number(Math.max(10, item.price * (1 + delta)).toFixed(2));
+          item.change = Number(delta.toFixed(3));
+          item.volume += Math.floor(Math.random() * 2500);
+          streamTable.applyTransaction({ update: [{ ...item }] });
+        }, 300);
+      }
+    });
+
+    const densitySelect = document.getElementById('select-stream-density') as HTMLSelectElement | null;
+    densitySelect?.addEventListener('change', () => {
+      currentDensity = densitySelect.value as 'compact' | 'comfortable' | 'spacious';
+      streamTable.update({
+        rows: tickers.map((t) => ({ ...t })),
+        rowKey: 'symbol',
+        density: currentDensity,
+        searchable: false,
+        exportable: false,
+        columns: streamCols,
+      });
+    });
+  }
+
+  // Async Remote Row Model (100K Virtual Rows) showcase
+  const remoteHost = document.getElementById('standalone-remote-table');
+  if (remoteHost) {
+    let fetchCount = 0;
+    const fetchBadge = document.getElementById('remote-fetch-badge');
+    const errorChk = document.getElementById('chk-remote-error') as HTMLInputElement | null;
+    const regions = ['North', 'South', 'East', 'West'];
+    new PallattuTable(remoteHost, {
+      rows: [],
+      rowKey: 'id',
+      exportable: false,
+      columns: [
+        { key: 'id', label: 'Row ID', width: 110 },
+        { key: 'region', label: 'Region', width: 95 },
+        { key: 'account', label: 'Account', width: 130 },
+        { key: 'amount', label: 'Amount', width: 110, align: 'right', valueFormat: 'currency' },
+      ],
+      remoteRowSource: {
+        blockSize: 100,
+        maxCachedBlocks: 8,
+        getRows: async ({ startRow, endRow, searchQuery }) => {
+          fetchCount += 1;
+          if (fetchBadge) fetchBadge.textContent = `${fetchCount} fetches`;
+          await new Promise((r) => setTimeout(r, 90));
+          if (errorChk?.checked) {
+            throw new Error('Simulated backend timeout');
+          }
+          const totalRows = searchQuery ? 500 : 100_000;
+          const rows: Record<string, unknown>[] = [];
+          for (let i = startRow; i < Math.min(endRow, totalRows); i++) {
+            rows.push({
+              id: `REM-${String(i + 1).padStart(6, '0')}`,
+              region: regions[i % 4]!,
+              account: searchQuery ? `${searchQuery} #${i + 1}` : `Enterprise ${i + 1}`,
+              amount: 1250 + ((i * 197) % 48000),
+            });
+          }
+          return { rows, totalRows };
+        },
+      },
+    });
+  }
+
+  // Custom Cell Renderers, Validation & Context Menu showcase
+  const customHost = document.getElementById('standalone-custom-table');
+  if (customHost) {
+    const statusPalette: Record<string, [string, string]> = {
+      Healthy: ['#dcfce7', '#166534'],
+      'At Risk': ['#fef3c7', '#92400e'],
+      Blocked: ['#fee2e2', '#991b1b'],
+    };
+    const projectRows = [
+      { id: 'p1', project: 'Billing Migration', status: 'Healthy', budget: 185000, owner: 'A. Patel' },
+      { id: 'p2', project: 'Realtime Sync', status: 'At Risk', budget: 142000, owner: 'J. Kim' },
+      { id: 'p3', project: 'EU Data Residency', status: 'Healthy', budget: 230000, owner: 'R. Alvarez' },
+      { id: 'p4', project: 'Legacy Sunset', status: 'Blocked', budget: 64000, owner: 'M. Chen' },
+      { id: 'p5', project: 'Mobile Analytics', status: 'Healthy', budget: 118000, owner: 'S. Nair' },
+    ];
+    new PallattuTable(customHost, {
+      rows: projectRows,
+      rowKey: 'id',
+      editable: true,
+      searchable: false,
+      exportable: false,
+      columns: [
+        { key: 'project', label: 'Project', width: 150 },
+        {
+          key: 'status',
+          label: 'Status',
+          width: 100,
+          editor: 'select',
+          editorOptions: ['Healthy', 'At Risk', 'Blocked'],
+          renderer: ({ value }) => {
+            const label = String(value ?? '');
+            const [bg, fg] = statusPalette[label] ?? ['#f1f5f9', '#334155'];
+            const pill = document.createElement('span');
+            pill.textContent = label;
+            pill.style.cssText = `display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600;background:${bg};color:${fg};`;
+            return pill;
+          },
+        },
+        {
+          key: 'budget',
+          label: 'Budget',
+          width: 115,
+          align: 'right',
+          editor: 'number',
+          valueFormat: 'currency',
+          validator: (next) => (Number(next) < 0 ? 'Budget must be >= 0' : null),
+        },
+        { key: 'owner', label: 'Owner', width: 100 },
+      ],
+      getContextMenuItems: ({ row }) => [
+        {
+          id: 'notify',
+          label: `Flag "${String(row.project)}" for review`,
+          onSelect: () => showToast(`Flagged ${String(row.project)} (${String(row.owner)})`),
+        },
+      ],
+    });
+  }
 }
 
 // 4. Standalone Layout Demo

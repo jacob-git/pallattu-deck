@@ -415,6 +415,137 @@ export function WideMetricsTable({ rows, columns }: { rows: Record<string, unkno
   );
 }`,
   },
+  'standalone-grouped-table': {
+    ts: `import { PallattuTable } from '@pallattu/table';
+
+new PallattuTable(document.getElementById('standalone-grouped-table')!, {
+  rows: salesRows,
+  groupBy: ['region', 'category'],
+  pinnedTotals: true,
+  columns: [
+    { key: 'region', label: 'Region', width: 110 },
+    { key: 'category', label: 'Category', width: 120 },
+    { key: 'revenue', label: 'Revenue', width: 120, align: 'right', valueFormat: 'currency', aggFunc: 'sum' },
+    { key: 'margin', label: 'Avg Margin', width: 110, align: 'right', valueFormat: 'percent', aggFunc: 'avg' },
+  ],
+});`,
+    react: `import { PallattuTableView } from '@pallattu/react';
+
+export function GroupedRevenueTable({ rows }: { rows: Record<string, unknown>[] }) {
+  return (
+    <div style={{ height: 320 }}>
+      <PallattuTableView
+        rows={rows}
+        groupBy={['region', 'category']}
+        pinnedTotals
+        columns={[
+          { key: 'region', label: 'Region', width: 110 },
+          { key: 'category', label: 'Category', width: 120 },
+          { key: 'revenue', label: 'Revenue', width: 120, align: 'right', valueFormat: 'currency', aggFunc: 'sum' },
+          { key: 'margin', label: 'Avg Margin', width: 110, align: 'right', valueFormat: 'percent', aggFunc: 'avg' },
+        ]}
+      />
+    </div>
+  );
+}`,
+  },
+  'standalone-stream-table': {
+    ts: `import { PallattuTable } from '@pallattu/table';
+
+const table = new PallattuTable(document.getElementById('standalone-stream-table')!, {
+  rows: initialQuotes,
+  rowKey: 'symbol',
+  density: 'comfortable',
+});
+
+// Push incremental updates without rebuilding the grid
+setInterval(() => {
+  table.applyTransaction({
+    update: [{ symbol: 'PLTU', price: nextPrice(), change: nextDelta(), volume: nextVol() }],
+  });
+}, 300);`,
+    react: `import { useEffect, useRef } from 'react';
+import { PallattuTableView } from '@pallattu/react';
+import type { PallattuTable } from '@pallattu/table';
+
+export function LiveTickerGrid({ rows }: { rows: Record<string, unknown>[] }) {
+  const ref = useRef<PallattuTable | null>(null);
+  useEffect(() => {
+    const id = setInterval(() => {
+      ref.current?.applyTransaction({ update: [{ symbol: 'PLTU', price: +(142 + Math.random() * 5).toFixed(2) }] });
+    }, 300);
+    return () => clearInterval(id);
+  }, []);
+  return <div style={{ height: 300 }}><PallattuTableView ref={ref} rows={rows} rowKey="symbol" density="compact" /></div>;
+}`,
+  },
+  'standalone-remote-table': {
+    ts: `import { PallattuTable } from '@pallattu/table';
+
+new PallattuTable(document.getElementById('standalone-remote-table')!, {
+  rows: [],
+  rowKey: 'id',
+  remoteRowSource: {
+    blockSize: 100,
+    maxCachedBlocks: 10,
+    getRows: async ({ startRow, endRow, sorts, searchQuery, signal }) => {
+      const res = await fetch(\`/api/orders?start=\${startRow}&end=\${endRow}&q=\${searchQuery}\`, { signal });
+      return res.json(); // { rows, totalRows: 100000 }
+    },
+  },
+});`,
+    react: `import { PallattuTableView } from '@pallattu/react';
+
+export function RemoteOrdersGrid({ remoteRowSource }: { remoteRowSource: any }) {
+  return (
+    <div style={{ height: 300 }}>
+      <PallattuTableView rows={[]} rowKey="id" remoteRowSource={remoteRowSource} />
+    </div>
+  );
+}`,
+  },
+  'standalone-custom-table': {
+    ts: `import { PallattuTable } from '@pallattu/table';
+
+new PallattuTable(document.getElementById('standalone-custom-table')!, {
+  rows: projectRows,
+  rowKey: 'id',
+  editable: true,
+  columns: [
+    { key: 'project', label: 'Project', width: 150 },
+    {
+      key: 'status',
+      label: 'Status',
+      width: 110,
+      renderer: ({ value }) => {
+        const pill = document.createElement('span');
+        pill.textContent = String(value);
+        pill.style.cssText = 'padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600;background:#dcfce7;color:#166534;';
+        return pill;
+      },
+    },
+    {
+      key: 'budget',
+      label: 'Budget',
+      type: 'number',
+      valueFormat: 'currency',
+      validator: (next) => (Number(next) < 0 ? 'Budget must be non-negative' : null),
+    },
+  ],
+  getContextMenuItems: ({ row }) => [
+    { id: 'inspect', label: \`Inspect \${row.project}\`, onSelect: () => alert(JSON.stringify(row)) },
+  ],
+});`,
+    react: `import { PallattuTableView } from '@pallattu/react';
+
+export function ProjectsGrid({ rows, columns }: { rows: Record<string, unknown>[]; columns: any[] }) {
+  return (
+    <div style={{ height: 300 }}>
+      <PallattuTableView rows={rows} rowKey="id" editable columns={columns} />
+    </div>
+  );
+}`,
+  },
   'standalone-layout': {
     ts: `import { GridInteractionController } from '@pallattu/layout';
 

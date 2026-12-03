@@ -86,6 +86,16 @@ test.describe('Docs Portal, Interactive Theme Builder, and Quick Search', () => 
     await wfToggle.click();
     await expect(wfToggle).toHaveAttribute('aria-expanded', 'true');
 
+    // Table tab: new Data Grid examples mount and expose </> Code toggles
+    await page.locator('[data-tab="table"]').click();
+    await expect(page.locator('#standalone-grouped-table .pt-table-root')).toBeVisible();
+    await expect(page.locator('#standalone-stream-table .pt-table-root')).toBeVisible();
+    await expect(page.locator('#standalone-remote-table .pt-table-root')).toBeVisible();
+    await expect(page.locator('#standalone-custom-table .pt-table-root')).toBeVisible();
+    const remoteCodeToggle = page.locator('[data-code-toggle="standalone-remote-table"]');
+    await remoteCodeToggle.click();
+    await expect(remoteCodeToggle).toHaveAttribute('aria-expanded', 'true');
+
     // Layout tab: Layout card code toggle
     await page.locator('[data-tab="layout"]').click();
     const layoutToggle = page.locator('[data-code-toggle="standalone-layout"]');
