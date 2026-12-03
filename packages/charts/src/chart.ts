@@ -35,6 +35,8 @@ export class PallattuChart {
   private tooltipEl: HTMLElement;
   private resizeObserver: ResizeObserver | null = null;
   private hiddenSeries = new Set<string>();
+  private seriesColorRegistry = new Map<string, string>();
+  private nextColorIndex = 0;
 
   constructor(container: HTMLElement, options: ChartOptions) {
     this.container = container;
@@ -81,6 +83,7 @@ export class PallattuChart {
 
     this.rootEl.append(this.canvasEl, this.legendEl, this.tooltipEl);
     this.container.appendChild(this.rootEl);
+    this.applyThemeOverrides();
 
     if (typeof ResizeObserver !== 'undefined') {
       this.resizeObserver = new ResizeObserver(() => {
@@ -93,7 +96,14 @@ export class PallattuChart {
   }
 
   update(nextOptions: ChartOptions): void {
+    const paletteChanged =
+      JSON.stringify(this.options.colors ?? null) !== JSON.stringify(nextOptions.colors ?? null);
     this.options = nextOptions;
+    if (paletteChanged) {
+      this.seriesColorRegistry.clear();
+      this.nextColorIndex = 0;
+    }
+    this.applyThemeOverrides();
     this.hiddenSeries = reconcileHiddenSeries(this.resolveSeries(), this.hiddenSeries);
     this.render();
   }
@@ -205,12 +215,37 @@ export class PallattuChart {
     this.tooltipEl.style.display = 'none';
   }
 
+  private applyThemeOverrides(): void {
+    const t = this.options.theme;
+    if (!t) return;
+    if (t.background) this.rootEl.style.setProperty('--pd-surface', t.background);
+    if (t.text) this.rootEl.style.setProperty('--pd-text', t.text);
+    if (t.textMuted) this.rootEl.style.setProperty('--pd-text-muted', t.textMuted);
+    if (t.border) this.rootEl.style.setProperty('--pd-border', t.border);
+    if (t.accent) this.rootEl.style.setProperty('--pd-accent', t.accent);
+  }
+
+  private getSeriesColor(series: ChartSeries, _fallbackIndex: number): string {
+    if (series.color) {
+      this.seriesColorRegistry.set(series.key, series.color);
+      return series.color;
+    }
+    const existing = this.seriesColorRegistry.get(series.key);
+    if (existing) return existing;
+    const palette = this.getPalette();
+    const assigned = palette[this.nextColorIndex % palette.length]!;
+    this.nextColorIndex += 1;
+    this.seriesColorRegistry.set(series.key, assigned);
+    return assigned;
+  }
+
   private createRenderContext(): ChartRenderContext {
     return {
       options: this.options,
       canvasEl: this.canvasEl,
       legendEl: this.legendEl,
       getPalette: () => this.getPalette(),
+      getSeriesColor: (series, idx) => this.getSeriesColor(series, idx),
       resolveSeries: () => this.resolveSeries(),
       formatVal: (value) => this.formatVal(value),
       showTooltip: (ev, text) => this.showTooltip(ev, text),

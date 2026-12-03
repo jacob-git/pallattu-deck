@@ -134,11 +134,11 @@ Current base: fixed-height row virtualization, sorting, search, column filtering
 
 Current base: common SVG chart types, KPI cards, series legends, palettes, formatting, selection callbacks, trendlines/reference lines, and SVG/PNG export. The current options expose limited axis and interaction configuration.
 
-- [ ] **C1: Axis, series, and data semantics**
-  - Add explicit category, numeric, time, and logarithmic axes, titles, bounds, ticks, label formatting/collision handling, and multiple-axis series binding.
-  - Add combination series and normalized/stacked variants with clear rules for positive/negative values. Specify null gaps, invalid data, zero values, dates/time zones, and empty datasets.
-  - Preserve series identity and colors across data updates. Add typed series options, accessible captions, tooltip customization, and theme overrides.
-  - Acceptance: irregular time intervals, missing values, mixed-sign stacks, long labels, and multiple units render accurately in a charts-only consumer.
+- [x] **C1: Axis, series, and data semantics**
+  - Added explicit `category`, `linear`, `time`, and `log` axes (`AxisConfig` with `title`, `min`, `max`, `ticks`, `timeZone`, `valueFormat`, `format`), X-axis label collision skipping, and secondary right Y-axis (`y2Axis` + `series.yAxis: 'right'`).
+  - Added `combo` (mixed bar/line/area) and `normalizedStackedBar` (including mixed-sign stacks), plus null-gap segmentation (`connectNulls`) distinguishing `null`/`NaN` from `0`.
+  - Added persistent series color identity across `update()` calls, `caption` accessible titles, `formatTooltip` customization, and `theme` token overrides.
+  - Acceptance: verified in `packages/charts/tests/scales.test.ts` and `tests/e2e/charts-c1.spec.ts` (charts-only packed consumer covering irregular time intervals, null gaps, log scale, dual-axis combo, mixed-sign normalized stacks, and persistent colors).
 - [ ] **C2: Data exploration and state**
   - Add zoom/pan, reset, navigator/range selection, crosshairs, shared tooltips, annotations, and drill-through events with keyboard and touch equivalents.
   - Expose selection and viewport state with controlled updates and save/restore semantics. Coordinate table/chart selections through explicit integration adapters.

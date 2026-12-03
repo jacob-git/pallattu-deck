@@ -7,6 +7,7 @@ export interface ChartRenderContext {
   canvasEl: HTMLElement;
   legendEl: HTMLElement;
   getPalette: () => string[];
+  getSeriesColor: (series: ChartSeries, fallbackIndex: number) => string;
   resolveSeries: () => ChartSeries[];
   formatVal: (value: number) => string;
   showTooltip: (event: MouseEvent, text: string) => void;
