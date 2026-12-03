@@ -159,36 +159,76 @@ test.describe('GitHub issue regressions (#1 through #6)', () => {
 
         const afterConcurrent = table.getRows().map((r) => ({ id: r.id, value: r.value }));
 
-        // 2. Overlapping edit on same cell: a -> 15 (pending), a -> 30 (accepted), reject a -> 15
+        // 2a. Overlapping edits both rejected (reject 1st then 2nd): 1 -> 10 -> 20 => must return to 1
+        const r1 = table.commitCellChanges([
+          { rowKey: 'a', columnKey: 'value', previousValue: 1, nextValue: 10, row: { id: 'a', value: 1 } },
+        ]);
+        const r2 = table.commitCellChanges([
+          { rowKey: 'a', columnKey: 'value', previousValue: 10, nextValue: 20, row: { id: 'a', value: 10 } },
+        ]);
+        deferreds[2]!.reject(new Error('Reject 1st'));
+        await r1;
+        deferreds[3]!.reject(new Error('Reject 2nd'));
+        await r2;
+        const afterBothRejectedOrder12 = table.getRows().find((r) => r.id === 'a')!.value;
+
+        // 2b. Overlapping edits both rejected (reject 2nd then 1st): 1 -> 10 -> 20 => must return to 1
+        const r3 = table.commitCellChanges([
+          { rowKey: 'a', columnKey: 'value', previousValue: 1, nextValue: 10, row: { id: 'a', value: 1 } },
+        ]);
+        const r4 = table.commitCellChanges([
+          { rowKey: 'a', columnKey: 'value', previousValue: 10, nextValue: 20, row: { id: 'a', value: 10 } },
+        ]);
+        deferreds[5]!.reject(new Error('Reject 2nd first'));
+        await r4;
+        deferreds[4]!.reject(new Error('Reject 1st second'));
+        await r3;
+        const afterBothRejectedOrder21 = table.getRows().find((r) => r.id === 'a')!.value;
+
+        // 2c. Overlapping edit on same cell: a -> 15 (pending), a -> 30 (accepted), reject a -> 15, then undo
+        // Undo MUST restore 1 (the last accepted value), never the rejected 15!
         const p3 = table.commitCellChanges([
           { rowKey: 'a', columnKey: 'value', previousValue: 1, nextValue: 15, row: { id: 'a', value: 1 } },
         ]);
         const p4 = table.commitCellChanges([
           { rowKey: 'a', columnKey: 'value', previousValue: 15, nextValue: 30, row: { id: 'a', value: 15 } },
         ]);
-        deferreds[3]!.resolve(true);
+        deferreds[7]!.resolve(true);
         await p4;
-        deferreds[2]!.reject(new Error('Stale A failed'));
+        deferreds[6]!.reject(new Error('Stale A failed'));
         await p3;
 
         const afterSameCell = table.getRows().map((r) => ({ id: r.id, value: r.value }));
 
+        // Undo the accepted 1 -> 30 edit (approve undo save)
+        const undoPromise = table.undoEdit();
+        deferreds[8]!.resolve(true);
+        await undoPromise;
+        const afterUndoAccepted = table.getRows().find((r) => r.id === 'a')!.value;
+
         // 3. setRows() invalidates a pending save
         const p5 = table.commitCellChanges([
-          { rowKey: 'a', columnKey: 'value', previousValue: 30, nextValue: 99, row: { id: 'a', value: 30 } },
+          { rowKey: 'a', columnKey: 'value', previousValue: 1, nextValue: 99, row: { id: 'a', value: 1 } },
         ]);
         table.setRows([
           { id: 'a', value: 500 },
           { id: 'b', value: 600 },
         ]);
-        deferreds[4]!.reject(new Error('Should be ignored after setRows'));
+        deferreds[9]!.reject(new Error('Should be ignored after setRows'));
         await p5;
 
         const afterSetRows = table.getRows().map((r) => ({ id: r.id, value: r.value }));
 
         table.destroy();
         host.remove();
-        return { afterConcurrent, afterSameCell, afterSetRows };
+        return {
+          afterConcurrent,
+          afterBothRejectedOrder12,
+          afterBothRejectedOrder21,
+          afterSameCell,
+          afterUndoAccepted,
+          afterSetRows,
+        };
       };
 
       const cow = await runScenario(false);
@@ -201,10 +241,13 @@ test.describe('GitHub issue regressions (#1 through #6)', () => {
         { id: 'a', value: 1 },
         { id: 'b', value: 20 },
       ]);
+      expect(mode.afterBothRejectedOrder12).toBe(1);
+      expect(mode.afterBothRejectedOrder21).toBe(1);
       expect(mode.afterSameCell).toEqual([
         { id: 'a', value: 30 },
         { id: 'b', value: 20 },
       ]);
+      expect(mode.afterUndoAccepted).toBe(1);
       expect(mode.afterSetRows).toEqual([
         { id: 'a', value: 500 },
         { id: 'b', value: 600 },

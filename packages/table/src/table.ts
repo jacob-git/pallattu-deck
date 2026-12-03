@@ -3,7 +3,6 @@ import {
   EditHistoryStack,
   applyChangesToRows,
   computeSelectionSummary,
-  invertChanges,
   isColumnEditable,
   parseTsvClipboard,
   parseValueForEditor,
@@ -78,7 +77,14 @@ export class PallattuTable {
   private destroyed = false;
   private dataEpoch = 0;
   private commitSeq = 0;
-  private latestCellCommitId = new Map<string, number>();
+  private cellCommitTracks = new Map<
+    string,
+    {
+      acceptedValue: unknown;
+      acceptedCommitId: number;
+      pending: Array<{ commitId: number; nextValue: unknown }>;
+    }
+  >();
 
   constructor(container: HTMLElement, options: TableOptions) {
     this.container = container;
@@ -221,7 +227,7 @@ export class PallattuTable {
     this.options = nextOptions;
     if (rowsChanged) {
       this.dataEpoch += 1;
-      this.latestCellCommitId.clear();
+      this.cellCommitTracks.clear();
       this.editingCell = null;
     }
     this.groupBy = nextOptions.groupBy;
@@ -244,7 +250,7 @@ export class PallattuTable {
 
   setRows(rows: TableRow[]): void {
     this.dataEpoch += 1;
-    this.latestCellCommitId.clear();
+    this.cellCommitTracks.clear();
     this.editingCell = null;
     this.options = { ...this.options, rows };
     this.columns = resolveTableColumns(this.options);
@@ -429,7 +435,7 @@ export class PallattuTable {
   destroy(): void {
     this.destroyed = true;
     this.dataEpoch += 1;
-    this.latestCellCommitId.clear();
+    this.cellCommitTracks.clear();
     this.runCellCleanups();
     this.resizeObserver?.disconnect();
     this.resizeObserver = null;
@@ -470,6 +476,20 @@ export class PallattuTable {
     this.scrollerEl.focus();
   }
 
+  private getEffectiveCellValue(track: {
+    acceptedValue: unknown;
+    acceptedCommitId: number;
+    pending: Array<{ commitId: number; nextValue: unknown }>;
+  }): unknown {
+    for (let i = track.pending.length - 1; i >= 0; i--) {
+      const entry = track.pending[i]!;
+      if (entry.commitId > track.acceptedCommitId) {
+        return entry.nextValue;
+      }
+    }
+    return track.acceptedValue;
+  }
+
   async commitCellChanges(
     changes: TableCellChange[],
     recordHistory = true
@@ -480,7 +500,19 @@ export class PallattuTable {
     const mutate = Boolean(this.options.mutateRows);
 
     for (const ch of changes) {
-      this.latestCellCommitId.set(`${ch.rowKey}\0${ch.columnKey}`, commitId);
+      const key = `${ch.rowKey}\0${ch.columnKey}`;
+      let track = this.cellCommitTracks.get(key);
+      if (!track) {
+        const currentEntry = this.findDataRowByKey(ch.rowKey);
+        const currentVal = currentEntry ? currentEntry.row[ch.columnKey] : ch.previousValue;
+        track = {
+          acceptedValue: currentVal,
+          acceptedCommitId: 0,
+          pending: [],
+        };
+        this.cellCommitTracks.set(key, track);
+      }
+      track.pending.push({ commitId, nextValue: ch.nextValue });
     }
 
     const nextRows = applyChangesToRows(this.options.rows, this.options, changes, mutate);
@@ -505,14 +537,33 @@ export class PallattuTable {
           return false;
         }
         const error = err instanceof Error ? err : new Error(String(err));
-        const changesToRollback = changes.filter(
-          (ch) => this.latestCellCommitId.get(`${ch.rowKey}\0${ch.columnKey}`) === commitId
-        );
-        if (changesToRollback.length > 0) {
+        const reconciliationChanges: TableCellChange[] = [];
+
+        for (const ch of changes) {
+          const key = `${ch.rowKey}\0${ch.columnKey}`;
+          const track = this.cellCommitTracks.get(key);
+          if (!track) continue;
+          track.pending = track.pending.filter((p) => p.commitId !== commitId);
+          const desiredValue = this.getEffectiveCellValue(track);
+          if (track.pending.length === 0) {
+            this.cellCommitTracks.delete(key);
+          }
+          const currentEntry = this.findDataRowByKey(ch.rowKey);
+          const currentVal = currentEntry ? currentEntry.row[ch.columnKey] : ch.nextValue;
+          if (currentVal !== desiredValue) {
+            reconciliationChanges.push({
+              ...ch,
+              previousValue: currentVal,
+              nextValue: desiredValue,
+            });
+          }
+        }
+
+        if (reconciliationChanges.length > 0) {
           const rolledBack = applyChangesToRows(
             this.options.rows,
             this.options,
-            invertChanges(changesToRollback),
+            reconciliationChanges,
             mutate
           );
           this.options = { ...this.options, rows: rolledBack };
@@ -531,12 +582,59 @@ export class PallattuTable {
       return false;
     }
 
+    const acceptedChanges: TableCellChange[] = [];
+    const displayUpdates: TableCellChange[] = [];
+
+    for (const ch of changes) {
+      const key = `${ch.rowKey}\0${ch.columnKey}`;
+      const track = this.cellCommitTracks.get(key);
+      if (!track) {
+        acceptedChanges.push(ch);
+        continue;
+      }
+      track.pending = track.pending.filter((p) => p.commitId !== commitId);
+      if (commitId > track.acceptedCommitId) {
+        const prevAccepted = track.acceptedValue;
+        track.acceptedValue = ch.nextValue;
+        track.acceptedCommitId = commitId;
+        acceptedChanges.push({
+          ...ch,
+          previousValue: prevAccepted,
+          nextValue: ch.nextValue,
+        });
+      }
+      const desiredValue = this.getEffectiveCellValue(track);
+      if (track.pending.length === 0) {
+        this.cellCommitTracks.delete(key);
+      }
+      const currentEntry = this.findDataRowByKey(ch.rowKey);
+      const currentVal = currentEntry ? currentEntry.row[ch.columnKey] : ch.nextValue;
+      if (currentVal !== desiredValue) {
+        displayUpdates.push({
+          ...ch,
+          previousValue: currentVal,
+          nextValue: desiredValue,
+        });
+      }
+    }
+
+    if (displayUpdates.length > 0) {
+      this.options = {
+        ...this.options,
+        rows: applyChangesToRows(this.options.rows, this.options, displayUpdates, mutate),
+      };
+      this.recomputeRows();
+      this.renderVisibleRows();
+    }
+
     this.lastFailedBatch = null;
     this.lastEditError = null;
-    if (recordHistory) {
-      this.editHistory.push(changes);
+    if (recordHistory && acceptedChanges.length > 0) {
+      this.editHistory.push(acceptedChanges);
     }
-    this.options.onCellEdit?.(changes);
+    if (acceptedChanges.length > 0) {
+      this.options.onCellEdit?.(acceptedChanges);
+    }
     this.updateSelectionSummary();
     return true;
   }

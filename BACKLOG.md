@@ -48,7 +48,6 @@ The next milestone proves three consumer journeys: a standalone table, a standal
 ## P1: Remote Data, Test Coverage & Code Health
 
 - [x] **Wire async data sources end-to-end in `@pallattu/deck`**
-  - Open review follow-up: [#3](https://github.com/jacob-git/pallattu-deck/issues/3), stale responses after switching to local data.
   - Expose source registration (`registerAsyncSource`, `asyncSources`), `queryAsync`, `isAsyncDataset`, and `refreshData` through `PallattuDeck`, `WidgetContext` (`packages/deck/src/core/types.ts`), and built-in widget adapters (`packages/deck/src/widgets/builtins.ts` + `packages/deck/src/widgets/async-loader.ts`).
   - Added remote schema discovery, inspector dataset choices (`listAllDatasets`), and async filter-option loading via `getDistinctValues`.
   - Added per-widget loading, empty, error, and retry UI states while preserving the existing synchronous in-memory path.
@@ -118,7 +117,6 @@ Current base: fixed-height row virtualization, sorting, search, column filtering
   - Added column reordering (API + Columns menu), right pinning, grouped header bands (`col.group`), `minWidth`/`maxWidth` sizing policies, and stable row-ID focus/selection retention across sort, filter, and `setRows()`.
   - Acceptance: verified in `packages/table/tests/row-model.test.ts` and `tests/e2e/table-t1.spec.ts` (packed table-only consumer restoring JSON state and retaining selection/focus on row `R3` across sort, filter, and row updates).
 - [x] **T2: Editable cells and extensibility**
-  - Open review follow-ups: [#1](https://github.com/jacob-git/pallattu-deck/issues/1), row identity after sorting; [#2](https://github.com/jacob-git/pallattu-deck/issues/2), overlapping save rollback.
   - Added cell renderer (`col.cellRenderer`) and editor (`col.editor`) contracts with lifecycle `destroy()` cleanup, built-in `text`, `number`, `date`, `boolean`, and `select` editors (`packages/table/src/cell-editors.ts`), per-column `validate()`, commit (`Enter`/blur), cancel (`Escape`), and keyboard navigation (`Arrow*`, `F2`/`Enter`, `Ctrl/Cmd+Z`/`Y`/`C`/`V`).
   - Added host-controlled `onBeforeEditCommit` (sync/async) with automatic rollback and retry (`retryLastFailedEdit()` + inline Retry banner), `onCellEdit`, `onEditError`, explicit `mutateRows` ownership (defaults to copy-on-write `false`), and a dedicated `EditHistoryStack` (`packages/table/src/edit-engine.ts`) independent from studio layout history.
   - Added cell/range selection (`setCellRange`, `Shift+click`, `Shift+Arrow`), TSV clipboard copy/paste (`copySelectionToTsv`, `pasteTsv`) with validation, `fillDown()`, and live numeric selection summaries.
@@ -137,7 +135,6 @@ Current base: fixed-height row virtualization, sorting, search, column filtering
 Current base: common SVG chart types, KPI cards, series legends, palettes, formatting, selection callbacks, trendlines/reference lines, and SVG/PNG export. The current options expose limited axis and interaction configuration.
 
 - [x] **C1: Axis, series, and data semantics**
-  - Open review follow-up: [#6](https://github.com/jacob-git/pallattu-deck/issues/6), numeric/time-axis bar positioning.
   - Added explicit `category`, `linear`, `time`, and `log` axes (`AxisConfig` with `title`, `min`, `max`, `ticks`, `timeZone`, `valueFormat`, `format`), X-axis label collision skipping, and secondary right Y-axis (`y2Axis` + `series.yAxis: 'right'`).
   - Added `combo` (mixed bar/line/area) and `normalizedStackedBar` (including mixed-sign stacks), plus null-gap segmentation (`connectNulls`) distinguishing `null`/`NaN` from `0`.
   - Added persistent series color identity across `update()` calls, `caption` accessible titles, `formatTooltip` customization, and `theme` token overrides.
@@ -159,7 +156,6 @@ Current base: common SVG chart types, KPI cards, series legends, palettes, forma
 Current base: widget creation, inspector, layout editing, undo/redo, filters, cross-filtering, custom widgets, JSON state, and Web Component embedding. Rich data modeling, full visual configuration, and durable report workflows remain planned.
 
 - [x] **S1: Visual authoring from a blank dashboard**
-  - Open review follow-ups: [#4](https://github.com/jacob-git/pallattu-deck/issues/4), column settings lost on visibility changes; [#5](https://github.com/jacob-git/pallattu-deck/issues/5), split-series grouping lost on X-field changes.
   - Expanded Inspector (`packages/deck/src/ui/inspector.ts`) with multi-series `Series / Split By` (`seriesField`), `normalizedStackedBar` and `combo` chart types, non-numeric aggregation compatibility hints, table column visibility + feature toggles, declarative `Computed Fields` add/remove controls, and `Duplicate Widget` (`deck.duplicateWidget()`).
   - Expanded Filter Bar (`packages/deck/src/ui/filter-bar.ts`) in Edit Mode with `+ Add Filter` visual control builder and per-filter remove buttons (`deck.addFilterControl()` / `deck.removeFilterControl()`).
   - Acceptance: verified in `tests/e2e/studio-s1.spec.ts` (end user builds a KPI, multi-series chart with computed field, duplicate, table, and shared filter from a blank dashboard, then saves and reopens without editing JSON).
@@ -209,16 +205,16 @@ GitHub Issues hold detailed reproductions, discussion, and acceptance criteria. 
 
 ### Open Review Fixes
 
-Found in the review of `4acb0a9` and reproduced with targeted checks despite passing existing suites. Fix the three P1 issues first. Each issue specifies the permanent regression coverage still needed.
-
-- [ ] **P1 / Table:** [#1: Edits target the wrong record after sorting rows without IDs](https://github.com/jacob-git/pallattu-deck/issues/1).
-- [ ] **P1 / Table:** [#2: A rejected save rolls back later successful edits](https://github.com/jacob-git/pallattu-deck/issues/2).
-- [ ] **P1 / Studio:** [#3: Stale async responses overwrite a newer local dataset](https://github.com/jacob-git/pallattu-deck/issues/3).
-- [ ] **P2 / Studio, Table:** [#4: Column visibility changes discard retained column settings](https://github.com/jacob-git/pallattu-deck/issues/4).
-- [ ] **P2 / Studio, Charts:** [#5: Changing the X field removes split-series grouping](https://github.com/jacob-git/pallattu-deck/issues/5).
-- [ ] **P2 / Charts:** [#6: Numeric and time-axis bars use category spacing](https://github.com/jacob-git/pallattu-deck/issues/6).
+None currently open.
 
 ### Completed Fixes
+
+- [x] **P1 / Table:** [#1: Edits target the wrong record after sorting rows without IDs](https://github.com/jacob-git/pallattu-deck/issues/1) (fixed in `f23f734`; covered in `packages/table/tests/row-model.test.ts` and `tests/e2e/issue-regressions.spec.ts`).
+- [x] **P1 / Table:** [#2: A rejected save rolls back later successful edits](https://github.com/jacob-git/pallattu-deck/issues/2) (per-cell accepted/pending commit tracker and undo reconciliation; covered in `tests/e2e/issue-regressions.spec.ts` across both rejection orders, accept-second/reject-first + undo, and both `mutateRows` modes).
+- [x] **P1 / Studio:** [#3: Stale async responses overwrite a newer local dataset](https://github.com/jacob-git/pallattu-deck/issues/3) (fixed in `f23f734`; covered in `packages/deck/tests/async-sources.test.ts` and `tests/e2e/issue-regressions.spec.ts`).
+- [x] **P2 / Studio, Table:** [#4: Column visibility changes discard retained column settings](https://github.com/jacob-git/pallattu-deck/issues/4) (fixed in `f23f734`; covered in `tests/e2e/issue-regressions.spec.ts`).
+- [x] **P2 / Studio, Charts:** [#5: Changing the X field removes split-series grouping](https://github.com/jacob-git/pallattu-deck/issues/5) (fixed in `f23f734`; covered in `tests/e2e/issue-regressions.spec.ts`).
+- [x] **P2 / Charts:** [#6: Numeric and time-axis bars use category spacing](https://github.com/jacob-git/pallattu-deck/issues/6) (fixed in `f23f734`; covered in `tests/e2e/issue-regressions.spec.ts`).
 
 - [x] **P0: Preserve Web Component edits across reconnection** (`packages/deck/src/web-component.ts`)
   - `disconnectedCallback()` snapshots the current config and mode before destroying the deck so detach/reattach preserves dashboard edits, theme, and mode. Covered by `packages/deck/tests/web-component.test.ts` (browser reconnection test remains under CI browser regression tests).
