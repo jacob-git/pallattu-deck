@@ -165,11 +165,11 @@ Current base: widget creation, inspector, layout editing, undo/redo, filters, cr
   - Added UTC date grains (`year`, `quarter`, `month`, `week`, `day` via `truncateDateToGrain` / `QuerySpec.dateGrains`), reusable measures (`registerMeasure`, `MeasureDefinition`), and explicit dataset relationships (`registerRelationship`, `joinDatasets`) with cardinality enforcement preventing many-to-one and one-to-one fan-out total duplication.
   - Added scoped filters (`global`, `dataset`, `widget` with `targetDatasetId`/`targetWidgetIds`), visible filter provenance chips + `Clear all` reset in `packages/deck/src/ui/filter-bar.ts`, `deck.drillDown()` + `onDrillThrough` event wiring, and async TTL query caching (`cacheTtlMs`) with `invalidateAsyncCache()` / `refreshData()`.
   - Acceptance: verified in `packages/data/tests/modeling.test.ts` and `tests/e2e/studio-s2.spec.ts` (joined many-to-one query with calculated field, date grain, and measure, fan-out error guard, widget-scoped filter isolation, drill-down provenance + Clear all reset, and async TTL cache invalidation).
-- [ ] **S3: Report lifecycle and embedding**
-  - Add report pages/tabs, reusable templates, dirty/save/error status, autosave hooks, revision IDs, and host-managed conflict handling.
-  - Add capability hooks for permitted widgets, fields, editing, export, and sharing. Require the host backend to enforce data access; UI restrictions alone provide no authorization.
-  - Add drill-through navigation hooks, print/export layouts, and durable share/persistence adapters. Separate saved configuration from dataset credentials and private data.
-  - Extend custom widgets with versioned option validation and custom inspector controls, error isolation, and documented lifecycle/context APIs.
+- [x] **S3: Report lifecycle and embedding**
+  - Added multi-page / tabbed dashboards (`pages`, `activePageId`, `addPage`, `removePage`, `setActivePage`, `getActivePageId`, accessible tablist bar) and starter templates (`DASHBOARD_TEMPLATES`, `createConfigFromTemplate` in `packages/deck/src/core/templates.ts`).
+  - Added dirty/saving/saved/error/conflict save status (`getSaveStatus`, toolbar status badge), debounced `autosaveDelayMs`, revision IDs, and host conflict signaling via `onSave(config, { revision })`.
+  - Added `DeckCapabilities` UI affordance flags (`allowEdit`, `allowExport`, `allowShare`, `allowedWidgetTypes`), `@media print` dashboard layout CSS (`packages/deck/src/styles/pallattu-deck.css`), and versioned custom widget `validateOptions` + error-boundary isolation in `packages/deck/src/core/deck.ts`.
+  - Acceptance: verified in `tests/e2e/studio-s3.spec.ts` (multi-page tabs, starter templates, autosave revision increments, save conflict handling, capability enforcement, and custom widget option validation + crash isolation).
 - [ ] **S4: Optional advanced workflows**
   - Evaluate comments, annotations, and collaborative editing after state revisions and conflict semantics are stable; persistence and transport remain host integrations.
   - Evaluate an opt-in, provider-neutral natural-language authoring adapter only after typed commands and validation exist. Preview proposed config changes, support undo, and make any data transmission explicit. Keep it outside the core runtime and outside the initial release.

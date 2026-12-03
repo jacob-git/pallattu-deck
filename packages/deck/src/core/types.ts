@@ -76,6 +76,8 @@ export interface WidgetConfig {
   type: string;
   title: string;
   position: GridPosition;
+  /** Optional page/tab ID when multi-page reports are used. */
+  pageId?: string;
   datasetId?: string;
   query?: QuerySpec;
   options?: Record<string, unknown>;
@@ -97,10 +99,38 @@ export interface FilterControlConfig {
   kind?: FilterControlKind;
 }
 
+export interface DeckPageConfig {
+  id: string;
+  title: string;
+}
+
+export interface DeckCapabilities {
+  /** UI affordance flag (not a security boundary; enforce authorization on the backend). */
+  allowEdit?: boolean;
+  allowExport?: boolean;
+  allowShare?: boolean;
+  allowedWidgetTypes?: string[];
+}
+
+export interface DeckSaveStatus {
+  status: 'clean' | 'dirty' | 'saving' | 'saved' | 'error' | 'conflict';
+  revision: number;
+  error?: string;
+  lastSavedAt?: number;
+}
+
+export interface DeckSaveResult {
+  revision?: number;
+  conflict?: boolean;
+}
+
 export interface DeckConfig {
   version: 1;
   id: string;
   title: string;
+  revision?: number;
+  pages?: DeckPageConfig[];
+  activePageId?: string;
   layout: DeckLayoutConfig;
   widgets: WidgetConfig[];
   filters: FilterRule[];
@@ -141,7 +171,9 @@ export interface WidgetInstance {
 export interface WidgetDefinition {
   type: string;
   label: string;
+  version?: number;
   defaultSize?: { w: number; h: number };
+  validateOptions?: (options: Record<string, unknown>) => string | null;
   mount: (ctx: WidgetContext) => WidgetInstance | void;
 }
 
@@ -154,9 +186,14 @@ export interface DeckOptions {
   relationships?: DatasetRelationship[];
   measures?: MeasureDefinition[];
   widgets?: WidgetDefinition[];
+  capabilities?: DeckCapabilities;
+  autosaveDelayMs?: number;
   showToolbar?: boolean;
   maxHistory?: number;
-  onSave?: (config: DeckConfig) => void | Promise<void>;
+  onSave?: (
+    config: DeckConfig,
+    meta: { revision: number }
+  ) => void | DeckSaveResult | Promise<void | DeckSaveResult>;
   onDrillThrough?: (event: DeckDrillThroughEvent) => void;
 }
 

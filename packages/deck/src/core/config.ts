@@ -42,6 +42,9 @@ export function createDefaultConfig(overrides?: Partial<DeckConfig>): DeckConfig
     },
     widgets: overrides?.widgets ? cloneConfig(overrides.widgets) : [],
     filters: overrides?.filters ? cloneConfig(overrides.filters) : [],
+    ...(overrides?.pages ? { pages: cloneConfig(overrides.pages) } : {}),
+    ...(overrides?.activePageId ? { activePageId: overrides.activePageId } : {}),
+    ...(typeof overrides?.revision === 'number' ? { revision: overrides.revision } : {}),
     ...(overrides?.filterControls
       ? { filterControls: cloneConfig(overrides.filterControls) }
       : {}),

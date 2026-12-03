@@ -15,6 +15,12 @@ export {
 export { EventEmitter } from './core/events.js';
 export { DeckStore } from './core/store.js';
 export {
+  DASHBOARD_TEMPLATES,
+  createConfigFromTemplate,
+  type DashboardTemplateId,
+  type DashboardTemplateSummary,
+} from './core/templates.js';
+export {
   PallattuDeckElement,
   registerPallattuDeckElement,
 } from './web-component.js';
@@ -31,12 +37,16 @@ export type {
   DatasetRelationship,
   DatasetRow,
   DateGrain,
+  DeckCapabilities,
   DeckConfig,
   DeckDrillThroughEvent,
   DeckEventMap,
   DeckLayoutConfig,
   DeckMode,
   DeckOptions,
+  DeckPageConfig,
+  DeckSaveResult,
+  DeckSaveStatus,
   DeckTheme,
   FieldRole,
   FieldSchema,

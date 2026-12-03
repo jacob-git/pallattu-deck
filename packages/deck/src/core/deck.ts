@@ -22,11 +22,15 @@ import type {
   DatasetDefinition,
   DatasetRelationship,
   DatasetRow,
+  DeckCapabilities,
   DeckConfig,
   DeckDrillThroughEvent,
   DeckEventMap,
   DeckMode,
   DeckOptions,
+  DeckPageConfig,
+  DeckSaveResult,
+  DeckSaveStatus,
   DeckTheme,
   FieldSchema,
   FilterControlConfig,
@@ -64,6 +68,7 @@ export class PallattuDeck {
   private hostEl: HTMLElement | null = null;
   private rootEl: HTMLElement | null = null;
   private toolbarEl: HTMLElement | null = null;
+  private pageTabsEl: HTMLElement | null = null;
   private filterBarEl: HTMLElement | null = null;
   private workspaceEl: HTMLElement | null = null;
   private gridEl: HTMLElement | null = null;
@@ -76,15 +81,41 @@ export class PallattuDeck {
   private activeColumns: number | null = null;
 
   private showToolbar: boolean;
-  private onSave?: (config: DeckConfig) => void | Promise<void>;
+  private capabilities: DeckCapabilities;
+  private autosaveDelayMs: number;
+  private autosaveTimer: ReturnType<typeof setTimeout> | null = null;
+  private saveStatus: DeckSaveStatus = { status: 'clean', revision: 1 };
+  private onSave?: (
+    config: DeckConfig,
+    meta: { revision: number }
+  ) => void | DeckSaveResult | Promise<void | DeckSaveResult>;
   private onDrillThrough?: (event: DeckDrillThroughEvent) => void;
 
   constructor(options: DeckOptions = {}) {
     const initialConfig = this.resolveInitialConfig(options);
-    this.store = new DeckStore(initialConfig, options.mode ?? 'view', options.maxHistory ?? 50);
+    const initialMode =
+      options.capabilities?.allowEdit === false ? 'view' : (options.mode ?? 'view');
+    this.store = new DeckStore(initialConfig, initialMode, options.maxHistory ?? 50);
     this.showToolbar = options.showToolbar ?? true;
+    this.capabilities = options.capabilities ?? {};
+    this.autosaveDelayMs = Math.max(0, options.autosaveDelayMs ?? 0);
+    this.saveStatus = {
+      status: 'clean',
+      revision: initialConfig.revision ?? 1,
+    };
     this.onSave = options.onSave;
     this.onDrillThrough = options.onDrillThrough;
+
+    this.events.on('change', () => {
+      this.saveStatus = { ...this.saveStatus, status: 'dirty', error: undefined };
+      if (this.autosaveDelayMs > 0 && this.onSave) {
+        if (this.autosaveTimer !== null) clearTimeout(this.autosaveTimer);
+        this.autosaveTimer = setTimeout(() => {
+          this.autosaveTimer = null;
+          void this.save();
+        }, this.autosaveDelayMs);
+      }
+    });
 
     if (options.datasets) {
       for (const dataset of options.datasets) {
@@ -138,6 +169,14 @@ export class PallattuDeck {
       this.toolbarEl.className = 'pd-toolbar';
       this.rootEl.appendChild(this.toolbarEl);
     }
+
+    this.pageTabsEl = document.createElement('nav');
+    this.pageTabsEl.className = 'pd-page-tabs';
+    this.pageTabsEl.setAttribute('role', 'tablist');
+    this.pageTabsEl.setAttribute('aria-label', 'Report pages');
+    this.pageTabsEl.setAttribute('data-pd-page-tabs', 'true');
+    this.pageTabsEl.style.display = 'none';
+    this.rootEl.appendChild(this.pageTabsEl);
 
     this.filterBarEl = document.createElement('div');
     this.filterBarEl.className = 'pd-filter-bar';
@@ -219,6 +258,10 @@ export class PallattuDeck {
   }
 
   destroy(): void {
+    if (this.autosaveTimer !== null) {
+      clearTimeout(this.autosaveTimer);
+      this.autosaveTimer = null;
+    }
     this.unsubscribeStore?.();
     this.unsubscribeStore = null;
 
@@ -653,13 +696,126 @@ export class PallattuDeck {
     return serializeDeckConfig(this.store.getConfig(), pretty);
   }
 
+  getSaveStatus(): DeckSaveStatus {
+    return { ...this.saveStatus };
+  }
+
+  getActivePageId(): string | null {
+    const cfg = this.store.getConfig();
+    if (!cfg.pages || cfg.pages.length === 0) return null;
+    return cfg.activePageId && cfg.pages.some((p) => p.id === cfg.activePageId)
+      ? cfg.activePageId
+      : cfg.pages[0]!.id;
+  }
+
+  setActivePage(pageId: string): void {
+    const cfg = this.store.getConfig();
+    if (!cfg.pages || !cfg.pages.some((p) => p.id === pageId)) return;
+    if (cfg.activePageId === pageId) return;
+    this.store.replaceConfig({ ...cfg, activePageId: pageId }, false);
+    this.events.emit('change', { config: this.store.getConfig() });
+  }
+
+  addPage(title: string): DeckPageConfig {
+    const cfg = this.store.getConfig();
+    const existingPages = cfg.pages ? [...cfg.pages] : [{ id: 'page-1', title: 'Page 1' }];
+    const page: DeckPageConfig = {
+      id: `page-${Date.now().toString(36)}-${existingPages.length + 1}`,
+      title: title.trim() || `Page ${existingPages.length + 1}`,
+    };
+    const nextWidgets = cfg.pages
+      ? cfg.widgets
+      : cfg.widgets.map((w) => ({ ...w, pageId: w.pageId ?? existingPages[0]!.id }));
+    this.store.replaceConfig(
+      {
+        ...cfg,
+        pages: [...existingPages, page],
+        activePageId: page.id,
+        widgets: nextWidgets,
+      },
+      true
+    );
+    this.events.emit('change', { config: this.store.getConfig() });
+    return page;
+  }
+
+  removePage(pageId: string): boolean {
+    const cfg = this.store.getConfig();
+    if (!cfg.pages || cfg.pages.length <= 1) return false;
+    const nextPages = cfg.pages.filter((p) => p.id !== pageId);
+    if (nextPages.length === cfg.pages.length) return false;
+    const nextActive = cfg.activePageId === pageId ? nextPages[0]!.id : cfg.activePageId;
+    const nextWidgets = cfg.widgets.filter((w) => w.pageId !== pageId);
+    this.store.replaceConfig(
+      {
+        ...cfg,
+        pages: nextPages,
+        activePageId: nextActive,
+        widgets: nextWidgets,
+      },
+      true
+    );
+    this.events.emit('change', { config: this.store.getConfig() });
+    return true;
+  }
+
   async save(): Promise<DeckConfig> {
-    const config = this.store.getConfig();
-    if (this.onSave) {
-      await this.onSave(config);
+    if (this.autosaveTimer !== null) {
+      clearTimeout(this.autosaveTimer);
+      this.autosaveTimer = null;
     }
-    this.events.emit('save', { config });
-    return config;
+    const baseConfig = this.store.getConfig();
+    const currentRevision = this.saveStatus.revision;
+    this.saveStatus = { status: 'saving', revision: currentRevision };
+    if (this.toolbarEl) {
+      this.renderToolbar(baseConfig, this.store.getMode());
+    }
+
+    const configToSave: DeckConfig = { ...baseConfig, revision: currentRevision };
+    if (this.onSave) {
+      try {
+        const res = await this.onSave(configToSave, { revision: currentRevision });
+        if (res && typeof res === 'object' && res.conflict) {
+          this.saveStatus = {
+            status: 'conflict',
+            revision: res.revision ?? currentRevision,
+            error: 'Save conflict detected.',
+          };
+          if (this.toolbarEl) this.renderToolbar(this.store.getConfig(), this.store.getMode());
+          return configToSave;
+        }
+        const nextRevision =
+          res && typeof res === 'object' && typeof res.revision === 'number'
+            ? res.revision
+            : currentRevision + 1;
+        this.saveStatus = {
+          status: 'saved',
+          revision: nextRevision,
+          lastSavedAt: Date.now(),
+        };
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        this.saveStatus = {
+          status: 'error',
+          revision: currentRevision,
+          error: msg,
+        };
+        if (this.toolbarEl) this.renderToolbar(this.store.getConfig(), this.store.getMode());
+        throw err;
+      }
+    } else {
+      this.saveStatus = {
+        status: 'saved',
+        revision: currentRevision + 1,
+        lastSavedAt: Date.now(),
+      };
+    }
+
+    if (this.toolbarEl) {
+      this.renderToolbar(this.store.getConfig(), this.store.getMode());
+    }
+    this.events.emit('save', { config: { ...configToSave, revision: this.saveStatus.revision } });
+    return { ...configToSave, revision: this.saveStatus.revision };
   }
 
   private resolveInitialConfig(options: DeckOptions): DeckConfig {
@@ -706,6 +862,10 @@ export class PallattuDeck {
 
     if (this.toolbarEl) {
       this.renderToolbar(config, mode);
+    }
+
+    if (this.pageTabsEl) {
+      this.renderPageTabs(config, mode);
     }
 
     if (this.filterBarEl) {
@@ -762,7 +922,11 @@ export class PallattuDeck {
       );
     }
 
-    this.renderWidgets(config.widgets, mode, selectedWidgetId);
+    const activePageId = this.getActivePageId();
+    const visibleWidgets = activePageId
+      ? config.widgets.filter((w) => (w.pageId ?? config.pages![0]!.id) === activePageId)
+      : config.widgets;
+    this.renderWidgets(visibleWidgets, mode, selectedWidgetId);
 
     if (this.inspectorEl) {
       const selectedWidget =
@@ -785,6 +949,42 @@ export class PallattuDeck {
           }
         },
       });
+    }
+  }
+
+  private renderPageTabs(config: DeckConfig, mode: DeckMode): void {
+    if (!this.pageTabsEl) return;
+    const pages = config.pages ?? [];
+    if (pages.length === 0) {
+      this.pageTabsEl.style.display = 'none';
+      this.pageTabsEl.innerHTML = '';
+      return;
+    }
+
+    const activeId = this.getActivePageId();
+    this.pageTabsEl.style.display = 'flex';
+    this.pageTabsEl.innerHTML = '';
+
+    for (const page of pages) {
+      const isActive = page.id === activeId;
+      const tab = document.createElement('button');
+      tab.type = 'button';
+      tab.className = isActive ? 'pd-page-tab pd-page-tab-active' : 'pd-page-tab';
+      tab.setAttribute('role', 'tab');
+      tab.setAttribute('aria-selected', String(isActive));
+      tab.dataset.pdPageId = page.id;
+      tab.textContent = page.title;
+      tab.addEventListener('click', () => this.setActivePage(page.id));
+      this.pageTabsEl.appendChild(tab);
+    }
+
+    if (mode === 'edit') {
+      const addBtn = document.createElement('button');
+      addBtn.type = 'button';
+      addBtn.className = 'pd-page-tab pd-page-tab-add';
+      addBtn.textContent = '+ Page';
+      addBtn.addEventListener('click', () => this.addPage(`Page ${pages.length + 1}`));
+      this.pageTabsEl.appendChild(addBtn);
     }
   }
 
@@ -833,6 +1033,12 @@ export class PallattuDeck {
       addSelect.appendChild(placeholderOpt);
 
       for (const def of this.registry.list()) {
+        if (
+          this.capabilities.allowedWidgetTypes &&
+          !this.capabilities.allowedWidgetTypes.includes(def.type)
+        ) {
+          continue;
+        }
         const opt = document.createElement('option');
         opt.value = def.type;
         opt.textContent = def.label;
@@ -853,14 +1059,40 @@ export class PallattuDeck {
       actionsEl.append(addSelect, undoBtn, redoBtn);
     }
 
-    const modeBtn = this.createButton(
-      mode === 'edit' ? 'Done Editing' : 'Edit Dashboard',
-      () => this.setMode(mode === 'edit' ? 'view' : 'edit'),
-      false,
-      mode === 'edit' ? 'primary' : 'default'
-    );
-    modeBtn.dataset.pdFocusKey = 'mode';
-    actionsEl.appendChild(modeBtn);
+    if (this.saveStatus.status !== 'clean') {
+      const statusBadge = document.createElement('span');
+      statusBadge.setAttribute('data-pd-save-status', this.saveStatus.status);
+      statusBadge.style.fontSize = '11px';
+      statusBadge.style.fontWeight = '600';
+      statusBadge.style.padding = '2px 8px';
+      statusBadge.style.borderRadius = '999px';
+      statusBadge.style.color =
+        this.saveStatus.status === 'error' || this.saveStatus.status === 'conflict'
+          ? '#b91c1c'
+          : 'var(--pd-text-muted)';
+      statusBadge.textContent =
+        this.saveStatus.status === 'dirty'
+          ? `Unsaved (rev ${this.saveStatus.revision})`
+          : this.saveStatus.status === 'saving'
+            ? 'Saving...'
+            : this.saveStatus.status === 'saved'
+              ? `Saved (rev ${this.saveStatus.revision})`
+              : this.saveStatus.status === 'conflict'
+                ? `Conflict (rev ${this.saveStatus.revision})`
+                : `Save failed: ${this.saveStatus.error ?? 'error'}`;
+      actionsEl.appendChild(statusBadge);
+    }
+
+    if (this.capabilities.allowEdit !== false) {
+      const modeBtn = this.createButton(
+        mode === 'edit' ? 'Done Editing' : 'Edit Dashboard',
+        () => this.setMode(mode === 'edit' ? 'view' : 'edit'),
+        false,
+        mode === 'edit' ? 'primary' : 'default'
+      );
+      modeBtn.dataset.pdFocusKey = 'mode';
+      actionsEl.appendChild(modeBtn);
+    }
 
     if (this.onSave) {
       const saveBtn = this.createButton('Save', () => {
@@ -1029,44 +1261,65 @@ export class PallattuDeck {
     let instance: WidgetInstance | null = null;
 
     if (definition) {
-      const result = definition.mount({
-        container: bodyEl,
-        widget,
-        mode,
-        filters: this.store.getConfig().filters,
-        getFilters: () => this.store.getConfig().filters,
-        getDataset: (id) => this.getDataset(id),
-        isAsyncDataset: (id) => this.isAsyncDataset(id),
-        query: (spec) => this.query(spec, widget.id),
-        queryAsync: (spec, signal) => this.queryAsync(spec, widget.id, signal),
-        emitFilter: (rule) => {
-          const current = this.store.getConfig().filters.filter((f) => f.id !== widget.id);
-          if (rule) {
-            current.push({
-              ...rule,
-              id: widget.id,
-              provenance: rule.provenance ?? {
-                source: 'cross-filter',
-                label: widget.title,
-                sourceWidgetId: widget.id,
-              },
-            });
-          }
-          this.setFilters(current);
-        },
-        emitDrillThrough: (detail) => {
-          const event: DeckDrillThroughEvent = {
-            widgetId: widget.id,
-            ...detail,
-          };
-          this.events.emit('drillThrough', event);
-          this.onDrillThrough?.(event);
-        },
-        updateOptions: (patch) => {
-          this.updateWidget(widget.id, { options: patch });
-        },
-      });
-      instance = result ?? null;
+      const validationErr = definition.validateOptions?.(widget.options ?? {}) ?? null;
+      if (validationErr) {
+        const errBox = document.createElement('div');
+        errBox.className = 'pd-widget-error';
+        errBox.setAttribute('data-pd-widget-error', 'true');
+        errBox.setAttribute('role', 'alert');
+        errBox.textContent = `Widget option error: ${validationErr}`;
+        bodyEl.appendChild(errBox);
+      } else {
+        try {
+          const result = definition.mount({
+            container: bodyEl,
+            widget,
+            mode,
+            filters: this.store.getConfig().filters,
+            getFilters: () => this.store.getConfig().filters,
+            getDataset: (id) => this.getDataset(id),
+            isAsyncDataset: (id) => this.isAsyncDataset(id),
+            query: (spec) => this.query(spec, widget.id),
+            queryAsync: (spec, signal) => this.queryAsync(spec, widget.id, signal),
+            emitFilter: (rule) => {
+              const current = this.store.getConfig().filters.filter((f) => f.id !== widget.id);
+              if (rule) {
+                current.push({
+                  ...rule,
+                  id: widget.id,
+                  provenance: rule.provenance ?? {
+                    source: 'cross-filter',
+                    label: widget.title,
+                    sourceWidgetId: widget.id,
+                  },
+                });
+              }
+              this.setFilters(current);
+            },
+            emitDrillThrough: (detail) => {
+              const event: DeckDrillThroughEvent = {
+                widgetId: widget.id,
+                ...detail,
+              };
+              this.events.emit('drillThrough', event);
+              this.onDrillThrough?.(event);
+            },
+            updateOptions: (patch) => {
+              this.updateWidget(widget.id, { options: patch });
+            },
+          });
+          instance = result ?? null;
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err);
+          const errBox = document.createElement('div');
+          errBox.className = 'pd-widget-error';
+          errBox.setAttribute('data-pd-widget-error', 'true');
+          errBox.setAttribute('role', 'alert');
+          errBox.textContent = `Widget failed to render: ${msg}`;
+          bodyEl.innerHTML = '';
+          bodyEl.appendChild(errBox);
+        }
+      }
     } else {
       const fallback = document.createElement('div');
       fallback.className = 'pd-widget-unknown';
