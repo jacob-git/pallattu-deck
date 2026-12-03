@@ -1,3 +1,4 @@
+import type { ComputedFieldOp, ComputedFieldSpec } from '@pallattu/data';
 import type {
   AggregationOp,
   RegisteredDataset,
@@ -7,6 +8,7 @@ import type {
 export interface InspectorCallbacks {
   datasets: RegisteredDataset[];
   onUpdate: (widgetId: string, patch: Partial<Omit<WidgetConfig, 'id'>>) => void;
+  onDuplicate?: (widgetId: string) => void;
   onRemove: (widgetId: string) => void;
   onClose: () => void;
 }
@@ -14,9 +16,11 @@ export interface InspectorCallbacks {
 const CHART_TYPES = [
   { value: 'bar', label: 'Bar Chart' },
   { value: 'stackedBar', label: 'Stacked Bar Chart' },
+  { value: 'normalizedStackedBar', label: '100% Stacked Bar Chart' },
   { value: 'horizontalBar', label: 'Horizontal Bar Chart' },
   { value: 'line', label: 'Line Chart' },
   { value: 'area', label: 'Area Chart' },
+  { value: 'combo', label: 'Combo Chart' },
   { value: 'pie', label: 'Pie Chart' },
   { value: 'donut', label: 'Donut Chart' },
   { value: 'scatter', label: 'Scatter Plot' },
@@ -192,6 +196,25 @@ export function renderInspector(
     });
     form.appendChild(createFieldGroup('Category / X-Axis', xSelect));
 
+    const currentSeriesField =
+      typeof widget.options?.seriesField === 'string' ? widget.options.seriesField : '';
+    const seriesSelect = createSelect(
+      [{ value: '', label: 'None (Single Series)' }, ...fieldOptions],
+      currentSeriesField,
+      (nextSeries) => {
+        const nextGroupBy = [currentX, nextSeries].filter(Boolean);
+        callbacks.onUpdate(widget.id, {
+          query: {
+            ...(widget.query ?? { datasetId: activeDataset.id }),
+            datasetId: activeDataset.id,
+            groupBy: nextGroupBy.length > 0 ? nextGroupBy : undefined,
+          },
+          options: { seriesField: nextSeries || undefined },
+        });
+      }
+    );
+    form.appendChild(createFieldGroup('Series / Split By', seriesSelect));
+
     const currentAgg = widget.query?.aggregations?.[0];
     const currentYField = currentAgg?.field ?? (typeof widget.options?.yField === 'string' ? widget.options.yField : '');
     const currentOp: AggregationOp = currentAgg?.op ?? 'sum';
@@ -199,16 +222,21 @@ export function renderInspector(
     const yFieldOptions = [
       { value: '*', label: 'All Rows (*)' },
       ...fieldOptions,
+      ...(widget.query?.computedFields ?? []).map((cf) => ({
+        value: cf.as,
+        label: `${cf.label ?? cf.as} (computed)`,
+      })),
     ];
 
     const ySelect = createSelect(yFieldOptions, currentYField, (nextY) => {
       const alias = nextY === '*' ? 'count' : nextY;
       const op: AggregationOp = nextY === '*' ? 'count' : currentOp;
+      const nextGroupBy = [currentX, currentSeriesField].filter(Boolean);
       callbacks.onUpdate(widget.id, {
         query: {
           ...(widget.query ?? { datasetId: activeDataset.id }),
           datasetId: activeDataset.id,
-          groupBy: currentX ? [currentX] : undefined,
+          groupBy: nextGroupBy.length > 0 ? nextGroupBy : undefined,
           aggregations: [{ field: nextY, op, as: alias }],
         },
         options: { yField: alias },
@@ -219,17 +247,28 @@ export function renderInspector(
     const opSelect = createSelect(AGG_OPS, currentOp, (nextOp) => {
       const field = currentYField || '*';
       const alias = field === '*' ? 'count' : field;
+      const nextGroupBy = [currentX, currentSeriesField].filter(Boolean);
       callbacks.onUpdate(widget.id, {
         query: {
           ...(widget.query ?? { datasetId: activeDataset.id }),
           datasetId: activeDataset.id,
-          groupBy: currentX ? [currentX] : undefined,
+          groupBy: nextGroupBy.length > 0 ? nextGroupBy : undefined,
           aggregations: [{ field, op: nextOp as AggregationOp, as: alias }],
         },
         options: { yField: alias },
       });
     });
     form.appendChild(createFieldGroup('Aggregation', opSelect));
+
+    const yMeta = activeDataset.schema.find((f) => f.name === currentYField);
+    if (yMeta && yMeta.type !== 'number' && currentOp !== 'count' && currentOp !== 'countDistinct') {
+      const hint = document.createElement('div');
+      hint.className = 'pd-inspector-hint';
+      hint.style.fontSize = '11px';
+      hint.style.color = '#d97706';
+      hint.textContent = `Field "${yMeta.label ?? yMeta.name}" is ${yMeta.type}; use Count or Count Distinct for non-numeric fields.`;
+      form.appendChild(hint);
+    }
 
     const currentFmt =
       typeof widget.options?.valueFormat === 'string' ? widget.options.valueFormat : 'compact';
@@ -287,6 +326,167 @@ export function renderInspector(
       callbacks.onUpdate(widget.id, { options: { groupBy: nextGroup } });
     });
     form.appendChild(createFieldGroup('Group Rows By', groupSelect));
+
+    const makeToggle = (labelText: string, optionKey: string, defaultVal: boolean) => {
+      const wrap = document.createElement('label');
+      wrap.className = 'pd-multiselect-item';
+      const chk = document.createElement('input');
+      chk.type = 'checkbox';
+      chk.checked =
+        typeof widget.options?.[optionKey] === 'boolean'
+          ? Boolean(widget.options[optionKey])
+          : defaultVal;
+      chk.addEventListener('change', () => {
+        callbacks.onUpdate(widget.id, { options: { [optionKey]: chk.checked } });
+      });
+      const text = document.createElement('span');
+      text.textContent = labelText;
+      wrap.append(chk, text);
+      form.appendChild(wrap);
+    };
+
+    makeToggle('Enable Search', 'searchable', true);
+    makeToggle('Enable Column Filters', 'columnFilters', false);
+    makeToggle('Enable Row Selection', 'selectable', false);
+
+    // Column visibility selector
+    const existingCols = Array.isArray(widget.options?.columns)
+      ? (widget.options.columns as Array<{ key: string; label?: string }>)
+      : null;
+    const activeKeys = new Set(
+      existingCols ? existingCols.map((c) => c.key) : activeDataset.schema.map((f) => f.name)
+    );
+    const colsWrap = document.createElement('div');
+    colsWrap.style.display = 'flex';
+    colsWrap.style.flexDirection = 'column';
+    colsWrap.style.gap = '4px';
+    const allFields = [
+      ...activeDataset.schema.map((f) => ({ key: f.name, label: f.label ?? f.name })),
+      ...(widget.query?.computedFields ?? []).map((cf) => ({
+        key: cf.as,
+        label: cf.label ?? cf.as,
+      })),
+    ];
+    for (const field of allFields) {
+      const item = document.createElement('label');
+      item.className = 'pd-multiselect-item';
+      const chk = document.createElement('input');
+      chk.type = 'checkbox';
+      chk.checked = activeKeys.has(field.key);
+      chk.addEventListener('change', () => {
+        const nextKeys = new Set(activeKeys);
+        if (chk.checked) nextKeys.add(field.key);
+        else if (nextKeys.size > 1) nextKeys.delete(field.key);
+        else {
+          chk.checked = true;
+          return;
+        }
+        const nextCols = allFields
+          .filter((f) => nextKeys.has(f.key))
+          .map((f) => ({ key: f.key, label: f.label }));
+        callbacks.onUpdate(widget.id, { options: { columns: nextCols } });
+      });
+      const span = document.createElement('span');
+      span.textContent = field.label;
+      item.append(chk, span);
+      colsWrap.appendChild(item);
+    }
+    form.appendChild(createFieldGroup('Visible Columns', colsWrap));
+  }
+
+  if ((widget.type === 'chart' || widget.type === 'kpi' || widget.type === 'table') && activeDataset) {
+    const numericFields = activeDataset.schema.filter((f) => f.type === 'number');
+    if (numericFields.length >= 1) {
+      const cfContainer = document.createElement('div');
+      cfContainer.style.display = 'flex';
+      cfContainer.style.flexDirection = 'column';
+      cfContainer.style.gap = '6px';
+
+      const currentComputed = widget.query?.computedFields ?? [];
+      for (const cf of currentComputed) {
+        const chip = document.createElement('div');
+        chip.style.display = 'flex';
+        chip.style.alignItems = 'center';
+        chip.style.justifyContent = 'space-between';
+        chip.style.fontSize = '12px';
+        const label = document.createElement('span');
+        label.textContent = `${cf.as} = ${String(cf.left ?? '')} ${cf.op ?? ''} ${String(cf.right ?? '')}`;
+        const rm = document.createElement('button');
+        rm.type = 'button';
+        rm.className = 'pd-btn-mini';
+        rm.textContent = '×';
+        rm.setAttribute('aria-label', `Remove computed field ${cf.as}`);
+        rm.addEventListener('click', () => {
+          const next = currentComputed.filter((item) => item.as !== cf.as);
+          callbacks.onUpdate(widget.id, {
+            query: {
+              ...(widget.query ?? { datasetId: activeDataset.id }),
+              datasetId: activeDataset.id,
+              computedFields: next.length > 0 ? next : undefined,
+            },
+          });
+        });
+        chip.append(label, rm);
+        cfContainer.appendChild(chip);
+      }
+
+      const nameInput = document.createElement('input');
+      nameInput.type = 'text';
+      nameInput.className = 'pd-input';
+      nameInput.placeholder = 'Field name (e.g. unitPrice)';
+      nameInput.setAttribute('aria-label', 'Computed field name');
+
+      const leftSel = createSelect(
+        numericFields.map((f) => ({ value: f.name, label: f.label ?? f.name })),
+        numericFields[0]!.name,
+        () => {}
+      );
+      leftSel.setAttribute('aria-label', 'Computed field left operand');
+
+      const opSel = createSelect(
+        [
+          { value: 'add', label: '+ (add)' },
+          { value: 'sub', label: '- (sub)' },
+          { value: 'mul', label: '* (mul)' },
+          { value: 'div', label: '/ (div)' },
+        ],
+        'div',
+        () => {}
+      );
+      opSel.setAttribute('aria-label', 'Computed field operator');
+
+      const rightSel = createSelect(
+        numericFields.map((f) => ({ value: f.name, label: f.label ?? f.name })),
+        numericFields[Math.min(1, numericFields.length - 1)]!.name,
+        () => {}
+      );
+      rightSel.setAttribute('aria-label', 'Computed field right operand');
+
+      const addCfBtn = document.createElement('button');
+      addCfBtn.type = 'button';
+      addCfBtn.className = 'pd-btn';
+      addCfBtn.textContent = '+ Add Computed Field';
+      addCfBtn.addEventListener('click', () => {
+        const as = nameInput.value.trim();
+        if (!as) return;
+        const spec: ComputedFieldSpec = {
+          as,
+          op: opSel.value as ComputedFieldOp,
+          left: leftSel.value,
+          right: rightSel.value,
+        };
+        callbacks.onUpdate(widget.id, {
+          query: {
+            ...(widget.query ?? { datasetId: activeDataset.id }),
+            datasetId: activeDataset.id,
+            computedFields: [...currentComputed.filter((c) => c.as !== as), spec],
+          },
+        });
+      });
+
+      cfContainer.append(nameInput, leftSel, opSel, rightSel, addCfBtn);
+      form.appendChild(createFieldGroup('Computed Fields', cfContainer));
+    }
   }
 
   if (widget.type === 'kpi' && activeDataset) {
@@ -346,6 +546,17 @@ export function renderInspector(
 
   const footer = document.createElement('div');
   footer.className = 'pd-inspector-footer';
+  footer.style.display = 'flex';
+  footer.style.gap = '8px';
+
+  if (callbacks.onDuplicate) {
+    const dupBtn = document.createElement('button');
+    dupBtn.type = 'button';
+    dupBtn.className = 'pd-btn';
+    dupBtn.textContent = 'Duplicate Widget';
+    dupBtn.addEventListener('click', () => callbacks.onDuplicate?.(widget.id));
+    footer.appendChild(dupBtn);
+  }
 
   const deleteBtn = document.createElement('button');
   deleteBtn.type = 'button';

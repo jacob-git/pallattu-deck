@@ -89,8 +89,8 @@ These items extend the P0 keyboard baseline with complete component semantics an
 
 These items are expanded and sequenced in the product tracks below. Framework adapters and visual configuration become core product work after the initial release; they are not optional polish for the mature suite.
 
-- [ ] **Edit-mode UI for global filter controls and computed fields**
-  - Allow adding, editing, and removing `filterControls` and `computedFields` directly in the dashboard UI instead of only through code or JSON.
+- [x] **Edit-mode UI for global filter controls and computed fields**
+  - Implemented in S1 (`packages/deck/src/ui/filter-bar.ts` and `packages/deck/src/ui/inspector.ts`).
 - [ ] **Widget-level convenience actions**
   - Duplicate widget, fullscreen/expand modal view, manual refresh (for async sources), and inline title editing.
 - [ ] **Web Component & framework ergonomics**
@@ -154,10 +154,10 @@ Current base: common SVG chart types, KPI cards, series legends, palettes, forma
 
 Current base: widget creation, inspector, layout editing, undo/redo, filters, cross-filtering, custom widgets, JSON state, and Web Component embedding. Rich data modeling, full visual configuration, and durable report workflows remain planned.
 
-- [ ] **S1: Visual authoring from a blank dashboard**
-  - Expand the data/field panel and widget gallery; expose table columns, chart series/axes, aggregations, filters, and computed fields through validated visual controls.
-  - Add duplicate/copy widgets, layout alignment, responsive layout policy, templates, and field compatibility feedback. Reuse standalone component options without coupling their implementation to the studio.
-  - Acceptance: an end user can create and configure a table, multi-series chart, KPI, and shared filter, then save/reopen the dashboard without editing JSON.
+- [x] **S1: Visual authoring from a blank dashboard**
+  - Expanded Inspector (`packages/deck/src/ui/inspector.ts`) with multi-series `Series / Split By` (`seriesField`), `normalizedStackedBar` and `combo` chart types, non-numeric aggregation compatibility hints, table column visibility + feature toggles, declarative `Computed Fields` add/remove controls, and `Duplicate Widget` (`deck.duplicateWidget()`).
+  - Expanded Filter Bar (`packages/deck/src/ui/filter-bar.ts`) in Edit Mode with `+ Add Filter` visual control builder and per-filter remove buttons (`deck.addFilterControl()` / `deck.removeFilterControl()`).
+  - Acceptance: verified in `tests/e2e/studio-s1.spec.ts` (end user builds a KPI, multi-series chart with computed field, duplicate, table, and shared filter from a blank dashboard, then saves and reopens without editing JSON).
 - [ ] **S2: Data modeling and cross-widget exploration**
   - Define dimensions, reusable measures, date grains, field metadata, and safe calculated expressions. Specify null handling, dependencies, cycles, and type errors without executing arbitrary config code.
   - Add explicit dataset relationships and join semantics, including cardinality and prevention of duplicated totals. Keep local and remote query behavior consistent through a versioned contract.

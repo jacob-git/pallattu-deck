@@ -24,9 +24,11 @@ const FILTER_CONTROL_KINDS = new Set(['select', 'multiSelect', 'range', 'dateRan
 const CHART_TYPES = new Set([
   'bar',
   'stackedBar',
+  'normalizedStackedBar',
   'horizontalBar',
   'line',
   'area',
+  'combo',
   'pie',
   'donut',
   'scatter',

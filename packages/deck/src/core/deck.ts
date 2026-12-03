@@ -27,6 +27,7 @@ import type {
   DeckOptions,
   DeckTheme,
   FieldSchema,
+  FilterControlConfig,
   FilterRule,
   QueryResult,
   QuerySpec,
@@ -458,6 +459,42 @@ export class PallattuDeck {
     this.events.emit('change', { config: this.store.getConfig() });
   }
 
+  addFilterControl(control: FilterControlConfig): void {
+    this.store.addFilterControl(control);
+    this.events.emit('change', { config: this.store.getConfig() });
+  }
+
+  removeFilterControl(controlId: string): boolean {
+    const removed = this.store.removeFilterControl(controlId);
+    if (removed) {
+      this.events.emit('change', { config: this.store.getConfig() });
+    }
+    return removed;
+  }
+
+  duplicateWidget(widgetId: string): WidgetConfig | null {
+    const source = this.store.getConfig().widgets.find((w) => w.id === widgetId);
+    if (!source) return null;
+    const copy = cloneConfig(source);
+    const id = `${source.type}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`;
+    const pos = findFirstAvailablePosition(
+      this.toLayoutItems(),
+      copy.position.w,
+      copy.position.h,
+      this.store.getConfig().layout.columns
+    );
+    const created = this.addWidget({
+      ...copy,
+      id,
+      title: `${source.title} (Copy)`,
+      position: { ...copy.position, ...pos },
+    });
+    this.store.selectWidget(created.id);
+    this.events.emit('widgetSelect', { widgetId: created.id });
+    this.announce(`Duplicated ${source.title}.`);
+    return created;
+  }
+
   undo(): boolean {
     const changed = this.store.undo();
     if (changed) {
@@ -550,6 +587,8 @@ export class PallattuDeck {
         config.filterControls ?? [],
         config.filters,
         {
+          mode,
+          datasets: this.listAllDatasets(),
           getDistinctValues: (datasetId, field) => {
             if (!this.isAsyncDataset(datasetId)) {
               return this.dataEngine.getDistinctValues(datasetId, field);
@@ -578,6 +617,8 @@ export class PallattuDeck {
             if (rule) next.push(rule);
             this.setFilters(next);
           },
+          onAddFilterControl: (control) => this.addFilterControl(control),
+          onRemoveFilterControl: (controlId) => this.removeFilterControl(controlId),
         }
       );
     }
@@ -592,6 +633,9 @@ export class PallattuDeck {
       renderInspector(this.inspectorEl, selectedWidget, {
         datasets: this.listAllDatasets(),
         onUpdate: (widgetId, patch) => this.updateWidget(widgetId, patch),
+        onDuplicate: (widgetId) => {
+          this.duplicateWidget(widgetId);
+        },
         onRemove: (widgetId) => this.removeWidgetWithFocusRestore(widgetId),
         onClose: () => {
           const prevId = this.store.getState().selectedWidgetId;

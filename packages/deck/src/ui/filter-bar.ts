@@ -1,8 +1,18 @@
-import type { FilterControlConfig, FilterRule } from '../core/types.js';
+import type {
+  DeckMode,
+  FilterControlConfig,
+  FilterControlKind,
+  FilterRule,
+  RegisteredDataset,
+} from '../core/types.js';
 
 export interface FilterBarCallbacks {
+  mode?: DeckMode;
+  datasets?: RegisteredDataset[];
   getDistinctValues: (datasetId: string, field: string) => unknown[];
   onFilterChange: (controlId: string, rule: FilterRule | null) => void;
+  onAddFilterControl?: (control: FilterControlConfig) => void;
+  onRemoveFilterControl?: (controlId: string) => void;
 }
 
 export function renderFilterBar(
@@ -20,7 +30,9 @@ export function renderFilterBar(
 
   container.innerHTML = '';
 
-  if (controls.length === 0) {
+  const isEdit = callbacks.mode === 'edit' && (callbacks.datasets?.length ?? 0) > 0;
+
+  if (controls.length === 0 && !isEdit) {
     container.style.display = 'none';
     return;
   }
@@ -282,6 +294,96 @@ export function renderFilterBar(
       group.appendChild(select);
     }
 
+    if (isEdit && callbacks.onRemoveFilterControl) {
+      const rmBtn = document.createElement('button');
+      rmBtn.type = 'button';
+      rmBtn.className = 'pd-btn-mini';
+      rmBtn.textContent = '×';
+      rmBtn.setAttribute('aria-label', `Remove ${control.label ?? control.field} filter`);
+      rmBtn.addEventListener('click', () => callbacks.onRemoveFilterControl?.(control.id));
+      group.appendChild(rmBtn);
+    }
+
     container.appendChild(group);
+  }
+
+  if (isEdit && callbacks.onAddFilterControl && callbacks.datasets && callbacks.datasets.length > 0) {
+    const details = document.createElement('details');
+    details.className = 'pd-multiselect pd-add-filter-details';
+
+    const summary = document.createElement('summary');
+    summary.className = 'pd-btn';
+    summary.textContent = '+ Add Filter';
+    summary.style.listStyle = 'none';
+    summary.style.padding = '4px 10px';
+    summary.style.fontSize = '12px';
+
+    const menu = document.createElement('div');
+    menu.className = 'pd-multiselect-menu';
+    menu.style.minWidth = '210px';
+    menu.style.gap = '6px';
+
+    const dsSelect = document.createElement('select');
+    dsSelect.className = 'pd-select';
+    dsSelect.setAttribute('aria-label', 'Filter dataset');
+    for (const ds of callbacks.datasets) {
+      const opt = document.createElement('option');
+      opt.value = ds.id;
+      opt.textContent = ds.name;
+      dsSelect.appendChild(opt);
+    }
+
+    const fieldSelect = document.createElement('select');
+    fieldSelect.className = 'pd-select';
+    fieldSelect.setAttribute('aria-label', 'Filter field');
+    const populateFields = () => {
+      fieldSelect.innerHTML = '';
+      const ds = callbacks.datasets?.find((d) => d.id === dsSelect.value);
+      for (const f of ds?.schema ?? []) {
+        const opt = document.createElement('option');
+        opt.value = f.name;
+        opt.textContent = f.label ?? f.name;
+        fieldSelect.appendChild(opt);
+      }
+    };
+    populateFields();
+    dsSelect.addEventListener('change', populateFields);
+
+    const kindSelect = document.createElement('select');
+    kindSelect.className = 'pd-select';
+    kindSelect.setAttribute('aria-label', 'Filter kind');
+    for (const item of [
+      { value: 'select', label: 'Dropdown' },
+      { value: 'multiSelect', label: 'Multi-select' },
+      { value: 'range', label: 'Numeric Range' },
+      { value: 'dateRange', label: 'Date Range' },
+    ]) {
+      const opt = document.createElement('option');
+      opt.value = item.value;
+      opt.textContent = item.label;
+      kindSelect.appendChild(opt);
+    }
+
+    const addBtn = document.createElement('button');
+    addBtn.type = 'button';
+    addBtn.className = 'pd-btn pd-btn-primary';
+    addBtn.textContent = 'Add Filter Control';
+    addBtn.addEventListener('click', () => {
+      if (!dsSelect.value || !fieldSelect.value) return;
+      const ds = callbacks.datasets?.find((d) => d.id === dsSelect.value);
+      const fieldMeta = ds?.schema.find((f) => f.name === fieldSelect.value);
+      callbacks.onAddFilterControl?.({
+        id: `fc-${fieldSelect.value}-${Date.now().toString(36)}`,
+        datasetId: dsSelect.value,
+        field: fieldSelect.value,
+        label: fieldMeta?.label ?? fieldSelect.value,
+        kind: kindSelect.value as FilterControlKind,
+      });
+      details.open = false;
+    });
+
+    menu.append(dsSelect, fieldSelect, kindSelect, addBtn);
+    details.append(summary, menu);
+    container.appendChild(details);
   }
 }

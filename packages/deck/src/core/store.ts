@@ -1,5 +1,12 @@
 import { cloneConfig } from './config.js';
-import type { DeckConfig, DeckMode, FilterRule, GridPosition, WidgetConfig } from './types.js';
+import type {
+  DeckConfig,
+  DeckMode,
+  FilterControlConfig,
+  FilterRule,
+  GridPosition,
+  WidgetConfig,
+} from './types.js';
 
 export interface StoreListener {
   (state: DeckState): void;
@@ -215,6 +222,36 @@ export class DeckStore {
       },
     };
     this.notify();
+  }
+
+  addFilterControl(control: FilterControlConfig): void {
+    this.pushHistory();
+    const existing = this.state.config.filterControls ?? [];
+    this.state = {
+      ...this.state,
+      config: {
+        ...this.state.config,
+        filterControls: [...existing, cloneConfig(control)],
+      },
+    };
+    this.notify();
+  }
+
+  removeFilterControl(controlId: string): boolean {
+    const existing = this.state.config.filterControls ?? [];
+    const next = existing.filter((c) => c.id !== controlId);
+    if (next.length === existing.length) return false;
+    this.pushHistory();
+    this.state = {
+      ...this.state,
+      config: {
+        ...this.state.config,
+        filterControls: next,
+        filters: this.state.config.filters.filter((f) => f.id !== controlId),
+      },
+    };
+    this.notify();
+    return true;
   }
 
   undo(): boolean {

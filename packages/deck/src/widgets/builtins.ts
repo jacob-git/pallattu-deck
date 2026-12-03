@@ -58,6 +58,18 @@ function buildChartOptions(
     yField,
     series,
     colors,
+    xAxis:
+      opts.xAxis && typeof opts.xAxis === 'object'
+        ? (opts.xAxis as ChartOptions['xAxis'])
+        : undefined,
+    yAxis:
+      opts.yAxis && typeof opts.yAxis === 'object'
+        ? (opts.yAxis as ChartOptions['yAxis'])
+        : undefined,
+    y2Axis:
+      opts.y2Axis && typeof opts.y2Axis === 'object'
+        ? (opts.y2Axis as ChartOptions['y2Axis'])
+        : undefined,
     showLegend: typeof opts.showLegend === 'boolean' ? opts.showLegend : undefined,
     showGrid: typeof opts.showGrid === 'boolean' ? opts.showGrid : undefined,
     showTrendline: typeof opts.showTrendline === 'boolean' ? opts.showTrendline : undefined,
