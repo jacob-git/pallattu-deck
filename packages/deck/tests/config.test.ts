@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   DECK_CONFIG_VERSION,
+  cloneConfig,
   createDefaultConfig,
   decodeConfigFromHash,
   encodeConfigToHash,
@@ -8,8 +9,76 @@ import {
   serializeDeckConfig,
   validateDeckConfig,
 } from '../src/core/config.js';
+import { PallattuDeck } from '../src/core/deck.js';
+import type { DeckConfig } from '../src/core/types.js';
 
-describe('DeckConfig utilities', () => {
+function makeRichSupportedConfig(): DeckConfig {
+  return createDefaultConfig({
+    id: 'sales-analytics-v1',
+    title: 'Quarterly Sales',
+    theme: 'dark',
+    filterControls: [
+      { id: 'fc-region', datasetId: 'sales', field: 'region', label: 'Region', kind: 'multiSelect' },
+      { id: 'fc-rev', datasetId: 'sales', field: 'revenue', label: 'Revenue', kind: 'range' },
+    ],
+    filters: [
+      { id: 'fc-region', datasetId: 'sales', field: 'region', operator: 'in', value: ['North', 'West'] },
+    ],
+    widgets: [
+      {
+        id: 'chart-1',
+        type: 'chart',
+        title: 'Revenue by Region',
+        position: { x: 0, y: 0, w: 6, h: 4, minW: 3, minH: 2 },
+        query: {
+          datasetId: 'sales',
+          computedFields: [{ as: 'unitPrice', op: 'div', left: 'revenue', right: 'units' }],
+          filters: [{ field: 'revenue', operator: 'gte', value: 1000 }],
+          groupBy: ['region'],
+          aggregations: [{ field: 'revenue', op: 'sum', as: 'totalRevenue' }],
+          sort: [{ field: 'totalRevenue', direction: 'desc' }],
+          limit: 10,
+          offset: 0,
+        },
+        options: {
+          chartType: 'bar',
+          xField: 'region',
+          yField: 'totalRevenue',
+          valueFormat: { style: 'currency', currency: 'USD' },
+          referenceLine: { value: 50000, label: 'Target' },
+          showLegend: false,
+          showGrid: true,
+        },
+      },
+      {
+        id: 'table-1',
+        type: 'table',
+        title: 'Orders',
+        position: { x: 6, y: 0, w: 6, h: 4 },
+        datasetId: 'sales',
+        options: {
+          rowHeight: 36,
+          searchable: true,
+          columnFilters: true,
+          selectable: true,
+          columns: [{ key: 'id', label: 'Order ID' }, { key: 'revenue', label: 'Revenue' }],
+        },
+      },
+      {
+        id: 'custom-1',
+        type: 'custom-badge',
+        title: 'Custom Widget',
+        position: { x: 0, y: 4, w: 4, h: 2 },
+        options: {
+          arbitraryNested: { threshold: 99, tags: ['ops', 'live'] },
+          customFlag: true,
+        },
+      },
+    ],
+  });
+}
+
+describe('DeckConfig persistence contract', () => {
   it('creates a valid default config', () => {
     const config = createDefaultConfig({ title: 'Sales' });
     expect(config.version).toBe(DECK_CONFIG_VERSION);
@@ -18,84 +87,199 @@ describe('DeckConfig utilities', () => {
     expect(validateDeckConfig(config)).toEqual({ valid: true, errors: [] });
   });
 
-  it('round-trips through serialize and parse', () => {
-    const original = createDefaultConfig({
-      id: 'sales-v1',
-      title: 'Quarterly Sales',
-      widgets: [
-        {
-          id: 'w1',
-          type: 'text',
-          title: 'Notes',
-          position: { x: 0, y: 0, w: 6, h: 2 },
-          options: { content: 'Hello' },
-        },
-      ],
-    });
-
+  it('round-trips a full supported config with nested queries, filters, and custom widgets', () => {
+    const original = makeRichSupportedConfig();
     const json = serializeDeckConfig(original);
     const parsed = parseDeckConfig(json);
     expect(parsed).toEqual(original);
   });
 
-  it('rejects duplicate widget IDs and invalid geometry', () => {
-    const invalid = {
-      version: 1,
-      id: 'bad',
-      title: 'Bad',
-      layout: { columns: 12, rowHeight: 72, gap: 12 },
-      widgets: [
-        { id: 'dup', type: 'text', title: 'A', position: { x: 0, y: 0, w: 4, h: 2 } },
-        { id: 'dup', type: 'text', title: 'B', position: { x: -1, y: 0, w: 0, h: 2 } },
-      ],
-      filters: [],
-    };
-
-    const result = validateDeckConfig(invalid);
-    expect(result.valid).toBe(false);
-    expect(result.errors.some((e) => e.includes('Duplicate widget id'))).toBe(true);
-    expect(result.errors.some((e) => e.includes('position.x'))).toBe(true);
-    expect(result.errors.some((e) => e.includes('position.w'))).toBe(true);
-  });
-
-  it('throws on malformed JSON in parseDeckConfig', () => {
-    expect(() => parseDeckConfig('{not-json')).toThrow(/Invalid DeckConfig JSON/);
-  });
-
-  it('clones configs safely even when widget options contain formatter functions', () => {
+  it('distinguishes cloneConfig() from JSON serialization for functions and dates', () => {
     const formatter = (v: number) => `$${v}`;
+    const createdAt = new Date('2026-03-15T00:00:00.000Z');
     const original = createDefaultConfig({
-      id: 'fn-test',
+      id: 'fn-date-test',
+      filters: [{ field: 'orderDate', operator: 'gte', value: createdAt }],
       widgets: [
         {
           id: 'w1',
           type: 'kpi',
           title: 'Revenue',
           position: { x: 0, y: 0, w: 4, h: 2 },
-          options: { formatValue: formatter },
+          options: { formatValue: formatter, valueFormat: 'currency' },
         },
       ],
     });
-    expect(original.widgets[0]?.options?.formatValue).toBe(formatter);
+
+    // In-memory clone preserves functions and Date instances.
+    const cloned = cloneConfig(original);
+    expect(cloned.widgets[0]?.options?.formatValue).toBe(formatter);
+    expect(cloned.filters[0]?.value).toBeInstanceOf(Date);
+    expect((cloned.filters[0]?.value as Date).toISOString()).toBe('2026-03-15T00:00:00.000Z');
+
+    // JSON persistence drops functions and converts Dates to ISO strings.
+    const parsed = parseDeckConfig(serializeDeckConfig(original));
+    expect(parsed.widgets[0]?.options?.formatValue).toBeUndefined();
+    expect(parsed.widgets[0]?.options?.valueFormat).toBe('currency');
+    expect(parsed.filters[0]?.value).toBe('2026-03-15T00:00:00.000Z');
   });
 
-  it('encodes and decodes DeckConfig cleanly via URL hash', () => {
-    const config = createDefaultConfig({
-      id: 'shared-1',
-      title: 'Shared Dashboard — Q4',
+  it('rejects unsupported, missing, or non-integer config versions clearly', () => {
+    const missing = { ...createDefaultConfig(), version: undefined };
+    const missingRes = validateDeckConfig(missing);
+    expect(missingRes.valid).toBe(false);
+    expect(missingRes.errors[0]).toMatch(/missing config version/);
+
+    const future = { ...createDefaultConfig(), version: 2 };
+    const futureRes = validateDeckConfig(future);
+    expect(futureRes.valid).toBe(false);
+    expect(futureRes.errors[0]).toMatch(/unsupported config version 2/);
+
+    const floatVer = { ...createDefaultConfig(), version: 1.5 };
+    const floatRes = validateDeckConfig(floatVer);
+    expect(floatRes.valid).toBe(false);
+    expect(floatRes.errors[0]).toMatch(/must be an integer/);
+  });
+
+  it('rejects duplicate widget IDs and non-finite or invalid geometry', () => {
+    const invalid = {
+      version: 1,
+      id: 'bad',
+      title: 'Bad',
+      layout: { columns: 12, rowHeight: Number.POSITIVE_INFINITY, gap: Number.NaN },
+      widgets: [
+        { id: 'dup', type: 'text', title: 'A', position: { x: 0, y: 0, w: 4, h: 2 } },
+        {
+          id: 'dup',
+          type: 'text',
+          title: 'B',
+          position: { x: -1, y: Number.NaN, w: 0, h: Number.POSITIVE_INFINITY, minW: 0 },
+        },
+      ],
+      filters: [],
+    };
+
+    const result = validateDeckConfig(invalid);
+    expect(result.valid).toBe(false);
+    expect(result.errors).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('layout.rowHeight'),
+        expect.stringContaining('layout.gap'),
+        expect.stringContaining('widgets[1].id: duplicate widget id "dup"'),
+        expect.stringContaining('widgets[1].position.x'),
+        expect.stringContaining('widgets[1].position.y'),
+        expect.stringContaining('widgets[1].position.w'),
+        expect.stringContaining('widgets[1].position.h'),
+        expect.stringContaining('widgets[1].position.minW'),
+      ])
+    );
+
+    expect(() => serializeDeckConfig(invalid as unknown as DeckConfig)).toThrow(/Invalid DeckConfig/);
+  });
+
+  it('validates nested queries, filters, filterControls, and built-in widget options with paths', () => {
+    const malformed = {
+      version: 1,
+      id: 'nested-bad',
+      title: 'Nested Bad',
+      layout: { columns: 12, rowHeight: 72, gap: 12 },
+      filters: [
+        { field: 'region', operator: 'in', value: 'North' },
+        { field: 'revenue', operator: 'between', value: [100] },
+        { field: '', operator: 'bogus', value: 1 },
+      ],
+      filterControls: [
+        { id: 'fc1', datasetId: 'sales', field: 'region', kind: 'invalidKind' },
+        { id: 'fc1', datasetId: '', field: 'category' },
+      ],
       widgets: [
         {
-          id: 'w1',
-          type: 'text',
-          title: 'Summary',
-          position: { x: 0, y: 0, w: 6, h: 2 },
-          options: { content: 'Unicode test: €100' },
+          id: 'w-chart',
+          type: 'chart',
+          title: 'Bad Chart',
+          position: { x: 0, y: 0, w: 6, h: 4 },
+          query: {
+            datasetId: '',
+            computedFields: [{ as: 'margin' }],
+            aggregations: [{ field: 'revenue', op: 'median' }],
+            sort: [{ field: 'revenue', direction: 'up' }],
+            limit: -5,
+          },
+          options: {
+            chartType: 'radar',
+            valueFormat: 'hex',
+            referenceLine: { value: Number.NaN },
+          },
+        },
+        {
+          id: 'w-table',
+          type: 'table',
+          title: 'Bad Table',
+          position: { x: 6, y: 0, w: 6, h: 4 },
+          options: {
+            rowHeight: 0,
+            columns: [{ key: '' }],
+          },
+        },
+      ],
+    };
+
+    const result = validateDeckConfig(malformed);
+    expect(result.valid).toBe(false);
+    expect(result.errors).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('filters[0].value'),
+        expect.stringContaining('filters[1].value'),
+        expect.stringContaining('filters[2].field'),
+        expect.stringContaining('filters[2].operator'),
+        expect.stringContaining('filterControls[0].kind'),
+        expect.stringContaining('filterControls[1].id: duplicate filter control id'),
+        expect.stringContaining('filterControls[1].datasetId'),
+        expect.stringContaining('widgets[0].query.datasetId'),
+        expect.stringContaining('widgets[0].query.computedFields[0]'),
+        expect.stringContaining('widgets[0].query.aggregations[0].op'),
+        expect.stringContaining('widgets[0].query.sort[0].direction'),
+        expect.stringContaining('widgets[0].query.limit'),
+        expect.stringContaining('widgets[0].options.chartType'),
+        expect.stringContaining('widgets[0].options.valueFormat'),
+        expect.stringContaining('widgets[0].options.referenceLine.value'),
+        expect.stringContaining('widgets[1].options.rowHeight'),
+        expect.stringContaining('widgets[1].options.columns[0].key'),
+      ])
+    );
+  });
+
+  it('throws on malformed JSON in parseDeckConfig', () => {
+    expect(() => parseDeckConfig('{not-json')).toThrow(/Invalid DeckConfig JSON/);
+  });
+
+  it('encodes config only in URL hash and restores cleanly when datasets are supplied separately', () => {
+    const config = makeRichSupportedConfig();
+    const hash = encodeConfigToHash(config);
+    expect(hash.startsWith('#deck=')).toBe(true);
+    expect(decodeConfigFromHash('#invalid')).toBeNull();
+
+    const decoded = decodeConfigFromHash(hash);
+    expect(decoded).toEqual(config);
+
+    // Supply datasets separately into a fresh deck instance and verify queries + filters work.
+    const deck = new PallattuDeck({
+      config: decoded!,
+      datasets: [
+        {
+          id: 'sales',
+          rows: [
+            { id: '1', region: 'North', revenue: 40000, units: 10 },
+            { id: '2', region: 'South', revenue: 25000, units: 5 },
+            { id: '3', region: 'West', revenue: 30000, units: 6 },
+          ],
         },
       ],
     });
-    const hash = encodeConfigToHash(config);
-    expect(hash.startsWith('#deck=')).toBe(true);
-    expect(decodeConfigFromHash(hash)).toEqual(config);
-    expect(decodeConfigFromHash('#invalid')).toBeNull();
+
+    const chartWidget = deck.exportConfig().widgets[0]!;
+    const result = deck.query(chartWidget.query!);
+    // Active top-level filter restricts region to ['North', 'West'].
+    expect(result.rows.map((r) => r.region)).toEqual(['North', 'West']);
   });
 });

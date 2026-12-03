@@ -1,6 +1,7 @@
-import type { DeckConfig, DeckLayoutConfig, ValidationResult } from './types.js';
+import { DECK_CONFIG_VERSION, validateDeckConfig } from './config-validation.js';
+import type { DeckConfig, DeckLayoutConfig } from './types.js';
 
-export const DECK_CONFIG_VERSION = 1 as const;
+export { DECK_CONFIG_VERSION, validateDeckConfig };
 
 export const DEFAULT_LAYOUT: DeckLayoutConfig = {
   columns: 12,
@@ -8,6 +9,11 @@ export const DEFAULT_LAYOUT: DeckLayoutConfig = {
   gap: 12,
 };
 
+/**
+ * Deep-clones a DeckConfig for in-memory use, preserving function references
+ * (such as custom formatters or compute callbacks) and cloning Date instances.
+ * Unlike JSON serialization, this is not intended for durable storage.
+ */
 export function cloneConfig<T>(value: T): T {
   if (value === null || typeof value !== 'object') {
     return value;
@@ -44,99 +50,28 @@ export function createDefaultConfig(overrides?: Partial<DeckConfig>): DeckConfig
   return base;
 }
 
-export function validateDeckConfig(input: unknown): ValidationResult {
-  const errors: string[] = [];
-
-  if (!input || typeof input !== 'object' || Array.isArray(input)) {
-    return { valid: false, errors: ['Config must be a non-null object.'] };
-  }
-
-  const obj = input as Record<string, unknown>;
-
-  if (obj.version !== DECK_CONFIG_VERSION) {
-    errors.push(`Unsupported config version: expected ${DECK_CONFIG_VERSION}.`);
-  }
-
-  if (typeof obj.id !== 'string' || obj.id.trim() === '') {
-    errors.push('Config "id" must be a non-empty string.');
-  }
-
-  if (typeof obj.title !== 'string') {
-    errors.push('Config "title" must be a string.');
-  }
-
-  if (!obj.layout || typeof obj.layout !== 'object' || Array.isArray(obj.layout)) {
-    errors.push('Config "layout" must be an object.');
-  } else {
-    const layout = obj.layout as Record<string, unknown>;
-    if (typeof layout.columns !== 'number' || layout.columns < 1 || !Number.isInteger(layout.columns)) {
-      errors.push('Config "layout.columns" must be a positive integer.');
-    }
-    if (typeof layout.rowHeight !== 'number' || layout.rowHeight <= 0) {
-      errors.push('Config "layout.rowHeight" must be a positive number.');
-    }
-    if (typeof layout.gap !== 'number' || layout.gap < 0) {
-      errors.push('Config "layout.gap" must be a non-negative number.');
-    }
-  }
-
-  if (!Array.isArray(obj.widgets)) {
-    errors.push('Config "widgets" must be an array.');
-  } else {
-    const seenIds = new Set<string>();
-    obj.widgets.forEach((widget, idx) => {
-      if (!widget || typeof widget !== 'object' || Array.isArray(widget)) {
-        errors.push(`Widget at index ${idx} must be an object.`);
-        return;
-      }
-      const w = widget as Record<string, unknown>;
-      if (typeof w.id !== 'string' || w.id.trim() === '') {
-        errors.push(`Widget at index ${idx} must have a non-empty string "id".`);
-      } else if (seenIds.has(w.id)) {
-        errors.push(`Duplicate widget id "${w.id}".`);
-      } else {
-        seenIds.add(w.id);
-      }
-
-      if (typeof w.type !== 'string' || w.type.trim() === '') {
-        errors.push(`Widget "${String(w.id ?? idx)}" must have a non-empty string "type".`);
-      }
-
-      if (!w.position || typeof w.position !== 'object' || Array.isArray(w.position)) {
-        errors.push(`Widget "${String(w.id ?? idx)}" must have a "position" object.`);
-      } else {
-        const pos = w.position as Record<string, unknown>;
-        if (typeof pos.x !== 'number' || pos.x < 0) {
-          errors.push(`Widget "${String(w.id ?? idx)}" position.x must be >= 0.`);
-        }
-        if (typeof pos.y !== 'number' || pos.y < 0) {
-          errors.push(`Widget "${String(w.id ?? idx)}" position.y must be >= 0.`);
-        }
-        if (typeof pos.w !== 'number' || pos.w <= 0) {
-          errors.push(`Widget "${String(w.id ?? idx)}" position.w must be > 0.`);
-        }
-        if (typeof pos.h !== 'number' || pos.h <= 0) {
-          errors.push(`Widget "${String(w.id ?? idx)}" position.h must be > 0.`);
-        }
-      }
-    });
-  }
-
-  if (!Array.isArray(obj.filters)) {
-    errors.push('Config "filters" must be an array.');
-  }
-
-  if (obj.theme !== undefined && obj.theme !== 'light' && obj.theme !== 'dark') {
-    errors.push('Config "theme" must be "light" or "dark" if provided.');
-  }
-
-  return { valid: errors.length === 0, errors };
-}
-
+/**
+ * Serializes a validated DeckConfig to JSON.
+ *
+ * Persistence contract:
+ * - Supported values: strings, finite numbers, booleans, null, plain objects, and arrays.
+ * - Functions (such as custom formatValue or computed field callbacks) are omitted by JSON.
+ *   Use declarative valueFormat presets and declarative computed field operators for persistence.
+ * - Date instances serialize to ISO 8601 strings.
+ * - Invalid configs or non-finite geometry/option numbers throw before serialization.
+ */
 export function serializeDeckConfig(config: DeckConfig, pretty = true): string {
+  const result = validateDeckConfig(config);
+  if (!result.valid) {
+    throw new Error(`Invalid DeckConfig: ${result.errors.join(' ')}`);
+  }
   return JSON.stringify(config, null, pretty ? 2 : 0);
 }
 
+/**
+ * Parses and validates a JSON-serialized DeckConfig.
+ * Rejects malformed JSON, unsupported schema versions, and invalid nested structures.
+ */
 export function parseDeckConfig(raw: string): DeckConfig {
   let parsed: unknown;
   try {
@@ -174,12 +109,20 @@ function base64UrlToBytes(input: string): Uint8Array {
   return bytes;
 }
 
+/**
+ * Encodes a validated DeckConfig into a URL hash fragment.
+ * Note: shared hashes carry only the dashboard configuration, not registered datasets.
+ */
 export function encodeConfigToHash(config: DeckConfig, prefix = 'deck='): string {
   const json = serializeDeckConfig(config, false);
   const bytes = new TextEncoder().encode(json);
   return `#${prefix}${bytesToBase64Url(bytes)}`;
 }
 
+/**
+ * Decodes and validates a DeckConfig from a URL hash fragment.
+ * Returns null if the hash does not match the prefix or fails decoding/validation.
+ */
 export function decodeConfigFromHash(hash: string, prefix = 'deck='): DeckConfig | null {
   const cleaned = hash.startsWith('#') ? hash.slice(1) : hash;
   if (!cleaned.startsWith(prefix)) return null;

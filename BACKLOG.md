@@ -18,7 +18,7 @@ The next milestone proves three consumer journeys: a standalone table, a standal
   - Run separate table-only and charts-only consumer examples without studio imports, CSS, globals, or initialization. Verify usable default controls, themes, accessibility, and teardown for each.
   - Provide a minimal example covering data registration and updates, widget creation/editing, save/load, events, a custom widget, and cleanup. Include Web Component mounting and reconnection.
   - Acceptance: a fresh consumer can install each product independently, follow its documented workflow, persist and restore supported state, and mount/unmount repeatedly without errors or duplicate listeners. Capture initial bundle and performance baselines for all three products.
-- [ ] **Define and enforce the configuration persistence contract**
+- [x] **Define and enforce the configuration persistence contract**
   - Validate nested query specs, filters, filter controls, built-in widget options, and finite geometry values, with actionable error paths. Preserve support for custom widget options.
   - Specify supported JSON values and behavior for functions, dates, and unsupported values. Distinguish `cloneConfig()` from JSON serialization and correct the deck README's current lossless-JSON claim.
   - Define version compatibility and migration policy; reject unsupported versions clearly and add fixtures for supported config round trips and malformed input.

@@ -1,0 +1,526 @@
+import type { ValidationResult } from './types.js';
+
+export const DECK_CONFIG_VERSION = 1 as const;
+
+const FILTER_OPERATORS = new Set([
+  'eq',
+  'neq',
+  'gt',
+  'gte',
+  'lt',
+  'lte',
+  'in',
+  'notIn',
+  'contains',
+  'between',
+]);
+
+const AGGREGATION_OPS = new Set(['sum', 'avg', 'min', 'max', 'count', 'countDistinct']);
+
+const COMPUTED_FIELD_OPS = new Set(['add', 'sub', 'mul', 'div']);
+
+const FILTER_CONTROL_KINDS = new Set(['select', 'multiSelect', 'range', 'dateRange']);
+
+const CHART_TYPES = new Set([
+  'bar',
+  'stackedBar',
+  'horizontalBar',
+  'line',
+  'area',
+  'pie',
+  'donut',
+  'scatter',
+  'kpi',
+]);
+
+const VALUE_FORMAT_STYLES = new Set(['compact', 'currency', 'number', 'percent']);
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+function isNonEmptyString(value: unknown): value is string {
+  return typeof value === 'string' && value.trim() !== '';
+}
+
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
+function validateFilterRule(input: unknown, path: string, errors: string[]): void {
+  if (!isPlainObject(input)) {
+    errors.push(`${path}: must be an object.`);
+    return;
+  }
+
+  if (input.id !== undefined && !isNonEmptyString(input.id)) {
+    errors.push(`${path}.id: must be a non-empty string if provided.`);
+  }
+
+  if (!isNonEmptyString(input.field)) {
+    errors.push(`${path}.field: must be a non-empty string.`);
+  }
+
+  if (typeof input.operator !== 'string' || !FILTER_OPERATORS.has(input.operator)) {
+    errors.push(`${path}.operator: must be a supported filter operator.`);
+  } else if (input.operator === 'in' || input.operator === 'notIn') {
+    if (!Array.isArray(input.value)) {
+      errors.push(`${path}.value: must be an array for "${input.operator}" filters.`);
+    }
+  } else if (input.operator === 'between') {
+    if (!Array.isArray(input.value) || input.value.length !== 2) {
+      errors.push(`${path}.value: must be a 2-element [min, max] array for "between" filters.`);
+    }
+  }
+
+  if (input.datasetId !== undefined && !isNonEmptyString(input.datasetId)) {
+    errors.push(`${path}.datasetId: must be a non-empty string if provided.`);
+  }
+}
+
+function validateQuerySpec(input: unknown, path: string, errors: string[]): void {
+  if (!isPlainObject(input)) {
+    errors.push(`${path}: must be an object.`);
+    return;
+  }
+
+  if (!isNonEmptyString(input.datasetId)) {
+    errors.push(`${path}.datasetId: must be a non-empty string.`);
+  }
+
+  if (input.computedFields !== undefined) {
+    if (!Array.isArray(input.computedFields)) {
+      errors.push(`${path}.computedFields: must be an array.`);
+    } else {
+      input.computedFields.forEach((cf, idx) => {
+        const cfPath = `${path}.computedFields[${idx}]`;
+        if (!isPlainObject(cf)) {
+          errors.push(`${cfPath}: must be an object.`);
+          return;
+        }
+        if (!isNonEmptyString(cf.as)) {
+          errors.push(`${cfPath}.as: must be a non-empty string.`);
+        }
+        if (cf.label !== undefined && typeof cf.label !== 'string') {
+          errors.push(`${cfPath}.label: must be a string if provided.`);
+        }
+        const hasCompute = typeof cf.compute === 'function';
+        if (cf.compute !== undefined && !hasCompute) {
+          errors.push(`${cfPath}.compute: must be a function if provided.`);
+        }
+        if (cf.op !== undefined && (typeof cf.op !== 'string' || !COMPUTED_FIELD_OPS.has(cf.op))) {
+          errors.push(`${cfPath}.op: must be one of add, sub, mul, div.`);
+        }
+        if (!hasCompute && cf.op === undefined) {
+          errors.push(`${cfPath}: must define either "op" or "compute".`);
+        }
+        if (
+          cf.left !== undefined &&
+          !isNonEmptyString(cf.left) &&
+          !isFiniteNumber(cf.left)
+        ) {
+          errors.push(`${cfPath}.left: must be a non-empty string or finite number.`);
+        }
+        if (
+          cf.right !== undefined &&
+          !isNonEmptyString(cf.right) &&
+          !isFiniteNumber(cf.right)
+        ) {
+          errors.push(`${cfPath}.right: must be a non-empty string or finite number.`);
+        }
+      });
+    }
+  }
+
+  if (input.filters !== undefined) {
+    if (!Array.isArray(input.filters)) {
+      errors.push(`${path}.filters: must be an array.`);
+    } else {
+      input.filters.forEach((rule, idx) => {
+        validateFilterRule(rule, `${path}.filters[${idx}]`, errors);
+      });
+    }
+  }
+
+  if (input.groupBy !== undefined) {
+    if (!Array.isArray(input.groupBy)) {
+      errors.push(`${path}.groupBy: must be an array.`);
+    } else {
+      input.groupBy.forEach((field, idx) => {
+        if (!isNonEmptyString(field)) {
+          errors.push(`${path}.groupBy[${idx}]: must be a non-empty string.`);
+        }
+      });
+    }
+  }
+
+  if (input.aggregations !== undefined) {
+    if (!Array.isArray(input.aggregations)) {
+      errors.push(`${path}.aggregations: must be an array.`);
+    } else {
+      input.aggregations.forEach((agg, idx) => {
+        const aggPath = `${path}.aggregations[${idx}]`;
+        if (!isPlainObject(agg)) {
+          errors.push(`${aggPath}: must be an object.`);
+          return;
+        }
+        if (!isNonEmptyString(agg.field)) {
+          errors.push(`${aggPath}.field: must be a non-empty string.`);
+        }
+        if (typeof agg.op !== 'string' || !AGGREGATION_OPS.has(agg.op)) {
+          errors.push(`${aggPath}.op: must be a supported aggregation operator.`);
+        }
+        if (agg.as !== undefined && !isNonEmptyString(agg.as)) {
+          errors.push(`${aggPath}.as: must be a non-empty string if provided.`);
+        }
+      });
+    }
+  }
+
+  if (input.sort !== undefined) {
+    if (!Array.isArray(input.sort)) {
+      errors.push(`${path}.sort: must be an array.`);
+    } else {
+      input.sort.forEach((sort, idx) => {
+        const sortPath = `${path}.sort[${idx}]`;
+        if (!isPlainObject(sort)) {
+          errors.push(`${sortPath}: must be an object.`);
+          return;
+        }
+        if (!isNonEmptyString(sort.field)) {
+          errors.push(`${sortPath}.field: must be a non-empty string.`);
+        }
+        if (sort.direction !== 'asc' && sort.direction !== 'desc') {
+          errors.push(`${sortPath}.direction: must be "asc" or "desc".`);
+        }
+      });
+    }
+  }
+
+  if (
+    input.limit !== undefined &&
+    (!isFiniteNumber(input.limit) || !Number.isInteger(input.limit) || input.limit < 0)
+  ) {
+    errors.push(`${path}.limit: must be a non-negative integer.`);
+  }
+
+  if (
+    input.offset !== undefined &&
+    (!isFiniteNumber(input.offset) || !Number.isInteger(input.offset) || input.offset < 0)
+  ) {
+    errors.push(`${path}.offset: must be a non-negative integer.`);
+  }
+}
+
+function validateBuiltinWidgetOptions(
+  type: string,
+  options: Record<string, unknown>,
+  path: string,
+  errors: string[]
+): void {
+  if (type === 'text') {
+    if (options.content !== undefined && typeof options.content !== 'string') {
+      errors.push(`${path}.content: must be a string.`);
+    }
+    return;
+  }
+
+  if (type === 'chart' || type === 'kpi') {
+    if (
+      type === 'chart' &&
+      options.chartType !== undefined &&
+      (typeof options.chartType !== 'string' || !CHART_TYPES.has(options.chartType))
+    ) {
+      errors.push(`${path}.chartType: must be a supported chart type.`);
+    }
+
+    for (const key of ['xField', 'yField', 'seriesField', 'palette', 'kpiLabel', 'kpiSubtext']) {
+      if (options[key] !== undefined && typeof options[key] !== 'string') {
+        errors.push(`${path}.${key}: must be a string.`);
+      }
+    }
+
+    for (const key of ['showLegend', 'showGrid', 'showTrendline', 'crossFilter']) {
+      if (options[key] !== undefined && typeof options[key] !== 'boolean') {
+        errors.push(`${path}.${key}: must be a boolean.`);
+      }
+    }
+
+    if (options.colors !== undefined) {
+      if (!Array.isArray(options.colors) || options.colors.some((c) => typeof c !== 'string')) {
+        errors.push(`${path}.colors: must be an array of strings.`);
+      }
+    }
+
+    if (options.series !== undefined) {
+      if (!Array.isArray(options.series)) {
+        errors.push(`${path}.series: must be an array.`);
+      } else {
+        options.series.forEach((entry, idx) => {
+          const entryPath = `${path}.series[${idx}]`;
+          if (!isPlainObject(entry)) {
+            errors.push(`${entryPath}: must be an object.`);
+            return;
+          }
+          if (!isNonEmptyString(entry.key)) {
+            errors.push(`${entryPath}.key: must be a non-empty string.`);
+          }
+          if (entry.label !== undefined && typeof entry.label !== 'string') {
+            errors.push(`${entryPath}.label: must be a string.`);
+          }
+          if (entry.color !== undefined && typeof entry.color !== 'string') {
+            errors.push(`${entryPath}.color: must be a string.`);
+          }
+        });
+      }
+    }
+
+    if (options.referenceLine !== undefined) {
+      if (!isPlainObject(options.referenceLine)) {
+        errors.push(`${path}.referenceLine: must be an object.`);
+      } else {
+        if (!isFiniteNumber(options.referenceLine.value)) {
+          errors.push(`${path}.referenceLine.value: must be a finite number.`);
+        }
+        if (
+          options.referenceLine.label !== undefined &&
+          typeof options.referenceLine.label !== 'string'
+        ) {
+          errors.push(`${path}.referenceLine.label: must be a string.`);
+        }
+        if (
+          options.referenceLine.color !== undefined &&
+          typeof options.referenceLine.color !== 'string'
+        ) {
+          errors.push(`${path}.referenceLine.color: must be a string.`);
+        }
+      }
+    }
+
+    if (options.valueFormat !== undefined) {
+      if (typeof options.valueFormat === 'string') {
+        if (!VALUE_FORMAT_STYLES.has(options.valueFormat)) {
+          errors.push(`${path}.valueFormat: must be one of compact, currency, number, percent.`);
+        }
+      } else if (isPlainObject(options.valueFormat)) {
+        if (
+          typeof options.valueFormat.style !== 'string' ||
+          !VALUE_FORMAT_STYLES.has(options.valueFormat.style)
+        ) {
+          errors.push(`${path}.valueFormat.style: must be one of compact, currency, number, percent.`);
+        }
+      } else {
+        errors.push(`${path}.valueFormat: must be a format preset string or format object.`);
+      }
+    }
+
+    if (options.formatValue !== undefined && typeof options.formatValue !== 'function') {
+      errors.push(`${path}.formatValue: must be a function.`);
+    }
+
+    return;
+  }
+
+  if (type === 'table') {
+    for (const key of ['groupBy', 'exportFilename']) {
+      if (options[key] !== undefined && typeof options[key] !== 'string') {
+        errors.push(`${path}.${key}: must be a string.`);
+      }
+    }
+
+    if (
+      options.rowHeight !== undefined &&
+      (!isFiniteNumber(options.rowHeight) || options.rowHeight <= 0)
+    ) {
+      errors.push(`${path}.rowHeight: must be a finite positive number.`);
+    }
+
+    for (const key of ['searchable', 'columnFilters', 'selectable', 'exportable']) {
+      if (options[key] !== undefined && typeof options[key] !== 'boolean') {
+        errors.push(`${path}.${key}: must be a boolean.`);
+      }
+    }
+
+    if (options.columns !== undefined) {
+      if (!Array.isArray(options.columns)) {
+        errors.push(`${path}.columns: must be an array.`);
+      } else {
+        options.columns.forEach((col, idx) => {
+          const colPath = `${path}.columns[${idx}]`;
+          if (!isPlainObject(col)) {
+            errors.push(`${colPath}: must be an object.`);
+            return;
+          }
+          if (!isNonEmptyString(col.key)) {
+            errors.push(`${colPath}.key: must be a non-empty string.`);
+          }
+        });
+      }
+    }
+  }
+}
+
+export function validateDeckConfig(input: unknown): ValidationResult {
+  const errors: string[] = [];
+
+  if (!isPlainObject(input)) {
+    return { valid: false, errors: ['Config must be a non-null object.'] };
+  }
+
+  if (input.version === undefined) {
+    errors.push(`version: missing config version (expected ${DECK_CONFIG_VERSION}).`);
+  } else if (!isFiniteNumber(input.version) || !Number.isInteger(input.version)) {
+    errors.push(`version: must be an integer (expected ${DECK_CONFIG_VERSION}).`);
+  } else if (input.version !== DECK_CONFIG_VERSION) {
+    errors.push(
+      `version: unsupported config version ${input.version} (supported: ${DECK_CONFIG_VERSION}).`
+    );
+  }
+
+  if (!isNonEmptyString(input.id)) {
+    errors.push('id: must be a non-empty string.');
+  }
+
+  if (typeof input.title !== 'string') {
+    errors.push('title: must be a string.');
+  }
+
+  if (!isPlainObject(input.layout)) {
+    errors.push('layout: must be an object.');
+  } else {
+    const layout = input.layout;
+    if (
+      !isFiniteNumber(layout.columns) ||
+      !Number.isInteger(layout.columns) ||
+      layout.columns < 1
+    ) {
+      errors.push('layout.columns: must be a positive integer.');
+    }
+    if (!isFiniteNumber(layout.rowHeight) || layout.rowHeight <= 0) {
+      errors.push('layout.rowHeight: must be a finite positive number.');
+    }
+    if (!isFiniteNumber(layout.gap) || layout.gap < 0) {
+      errors.push('layout.gap: must be a finite non-negative number.');
+    }
+  }
+
+  if (!Array.isArray(input.widgets)) {
+    errors.push('widgets: must be an array.');
+  } else {
+    const seenIds = new Set<string>();
+    input.widgets.forEach((widget, idx) => {
+      const wPath = `widgets[${idx}]`;
+      if (!isPlainObject(widget)) {
+        errors.push(`${wPath}: must be an object.`);
+        return;
+      }
+
+      if (!isNonEmptyString(widget.id)) {
+        errors.push(`${wPath}.id: must be a non-empty string.`);
+      } else if (seenIds.has(widget.id)) {
+        errors.push(`${wPath}.id: duplicate widget id "${widget.id}".`);
+      } else {
+        seenIds.add(widget.id);
+      }
+
+      if (!isNonEmptyString(widget.type)) {
+        errors.push(`${wPath}.type: must be a non-empty string.`);
+      }
+
+      if (typeof widget.title !== 'string') {
+        errors.push(`${wPath}.title: must be a string.`);
+      }
+
+      if (!isPlainObject(widget.position)) {
+        errors.push(`${wPath}.position: must be an object.`);
+      } else {
+        const pos = widget.position;
+        if (!isFiniteNumber(pos.x) || pos.x < 0) {
+          errors.push(`${wPath}.position.x: must be a finite number >= 0.`);
+        }
+        if (!isFiniteNumber(pos.y) || pos.y < 0) {
+          errors.push(`${wPath}.position.y: must be a finite number >= 0.`);
+        }
+        if (!isFiniteNumber(pos.w) || pos.w <= 0) {
+          errors.push(`${wPath}.position.w: must be a finite number > 0.`);
+        }
+        if (!isFiniteNumber(pos.h) || pos.h <= 0) {
+          errors.push(`${wPath}.position.h: must be a finite number > 0.`);
+        }
+        if (pos.minW !== undefined && (!isFiniteNumber(pos.minW) || pos.minW <= 0)) {
+          errors.push(`${wPath}.position.minW: must be a finite number > 0.`);
+        }
+        if (pos.minH !== undefined && (!isFiniteNumber(pos.minH) || pos.minH <= 0)) {
+          errors.push(`${wPath}.position.minH: must be a finite number > 0.`);
+        }
+      }
+
+      if (widget.datasetId !== undefined && !isNonEmptyString(widget.datasetId)) {
+        errors.push(`${wPath}.datasetId: must be a non-empty string if provided.`);
+      }
+
+      if (widget.query !== undefined) {
+        validateQuerySpec(widget.query, `${wPath}.query`, errors);
+      }
+
+      if (widget.options !== undefined) {
+        if (!isPlainObject(widget.options)) {
+          errors.push(`${wPath}.options: must be an object.`);
+        } else if (isNonEmptyString(widget.type)) {
+          validateBuiltinWidgetOptions(widget.type, widget.options, `${wPath}.options`, errors);
+        }
+      }
+    });
+  }
+
+  if (!Array.isArray(input.filters)) {
+    errors.push('filters: must be an array.');
+  } else {
+    input.filters.forEach((rule, idx) => {
+      validateFilterRule(rule, `filters[${idx}]`, errors);
+    });
+  }
+
+  if (input.filterControls !== undefined) {
+    if (!Array.isArray(input.filterControls)) {
+      errors.push('filterControls: must be an array.');
+    } else {
+      const seenControlIds = new Set<string>();
+      input.filterControls.forEach((control, idx) => {
+        const cPath = `filterControls[${idx}]`;
+        if (!isPlainObject(control)) {
+          errors.push(`${cPath}: must be an object.`);
+          return;
+        }
+        if (!isNonEmptyString(control.id)) {
+          errors.push(`${cPath}.id: must be a non-empty string.`);
+        } else if (seenControlIds.has(control.id)) {
+          errors.push(`${cPath}.id: duplicate filter control id "${control.id}".`);
+        } else {
+          seenControlIds.add(control.id);
+        }
+        if (!isNonEmptyString(control.datasetId)) {
+          errors.push(`${cPath}.datasetId: must be a non-empty string.`);
+        }
+        if (!isNonEmptyString(control.field)) {
+          errors.push(`${cPath}.field: must be a non-empty string.`);
+        }
+        if (control.label !== undefined && typeof control.label !== 'string') {
+          errors.push(`${cPath}.label: must be a string if provided.`);
+        }
+        if (
+          control.kind !== undefined &&
+          (typeof control.kind !== 'string' || !FILTER_CONTROL_KINDS.has(control.kind))
+        ) {
+          errors.push(`${cPath}.kind: must be one of select, multiSelect, range, dateRange.`);
+        }
+      });
+    }
+  }
+
+  if (input.theme !== undefined && input.theme !== 'light' && input.theme !== 'dark') {
+    errors.push('theme: must be "light" or "dark" if provided.');
+  }
+
+  return { valid: errors.length === 0, errors };
+}
