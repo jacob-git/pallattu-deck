@@ -61,8 +61,8 @@ The next milestone proves three consumer journeys: a standalone table, a standal
   - Reproducible Playwright benchmark & lifecycle hygiene suite added in `tests/e2e/perf-lifecycle.spec.ts` (runs in CI via `npm run test:e2e`).
   - Baseline (headless Chromium, macOS arm64, 1440x900, 50,000 rows x 6 cols): init 58 ms, 5 virtualized scroll jumps 62 ms (max 28 rendered DOM rows), 50K numeric sort 32 ms, 50K quick search 14 ms, 7-widget dashboard cross-filter 106 ms.
   - Verified 4 consecutive mount/update/destroy cycles leak 0 DOM nodes and 0 duplicate event listeners.
-- [ ] **Split `packages/charts/src/chart.ts` (1,300+ lines)**
-  - Break into focused internal modules: cartesian renderer (bar/stacked/horizontal/line/area), pie/donut renderer, scatter renderer, KPI renderer, legend/tooltip helper, and SVG/PNG export helper.
+- [x] **Split `packages/charts/src/chart.ts` (1,300+ lines)**
+  - Extracted into focused internal modules: `svg-helpers.ts`, `render-cartesian.ts`, `render-horizontal-bar.ts`, `render-scatter.ts`, `render-pie.ts` (including KPI), and `series-state.ts`, bringing `chart.ts` down to ~260 lines with full unit + Playwright coverage.
 - [ ] **Split `packages/table/src/table.ts` (1,000+ lines)**
   - Break into focused internal modules: header/column controls, column filter row, row grouping/subtotals, virtualized body renderer, selection/keyboard navigation, and cell formatting/data bars.
 
