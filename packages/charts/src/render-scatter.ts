@@ -1,5 +1,6 @@
 import { computeLinearRegression, computeLinearScale } from './scales.js';
 import {
+  annotateAccessibleSvg,
   appendReferenceLine,
   bindSelectableSvg,
   createSvgEl,
@@ -58,6 +59,11 @@ export function renderScatterChart(
     viewBox: `0 0 ${width} ${height}`,
     style: 'display:block;width:100%;height:100%;',
   });
+  annotateAccessibleSvg(
+    svg,
+    'Scatter plot',
+    `${data.length} points plotting ${yField} against ${xField}. Y range ${ctx.formatVal(yMin)} to ${ctx.formatVal(yMax)}.`
+  );
 
   const g = createSvgEl('g', {
     transform: `translate(${margin.left}, ${margin.top})`,

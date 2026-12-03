@@ -63,6 +63,7 @@ export class PallattuDeck {
   private workspaceEl: HTMLElement | null = null;
   private gridEl: HTMLElement | null = null;
   private inspectorEl: HTMLElement | null = null;
+  private liveRegionEl: HTMLElement | null = null;
   private unsubscribeStore: (() => void) | null = null;
   private resizeObserver: ResizeObserver | null = null;
   private resizeRafId: number | null = null;
@@ -132,8 +133,15 @@ export class PallattuDeck {
     this.inspectorEl = document.createElement('aside');
     this.inspectorEl.className = 'pd-inspector';
 
+    this.liveRegionEl = document.createElement('div');
+    this.liveRegionEl.className = 'pd-sr-only';
+    this.liveRegionEl.setAttribute('role', 'status');
+    this.liveRegionEl.setAttribute('aria-live', 'polite');
+    this.liveRegionEl.setAttribute('aria-atomic', 'true');
+
+    this.rootEl.addEventListener('keydown', this.handleRootKeyDown);
     this.workspaceEl.append(this.gridEl, this.inspectorEl);
-    this.rootEl.appendChild(this.workspaceEl);
+    this.rootEl.append(this.workspaceEl, this.liveRegionEl);
 
     this.hostEl.appendChild(this.rootEl);
 
@@ -211,6 +219,7 @@ export class PallattuDeck {
     }
     this.mountedWidgets.clear();
 
+    this.rootEl?.removeEventListener('keydown', this.handleRootKeyDown);
     this.rootEl?.remove();
     this.rootEl = null;
     this.toolbarEl = null;
@@ -218,6 +227,7 @@ export class PallattuDeck {
     this.workspaceEl = null;
     this.gridEl = null;
     this.inspectorEl = null;
+    this.liveRegionEl = null;
     this.hostEl = null;
   }
 
@@ -898,14 +908,34 @@ export class PallattuDeck {
   private removeWidgetWithFocusRestore(widgetId: string): void {
     const widgets = this.store.getConfig().widgets;
     const removedIdx = widgets.findIndex((w) => w.id === widgetId);
+    const removedTitle = widgets[removedIdx]?.title ?? widgetId;
     const nextWidgetId =
       widgets[removedIdx + 1]?.id ?? widgets[removedIdx - 1]?.id ?? null;
     this.removeWidget(widgetId);
+    this.announce(`Removed ${removedTitle} widget.`);
     if (nextWidgetId) {
       this.mountedWidgets.get(nextWidgetId)?.cardEl.focus();
     } else {
       this.toolbarEl?.querySelector<HTMLElement>('[data-pd-focus-key="add-widget"]')?.focus();
     }
+  }
+
+  private handleRootKeyDown = (event: KeyboardEvent): void => {
+    if (event.key !== 'Escape') return;
+    if (this.store.getMode() !== 'edit') return;
+    const selectedId = this.store.getState().selectedWidgetId;
+    if (!selectedId) return;
+    event.preventDefault();
+    this.store.selectWidget(null);
+    this.events.emit('widgetSelect', { widgetId: null });
+    this.announce('Closed widget settings.');
+    this.mountedWidgets.get(selectedId)?.cardEl.focus();
+  };
+
+  private announce(message: string): void {
+    if (!this.liveRegionEl) return;
+    this.liveRegionEl.textContent = '';
+    this.liveRegionEl.textContent = message;
   }
 
   private nudgeWidgetByKeyboard(
@@ -948,6 +978,14 @@ export class PallattuDeck {
       updates[item.id] = { x: item.x, y: item.y, w: item.w, h: item.h };
     }
     this.store.updateWidgetPositions(updates);
+    const updated = updates[widgetId];
+    if (updated) {
+      this.announce(
+        resize
+          ? `Resized ${widget.title} to ${updated.w} columns by ${updated.h} rows.`
+          : `Moved ${widget.title} to column ${updated.x + 1}, row ${updated.y + 1}.`
+      );
+    }
     this.mountedWidgets.get(widgetId)?.cardEl.focus();
   }
 

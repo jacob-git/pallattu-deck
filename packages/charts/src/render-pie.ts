@@ -1,4 +1,5 @@
 import {
+  annotateAccessibleSvg,
   appendLegendItem,
   bindSelectableSvg,
   createSvgEl,
@@ -71,6 +72,11 @@ export function renderPieOrDonutChart(
     viewBox: `0 0 ${width} ${height}`,
     style: 'display:block;width:100%;height:100%;',
   });
+  annotateAccessibleSvg(
+    svg,
+    isDonut ? 'Donut chart' : 'Pie chart',
+    `${data.length} slices totaling ${ctx.formatVal(total)}.`
+  );
 
   const cx = width / 2;
   const cy = height / 2;

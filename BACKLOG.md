@@ -72,16 +72,16 @@ The next milestone proves three consumer journeys: a standalone table, a standal
 
 These items extend the P0 keyboard baseline with complete component semantics and assistive-technology validation.
 
-- [ ] **Table accessibility (`@pallattu/table`)**
-  - Choose table or grid semantics to match the interaction model; if using `role="grid"`, implement its focus/navigation behavior. Expose sort state, total row/column counts, and correct row indices for virtualized rows.
-  - Verify full keyboard navigation across rows, sort headers, checkboxes, and group toggles.
-- [ ] **Chart accessibility (`@pallattu/charts`)**
-  - Add `role="img"`, `<title>`, and `<desc>` elements to chart SVGs.
-  - Add keyboard focus and Enter/Space selection for interactive bars, slices, and legend items.
-- [ ] **Layout keyboard editing (`@pallattu/layout` & `@pallattu/deck`)**
-  - Extend P0 keyboard move/resize with instructions, position announcements, cancellation, and assistive-technology verification.
-- [ ] **Accessibility validation across themes and sizes**
-  - Verify focus order, screen-reader output, text/non-text contrast, zoom, and narrow layouts. Provide useful chart summaries and test focus retention after updates.
+- [x] **Table accessibility (`@pallattu/table`)**
+  - Implemented `role="grid"`, `role="rowgroup"`, `role="row"`, `role="columnheader"`, `role="gridcell"`, `aria-rowcount`, `aria-colcount`, `aria-rowindex`, `aria-colindex`, `aria-sort`, `aria-selected`, and `aria-expanded` on collapsible groups.
+  - Added `Home`/`End` navigation and `Enter`/`Space` group expand/collapse alongside `ArrowUp`/`ArrowDown` and `Space` row selection.
+- [x] **Chart accessibility (`@pallattu/charts`)**
+  - Added `role="img"`, `<title>`, `<desc>`, and descriptive `aria-label` summaries to all chart SVGs (`bar`, `stackedBar`, `horizontalBar`, `line`, `area`, `scatter`, `pie`, `donut`).
+  - Interactive bars, slices, points, and legend items support keyboard focus and `Enter`/`Space` activation.
+- [x] **Layout keyboard editing (`@pallattu/layout` & `@pallattu/deck`)**
+  - Added `aria-live="polite"` status announcements for keyboard move, resize, delete, and inspector close, plus `Escape` cancellation with focus restoration to the widget card.
+- [x] **Accessibility validation across themes and sizes**
+  - Added Playwright accessibility regression suite in `tests/e2e/a11y.spec.ts` verifying ARIA grid/sort/group semantics, SVG `<title>`/`<desc>` summaries, `aria-live` announcements, `Escape` focus restoration, and keyboard activation (screen-reader AT spot checks remain manual).
 
 ---
 

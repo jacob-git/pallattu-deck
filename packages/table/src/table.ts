@@ -70,6 +70,8 @@ export class PallattuTable {
     this.scrollerEl = document.createElement('div');
     this.scrollerEl.className = 'pt-table-scroller';
     this.scrollerEl.tabIndex = 0;
+    this.scrollerEl.setAttribute('role', 'grid');
+    this.scrollerEl.setAttribute('aria-label', 'Data table');
     this.scrollerEl.style.flex = '1';
     this.scrollerEl.style.minHeight = '0';
     this.scrollerEl.style.overflow = 'auto';
@@ -79,6 +81,7 @@ export class PallattuTable {
     this.scrollerEl.style.outline = 'none';
 
     this.headerWrapEl = document.createElement('div');
+    this.headerWrapEl.setAttribute('role', 'rowgroup');
     this.headerWrapEl.style.position = 'sticky';
     this.headerWrapEl.style.top = '0';
     this.headerWrapEl.style.zIndex = '4';
@@ -86,6 +89,8 @@ export class PallattuTable {
 
     this.headerEl = document.createElement('div');
     this.headerEl.className = 'pt-table-header';
+    this.headerEl.setAttribute('role', 'row');
+    this.headerEl.setAttribute('aria-rowindex', '1');
     this.headerEl.style.display = 'flex';
     this.headerEl.style.background = 'var(--pd-surface-subtle, #f1f5f9)';
     this.headerEl.style.borderBottom = '1px solid var(--pd-border, #e2e8f0)';
@@ -100,6 +105,7 @@ export class PallattuTable {
     this.headerWrapEl.append(this.headerEl, this.filterRowEl);
 
     this.spacerEl = document.createElement('div');
+    this.spacerEl.setAttribute('role', 'rowgroup');
     this.spacerEl.style.position = 'relative';
 
     this.viewportEl = document.createElement('div');
@@ -371,6 +377,9 @@ export class PallattuTable {
       this.collapsedGroups
     );
     this.spacerEl.style.height = `${this.displayRows.length * this.rowHeight}px`;
+    const colCount = this.getVisibleColumns().length + (this.options.selectable ? 1 : 0);
+    this.scrollerEl.setAttribute('aria-rowcount', String(this.displayRows.length + 1));
+    this.scrollerEl.setAttribute('aria-colcount', String(colCount));
   }
 
   private renderHeader(): void {
@@ -466,9 +475,28 @@ export class PallattuTable {
       this.focusedDisplayIndex = Math.max(0, this.focusedDisplayIndex - 1);
       this.ensureRowVisible(this.focusedDisplayIndex);
       this.renderVisibleRows();
-    } else if (event.key === ' ' && this.options.selectable && this.focusedDisplayIndex >= 0) {
+    } else if (event.key === 'Home') {
+      event.preventDefault();
+      this.focusedDisplayIndex = 0;
+      this.ensureRowVisible(0);
+      this.renderVisibleRows();
+    } else if (event.key === 'End') {
+      event.preventDefault();
+      this.focusedDisplayIndex = this.displayRows.length - 1;
+      this.ensureRowVisible(this.focusedDisplayIndex);
+      this.renderVisibleRows();
+    } else if ((event.key === 'Enter' || event.key === ' ') && this.focusedDisplayIndex >= 0) {
       const entry = this.displayRows[this.focusedDisplayIndex];
-      if (entry && entry.kind === 'data') {
+      if (entry && entry.kind === 'group') {
+        event.preventDefault();
+        if (this.collapsedGroups.has(entry.groupKey)) {
+          this.collapsedGroups.delete(entry.groupKey);
+        } else {
+          this.collapsedGroups.add(entry.groupKey);
+        }
+        this.rebuildDisplayRows();
+        this.renderVisibleRows();
+      } else if (event.key === ' ' && this.options.selectable && entry && entry.kind === 'data') {
         event.preventDefault();
         const key = getTableRowKey(this.options, entry.row, entry.dataIndex);
         if (this.selectedRowKeys.has(key)) this.selectedRowKeys.delete(key);

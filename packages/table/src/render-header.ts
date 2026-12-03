@@ -32,6 +32,8 @@ export function renderTableHeader(ctx: TableHeaderContext): void {
 
   if (ctx.options.selectable) {
     const selCell = document.createElement('div');
+    selCell.setAttribute('role', 'columnheader');
+    selCell.setAttribute('aria-colindex', '1');
     selCell.style.position = 'sticky';
     selCell.style.left = '0px';
     selCell.style.zIndex = '4';
@@ -59,6 +61,8 @@ export function renderTableHeader(ctx: TableHeaderContext): void {
     const col = ctx.visibleCols[colIdx]!;
     const isLast = colIdx === ctx.visibleCols.length - 1;
     const cell = document.createElement('div');
+    cell.setAttribute('role', 'columnheader');
+    cell.setAttribute('aria-colindex', String(colIdx + 1 + (ctx.options.selectable ? 1 : 0)));
     const width = ctx.getColumnWidth(col);
     const pinnedLeft = ctx.pinnedOffsets.get(col.key);
 
@@ -107,7 +111,7 @@ export function renderTableHeader(ctx: TableHeaderContext): void {
           : 'none';
       cell.tabIndex = 0;
       cell.dataset.ptSortKey = col.key;
-      cell.setAttribute('role', 'button');
+      cell.setAttribute('aria-sort', sortState);
       cell.setAttribute('aria-label', `Sort by ${col.label ?? col.key}, currently ${sortState}`);
 
       cell.addEventListener('click', (ev) => {
@@ -184,6 +188,8 @@ export function renderTableColumnFilters(ctx: TableHeaderContext): void {
     const col = ctx.visibleCols[colIdx]!;
     const isLast = colIdx === ctx.visibleCols.length - 1;
     const cell = document.createElement('div');
+    cell.setAttribute('role', 'columnheader');
+    cell.setAttribute('aria-colindex', String(colIdx + 1 + (ctx.options.selectable ? 1 : 0)));
     const width = ctx.getColumnWidth(col);
     const pinnedLeft = ctx.pinnedOffsets.get(col.key);
 

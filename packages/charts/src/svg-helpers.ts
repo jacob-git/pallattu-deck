@@ -27,6 +27,23 @@ export function createSvgEl<K extends keyof SVGElementTagNameMap>(
   return el;
 }
 
+export function annotateAccessibleSvg(
+  svg: SVGSVGElement,
+  titleText: string,
+  descText: string
+): void {
+  svg.setAttribute('role', 'img');
+  svg.setAttribute('aria-label', `${titleText}. ${descText}`);
+
+  const titleEl = createSvgEl('title');
+  titleEl.textContent = titleText;
+
+  const descEl = createSvgEl('desc');
+  descEl.textContent = descText;
+
+  svg.prepend(titleEl, descEl);
+}
+
 export function toNumber(value: unknown): number {
   if (typeof value === 'number' && Number.isFinite(value)) return value;
   const parsed = Number(value);

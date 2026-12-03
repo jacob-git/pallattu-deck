@@ -6,6 +6,7 @@ import {
   toggleHiddenSeries,
 } from './series-state.js';
 import {
+  annotateAccessibleSvg,
   appendLegendItem,
   bindSelectableSvg,
   createSvgEl,
@@ -66,6 +67,11 @@ export function renderHorizontalBarChart(
     viewBox: `0 0 ${width} ${height}`,
     style: 'display:block;width:100%;height:100%;',
   });
+  annotateAccessibleSvg(
+    svg,
+    'Horizontal bar chart',
+    `${data.length} categories across ${seriesList.length} visible series (${seriesList.map((s) => s.label ?? s.key).join(', ')}). Range ${ctx.formatVal(minVal)} to ${ctx.formatVal(maxVal)}.`
+  );
 
   const g = createSvgEl('g', {
     transform: `translate(${margin.left}, ${margin.top})`,

@@ -49,12 +49,15 @@ export function renderTableViewport(ctx: TableViewportContext): void {
   for (let i = startIndex; i < endIndex; i++) {
     const entry = ctx.displayRows[i]!;
     const rowEl = document.createElement('div');
+    rowEl.setAttribute('role', 'row');
+    rowEl.setAttribute('aria-rowindex', String(i + 2));
     rowEl.style.display = 'flex';
     rowEl.style.height = `${rowH}px`;
     rowEl.style.alignItems = 'center';
     rowEl.style.borderBottom = '1px solid var(--pd-border, #e2e8f0)';
 
     if (entry.kind === 'group') {
+      rowEl.setAttribute('aria-expanded', String(!entry.collapsed));
       rowEl.style.background = 'var(--pd-surface-subtle, #f1f5f9)';
       rowEl.style.fontWeight = '600';
       rowEl.style.cursor = 'pointer';
@@ -76,6 +79,8 @@ export function renderTableViewport(ctx: TableViewportContext): void {
         const col = ctx.visibleCols[colIdx]!;
         const isLast = colIdx === ctx.visibleCols.length - 1;
         const cell = document.createElement('div');
+        cell.setAttribute('role', 'gridcell');
+        cell.setAttribute('aria-colindex', String(colIdx + 1 + (ctx.options.selectable ? 1 : 0)));
         const width = ctx.getColumnWidth(col);
         const pinnedLeft = ctx.pinnedOffsets.get(col.key);
         if (pinnedLeft !== undefined) {
@@ -115,6 +120,9 @@ export function renderTableViewport(ctx: TableViewportContext): void {
     const row = entry.row;
     const rowKey = ctx.getRowKey(row, entry.dataIndex);
     const isSelected = Boolean(ctx.options.selectable && ctx.selectedRowKeys.has(rowKey));
+    if (ctx.options.selectable) {
+      rowEl.setAttribute('aria-selected', String(isSelected));
+    }
     const isFocused = i === ctx.focusedDisplayIndex;
     const rowBg = isSelected
       ? 'color-mix(in srgb, var(--pd-accent, #2563eb) 12%, var(--pd-surface, #ffffff))'
@@ -129,6 +137,8 @@ export function renderTableViewport(ctx: TableViewportContext): void {
 
     if (ctx.options.selectable) {
       const selCell = document.createElement('div');
+      selCell.setAttribute('role', 'gridcell');
+      selCell.setAttribute('aria-colindex', '1');
       selCell.style.position = 'sticky';
       selCell.style.left = '0px';
       selCell.style.zIndex = '1';
@@ -143,6 +153,7 @@ export function renderTableViewport(ctx: TableViewportContext): void {
       const chk = document.createElement('input');
       chk.type = 'checkbox';
       chk.checked = isSelected;
+      chk.setAttribute('aria-label', `Select row ${rowKey}`);
       chk.addEventListener('click', (ev) => ev.stopPropagation());
       chk.addEventListener('change', () => ctx.onToggleRowSelect(rowKey, chk.checked));
       selCell.appendChild(chk);
@@ -158,6 +169,8 @@ export function renderTableViewport(ctx: TableViewportContext): void {
       const col = ctx.visibleCols[colIdx]!;
       const isLast = colIdx === ctx.visibleCols.length - 1;
       const cell = document.createElement('div');
+      cell.setAttribute('role', 'gridcell');
+      cell.setAttribute('aria-colindex', String(colIdx + 1 + (ctx.options.selectable ? 1 : 0)));
       const width = ctx.getColumnWidth(col);
       const pinnedLeft = ctx.pinnedOffsets.get(col.key);
       if (pinnedLeft !== undefined) {
