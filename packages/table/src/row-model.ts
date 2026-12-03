@@ -1,9 +1,11 @@
 import type {
+  TableAggFunc,
   TableColumn,
   TableColumnFilter,
   TableOptions,
   TableRow,
   TableSort,
+  TableTreeDataOptions,
 } from './types.js';
 
 export type DisplayRow =
@@ -11,6 +13,7 @@ export type DisplayRow =
       kind: 'group';
       groupKey: string;
       label: string;
+      depth: number;
       count: number;
       subtotals: Record<string, number>;
       collapsed: boolean;
@@ -18,6 +21,15 @@ export type DisplayRow =
   | {
       kind: 'data';
       row: TableRow;
+      dataIndex: number;
+      treeDepth?: number;
+      hasChildren?: boolean;
+      treeExpanded?: boolean;
+    }
+  | {
+      kind: 'detail';
+      row: TableRow;
+      rowKey: string;
       dataIndex: number;
     }
   | {
@@ -287,72 +299,186 @@ export function processTableRows(
   return { processedRows: rows, columnMaxValues };
 }
 
+export function computeColumnAggregation(
+  rows: TableRow[],
+  key: string,
+  aggFunc: TableAggFunc = 'sum'
+): number | null {
+  if (aggFunc === 'count') return rows.length;
+  let sum = 0;
+  let min = Infinity;
+  let max = -Infinity;
+  let count = 0;
+  for (const r of rows) {
+    const val = r[key];
+    if (typeof val === 'number' && Number.isFinite(val)) {
+      sum += val;
+      if (val < min) min = val;
+      if (val > max) max = val;
+      count += 1;
+    }
+  }
+  if (count === 0) return null;
+  if (aggFunc === 'avg') return sum / count;
+  if (aggFunc === 'min') return min;
+  if (aggFunc === 'max') return max;
+  return sum;
+}
+
+export function computeColumnTotals(
+  rows: TableRow[],
+  columns: TableColumn[],
+  skipKeys: ReadonlySet<string> = new Set()
+): Record<string, number> {
+  const totals: Record<string, number> = {};
+  for (const col of columns) {
+    if (skipKeys.has(col.key)) continue;
+    const agg = computeColumnAggregation(rows, col.key, col.aggFunc ?? 'sum');
+    if (agg !== null) {
+      totals[col.key] = agg;
+    }
+  }
+  return totals;
+}
+
+export interface BuildDisplayRowsExtra {
+  treeData?: TableTreeDataOptions;
+  expandedDetailKeys?: ReadonlySet<string>;
+  getRowKey?: (row: TableRow, fallbackIndex: number) => string;
+}
+
 export function buildDisplayRows(
   processedRows: TableRow[],
   columns: TableColumn[],
-  groupBy: string | undefined,
+  groupBy: string | string[] | undefined,
   collapsedGroups: ReadonlySet<string>,
-  sourceIndexMap?: ReadonlyMap<TableRow, number>
+  sourceIndexMap?: ReadonlyMap<TableRow, number>,
+  extra?: BuildDisplayRowsExtra
 ): DisplayRow[] {
-  if (!groupBy) {
-    return processedRows.map((row, idx) => ({
+  const appendRowWithDetail = (
+    out: DisplayRow[],
+    row: TableRow,
+    dataIndex: number,
+    treeMeta?: { treeDepth?: number; hasChildren?: boolean; treeExpanded?: boolean }
+  ) => {
+    out.push({
       kind: 'data',
       row,
-      dataIndex: sourceIndexMap?.get(row) ?? idx,
-    }));
-  }
-
-  const groups = new Map<string, { label: string; rows: TableRow[] }>();
-  for (const row of processedRows) {
-    const raw = row[groupBy];
-    const label = raw === null || raw === undefined || raw === '' ? '(Empty)' : String(raw);
-    let bucket = groups.get(label);
-    if (!bucket) {
-      bucket = { label, rows: [] };
-      groups.set(label, bucket);
+      dataIndex,
+      ...treeMeta,
+    });
+    if (extra?.expandedDetailKeys && extra.expandedDetailKeys.size > 0 && extra.getRowKey) {
+      const rk = extra.getRowKey(row, dataIndex);
+      if (extra.expandedDetailKeys.has(rk)) {
+        out.push({ kind: 'detail', row, rowKey: rk, dataIndex });
+      }
     }
-    bucket.rows.push(row);
+  };
+
+  // Tree data mode (parent-child hierarchy)
+  if (extra?.treeData) {
+    const idField = extra.treeData.idField ?? 'id';
+    const parentField = extra.treeData.parentField;
+    const byParent = new Map<string, TableRow[]>();
+    const allIds = new Set<string>();
+    for (const r of processedRows) {
+      if (r[idField] !== null && r[idField] !== undefined) {
+        allIds.add(String(r[idField]));
+      }
+    }
+    const roots: TableRow[] = [];
+    for (const r of processedRows) {
+      const p = r[parentField];
+      const pKey = p === null || p === undefined || p === '' ? null : String(p);
+      if (!pKey || !allIds.has(pKey)) {
+        roots.push(r);
+      } else {
+        const list = byParent.get(pKey) ?? [];
+        list.push(r);
+        byParent.set(pKey, list);
+      }
+    }
+
+    const out: DisplayRow[] = [];
+    const walk = (nodes: TableRow[], depth: number, visited: Set<string>) => {
+      nodes.forEach((node, idx) => {
+        const nodeId = String(node[idField] ?? idx);
+        if (visited.has(nodeId)) return;
+        visited.add(nodeId);
+        const children = byParent.get(nodeId) ?? [];
+        const hasChildren = children.length > 0;
+        const collapsed = collapsedGroups.has(`tree::${nodeId}`);
+        appendRowWithDetail(out, node, sourceIndexMap?.get(node) ?? idx, {
+          treeDepth: depth,
+          hasChildren,
+          treeExpanded: !collapsed,
+        });
+        if (hasChildren && !collapsed) {
+          walk(children, depth + 1, visited);
+        }
+      });
+    };
+    walk(roots, 0, new Set());
+    return out;
   }
 
+  const groupFields = Array.isArray(groupBy)
+    ? groupBy.filter(Boolean)
+    : groupBy
+      ? [groupBy]
+      : [];
+
+  if (groupFields.length === 0) {
+    const out: DisplayRow[] = [];
+    processedRows.forEach((row, idx) => {
+      appendRowWithDetail(out, row, sourceIndexMap?.get(row) ?? idx);
+    });
+    return out;
+  }
+
+  const skipKeys = new Set(groupFields);
   const result: DisplayRow[] = [];
-  for (const [groupKey, bucket] of groups.entries()) {
-    const subtotals: Record<string, number> = {};
-    for (const col of columns) {
-      if (col.key === groupBy) continue;
-      let sum = 0;
-      let hasNumber = false;
-      for (const r of bucket.rows) {
-        const val = r[col.key];
-        if (typeof val === 'number' && Number.isFinite(val)) {
-          sum += val;
-          hasNumber = true;
+
+  const groupRecursive = (rows: TableRow[], level: number, parentKey: string) => {
+    const field = groupFields[level]!;
+    const buckets = new Map<string, { label: string; rows: TableRow[] }>();
+    for (const row of rows) {
+      const raw = row[field];
+      const label = raw === null || raw === undefined || raw === '' ? '(Empty)' : String(raw);
+      let bucket = buckets.get(label);
+      if (!bucket) {
+        bucket = { label, rows: [] };
+        buckets.set(label, bucket);
+      }
+      bucket.rows.push(row);
+    }
+
+    for (const [label, bucket] of buckets.entries()) {
+      const groupKey = parentKey ? `${parentKey}::${label}` : label;
+      const subtotals = computeColumnTotals(bucket.rows, columns, skipKeys);
+      const collapsed = collapsedGroups.has(groupKey);
+      result.push({
+        kind: 'group',
+        groupKey,
+        label: bucket.label,
+        depth: level,
+        count: bucket.rows.length,
+        subtotals,
+        collapsed,
+      });
+
+      if (!collapsed) {
+        if (level + 1 < groupFields.length) {
+          groupRecursive(bucket.rows, level + 1, groupKey);
+        } else {
+          bucket.rows.forEach((row, idx) => {
+            appendRowWithDetail(result, row, sourceIndexMap?.get(row) ?? idx);
+          });
         }
       }
-      if (hasNumber) {
-        subtotals[col.key] = sum;
-      }
     }
+  };
 
-    const collapsed = collapsedGroups.has(groupKey);
-    result.push({
-      kind: 'group',
-      groupKey,
-      label: bucket.label,
-      count: bucket.rows.length,
-      subtotals,
-      collapsed,
-    });
-
-    if (!collapsed) {
-      bucket.rows.forEach((row, idx) => {
-        result.push({
-          kind: 'data',
-          row,
-          dataIndex: sourceIndexMap?.get(row) ?? idx,
-        });
-      });
-    }
-  }
-
+  groupRecursive(processedRows, 0, '');
   return result;
 }

@@ -45,7 +45,8 @@ table.destroy();
 - Single and multi-column sorting (`Shift+click` or `Shift+Enter` on focused headers)
 - Pointer-based column resizing, left and right column pinning, column reordering, grouped headers, and visibility toggles
 - Public state API (`getState`, `setState`, `onStateChange`) and stable row-ID selection/focus (`rowKey` or `id`; fallback source-index keys stay stable across sort, filter, grouping, and edits, while explicit `rowKey`/`id` is recommended when rows are added or removed externally)
-- Quick search, typed per-column filters (text, numeric range, date range, multi-select), and single-field row grouping with numeric subtotals
+- Quick search, typed per-column filters (text, numeric range, date range, multi-select), multi-level row grouping (`groupBy: string | string[]`) with configurable `aggFunc` (`sum`, `avg`, `min`, `max`, `count`), tree data (`treeData`), master/detail expandable rows (`detailRenderer`), and pinned totals footers (`pinnedTotals`)
+- Context menus (`getContextMenuItems`), print layout HTML (`buildPrintHtml`), and CSV export policies (`scope: 'filtered' | 'selected' | 'all'`, `escapeFormulas` neutralization)
 - Editable cells with built-in `text`, `number`, `date`, `boolean`, and `select` editors, custom `cellRenderer`/`editor` lifecycle cleanup, validation, and copy-on-write row updates (`mutateRows` defaults to `false`)
 - Host-controlled async commit hooks (`onBeforeEditCommit`), rollback and retry on failed saves (`retryLastFailedEdit`), and separate edit undo/redo (`undoEdit`, `redoEdit`)
 - Cell and range selection, TSV clipboard copy/paste (`copySelectionToTsv`, `pasteTsv`), `fillDown`, and selection summaries (`getSelectionSummary`)

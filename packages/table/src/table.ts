@@ -1,4 +1,5 @@
-import { toCsv } from './csv.js';
+import { buildTablePrintHtml, toCsv } from './csv.js';
+import { formatTableCellValue } from './format.js';
 import {
   EditHistoryStack,
   applyChangesToRows,
@@ -21,6 +22,7 @@ import { renderTableHeader } from './render-header.js';
 import {
   buildDisplayRows,
   clampColumnWidth,
+  computeColumnTotals,
   computePinnedOffsets,
   getTableRowKey,
   processTableRows,
@@ -32,6 +34,8 @@ import type {
   TableCellCoords,
   TableColumn,
   TableColumnFilter,
+  TableContextMenuItem,
+  TableCsvExportOptions,
   TableOptions,
   TablePaginationInfo,
   TablePinPosition,
@@ -64,10 +68,13 @@ export class PallattuTable {
   private activeCellCleanups: Array<() => void> = [];
   private sorts: TableSort[] = [];
   private searchQuery = '';
-  private groupBy: string | undefined;
+  private groupBy: string | string[] | undefined;
   private processedRows: TableRow[] = [];
   private displayRows: DisplayRow[] = [];
   private collapsedGroups = new Set<string>();
+  private expandedDetailKeys = new Set<string>();
+  private totalsEl: HTMLElement;
+  private contextMenuEl: HTMLElement | null = null;
 
   private rootEl: HTMLElement;
   private controlsEl: HTMLElement;
@@ -215,8 +222,22 @@ export class PallattuTable {
     this.viewportEl.style.right = '0';
     this.viewportEl.style.top = '0';
 
+    this.totalsEl = document.createElement('div');
+    this.totalsEl.setAttribute('data-pt-totals-row', 'true');
+    this.totalsEl.setAttribute('role', 'row');
+    this.totalsEl.style.display = 'none';
+    this.totalsEl.style.alignItems = 'center';
+    this.totalsEl.style.fontWeight = '600';
+    this.totalsEl.style.fontSize = '12px';
+    this.totalsEl.style.background = 'var(--pd-surface-subtle, #f1f5f9)';
+    this.totalsEl.style.borderTop = '1px solid var(--pd-border, #cbd5e1)';
+    this.totalsEl.style.position = 'sticky';
+    this.totalsEl.style.bottom = '0';
+    this.totalsEl.style.zIndex = '3';
+    this.totalsEl.style.height = '34px';
+
     this.spacerEl.appendChild(this.viewportEl);
-    this.scrollerEl.append(this.headerWrapEl, this.spacerEl);
+    this.scrollerEl.append(this.headerWrapEl, this.spacerEl, this.totalsEl);
 
     this.remoteBannerEl = document.createElement('div');
     this.remoteBannerEl.setAttribute('data-pt-remote-banner', 'true');
@@ -575,8 +596,38 @@ export class PallattuTable {
     return this.focusedRowKey;
   }
 
-  exportCsv(): string {
-    return toCsv(this.processedRows, this.getVisibleColumns());
+  toggleRowDetail(rowKey: string): boolean {
+    if (this.expandedDetailKeys.has(rowKey)) {
+      this.expandedDetailKeys.delete(rowKey);
+    } else {
+      this.expandedDetailKeys.add(rowKey);
+    }
+    this.rebuildDisplayRows();
+    this.renderVisibleRows();
+    return this.expandedDetailKeys.has(rowKey);
+  }
+
+  exportCsv(options?: TableCsvExportOptions): string {
+    const scope = options?.scope ?? 'filtered';
+    const rows =
+      scope === 'selected'
+        ? this.getSelectedRows()
+        : scope === 'all'
+          ? this.options.rows
+          : this.processedRows;
+    return toCsv(rows, this.getVisibleColumns(), {
+      escapeFormulas: options?.escapeFormulas ?? true,
+    });
+  }
+
+  buildPrintHtml(title = 'Table Export', scope: 'filtered' | 'selected' | 'all' = 'filtered'): string {
+    const rows =
+      scope === 'selected'
+        ? this.getSelectedRows()
+        : scope === 'all'
+          ? this.options.rows
+          : this.processedRows;
+    return buildTablePrintHtml(rows, this.getVisibleColumns(), title);
   }
 
   resize(): void {
@@ -584,6 +635,7 @@ export class PallattuTable {
   }
 
   destroy(): void {
+    this.closeContextMenu();
     this.destroyed = true;
     this.dataEpoch += 1;
     this.cellCommitTracks.clear();
@@ -1491,12 +1543,179 @@ export class PallattuTable {
       this.columns,
       this.groupBy,
       this.collapsedGroups,
-      sourceIndexMap
+      sourceIndexMap,
+      {
+        treeData: this.options.treeData,
+        expandedDetailKeys: this.expandedDetailKeys,
+        getRowKey: (row, idx) => getTableRowKey(this.options, row, idx),
+      }
     );
     this.spacerEl.style.height = `${this.displayRows.length * this.rowHeight}px`;
     const colCount = this.getVisibleColumns().length + (this.options.selectable ? 1 : 0);
     this.scrollerEl.setAttribute('aria-rowcount', String(this.displayRows.length + 1));
     this.scrollerEl.setAttribute('aria-colcount', String(colCount));
+    this.renderTotalsRow();
+  }
+
+  private renderTotalsRow(): void {
+    this.totalsEl.innerHTML = '';
+    if (!this.options.pinnedTotals || this.remoteModel) {
+      this.totalsEl.style.display = 'none';
+      return;
+    }
+    const visibleCols = this.getVisibleColumns();
+    const totals = computeColumnTotals(this.processedRows, visibleCols);
+    this.totalsEl.style.display = 'flex';
+    this.totalsEl.style.minWidth = `${Math.max(this.getTotalWidth(), this.scrollerEl.clientWidth)}px`;
+
+    if (this.options.selectable) {
+      const sp = document.createElement('div');
+      sp.style.width = `${this.selectColWidth}px`;
+      sp.style.minWidth = `${this.selectColWidth}px`;
+      sp.style.flex = '0 0 auto';
+      this.totalsEl.appendChild(sp);
+    }
+
+    visibleCols.forEach((col, idx) => {
+      const cell = document.createElement('div');
+      cell.setAttribute('role', 'gridcell');
+      cell.dataset.ptTotalCol = col.key;
+      const w = this.getColumnWidth(col);
+      cell.style.width = `${w}px`;
+      cell.style.minWidth = `${w}px`;
+      cell.style.flex = idx === visibleCols.length - 1 ? '1 0 auto' : '0 0 auto';
+      cell.style.padding = '0 10px';
+      cell.style.overflow = 'hidden';
+      cell.style.textOverflow = 'ellipsis';
+      cell.style.whiteSpace = 'nowrap';
+      cell.style.textAlign = col.align ?? 'left';
+
+      if (idx === 0 && !(col.key in totals)) {
+        cell.textContent = `Total (${this.processedRows.length.toLocaleString()})`;
+      } else if (col.key in totals) {
+        const val = totals[col.key]!;
+        cell.textContent = col.format
+          ? col.format(val, {})
+          : col.valueFormat
+            ? formatTableCellValue(val, col.valueFormat)
+            : val.toLocaleString();
+      }
+      this.totalsEl.appendChild(cell);
+    });
+  }
+
+  private closeContextMenu(): void {
+    if (this.contextMenuEl) {
+      this.contextMenuEl.remove();
+      this.contextMenuEl = null;
+    }
+  }
+
+  private openContextMenu(
+    ev: MouseEvent,
+    row: TableRow,
+    rowKey: string,
+    column: TableColumn
+  ): void {
+    ev.preventDefault();
+    this.closeContextMenu();
+    const ctx = { row, rowKey, column, value: row[column.key] };
+    const items: TableContextMenuItem[] = this.options.getContextMenuItems
+      ? this.options.getContextMenuItems(ctx)
+      : [
+          {
+            id: 'filter-value',
+            label: `Filter by "${String(ctx.value ?? '')}"`,
+            onSelect: () => {
+              this.setColumnFilter(column.key, {
+                type: 'text',
+                operator: 'eq',
+                value: String(ctx.value ?? ''),
+              });
+            },
+          },
+          {
+            id: 'copy-cell',
+            label: 'Copy cell value',
+            onSelect: () => {
+              if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+                void navigator.clipboard.writeText(String(ctx.value ?? ''));
+              }
+            },
+          },
+          ...(this.options.detailRenderer
+            ? [
+                {
+                  id: 'toggle-detail',
+                  label: this.expandedDetailKeys.has(rowKey) ? 'Hide details' : 'Show details',
+                  onSelect: () => {
+                    this.toggleRowDetail(rowKey);
+                  },
+                },
+              ]
+            : []),
+        ];
+    if (items.length === 0) return;
+
+    const menu = document.createElement('div');
+    menu.setAttribute('role', 'menu');
+    menu.setAttribute('data-pt-context-menu', 'true');
+    menu.style.position = 'fixed';
+    menu.style.left = `${ev.clientX}px`;
+    menu.style.top = `${ev.clientY}px`;
+    menu.style.zIndex = '60';
+    menu.style.minWidth = '160px';
+    menu.style.padding = '4px';
+    menu.style.borderRadius = '6px';
+    menu.style.border = '1px solid var(--pd-border, #cbd5e1)';
+    menu.style.background = 'var(--pd-surface, #ffffff)';
+    menu.style.color = 'var(--pd-text, #0f172a)';
+    menu.style.boxShadow = '0 8px 24px rgba(15, 23, 42, 0.16)';
+    menu.style.display = 'flex';
+    menu.style.flexDirection = 'column';
+    menu.style.gap = '2px';
+
+    for (const item of items) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.setAttribute('role', 'menuitem');
+      btn.dataset.ptMenuItem = item.id;
+      btn.disabled = Boolean(item.disabled);
+      btn.textContent = item.label;
+      btn.style.textAlign = 'left';
+      btn.style.padding = '6px 10px';
+      btn.style.border = 'none';
+      btn.style.borderRadius = '4px';
+      btn.style.background = 'transparent';
+      btn.style.color = 'inherit';
+      btn.style.fontSize = '12px';
+      btn.style.cursor = item.disabled ? 'not-allowed' : 'pointer';
+      btn.addEventListener('click', () => {
+        this.closeContextMenu();
+        item.onSelect(ctx);
+      });
+      menu.appendChild(btn);
+    }
+
+    const onOutside = (e: MouseEvent) => {
+      if (!menu.contains(e.target as Node)) {
+        this.closeContextMenu();
+        window.removeEventListener('mousedown', onOutside);
+        window.removeEventListener('keydown', onEsc);
+      }
+    };
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        this.closeContextMenu();
+        window.removeEventListener('mousedown', onOutside);
+        window.removeEventListener('keydown', onEsc);
+      }
+    };
+    window.addEventListener('mousedown', onOutside);
+    window.addEventListener('keydown', onEsc);
+
+    this.contextMenuEl = menu;
+    document.body.appendChild(menu);
   }
 
   private renderHeader(): void {
@@ -1888,6 +2107,9 @@ export class PallattuTable {
       },
       onCellDoubleClick: (rowKey, columnKey) => {
         this.startCellEdit(rowKey, columnKey);
+      },
+      onCellContextMenu: (ev, row, rowKey, col) => {
+        this.openContextMenu(ev, row, rowKey, col);
       },
       onEditorCommit: (rowKey, columnKey, nextValue) => {
         const entry = this.findDataRowByKey(rowKey);

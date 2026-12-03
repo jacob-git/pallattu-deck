@@ -125,10 +125,10 @@ Current base: fixed-height row virtualization, sorting, search, column filtering
   - Added horizontal column virtualization (`computeColumnWindow` in `packages/table/src/remote-row-model.ts`, wired into `render-header.ts` and `render-body.ts`), incremental row transactions (`applyTransaction`), and client-side pagination (`pagination`, `setPage`, `setPageSize`, `getPaginationInfo`).
   - Added independent remote row-source contract (`TableRemoteRowSource`, `RemoteRowModel`) with block loading, server-side sort/filter/search forwarding, LRU cache eviction (`maxCachedBlocks`), `AbortController` cancellation, error/retry UI (`refreshRemote`, `retryRemote`), and selection across unloaded rows.
   - Acceptance: verified in `packages/table/tests/t3-scale.test.ts` and `tests/e2e/table-t3.spec.ts` (120-column wide table benchmark keeping <20 rendered headers, incremental transactions, pagination, and 5,000-row remote source with LRU eviction, failure/retry, and unloaded-row selection).
-- [ ] **T4: Advanced analysis and presentation**
-  - Add multi-level grouping, configurable aggregations/subtotals, user-configurable pivot tables, tree data, and master/detail rows. The existing chart-oriented pivot helper does not provide these grid workflows.
-  - Add context menus, pinned totals, row reordering where meaningful, and optional variable-height/detail-row virtualization with explicit performance limits.
-  - Extend CSV policies for selected/filtered/all rows and spreadsheet-formula handling; add print layouts. Evaluate spreadsheet-file export as a separately scoped feature under the dependency policy.
+- [x] **T4: Advanced analysis and presentation**
+  - Added multi-level grouping (`groupBy: string | string[]`), configurable column `aggFunc` (`sum`, `avg`, `min`, `max`, `count`) for subtotals and sticky pinned totals footers (`pinnedTotals`), tree-data parent/child hierarchies (`treeData`), and expandable master/detail rows (`detailRenderer` with `destroy()` cleanup).
+  - Added right-click cell context menus (`getContextMenuItems` + built-in filter/copy/detail actions), extended CSV export policies (`scope: 'filtered' | 'selected' | 'all'` and spreadsheet formula-injection neutralization via `escapeFormulas`), and print-ready HTML export (`buildPrintHtml`).
+  - Acceptance: verified in `packages/table/tests/t4-analysis.test.ts` and `tests/e2e/table-t4.spec.ts` (multi-level grouping, tree collapse/expand, detail row cleanup, pinned totals, context menu filtering, selected/all CSV formula escaping, and print HTML).
 
 ### Charts: Standalone Visualization Toolkit
 

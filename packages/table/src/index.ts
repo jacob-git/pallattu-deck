@@ -1,4 +1,4 @@
-export { toCsv } from './csv.js';
+export { buildTablePrintHtml, toCsv, type ToCsvOptions } from './csv.js';
 export {
   EditHistoryStack,
   applyChangesToRows,
@@ -15,9 +15,14 @@ export {
   type ColumnWindow,
   type RemoteQueryParams,
 } from './remote-row-model.js';
-export { matchesColumnFilter } from './row-model.js';
+export {
+  computeColumnAggregation,
+  computeColumnTotals,
+  matchesColumnFilter,
+} from './row-model.js';
 export { PallattuTable } from './table.js';
 export type {
+  TableAggFunc,
   TableCellChange,
   TableCellCoords,
   TableCellEditor,
@@ -28,6 +33,10 @@ export type {
   TableCellValidator,
   TableColumn,
   TableColumnFilter,
+  TableContextMenuContext,
+  TableContextMenuItem,
+  TableCsvExportOptions,
+  TableDetailRenderer,
   TableEditorType,
   TableOptions,
   TablePaginationInfo,
@@ -42,5 +51,6 @@ export type {
   TableSort,
   TableState,
   TableThresholdRule,
+  TableTreeDataOptions,
   TableValueFormat,
 } from './types.js';

@@ -2,6 +2,37 @@ export type TableRow = Record<string, unknown>;
 
 export type TablePinPosition = 'left' | 'right' | false;
 
+export type TableAggFunc = 'sum' | 'avg' | 'min' | 'max' | 'count';
+
+export interface TableTreeDataOptions {
+  idField?: string;
+  parentField: string;
+}
+
+export interface TableContextMenuContext {
+  row: TableRow;
+  rowKey: string;
+  column: TableColumn;
+  value: unknown;
+}
+
+export interface TableContextMenuItem {
+  id: string;
+  label: string;
+  disabled?: boolean;
+  onSelect: (ctx: TableContextMenuContext) => void;
+}
+
+export interface TableCsvExportOptions {
+  scope?: 'filtered' | 'selected' | 'all';
+  escapeFormulas?: boolean;
+}
+
+export type TableDetailRenderer = (
+  row: TableRow,
+  rowKey: string
+) => HTMLElement | { element: HTMLElement; destroy?: () => void };
+
 export type TableEditorType = 'text' | 'number' | 'date' | 'boolean' | 'select';
 
 export type TableValueFormat =
@@ -104,6 +135,7 @@ export interface TableColumn {
   key: string;
   label?: string;
   group?: string;
+  aggFunc?: TableAggFunc;
   width?: number;
   minWidth?: number;
   maxWidth?: number;
@@ -140,7 +172,7 @@ export interface TableState {
   selectedRowKeys: string[];
   focusedRowKey: string | null;
   collapsedGroups: string[];
-  groupBy?: string;
+  groupBy?: string | string[];
 }
 
 export interface TableRowTransaction {
@@ -187,7 +219,16 @@ export interface TableRemoteRowSource {
 export interface TableOptions {
   rows: TableRow[];
   columns?: TableColumn[];
-  groupBy?: string;
+  /** Single field or ordered array of fields for multi-level row grouping. */
+  groupBy?: string | string[];
+  /** Tree-data hierarchy configuration (parent-child indentation and expand/collapse). */
+  treeData?: TableTreeDataOptions;
+  /** Optional expandable master/detail row renderer. */
+  detailRenderer?: TableDetailRenderer;
+  /** Show sticky totals footer row across filtered rows. */
+  pinnedTotals?: boolean;
+  /** Optional custom context menu items on cell right-click. */
+  getContextMenuItems?: (ctx: TableContextMenuContext) => TableContextMenuItem[];
   rowHeight?: number;
   overscan?: number;
   /** Enable horizontal column virtualization for wide tables (auto-enabled above 20 center columns unless false). */

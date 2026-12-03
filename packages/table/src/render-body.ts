@@ -37,6 +37,7 @@ export interface TableViewportContext {
   onRowActivate: (displayIndex: number, row: TableRow, dataIndex: number) => void;
   onCellClick: (rowKey: string, columnKey: string, displayIndex: number, shiftKey: boolean) => void;
   onCellDoubleClick: (rowKey: string, columnKey: string) => void;
+  onCellContextMenu?: (ev: MouseEvent, row: TableRow, rowKey: string, col: TableColumn) => void;
   onEditorCommit: (rowKey: string, columnKey: string, nextValue: unknown) => void;
   onEditorCancel: () => void;
 }
@@ -147,6 +148,7 @@ export function renderTableViewport(ctx: TableViewportContext): void {
 
         if (colIdx === 0) {
           const arrow = entry.collapsed ? '▸' : '▾';
+          cell.style.paddingLeft = `${10 + entry.depth * 16}px`;
           cell.textContent = `${arrow} ${entry.label} (${entry.count.toLocaleString()})`;
         } else if (col.key in entry.subtotals) {
           const subtotal = entry.subtotals[col.key]!;
@@ -159,6 +161,24 @@ export function renderTableViewport(ctx: TableViewportContext): void {
         rowEl.appendChild(cell);
       }
 
+      fragment.appendChild(rowEl);
+      continue;
+    }
+
+    if (entry.kind === 'detail') {
+      rowEl.dataset.ptRowDetail = entry.rowKey;
+      rowEl.style.background = 'var(--pd-surface-subtle, #f8fafc)';
+      rowEl.style.padding = '6px 16px';
+      rowEl.style.overflow = 'hidden';
+      if (ctx.options.detailRenderer) {
+        const rendered = ctx.options.detailRenderer(entry.row, entry.rowKey);
+        if (rendered instanceof HTMLElement) {
+          rowEl.appendChild(rendered);
+        } else {
+          rowEl.appendChild(rendered.element);
+          if (rendered.destroy) ctx.registerCleanup(rendered.destroy);
+        }
+      }
       fragment.appendChild(rowEl);
       continue;
     }
@@ -336,6 +356,35 @@ export function renderTableViewport(ctx: TableViewportContext): void {
             ev.stopPropagation();
             ctx.onCellDoubleClick(rowKey, col.key);
           });
+        }
+        if (ctx.onCellContextMenu) {
+          cell.addEventListener('contextmenu', (ev) => {
+            ctx.onCellContextMenu?.(ev, row, rowKey, col);
+          });
+        }
+
+        if (colIdx === 0 && entry.treeDepth !== undefined) {
+          cell.style.paddingLeft = `${10 + entry.treeDepth * 18}px`;
+          if (entry.hasChildren) {
+            const treeIdField = ctx.options.treeData?.idField ?? 'id';
+            const treeKey = `tree::${String(row[treeIdField] ?? entry.dataIndex)}`;
+            const toggle = document.createElement('button');
+            toggle.type = 'button';
+            toggle.textContent = entry.treeExpanded ? '▾' : '▸';
+            toggle.setAttribute('aria-label', entry.treeExpanded ? 'Collapse branch' : 'Expand branch');
+            toggle.setAttribute('data-pt-tree-toggle', treeKey);
+            toggle.style.border = 'none';
+            toggle.style.background = 'transparent';
+            toggle.style.cursor = 'pointer';
+            toggle.style.marginRight = '6px';
+            toggle.style.padding = '0 2px';
+            toggle.style.color = 'inherit';
+            toggle.addEventListener('click', (ev) => {
+              ev.stopPropagation();
+              ctx.onToggleGroup(treeKey);
+            });
+            cell.appendChild(toggle);
+          }
         }
 
         if (col.cellRenderer) {
