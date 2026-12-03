@@ -94,10 +94,24 @@ function buildChartOptions(
                 operator: 'eq',
                 value: event.value,
                 datasetId: widget.query?.datasetId ?? widget.datasetId,
+                provenance: {
+                  source: 'cross-filter',
+                  label: widget.title,
+                  sourceWidgetId: widget.id,
+                },
               });
             }
           }
         : undefined,
+    onDrillThrough: (event) => {
+      ctx.emitDrillThrough?.({
+        datasetId: widget.query?.datasetId ?? widget.datasetId,
+        field: event.field,
+        value: event.value,
+        seriesKey: event.seriesKey,
+        datum: event.datum,
+      });
+    },
   };
 }
 

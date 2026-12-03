@@ -7,6 +7,17 @@ export {
   type DatasetChangeListener,
 } from './engine.js';
 export { applyFilters, matchesFilter } from './filter.js';
+export {
+  applyCalculatedFields,
+  applyDateGrains,
+  joinDatasets,
+  parseSafeExpression,
+  truncateDateToGrain,
+  validateCalculatedFields,
+  type JoinDatasetsOptions,
+  type ParsedExpression,
+  type ValidatedCalculatedFields,
+} from './modeling.js';
 export { computeAggregation, getAggregationAlias, groupAndAggregate } from './aggregate.js';
 export { pivotRows, type PivotResult } from './pivot.js';
 export {
@@ -21,17 +32,24 @@ export { sortRows } from './sort.js';
 export type {
   AggregationOp,
   AggregationSpec,
+  CalculatedFieldDefinition,
   ComputedFieldOp,
   ComputedFieldSpec,
   DatasetDefinition,
+  DatasetRelationship,
   DatasetRow,
+  DateGrain,
   FieldRole,
   FieldSchema,
   FieldType,
   FilterOperator,
+  FilterProvenance,
   FilterRule,
+  FilterScope,
+  MeasureDefinition,
   QueryResult,
   QuerySpec,
   RegisteredDataset,
+  RelationshipCardinality,
   SortSpec,
 } from './types.js';

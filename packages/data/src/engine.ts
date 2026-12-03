@@ -1,13 +1,17 @@
 import { getAggregationAlias, groupAndAggregate } from './aggregate.js';
 import { applyComputedFields } from './computed.js';
 import { applyFilters } from './filter.js';
+import { applyCalculatedFields, applyDateGrains, joinDatasets } from './modeling.js';
 import { formatFieldLabel, normalizeSchema } from './schema.js';
 import { sortRows } from './sort.js';
 import type {
+  AggregationSpec,
   DatasetDefinition,
+  DatasetRelationship,
   DatasetRow,
   FieldSchema,
   FilterRule,
+  MeasureDefinition,
   QueryResult,
   QuerySpec,
   RegisteredDataset,
@@ -28,7 +32,32 @@ export type AsyncQueryAdapter = (
 export class DataEngine {
   private datasets = new Map<string, RegisteredDataset>();
   private asyncSources = new Map<string, AsyncQueryAdapter>();
+  private relationships = new Map<string, DatasetRelationship>();
+  private measures = new Map<string, MeasureDefinition>();
   private listeners = new Set<DatasetChangeListener>();
+
+  registerRelationship(relationship: DatasetRelationship): void {
+    if (!relationship.id || !relationship.fromDataset || !relationship.toDataset) {
+      throw new Error('Relationship must define non-empty "id", "fromDataset", and "toDataset".');
+    }
+    this.relationships.set(relationship.id, { ...relationship });
+    this.notify(relationship.fromDataset);
+  }
+
+  getRelationships(): DatasetRelationship[] {
+    return [...this.relationships.values()];
+  }
+
+  registerMeasure(measure: MeasureDefinition): void {
+    if (!measure.id || !measure.field) {
+      throw new Error('Measure must define non-empty "id" and "field".');
+    }
+    this.measures.set(measure.id, { ...measure });
+  }
+
+  getMeasures(): MeasureDefinition[] {
+    return [...this.measures.values()];
+  }
 
   registerDataset(input: DatasetDefinition): RegisteredDataset {
     if (!input.id || input.id.trim() === '') {
@@ -139,17 +168,60 @@ export class DataEngine {
     const applicableGlobal = this.scopeFilters(spec.datasetId, globalFilters);
     const combinedFilters = [...applicableGlobal, ...(spec.filters ?? [])];
 
-    let rows = applyComputedFields(dataset.rows, spec.computedFields);
+    let rows: DatasetRow[] = dataset.rows;
+    if (spec.joinRelationshipIds && spec.joinRelationshipIds.length > 0) {
+      for (const relId of spec.joinRelationshipIds) {
+        const rel = this.relationships.get(relId);
+        if (!rel) {
+          throw new Error(`Relationship "${relId}" not found.`);
+        }
+        const rightDataset = this.datasets.get(rel.toDataset);
+        if (!rightDataset) {
+          throw new Error(`Related dataset "${rel.toDataset}" not found.`);
+        }
+        rows = joinDatasets(rows, rightDataset.rows, rel);
+      }
+    }
+
+    rows = applyComputedFields(rows, spec.computedFields);
+    rows = applyCalculatedFields(rows, spec.calculatedFields);
+    rows = applyDateGrains(rows, spec.dateGrains);
     rows = applyFilters(rows, combinedFilters);
 
+    const resolvedAggs: AggregationSpec[] = (spec.aggregations ?? []).map((agg) => {
+      if (agg.measureId) {
+        const m = this.measures.get(agg.measureId);
+        if (m) {
+          return {
+            field: m.field,
+            op: m.op,
+            as: agg.as ?? m.id,
+            measureId: m.id,
+          };
+        }
+      }
+      return agg;
+    });
+
     const hasGrouping = (spec.groupBy?.length ?? 0) > 0;
-    const hasAggregations = (spec.aggregations?.length ?? 0) > 0;
+    const hasAggregations = resolvedAggs.length > 0;
 
     let resultSchema = dataset.schema;
     if (spec.computedFields && spec.computedFields.length > 0) {
       resultSchema = [
-        ...dataset.schema,
+        ...resultSchema,
         ...spec.computedFields.map((cf) => ({
+          name: cf.as,
+          type: 'number' as const,
+          role: 'measure' as const,
+          label: cf.label ?? formatFieldLabel(cf.as),
+        })),
+      ];
+    }
+    if (spec.calculatedFields && spec.calculatedFields.length > 0) {
+      resultSchema = [
+        ...resultSchema,
+        ...spec.calculatedFields.map((cf) => ({
           name: cf.as,
           type: 'number' as const,
           role: 'measure' as const,
@@ -159,8 +231,8 @@ export class DataEngine {
     }
 
     if (hasGrouping || hasAggregations) {
-      rows = groupAndAggregate(rows, spec.groupBy ?? [], spec.aggregations ?? []);
-      resultSchema = this.buildDerivedSchema(resultSchema, spec);
+      rows = groupAndAggregate(rows, spec.groupBy ?? [], resolvedAggs);
+      resultSchema = this.buildDerivedSchema(resultSchema, { ...spec, aggregations: resolvedAggs });
     }
 
     if (spec.sort && spec.sort.length > 0) {
@@ -182,7 +254,12 @@ export class DataEngine {
   }
 
   private scopeFilters(datasetId: string, filters: FilterRule[]): FilterRule[] {
-    return filters.filter((rule) => !rule.datasetId || rule.datasetId === datasetId);
+    return filters.filter((rule) => {
+      if (rule.scope === 'dataset' && rule.targetDatasetId) {
+        return rule.targetDatasetId === datasetId;
+      }
+      return !rule.datasetId || rule.datasetId === datasetId;
+    });
   }
 
   private buildDerivedSchema(baseSchema: FieldSchema[], spec: QuerySpec): FieldSchema[] {

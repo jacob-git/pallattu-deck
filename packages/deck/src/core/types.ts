@@ -3,16 +3,23 @@ import type {
   AggregationSpec,
   AsyncQueryAdapter,
   AsyncQueryContext,
+  CalculatedFieldDefinition,
   DatasetDefinition,
+  DatasetRelationship,
   DatasetRow,
+  DateGrain,
   FieldRole,
   FieldSchema,
   FieldType,
   FilterOperator,
+  FilterProvenance,
   FilterRule,
+  FilterScope,
+  MeasureDefinition,
   QueryResult,
   QuerySpec,
   RegisteredDataset,
+  RelationshipCardinality,
   SortSpec,
 } from '@pallattu/data';
 
@@ -21,16 +28,23 @@ export type {
   AggregationSpec,
   AsyncQueryAdapter,
   AsyncQueryContext,
+  CalculatedFieldDefinition,
   DatasetDefinition,
+  DatasetRelationship,
   DatasetRow,
+  DateGrain,
   FieldRole,
   FieldSchema,
   FieldType,
   FilterOperator,
+  FilterProvenance,
   FilterRule,
+  FilterScope,
+  MeasureDefinition,
   QueryResult,
   QuerySpec,
   RegisteredDataset,
+  RelationshipCardinality,
   SortSpec,
 };
 
@@ -38,6 +52,8 @@ export interface AsyncDatasetDefinition {
   id: string;
   name?: string;
   schema?: FieldSchema[];
+  /** Optional TTL in milliseconds for caching async query responses (0 = no cache). */
+  cacheTtlMs?: number;
   query: AsyncQueryAdapter;
   getDistinctValues?: (field: string, filters: FilterRule[]) => Promise<unknown[]> | unknown[];
 }
@@ -92,6 +108,15 @@ export interface DeckConfig {
   theme?: DeckTheme;
 }
 
+export interface DeckDrillThroughEvent {
+  widgetId: string;
+  datasetId?: string;
+  field: string;
+  value: unknown;
+  seriesKey?: string;
+  datum?: DatasetRow;
+}
+
 export interface WidgetContext {
   container: HTMLElement;
   widget: WidgetConfig;
@@ -103,6 +128,7 @@ export interface WidgetContext {
   query: (spec: QuerySpec) => QueryResult;
   queryAsync: (spec: QuerySpec, signal?: AbortSignal) => Promise<QueryResult>;
   emitFilter: (rule: FilterRule | null) => void;
+  emitDrillThrough?: (event: Omit<DeckDrillThroughEvent, 'widgetId'>) => void;
   updateOptions: (patch: Record<string, unknown>) => void;
 }
 
@@ -125,10 +151,13 @@ export interface DeckOptions {
   theme?: DeckTheme;
   datasets?: DatasetDefinition[];
   asyncSources?: AsyncDatasetDefinition[];
+  relationships?: DatasetRelationship[];
+  measures?: MeasureDefinition[];
   widgets?: WidgetDefinition[];
   showToolbar?: boolean;
   maxHistory?: number;
   onSave?: (config: DeckConfig) => void | Promise<void>;
+  onDrillThrough?: (event: DeckDrillThroughEvent) => void;
 }
 
 export interface DeckEventMap {
@@ -139,6 +168,7 @@ export interface DeckEventMap {
   widgetRemove: { widgetId: string };
   widgetSelect: { widgetId: string | null };
   filterChange: { filters: FilterRule[] };
+  drillThrough: DeckDrillThroughEvent;
   save: { config: DeckConfig };
 }
 

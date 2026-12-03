@@ -38,12 +38,54 @@ export type FilterOperator =
   | 'contains'
   | 'between';
 
+export type FilterScope = 'global' | 'dataset' | 'widget';
+
+export interface FilterProvenance {
+  source: 'filter-bar' | 'cross-filter' | 'drill-down' | 'api';
+  label?: string;
+  sourceWidgetId?: string;
+}
+
 export interface FilterRule {
   id?: string;
   field: string;
   operator: FilterOperator;
   value: unknown;
   datasetId?: string;
+  scope?: FilterScope;
+  targetDatasetId?: string;
+  targetWidgetIds?: string[];
+  provenance?: FilterProvenance;
+}
+
+export type DateGrain = 'year' | 'quarter' | 'month' | 'week' | 'day';
+
+export interface MeasureDefinition {
+  id: string;
+  label?: string;
+  field: string;
+  op: AggregationOp;
+  format?: string;
+}
+
+export interface CalculatedFieldDefinition {
+  as: string;
+  label?: string;
+  /** Safe arithmetic expression (e.g. "(revenue - cost) / revenue" or "coalesce(discount, 0)"). */
+  expression: string;
+}
+
+export type RelationshipCardinality = 'many-to-one' | 'one-to-one' | 'one-to-many';
+
+export interface DatasetRelationship {
+  id: string;
+  fromDataset: string;
+  fromField: string;
+  toDataset: string;
+  toField: string;
+  cardinality: RelationshipCardinality;
+  /** Prefix applied to colliding fields from the right dataset (default `${toDataset}_`). */
+  rightPrefix?: string;
 }
 
 export type AggregationOp =
@@ -58,6 +100,7 @@ export interface AggregationSpec {
   field: string;
   op: AggregationOp;
   as?: string;
+  measureId?: string;
 }
 
 export interface SortSpec {
@@ -78,7 +121,11 @@ export interface ComputedFieldSpec {
 
 export interface QuerySpec {
   datasetId: string;
+  /** Optional relationship IDs to join before filtering/aggregating. */
+  joinRelationshipIds?: string[];
   computedFields?: ComputedFieldSpec[];
+  calculatedFields?: CalculatedFieldDefinition[];
+  dateGrains?: Record<string, DateGrain>;
   filters?: FilterRule[];
   groupBy?: string[];
   aggregations?: AggregationSpec[];

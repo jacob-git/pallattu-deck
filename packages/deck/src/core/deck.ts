@@ -20,8 +20,10 @@ import { DeckStore } from './store.js';
 import type {
   AsyncDatasetDefinition,
   DatasetDefinition,
+  DatasetRelationship,
   DatasetRow,
   DeckConfig,
+  DeckDrillThroughEvent,
   DeckEventMap,
   DeckMode,
   DeckOptions,
@@ -29,6 +31,7 @@ import type {
   FieldSchema,
   FilterControlConfig,
   FilterRule,
+  MeasureDefinition,
   QueryResult,
   QuerySpec,
   RegisteredDataset,
@@ -55,6 +58,7 @@ export class PallattuDeck {
   private asyncSourcesMeta = new Map<string, AsyncDatasetDefinition>();
   private asyncDistinctCache = new Map<string, unknown[]>();
   private asyncDistinctInFlight = new Set<string>();
+  private asyncQueryCache = new Map<string, { expiresAt: number; result: QueryResult }>();
   private mountedWidgets = new Map<string, MountedWidget>();
 
   private hostEl: HTMLElement | null = null;
@@ -73,12 +77,14 @@ export class PallattuDeck {
 
   private showToolbar: boolean;
   private onSave?: (config: DeckConfig) => void | Promise<void>;
+  private onDrillThrough?: (event: DeckDrillThroughEvent) => void;
 
   constructor(options: DeckOptions = {}) {
     const initialConfig = this.resolveInitialConfig(options);
     this.store = new DeckStore(initialConfig, options.mode ?? 'view', options.maxHistory ?? 50);
     this.showToolbar = options.showToolbar ?? true;
     this.onSave = options.onSave;
+    this.onDrillThrough = options.onDrillThrough;
 
     if (options.datasets) {
       for (const dataset of options.datasets) {
@@ -89,6 +95,18 @@ export class PallattuDeck {
     if (options.asyncSources) {
       for (const source of options.asyncSources) {
         this.registerAsyncSource(source);
+      }
+    }
+
+    if (options.relationships) {
+      for (const rel of options.relationships) {
+        this.registerRelationship(rel);
+      }
+    }
+
+    if (options.measures) {
+      for (const measure of options.measures) {
+        this.registerMeasure(measure);
       }
     }
 
@@ -318,8 +336,44 @@ export class PallattuDeck {
     return this.dataEngine.hasAsyncSource(datasetId);
   }
 
-  refreshData(datasetId?: string): void {
+  registerRelationship(relationship: DatasetRelationship): void {
+    this.dataEngine.registerRelationship(relationship);
+    if (this.rootEl) {
+      this.render();
+    }
+  }
+
+  getRelationships(): DatasetRelationship[] {
+    return this.dataEngine.getRelationships();
+  }
+
+  registerMeasure(measure: MeasureDefinition): void {
+    this.dataEngine.registerMeasure(measure);
+    if (this.rootEl) {
+      this.render();
+    }
+  }
+
+  getMeasures(): MeasureDefinition[] {
+    return this.dataEngine.getMeasures();
+  }
+
+  invalidateAsyncCache(datasetId?: string): void {
     this.clearAsyncDistinctCache(datasetId);
+    if (!datasetId) {
+      this.asyncQueryCache.clear();
+      return;
+    }
+    const prefix = `${datasetId}::`;
+    for (const key of [...this.asyncQueryCache.keys()]) {
+      if (key.startsWith(prefix)) {
+        this.asyncQueryCache.delete(key);
+      }
+    }
+  }
+
+  refreshData(datasetId?: string): void {
+    this.invalidateAsyncCache(datasetId);
     if (this.rootEl) {
       this.render();
     }
@@ -379,16 +433,51 @@ export class PallattuDeck {
     }
   }
 
+  private filterRulesForWidget(
+    datasetId: string,
+    widgetId?: string
+  ): FilterRule[] {
+    return this.store.getConfig().filters.filter((rule) => {
+      if (widgetId && rule.id === widgetId) return false;
+      if (rule.scope === 'widget') {
+        if (!widgetId) return false;
+        return Array.isArray(rule.targetWidgetIds) && rule.targetWidgetIds.includes(widgetId);
+      }
+      if (rule.scope === 'dataset') {
+        const targetDs = rule.targetDatasetId ?? rule.datasetId;
+        return !targetDs || targetDs === datasetId;
+      }
+      return true;
+    });
+  }
+
   async queryAsync(
     spec: QuerySpec,
-    excludeFilterId?: string,
+    widgetId?: string,
     signal?: AbortSignal
   ): Promise<QueryResult> {
-    const globalFilters = this.store
-      .getConfig()
-      .filters.filter((rule) => !excludeFilterId || rule.id !== excludeFilterId);
-    const result = await this.dataEngine.queryAsync(spec, globalFilters, { signal });
+    const globalFilters = this.filterRulesForWidget(spec.datasetId, widgetId);
     const meta = this.asyncSourcesMeta.get(spec.datasetId);
+    const ttl = meta?.cacheTtlMs ?? 0;
+    const cacheKey =
+      ttl > 0
+        ? `${spec.datasetId}::${JSON.stringify(spec)}::${JSON.stringify(globalFilters)}`
+        : null;
+
+    if (cacheKey) {
+      const cached = this.asyncQueryCache.get(cacheKey);
+      if (cached && cached.expiresAt > Date.now()) {
+        return cached.result;
+      }
+    }
+
+    const result = await this.dataEngine.queryAsync(spec, globalFilters, { signal });
+    if (cacheKey) {
+      this.asyncQueryCache.set(cacheKey, {
+        expiresAt: Date.now() + ttl,
+        result,
+      });
+    }
     if (meta && (!meta.schema || meta.schema.length === 0) && result.schema.length > 0) {
       meta.schema = [...result.schema];
     }
@@ -399,10 +488,8 @@ export class PallattuDeck {
     return this.dataEngine;
   }
 
-  query(spec: QuerySpec, excludeFilterId?: string): QueryResult {
-    const activeFilters = this.store
-      .getConfig()
-      .filters.filter((rule) => !excludeFilterId || rule.id !== excludeFilterId);
+  query(spec: QuerySpec, widgetId?: string): QueryResult {
+    const activeFilters = this.filterRulesForWidget(spec.datasetId, widgetId);
     return this.dataEngine.query(spec, activeFilters);
   }
 
@@ -457,6 +544,46 @@ export class PallattuDeck {
     this.store.setFilters(filters);
     this.events.emit('filterChange', { filters: this.store.getConfig().filters });
     this.events.emit('change', { config: this.store.getConfig() });
+  }
+
+  clearFilters(): void {
+    this.setFilters([]);
+  }
+
+  drillDown(
+    widgetId: string,
+    field: string,
+    value: unknown,
+    options?: { scope?: 'global' | 'dataset' | 'widget'; targetDatasetId?: string; targetWidgetIds?: string[] }
+  ): void {
+    const widget = this.store.getConfig().widgets.find((w) => w.id === widgetId);
+    const datasetId = options?.targetDatasetId ?? widget?.query?.datasetId ?? widget?.datasetId;
+    const ruleId = `drill:${widgetId}:${field}`;
+    const current = this.store.getConfig().filters.filter((f) => f.id !== ruleId);
+    current.push({
+      id: ruleId,
+      field,
+      operator: 'eq',
+      value,
+      datasetId,
+      scope: options?.scope ?? 'global',
+      targetDatasetId: options?.targetDatasetId,
+      targetWidgetIds: options?.targetWidgetIds,
+      provenance: {
+        source: 'drill-down',
+        label: widget ? `Drill: ${widget.title}` : 'Drill-down',
+        sourceWidgetId: widgetId,
+      },
+    });
+    this.setFilters(current);
+    const event: DeckDrillThroughEvent = {
+      widgetId,
+      datasetId,
+      field,
+      value,
+    };
+    this.events.emit('drillThrough', event);
+    this.onDrillThrough?.(event);
   }
 
   addFilterControl(control: FilterControlConfig): void {
@@ -614,9 +741,21 @@ export class PallattuDeck {
           },
           onFilterChange: (controlId, rule) => {
             const next = this.store.getConfig().filters.filter((f) => f.id !== controlId);
-            if (rule) next.push(rule);
+            if (rule) {
+              next.push({
+                ...rule,
+                provenance: rule.provenance ?? { source: 'filter-bar' },
+              });
+            }
             this.setFilters(next);
           },
+          onRemoveActiveFilter: (rule) => {
+            const next = this.store
+              .getConfig()
+              .filters.filter((f) => f !== rule && (!rule.id || f.id !== rule.id));
+            this.setFilters(next);
+          },
+          onClearAllFilters: () => this.clearFilters(),
           onAddFilterControl: (control) => this.addFilterControl(control),
           onRemoveFilterControl: (controlId) => this.removeFilterControl(controlId),
         }
@@ -903,9 +1042,25 @@ export class PallattuDeck {
         emitFilter: (rule) => {
           const current = this.store.getConfig().filters.filter((f) => f.id !== widget.id);
           if (rule) {
-            current.push({ ...rule, id: widget.id });
+            current.push({
+              ...rule,
+              id: widget.id,
+              provenance: rule.provenance ?? {
+                source: 'cross-filter',
+                label: widget.title,
+                sourceWidgetId: widget.id,
+              },
+            });
           }
           this.setFilters(current);
+        },
+        emitDrillThrough: (detail) => {
+          const event: DeckDrillThroughEvent = {
+            widgetId: widget.id,
+            ...detail,
+          };
+          this.events.emit('drillThrough', event);
+          this.onDrillThrough?.(event);
         },
         updateOptions: (patch) => {
           this.updateWidget(widget.id, { options: patch });

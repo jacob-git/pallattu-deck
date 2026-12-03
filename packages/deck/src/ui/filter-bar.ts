@@ -11,6 +11,8 @@ export interface FilterBarCallbacks {
   datasets?: RegisteredDataset[];
   getDistinctValues: (datasetId: string, field: string) => unknown[];
   onFilterChange: (controlId: string, rule: FilterRule | null) => void;
+  onRemoveActiveFilter?: (rule: FilterRule) => void;
+  onClearAllFilters?: () => void;
   onAddFilterControl?: (control: FilterControlConfig) => void;
   onRemoveFilterControl?: (controlId: string) => void;
 }
@@ -32,7 +34,7 @@ export function renderFilterBar(
 
   const isEdit = callbacks.mode === 'edit' && (callbacks.datasets?.length ?? 0) > 0;
 
-  if (controls.length === 0 && !isEdit) {
+  if (controls.length === 0 && activeFilters.length === 0 && !isEdit) {
     container.style.display = 'none';
     return;
   }
@@ -385,5 +387,85 @@ export function renderFilterBar(
     menu.append(dsSelect, fieldSelect, kindSelect, addBtn);
     details.append(summary, menu);
     container.appendChild(details);
+  }
+
+  // Filter provenance pills + Clear all action
+  if (activeFilters.length > 0) {
+    const provBar = document.createElement('div');
+    provBar.setAttribute('data-pd-filter-provenance', 'true');
+    provBar.style.display = 'flex';
+    provBar.style.flexWrap = 'wrap';
+    provBar.style.alignItems = 'center';
+    provBar.style.gap = '6px';
+    provBar.style.marginLeft = 'auto';
+
+    for (const rule of activeFilters) {
+      const chip = document.createElement('span');
+      chip.setAttribute('data-pd-filter-chip', rule.id ?? rule.field);
+      chip.style.display = 'inline-flex';
+      chip.style.alignItems = 'center';
+      chip.style.gap = '5px';
+      chip.style.padding = '2px 8px';
+      chip.style.borderRadius = '999px';
+      chip.style.fontSize = '11px';
+      chip.style.background = 'color-mix(in srgb, var(--pd-accent, #2563eb) 12%, transparent)';
+      chip.style.border = '1px solid color-mix(in srgb, var(--pd-accent, #2563eb) 35%, transparent)';
+      chip.style.color = 'var(--pd-text, #0f172a)';
+
+      const sourceLabel =
+        rule.provenance?.label ??
+        (rule.provenance?.source === 'cross-filter'
+          ? 'Cross-filter'
+          : rule.provenance?.source === 'drill-down'
+            ? 'Drill-down'
+            : rule.provenance?.source === 'filter-bar'
+              ? 'Filter'
+              : 'Active');
+      const scopeTag =
+        rule.scope === 'widget'
+          ? ' [widget]'
+          : rule.scope === 'dataset'
+            ? ` [${rule.targetDatasetId ?? rule.datasetId ?? 'dataset'}]`
+            : '';
+      const valText = Array.isArray(rule.value) ? rule.value.join(', ') : String(rule.value);
+
+      const text = document.createElement('span');
+      text.textContent = `${sourceLabel}${scopeTag}: ${rule.field} = ${valText}`;
+
+      const rmBtn = document.createElement('button');
+      rmBtn.type = 'button';
+      rmBtn.textContent = '×';
+      rmBtn.setAttribute('aria-label', `Remove filter on ${rule.field}`);
+      rmBtn.style.border = 'none';
+      rmBtn.style.background = 'transparent';
+      rmBtn.style.cursor = 'pointer';
+      rmBtn.style.color = 'inherit';
+      rmBtn.style.fontWeight = '700';
+      rmBtn.style.padding = '0 2px';
+      rmBtn.addEventListener('click', () => {
+        if (callbacks.onRemoveActiveFilter) {
+          callbacks.onRemoveActiveFilter(rule);
+        } else if (rule.id) {
+          callbacks.onFilterChange(rule.id, null);
+        }
+      });
+
+      chip.append(text, rmBtn);
+      provBar.appendChild(chip);
+    }
+
+    if (callbacks.onClearAllFilters) {
+      const clearBtn = document.createElement('button');
+      clearBtn.type = 'button';
+      clearBtn.className = 'pd-btn';
+      clearBtn.setAttribute('data-pd-clear-filters', 'true');
+      clearBtn.textContent = 'Clear all';
+      clearBtn.style.fontSize = '11px';
+      clearBtn.style.padding = '2px 8px';
+      clearBtn.addEventListener('click', () => callbacks.onClearAllFilters?.());
+      provBar.appendChild(clearBtn);
+    }
+
+    container.appendChild(provBar);
   }
 }
