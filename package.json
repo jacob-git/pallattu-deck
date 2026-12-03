@@ -13,9 +13,11 @@
     "typecheck": "npm run typecheck -w @pallattu/data && npm run typecheck -w @pallattu/layout && npm run typecheck -w @pallattu/charts && npm run typecheck -w @pallattu/table && npm run typecheck -w @pallattu/deck",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:e2e": "playwright test",
     "verify:packages": "node scripts/verify-packed-consumer.mjs"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "typescript": "^5.8.0",
     "vite": "^6.2.0",
     "vitest": "^3.0.0"

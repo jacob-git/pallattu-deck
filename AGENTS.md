@@ -17,7 +17,7 @@ Keep the foundation packages free of runtime dependencies and implement runtime 
 
 - **No third-party runtime components:** Never introduce third-party grid, drag-and-drop, charting, data table, or UI component libraries. Every runtime feature must be built from scratch using native browser APIs (DOM, Pointer Events, ResizeObserver, SVG, CSS Grid).
 - **Zero runtime dependencies on foundation packages:** `@pallattu/data`, `@pallattu/layout`, `@pallattu/charts`, and `@pallattu/table` must each keep `"dependencies": {}`.
-- **Dev tooling:** Currently limited to `typescript`, `vite`, and `vitest` at the workspace root. Confirm with the maintainer before adding any new external dependency (runtime or dev).
+- **Dev tooling:** Currently limited to `typescript`, `vite`, `vitest`, and `@playwright/test` at the workspace root. Confirm with the maintainer before adding any new external dependency (runtime or dev).
 
 ## Monorepo Architecture & Package Boundaries
 
@@ -72,8 +72,10 @@ packages/
 npm run dev        # Start the Vite interactive playground
 npm run build      # Build all 5 packages in dependency order
 npm run build:demo # Build the static playground bundle into dist-demo/
-npm run typecheck  # Type-check all 5 packages
-npm test           # Run Vitest unit tests across packages/*/tests
+npm run typecheck       # Type-check all 5 packages
+npm test                # Run Vitest unit tests across packages/*/tests
+npm run verify:packages # Pack tarballs and verify isolated table, charts, and studio consumers
+npm run test:e2e        # Run Playwright browser workflow regression tests
 ```
 
 ## Verification Before Committing

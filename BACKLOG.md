@@ -23,11 +23,10 @@ The next milestone proves three consumer journeys: a standalone table, a standal
   - Specify supported JSON values and behavior for functions, dates, and unsupported values. Distinguish `cloneConfig()` from JSON serialization and correct the deck README's current lossless-JSON claim.
   - Define version compatibility and migration policy; reject unsupported versions clearly and add fixtures for supported config round trips and malformed input.
   - Document that shared hashes carry config, not registered datasets, and verify restoration when data is supplied separately.
-- [ ] **Add browser workflow regression tests in CI**
-  - Confirm any new browser tooling dependency with the maintainer first, per `AGENTS.md`.
-  - Exercise add/edit/remove widget, pointer drag/resize, atomic undo/redo, cross-filtering, and save/reload, asserting resulting state rather than just page load.
-  - Check lifecycle cleanup, Web Component reconnection, narrow-screen reflow, light/dark rendering, SVG label bounds, and table alignment, with no unexpected console errors.
-  - Run the suite in `.github/workflows/ci.yml`; retain visual verification for behavior the suite does not cover.
+- [x] **Add browser workflow regression tests in CI**
+  - Confirmed `@playwright/test` dev dependency with the maintainer, added `playwright.config.ts` and `tests/e2e/workflows.spec.ts` (`npm run test:e2e`).
+  - Exercises add/edit/remove widget, pointer drag/resize, atomic undo/redo, cross-filtering, save/reload, lifecycle cleanup, Web Component reconnection, narrow-screen reflow, light/dark rendering, SVG label bounds, table alignment, and isolated packed-package consumers with 0 console errors.
+  - Wired into `.github/workflows/ci.yml` and `.github/workflows/release.yml`.
 - [x] **Establish a keyboard and focus baseline for the release journey**
   - Make widget editing and move/resize possible without pointer input; retain visible focus and restore it after inspector close, widget deletion, or control rerender.
   - Verify keyboard operation of filters, sort controls, and chart selection, with meaningful accessible names. Detailed component semantics and assistive-technology checks remain under P2.
