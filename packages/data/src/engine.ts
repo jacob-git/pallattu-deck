@@ -15,9 +15,14 @@ import type {
 
 export type DatasetChangeListener = (datasetId: string) => void;
 
+export interface AsyncQueryContext {
+  signal?: AbortSignal;
+}
+
 export type AsyncQueryAdapter = (
   spec: QuerySpec,
-  globalFilters: FilterRule[]
+  globalFilters: FilterRule[],
+  context?: AsyncQueryContext
 ) => Promise<QueryResult>;
 
 export class DataEngine {
@@ -72,11 +77,19 @@ export class DataEngine {
     this.notify(id);
   }
 
-  async queryAsync(spec: QuerySpec, globalFilters: FilterRule[] = []): Promise<QueryResult> {
+  hasAsyncSource(id: string): boolean {
+    return this.asyncSources.has(id);
+  }
+
+  async queryAsync(
+    spec: QuerySpec,
+    globalFilters: FilterRule[] = [],
+    context?: AsyncQueryContext
+  ): Promise<QueryResult> {
     const adapter = this.asyncSources.get(spec.datasetId);
     if (adapter) {
       const applicableGlobal = this.scopeFilters(spec.datasetId, globalFilters);
-      return adapter(spec, applicableGlobal);
+      return adapter(spec, applicableGlobal, context);
     }
     return this.query(spec, globalFilters);
   }

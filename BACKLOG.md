@@ -47,12 +47,12 @@ The next milestone proves three consumer journeys: a standalone table, a standal
 
 ## P1: Remote Data, Test Coverage & Code Health
 
-- [ ] **Wire async data sources end-to-end in `@pallattu/deck`**
-  - Expose source registration and async querying through `PallattuDeck`, `WidgetContext` (`packages/deck/src/core/types.ts`), and built-in widget adapters.
-  - Define remote schema discovery, inspector dataset choices, and filter-option loading so remote sources can be used in the builder.
-  - Add per-widget loading, empty, error, and retry UI states while preserving the existing synchronous in-memory path.
-  - Guard against stale responses when filters, configs, or sources change and when widgets are destroyed. Define cancellation and refresh behavior.
-  - Acceptance: tests cover rapid filter changes, rejected requests, empty results, source replacement, retry, and teardown during a pending request.
+- [x] **Wire async data sources end-to-end in `@pallattu/deck`**
+  - Expose source registration (`registerAsyncSource`, `asyncSources`), `queryAsync`, `isAsyncDataset`, and `refreshData` through `PallattuDeck`, `WidgetContext` (`packages/deck/src/core/types.ts`), and built-in widget adapters (`packages/deck/src/widgets/builtins.ts` + `packages/deck/src/widgets/async-loader.ts`).
+  - Added remote schema discovery, inspector dataset choices (`listAllDatasets`), and async filter-option loading via `getDistinctValues`.
+  - Added per-widget loading, empty, error, and retry UI states while preserving the existing synchronous in-memory path.
+  - Guarded against stale responses and teardown races with sequence tracking + `AbortController` cancellation.
+  - Acceptance: covered in `packages/deck/tests/async-sources.test.ts` (rapid filter changes, rejected requests, empty results, source replacement, retry, and teardown during a pending request).
 
 - [ ] **Add DOM and UI component test coverage**
   - Set up a DOM test environment for Vitest (confirm any new dev dependency with the maintainer first, per `AGENTS.md`).

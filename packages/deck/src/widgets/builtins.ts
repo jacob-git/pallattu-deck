@@ -8,19 +8,14 @@ import {
 } from '@pallattu/charts';
 import { pivotRows } from '@pallattu/data';
 import { PallattuTable, type TableColumn } from '@pallattu/table';
-import type { WidgetConfig, WidgetContext, WidgetDefinition } from '../core/types.js';
+import type { DatasetRow, WidgetConfig, WidgetContext, WidgetDefinition } from '../core/types.js';
+import { AsyncWidgetLoader } from './async-loader.js';
 
-function resolveRows(ctx: WidgetContext, widget: WidgetConfig) {
-  if (widget.query) {
-    return ctx.query(widget.query).rows;
-  }
-  if (widget.datasetId) {
-    return ctx.query({ datasetId: widget.datasetId }).rows;
-  }
-  return [];
-}
-
-function buildChartOptions(ctx: WidgetContext, widget: WidgetConfig): ChartOptions {
+function buildChartOptions(
+  ctx: WidgetContext,
+  widget: WidgetConfig,
+  rows: DatasetRow[]
+): ChartOptions {
   const opts = widget.options ?? {};
   const chartType = (typeof opts.chartType === 'string' ? opts.chartType : 'bar') as ChartType;
   const xField =
@@ -30,7 +25,7 @@ function buildChartOptions(ctx: WidgetContext, widget: WidgetConfig): ChartOptio
       ? opts.yField
       : widget.query?.aggregations?.[0]?.as ?? widget.query?.aggregations?.[0]?.field;
   const seriesField = typeof opts.seriesField === 'string' ? opts.seriesField : undefined;
-  let data = resolveRows(ctx, widget);
+  let data = rows;
   let series = Array.isArray(opts.series) ? (opts.series as ChartSeries[]) : undefined;
 
   if (seriesField && xField && yField && data.length > 0) {
@@ -99,8 +94,16 @@ export const chartWidgetDefinition: WidgetDefinition = {
   label: 'Chart',
   defaultSize: { w: 6, h: 4 },
   mount(ctx) {
-    const chart = new PallattuChart(ctx.container, buildChartOptions(ctx, ctx.widget));
     let currentWidget = ctx.widget;
+    let chart: PallattuChart | null = null;
+
+    const loader = new AsyncWidgetLoader(ctx, (nextWidget, rows) => {
+      currentWidget = nextWidget;
+      chart?.update(buildChartOptions(ctx, nextWidget, rows));
+    });
+
+    const initialRows = loader.load(ctx.widget);
+    chart = new PallattuChart(ctx.container, buildChartOptions(ctx, ctx.widget, initialRows));
 
     const actions = document.createElement('div');
     actions.className = 'pd-chart-export-bar';
@@ -111,7 +114,7 @@ export const chartWidgetDefinition: WidgetDefinition = {
     svgBtn.title = 'Download chart as SVG';
     svgBtn.addEventListener('click', (ev) => {
       ev.stopPropagation();
-      chart.downloadSvg(`${currentWidget.id}.svg`);
+      chart?.downloadSvg(`${currentWidget.id}.svg`);
     });
     const pngBtn = document.createElement('button');
     pngBtn.type = 'button';
@@ -120,7 +123,7 @@ export const chartWidgetDefinition: WidgetDefinition = {
     pngBtn.title = 'Download chart as PNG';
     pngBtn.addEventListener('click', (ev) => {
       ev.stopPropagation();
-      void chart.downloadPng(`${currentWidget.id}.png`);
+      void chart?.downloadPng(`${currentWidget.id}.png`);
     });
     actions.append(svgBtn, pngBtn);
     ctx.container.style.position = 'relative';
@@ -129,14 +132,19 @@ export const chartWidgetDefinition: WidgetDefinition = {
     return {
       update(nextWidget) {
         currentWidget = nextWidget;
-        chart.update(buildChartOptions(ctx, nextWidget));
+        const rows = loader.load(nextWidget);
+        if (!ctx.isAsyncDataset(nextWidget.query?.datasetId ?? nextWidget.datasetId ?? '')) {
+          chart?.update(buildChartOptions(ctx, nextWidget, rows));
+        }
       },
       resize() {
-        chart.resize();
+        chart?.resize();
       },
       destroy() {
+        loader.destroy();
         actions.remove();
-        chart.destroy();
+        chart?.destroy();
+        chart = null;
       },
     };
   },
@@ -147,21 +155,34 @@ export const kpiWidgetDefinition: WidgetDefinition = {
   label: 'KPI Metric',
   defaultSize: { w: 4, h: 2 },
   mount(ctx) {
-    const makeOptions = (widget: WidgetConfig): ChartOptions => ({
-      ...buildChartOptions(ctx, widget),
+    let kpi: PallattuChart | null = null;
+    const makeOptions = (widget: WidgetConfig, rows: DatasetRow[]): ChartOptions => ({
+      ...buildChartOptions(ctx, widget, rows),
       type: 'kpi',
       onSelect: undefined,
     });
-    const kpi = new PallattuChart(ctx.container, makeOptions(ctx.widget));
+
+    const loader = new AsyncWidgetLoader(ctx, (nextWidget, rows) => {
+      kpi?.update(makeOptions(nextWidget, rows));
+    });
+
+    const initialRows = loader.load(ctx.widget);
+    kpi = new PallattuChart(ctx.container, makeOptions(ctx.widget, initialRows));
+
     return {
       update(nextWidget) {
-        kpi.update(makeOptions(nextWidget));
+        const rows = loader.load(nextWidget);
+        if (!ctx.isAsyncDataset(nextWidget.query?.datasetId ?? nextWidget.datasetId ?? '')) {
+          kpi?.update(makeOptions(nextWidget, rows));
+        }
       },
       resize() {
-        kpi.resize();
+        kpi?.resize();
       },
       destroy() {
-        kpi.destroy();
+        loader.destroy();
+        kpi?.destroy();
+        kpi = null;
       },
     };
   },
@@ -172,10 +193,11 @@ export const tableWidgetDefinition: WidgetDefinition = {
   label: 'Data Table',
   defaultSize: { w: 12, h: 5 },
   mount(ctx) {
-    const makeOptions = (widget: WidgetConfig) => {
+    let table: PallattuTable | null = null;
+    const makeOptions = (widget: WidgetConfig, rows: DatasetRow[]) => {
       const opts = widget.options ?? {};
       return {
-        rows: resolveRows(ctx, widget),
+        rows,
         columns: Array.isArray(opts.columns) ? (opts.columns as TableColumn[]) : undefined,
         groupBy: typeof opts.groupBy === 'string' && opts.groupBy !== '' ? opts.groupBy : undefined,
         rowHeight: typeof opts.rowHeight === 'number' ? opts.rowHeight : undefined,
@@ -190,16 +212,27 @@ export const tableWidgetDefinition: WidgetDefinition = {
       };
     };
 
-    const table = new PallattuTable(ctx.container, makeOptions(ctx.widget));
+    const loader = new AsyncWidgetLoader(ctx, (nextWidget, rows) => {
+      table?.update(makeOptions(nextWidget, rows));
+    });
+
+    const initialRows = loader.load(ctx.widget);
+    table = new PallattuTable(ctx.container, makeOptions(ctx.widget, initialRows));
+
     return {
       update(nextWidget) {
-        table.update(makeOptions(nextWidget));
+        const rows = loader.load(nextWidget);
+        if (!ctx.isAsyncDataset(nextWidget.query?.datasetId ?? nextWidget.datasetId ?? '')) {
+          table?.update(makeOptions(nextWidget, rows));
+        }
       },
       resize() {
-        table.resize();
+        table?.resize();
       },
       destroy() {
-        table.destroy();
+        loader.destroy();
+        table?.destroy();
+        table = null;
       },
     };
   },

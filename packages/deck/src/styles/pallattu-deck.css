@@ -502,3 +502,28 @@
     box-shadow: none;
   }
 }
+
+.pd-widget-state {
+  position: absolute;
+  inset: 0;
+  z-index: 15;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px;
+  text-align: center;
+  background: color-mix(in srgb, var(--pd-surface) 92%, transparent);
+  color: var(--pd-text-muted);
+  font-size: 13px;
+}
+
+.pd-widget-state-error {
+  color: #dc2626;
+}
+
+.pd-widget-retry-btn {
+  padding: 4px 10px;
+  font-size: 12px;
+}

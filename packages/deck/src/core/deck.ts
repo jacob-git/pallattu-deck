@@ -18,6 +18,7 @@ import {
 import { EventEmitter, type EventHandler } from './events.js';
 import { DeckStore } from './store.js';
 import type {
+  AsyncDatasetDefinition,
   DatasetDefinition,
   DatasetRow,
   DeckConfig,
@@ -50,6 +51,9 @@ export class PallattuDeck {
   private events = new EventEmitter<DeckEventMap>();
   private registry = new WidgetRegistry();
   private dataEngine = new DataEngine();
+  private asyncSourcesMeta = new Map<string, AsyncDatasetDefinition>();
+  private asyncDistinctCache = new Map<string, unknown[]>();
+  private asyncDistinctInFlight = new Set<string>();
   private mountedWidgets = new Map<string, MountedWidget>();
 
   private hostEl: HTMLElement | null = null;
@@ -77,6 +81,12 @@ export class PallattuDeck {
     if (options.datasets) {
       for (const dataset of options.datasets) {
         this.registerDataset(dataset);
+      }
+    }
+
+    if (options.asyncSources) {
+      for (const source of options.asyncSources) {
+        this.registerAsyncSource(source);
       }
     }
 
@@ -258,11 +268,50 @@ export class PallattuDeck {
   }
 
   registerDataset(dataset: DatasetDefinition): RegisteredDataset {
+    this.asyncSourcesMeta.delete(dataset.id);
+    this.clearAsyncDistinctCache(dataset.id);
     const registered = this.dataEngine.registerDataset(dataset);
     if (this.rootEl) {
       this.render();
     }
     return registered;
+  }
+
+  registerAsyncSource(source: AsyncDatasetDefinition): void {
+    if (!source.id || source.id.trim() === '') {
+      throw new Error('Async source must have a non-empty "id".');
+    }
+    this.asyncSourcesMeta.set(source.id, {
+      ...source,
+      name: source.name ?? source.id,
+      schema: source.schema ? [...source.schema] : [],
+    });
+    this.clearAsyncDistinctCache(source.id);
+    this.dataEngine.registerAsyncSource(source.id, source.query);
+    if (this.rootEl) {
+      this.render();
+    }
+  }
+
+  removeDataset(id: string): boolean {
+    const hadMeta = this.asyncSourcesMeta.delete(id);
+    this.clearAsyncDistinctCache(id);
+    const removed = this.dataEngine.removeDataset(id) || hadMeta;
+    if (removed && this.rootEl) {
+      this.render();
+    }
+    return removed;
+  }
+
+  isAsyncDataset(datasetId: string): boolean {
+    return this.dataEngine.hasAsyncSource(datasetId);
+  }
+
+  refreshData(datasetId?: string): void {
+    this.clearAsyncDistinctCache(datasetId);
+    if (this.rootEl) {
+      this.render();
+    }
   }
 
   updateDatasetRows(id: string, rows: DatasetRow[], schema?: FieldSchema[]): RegisteredDataset {
@@ -274,7 +323,65 @@ export class PallattuDeck {
   }
 
   getDataset(datasetId: string): RegisteredDataset | undefined {
-    return this.dataEngine.getDataset(datasetId);
+    const syncDs = this.dataEngine.getDataset(datasetId);
+    if (syncDs) return syncDs;
+    const asyncMeta = this.asyncSourcesMeta.get(datasetId);
+    if (!asyncMeta) return undefined;
+    return {
+      id: asyncMeta.id,
+      name: asyncMeta.name ?? asyncMeta.id,
+      rows: [],
+      schema: asyncMeta.schema ?? [],
+    };
+  }
+
+  private listAllDatasets(): RegisteredDataset[] {
+    const byId = new Map<string, RegisteredDataset>();
+    for (const ds of this.dataEngine.listDatasets()) {
+      byId.set(ds.id, ds);
+    }
+    for (const meta of this.asyncSourcesMeta.values()) {
+      if (!byId.has(meta.id)) {
+        byId.set(meta.id, {
+          id: meta.id,
+          name: meta.name ?? meta.id,
+          rows: [],
+          schema: meta.schema ?? [],
+        });
+      }
+    }
+    return [...byId.values()];
+  }
+
+  private clearAsyncDistinctCache(datasetId?: string): void {
+    if (!datasetId) {
+      this.asyncDistinctCache.clear();
+      this.asyncDistinctInFlight.clear();
+      return;
+    }
+    const prefix = `${datasetId}::`;
+    for (const key of [...this.asyncDistinctCache.keys()]) {
+      if (key.startsWith(prefix)) this.asyncDistinctCache.delete(key);
+    }
+    for (const key of [...this.asyncDistinctInFlight.keys()]) {
+      if (key.startsWith(prefix)) this.asyncDistinctInFlight.delete(key);
+    }
+  }
+
+  async queryAsync(
+    spec: QuerySpec,
+    excludeFilterId?: string,
+    signal?: AbortSignal
+  ): Promise<QueryResult> {
+    const globalFilters = this.store
+      .getConfig()
+      .filters.filter((rule) => !excludeFilterId || rule.id !== excludeFilterId);
+    const result = await this.dataEngine.queryAsync(spec, globalFilters, { signal });
+    const meta = this.asyncSourcesMeta.get(spec.datasetId);
+    if (meta && (!meta.schema || meta.schema.length === 0) && result.schema.length > 0) {
+      meta.schema = [...result.schema];
+    }
+    return result;
   }
 
   getDataEngine(): DataEngine {
@@ -433,8 +540,29 @@ export class PallattuDeck {
         config.filterControls ?? [],
         config.filters,
         {
-          getDistinctValues: (datasetId, field) =>
-            this.dataEngine.getDistinctValues(datasetId, field),
+          getDistinctValues: (datasetId, field) => {
+            if (!this.isAsyncDataset(datasetId)) {
+              return this.dataEngine.getDistinctValues(datasetId, field);
+            }
+            const cacheKey = `${datasetId}::${field}`;
+            const cached = this.asyncDistinctCache.get(cacheKey);
+            if (cached) return cached;
+            const meta = this.asyncSourcesMeta.get(datasetId);
+            if (meta?.getDistinctValues && !this.asyncDistinctInFlight.has(cacheKey)) {
+              this.asyncDistinctInFlight.add(cacheKey);
+              void Promise.resolve(meta.getDistinctValues(field, config.filters))
+                .then((values) => {
+                  this.asyncDistinctInFlight.delete(cacheKey);
+                  if (!this.rootEl || !this.asyncSourcesMeta.has(datasetId)) return;
+                  this.asyncDistinctCache.set(cacheKey, values);
+                  this.render();
+                })
+                .catch(() => {
+                  this.asyncDistinctInFlight.delete(cacheKey);
+                });
+            }
+            return [];
+          },
           onFilterChange: (controlId, rule) => {
             const next = this.store.getConfig().filters.filter((f) => f.id !== controlId);
             if (rule) next.push(rule);
@@ -452,7 +580,7 @@ export class PallattuDeck {
           ? config.widgets.find((w) => w.id === selectedWidgetId) ?? null
           : null;
       renderInspector(this.inspectorEl, selectedWidget, {
-        datasets: this.dataEngine.listDatasets(),
+        datasets: this.listAllDatasets(),
         onUpdate: (widgetId, patch) => this.updateWidget(widgetId, patch),
         onRemove: (widgetId) => this.removeWidgetWithFocusRestore(widgetId),
         onClose: () => {
@@ -714,8 +842,10 @@ export class PallattuDeck {
         mode,
         filters: this.store.getConfig().filters,
         getFilters: () => this.store.getConfig().filters,
-        getDataset: (id) => this.dataEngine.getDataset(id),
+        getDataset: (id) => this.getDataset(id),
+        isAsyncDataset: (id) => this.isAsyncDataset(id),
         query: (spec) => this.query(spec, widget.id),
+        queryAsync: (spec, signal) => this.queryAsync(spec, widget.id, signal),
         emitFilter: (rule) => {
           const current = this.store.getConfig().filters.filter((f) => f.id !== widget.id);
           if (rule) {

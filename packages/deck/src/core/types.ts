@@ -1,6 +1,8 @@
 import type {
   AggregationOp,
   AggregationSpec,
+  AsyncQueryAdapter,
+  AsyncQueryContext,
   DatasetDefinition,
   DatasetRow,
   FieldRole,
@@ -17,6 +19,8 @@ import type {
 export type {
   AggregationOp,
   AggregationSpec,
+  AsyncQueryAdapter,
+  AsyncQueryContext,
   DatasetDefinition,
   DatasetRow,
   FieldRole,
@@ -29,6 +33,14 @@ export type {
   RegisteredDataset,
   SortSpec,
 };
+
+export interface AsyncDatasetDefinition {
+  id: string;
+  name?: string;
+  schema?: FieldSchema[];
+  query: AsyncQueryAdapter;
+  getDistinctValues?: (field: string, filters: FilterRule[]) => Promise<unknown[]> | unknown[];
+}
 
 export type DeckMode = 'view' | 'edit';
 
@@ -87,7 +99,9 @@ export interface WidgetContext {
   filters: FilterRule[];
   getFilters: () => FilterRule[];
   getDataset: (datasetId: string) => RegisteredDataset | undefined;
+  isAsyncDataset: (datasetId: string) => boolean;
   query: (spec: QuerySpec) => QueryResult;
+  queryAsync: (spec: QuerySpec, signal?: AbortSignal) => Promise<QueryResult>;
   emitFilter: (rule: FilterRule | null) => void;
   updateOptions: (patch: Record<string, unknown>) => void;
 }
@@ -110,6 +124,7 @@ export interface DeckOptions {
   mode?: DeckMode;
   theme?: DeckTheme;
   datasets?: DatasetDefinition[];
+  asyncSources?: AsyncDatasetDefinition[];
   widgets?: WidgetDefinition[];
   showToolbar?: boolean;
   maxHistory?: number;

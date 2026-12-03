@@ -3,6 +3,7 @@ export { parseCsv, parseCsvMatrix, type ParseCsvOptions } from './csv.js';
 export {
   DataEngine,
   type AsyncQueryAdapter,
+  type AsyncQueryContext,
   type DatasetChangeListener,
 } from './engine.js';
 export { applyFilters, matchesFilter } from './filter.js';

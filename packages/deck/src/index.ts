@@ -23,6 +23,9 @@ export { WidgetRegistry, textWidgetDefinition } from './widgets/registry.js';
 export type {
   AggregationOp,
   AggregationSpec,
+  AsyncDatasetDefinition,
+  AsyncQueryAdapter,
+  AsyncQueryContext,
   DatasetDefinition,
   DatasetRow,
   DeckConfig,
