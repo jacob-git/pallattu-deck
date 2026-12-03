@@ -73,6 +73,9 @@ function buildChartOptions(
     showLegend: typeof opts.showLegend === 'boolean' ? opts.showLegend : undefined,
     showGrid: typeof opts.showGrid === 'boolean' ? opts.showGrid : undefined,
     showTrendline: typeof opts.showTrendline === 'boolean' ? opts.showTrendline : undefined,
+    annotations: Array.isArray(opts.annotations)
+      ? (opts.annotations as ChartOptions['annotations'])
+      : undefined,
     referenceLine:
       opts.referenceLine && typeof opts.referenceLine === 'object'
         ? (opts.referenceLine as ChartOptions['referenceLine'])
@@ -225,7 +228,13 @@ export const tableWidgetDefinition: WidgetDefinition = {
       return {
         rows,
         columns: Array.isArray(opts.columns) ? (opts.columns as TableColumn[]) : undefined,
-        groupBy: typeof opts.groupBy === 'string' && opts.groupBy !== '' ? opts.groupBy : undefined,
+        groupBy: Array.isArray(opts.groupBy)
+          ? (opts.groupBy.filter((g): g is string => typeof g === 'string' && g.length > 0))
+          : typeof opts.groupBy === 'string' && opts.groupBy !== ''
+            ? opts.groupBy
+            : undefined,
+        pinnedTotals: typeof opts.pinnedTotals === 'boolean' ? opts.pinnedTotals : false,
+        editable: typeof opts.editable === 'boolean' ? opts.editable : false,
         rowHeight: typeof opts.rowHeight === 'number' ? opts.rowHeight : undefined,
         searchable: typeof opts.searchable === 'boolean' ? opts.searchable : true,
         columnFilters: typeof opts.columnFilters === 'boolean' ? opts.columnFilters : false,

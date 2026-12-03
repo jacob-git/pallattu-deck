@@ -8,13 +8,14 @@ All runtime features are built from scratch on native browser APIs (DOM, Pointer
 
 | Package | Purpose | Runtime Dependencies |
 | --- | --- | --- |
-| `@pallattu/table` | Standalone virtualized interactive data table (multi-sort, column resize/pinning, search, column filters, grouping, selection, data bars, thresholds, CSV export) | None (`{}`) |
-| `@pallattu/charts` | Standalone native SVG charts (bar, stacked bar, horizontal bar, line, area, pie, donut, scatter, KPI cards, interactive legends, trendlines, reference lines, SVG/PNG export) | None (`{}`) |
-| `@pallattu/deck` | Embeddable dashboard studio composing tables, charts, filters, KPI cards, custom widgets, undo/redo, JSON config save/load, shareable URL hashes, and `<pallattu-deck>` Web Component | `@pallattu/*` workspace packages only |
-| `@pallattu/data` | Standalone in-memory data engine (schema inference, filtering, grouping, aggregations, sorting, pivoting, computed fields, CSV parser, async adapter interface) | None (`{}`) |
+| `@pallattu/table` | Standalone virtualized interactive data table (row & wide-column virtualization, inline editing with undo/rollback, multi-level grouping, tree & detail rows, pinned totals, streaming transactions, remote row model, CSV & print export) | None (`{}`) |
+| `@pallattu/charts` | Standalone native SVG charts (16 chart families including combo, waterfall, heatmap, box plot, histogram, bubble, scatter, KPI cards; zoom/pan, range navigator, downsampling, annotations, SVG/PNG export) | None (`{}`) |
+| `@pallattu/deck` | Embeddable dashboard studio composing tables, charts, multi-page reports, templates, semantic joins, scoped cross-filters, custom themes, diagnostics, comments, NL authoring adapter, async sources, and `<pallattu-deck>` Web Component | `@pallattu/*` workspace packages only |
+| `@pallattu/react` | Optional thin React wrappers (`PallattuTableView`, `PallattuChartView`, `PallattuDeckView`) with forwarded instance refs, Strict Mode cleanup, and SSR support | `@pallattu/*` + `react >= 18` peer |
+| `@pallattu/data` | Standalone data engine (schema inference, filtering, grouping, aggregations, sorting, pivoting, calculated expressions, relationships, measures, CSV parser, async adapter) | None (`{}`) |
 | `@pallattu/layout` | Standalone responsive grid layout math (collision resolution, vertical compaction, breakpoints) and Pointer Events drag/resize controller | None (`{}`) |
 
-Note: the initial v0.1.0 release of `@pallattu/deck` is focused on in-memory datasets. End-to-end async/remote data source integration in the studio UI is planned in `BACKLOG.md`.
+Live Docs, Interactive Theme Builder, and Playground: https://jacob-git.github.io/pallattu-deck/
 
 ## Quick Start: Studio (`@pallattu/deck`)
 

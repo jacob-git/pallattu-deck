@@ -1,4 +1,6 @@
-import { defineConfig } from '@playwright/test';
+import { defineConfig, devices } from '@playwright/test';
+
+const crossBrowser = process.env.PW_CROSS_BROWSER === '1';
 
 export default defineConfig({
   testDir: './tests/e2e',
@@ -10,6 +12,13 @@ export default defineConfig({
     headless: true,
     viewport: { width: 1440, height: 900 },
   },
+  projects: crossBrowser
+    ? [
+        { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
+        { name: 'firefox', use: { ...devices['Desktop Firefox'] } },
+        { name: 'webkit', use: { ...devices['Desktop Safari'] } },
+      ]
+    : [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: [
     {
       command: 'npx vite --host 127.0.0.1 --port 4173',

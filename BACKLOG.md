@@ -194,6 +194,17 @@ Potential strengths to validate are low integration cost, small independently us
 
 ---
 
+### Next Milestone: Adoption Reliability & Deeper Authoring
+
+- [x] **P1 / Studio: Fix studio save races** (`packages/deck/src/core/save-coordinator.ts`, `packages/deck/tests/save-coordinator.test.ts`): Extracted `SaveCoordinator` with config generation tracking and out-of-order response reconciliation so newer edits while a save is pending remain `dirty` and overlapping saves never move `revision` backward.
+- [x] **P1 / React: Fix forwarded instance refs** (`packages/react/src/index.ts`, `tests/e2e/react-consumer.spec.ts`): Fixed `PallattuTableView`, `PallattuChartView`, and `PallattuDeckView` so forwarded object and callback refs receive the live instance after mount and reset to `null` on unmount under React Strict Mode.
+- [x] **Real React consumer coverage & 6-package verification** (`tests/e2e/react-consumer.spec.ts`, `scripts/verify-packed-consumer.mjs`): Verified React mount, refs, prop updates, callbacks, Strict Mode cleanup, and packed tarball verification for all 6 packages including `@pallattu/react`.
+- [x] **Studio visual authoring depth** (`packages/deck/src/ui/inspector.ts`, `packages/deck/src/widgets/builtins.ts`): Added visual controls for chart Y-axis titles, X-axis scale types, multi-level table grouping (`groupBy: string[]`), pinned totals footer, and inline editable table toggle.
+- [ ] **Cross-browser CI & manual screen-reader checks**: `PW_CROSS_BROWSER=1` projects for Firefox and WebKit are configured in `playwright.config.ts`; add Firefox/WebKit CI job for critical journeys and complete manual screen-reader verification checklist.
+- [ ] **Controller modularization**: Continue extracting focused helpers from `packages/table/src/table.ts` and `packages/deck/src/core/deck.ts` as those areas evolve (started with `SaveCoordinator`).
+
+---
+
 ## Known Fixes & Maintenance
 
 GitHub Issues hold detailed reproductions, discussion, and acceptance criteria. Keep this list concise and close entries when the linked fix and regression tests are verified. Priorities in the review list indicate bug severity, separate from the roadmap milestone priorities above.

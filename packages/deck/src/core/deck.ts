@@ -17,6 +17,7 @@ import {
 } from './config.js';
 import { EventEmitter, type EventHandler } from './events.js';
 import { diagnoseDeckConfig, type DeckDiagnostic } from './diagnostics.js';
+import { SaveCoordinator } from './save-coordinator.js';
 import { DeckStore } from './store.js';
 import { applyThemeTokensToElement, resolveThemeAppearance } from './themes.js';
 import type {
@@ -95,9 +96,7 @@ export class PallattuDeck {
   private capabilities: DeckCapabilities;
   private dir?: DeckDirection;
   private messages: DeckMessages;
-  private autosaveDelayMs: number;
-  private autosaveTimer: ReturnType<typeof setTimeout> | null = null;
-  private saveStatus: DeckSaveStatus = { status: 'clean', revision: 1 };
+  private saveCoordinator: SaveCoordinator;
   private onSave?: (
     config: DeckConfig,
     meta: { revision: number }
@@ -113,23 +112,26 @@ export class PallattuDeck {
     this.capabilities = options.capabilities ?? {};
     this.dir = options.dir;
     this.messages = options.messages ?? {};
-    this.autosaveDelayMs = Math.max(0, options.autosaveDelayMs ?? 0);
-    this.saveStatus = {
-      status: 'clean',
-      revision: initialConfig.revision ?? 1,
-    };
     this.onSave = options.onSave;
     this.onDrillThrough = options.onDrillThrough;
 
+    this.saveCoordinator = new SaveCoordinator({
+      initialRevision: initialConfig.revision ?? 1,
+      autosaveDelayMs: Math.max(0, options.autosaveDelayMs ?? 0),
+      getConfig: () => this.store.getConfig(),
+      onSave: options.onSave,
+      onStatusChange: () => {
+        if (this.toolbarEl) {
+          this.renderToolbar(this.store.getConfig(), this.store.getMode());
+        }
+      },
+      onSaved: (savedConfig) => {
+        this.events.emit('save', { config: savedConfig });
+      },
+    });
+
     this.events.on('change', () => {
-      this.saveStatus = { ...this.saveStatus, status: 'dirty', error: undefined };
-      if (this.autosaveDelayMs > 0 && this.onSave) {
-        if (this.autosaveTimer !== null) clearTimeout(this.autosaveTimer);
-        this.autosaveTimer = setTimeout(() => {
-          this.autosaveTimer = null;
-          void this.save();
-        }, this.autosaveDelayMs);
-      }
+      this.saveCoordinator.markDirty();
     });
 
     if (options.datasets) {
@@ -273,10 +275,7 @@ export class PallattuDeck {
   }
 
   destroy(): void {
-    if (this.autosaveTimer !== null) {
-      clearTimeout(this.autosaveTimer);
-      this.autosaveTimer = null;
-    }
+    this.saveCoordinator.destroy();
     this.unsubscribeStore?.();
     this.unsubscribeStore = null;
 
@@ -866,7 +865,7 @@ export class PallattuDeck {
   }
 
   getSaveStatus(): DeckSaveStatus {
-    return { ...this.saveStatus };
+    return this.saveCoordinator.getStatus();
   }
 
   getActivePageId(): string | null {
@@ -929,62 +928,7 @@ export class PallattuDeck {
   }
 
   async save(): Promise<DeckConfig> {
-    if (this.autosaveTimer !== null) {
-      clearTimeout(this.autosaveTimer);
-      this.autosaveTimer = null;
-    }
-    const baseConfig = this.store.getConfig();
-    const currentRevision = this.saveStatus.revision;
-    this.saveStatus = { status: 'saving', revision: currentRevision };
-    if (this.toolbarEl) {
-      this.renderToolbar(baseConfig, this.store.getMode());
-    }
-
-    const configToSave: DeckConfig = { ...baseConfig, revision: currentRevision };
-    if (this.onSave) {
-      try {
-        const res = await this.onSave(configToSave, { revision: currentRevision });
-        if (res && typeof res === 'object' && res.conflict) {
-          this.saveStatus = {
-            status: 'conflict',
-            revision: res.revision ?? currentRevision,
-            error: 'Save conflict detected.',
-          };
-          if (this.toolbarEl) this.renderToolbar(this.store.getConfig(), this.store.getMode());
-          return configToSave;
-        }
-        const nextRevision =
-          res && typeof res === 'object' && typeof res.revision === 'number'
-            ? res.revision
-            : currentRevision + 1;
-        this.saveStatus = {
-          status: 'saved',
-          revision: nextRevision,
-          lastSavedAt: Date.now(),
-        };
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
-        this.saveStatus = {
-          status: 'error',
-          revision: currentRevision,
-          error: msg,
-        };
-        if (this.toolbarEl) this.renderToolbar(this.store.getConfig(), this.store.getMode());
-        throw err;
-      }
-    } else {
-      this.saveStatus = {
-        status: 'saved',
-        revision: currentRevision + 1,
-        lastSavedAt: Date.now(),
-      };
-    }
-
-    if (this.toolbarEl) {
-      this.renderToolbar(this.store.getConfig(), this.store.getMode());
-    }
-    this.events.emit('save', { config: { ...configToSave, revision: this.saveStatus.revision } });
-    return { ...configToSave, revision: this.saveStatus.revision };
+    return this.saveCoordinator.save();
   }
 
   private resolveInitialConfig(options: DeckOptions): DeckConfig {
@@ -1275,27 +1219,28 @@ export class PallattuDeck {
       actionsEl.append(addSelect, undoBtn, redoBtn);
     }
 
-    if (this.saveStatus.status !== 'clean') {
+    const saveStatus = this.saveCoordinator.getStatus();
+    if (saveStatus.status !== 'clean') {
       const statusBadge = document.createElement('span');
-      statusBadge.setAttribute('data-pd-save-status', this.saveStatus.status);
+      statusBadge.setAttribute('data-pd-save-status', saveStatus.status);
       statusBadge.style.fontSize = '11px';
       statusBadge.style.fontWeight = '600';
       statusBadge.style.padding = '2px 8px';
       statusBadge.style.borderRadius = '999px';
       statusBadge.style.color =
-        this.saveStatus.status === 'error' || this.saveStatus.status === 'conflict'
+        saveStatus.status === 'error' || saveStatus.status === 'conflict'
           ? '#b91c1c'
           : 'var(--pd-text-muted)';
       statusBadge.textContent =
-        this.saveStatus.status === 'dirty'
-          ? `Unsaved (rev ${this.saveStatus.revision})`
-          : this.saveStatus.status === 'saving'
+        saveStatus.status === 'dirty'
+          ? `Unsaved (rev ${saveStatus.revision})`
+          : saveStatus.status === 'saving'
             ? 'Saving...'
-            : this.saveStatus.status === 'saved'
-              ? `Saved (rev ${this.saveStatus.revision})`
-              : this.saveStatus.status === 'conflict'
-                ? `Conflict (rev ${this.saveStatus.revision})`
-                : `Save failed: ${this.saveStatus.error ?? 'error'}`;
+            : saveStatus.status === 'saved'
+              ? `Saved (rev ${saveStatus.revision})`
+              : saveStatus.status === 'conflict'
+                ? `Conflict (rev ${saveStatus.revision})`
+                : `Save failed: ${saveStatus.error ?? 'error'}`;
       actionsEl.appendChild(statusBadge);
     }
 

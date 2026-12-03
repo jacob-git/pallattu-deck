@@ -9,6 +9,7 @@ export default defineConfig({
       '@pallattu/charts': resolve(__dirname, 'packages/charts/src/index.ts'),
       '@pallattu/table': resolve(__dirname, 'packages/table/src/index.ts'),
       '@pallattu/deck': resolve(__dirname, 'packages/deck/src/index.ts'),
+      '@pallattu/react': resolve(__dirname, 'packages/react/src/index.ts'),
     },
   },
 });

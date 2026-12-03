@@ -17,7 +17,7 @@ Keep the foundation packages free of runtime dependencies and implement runtime 
 
 - **No third-party runtime components:** Never introduce third-party grid, drag-and-drop, charting, data table, or UI component libraries. Every runtime feature must be built from scratch using native browser APIs (DOM, Pointer Events, ResizeObserver, SVG, CSS Grid).
 - **Zero runtime dependencies on foundation packages:** `@pallattu/data`, `@pallattu/layout`, `@pallattu/charts`, and `@pallattu/table` must each keep `"dependencies": {}`.
-- **Dev tooling:** Currently limited to `typescript`, `vite`, `vitest`, and `@playwright/test` at the workspace root. Confirm with the maintainer before adding any new external dependency (runtime or dev).
+- **Dev tooling:** Limited to `typescript`, `vite`, `vitest`, `@playwright/test`, and React testing/build dev dependencies (`react`, `react-dom`, `@types/react` for `@pallattu/react`) at the workspace root. Confirm with the maintainer before adding any new external dependency (runtime or dev).
 
 ## Monorepo Architecture & Package Boundaries
 
@@ -27,9 +27,10 @@ The repository uses native **npm workspaces** (`packages/*`) with strict one-way
 packages/
 ├── data/     # @pallattu/data: schema inference, filtering, grouping, aggregations, sorting, pivoting, computed fields, CSV, async adapter
 ├── layout/   # @pallattu/layout: grid math (collision, compaction, responsive breakpoints) & Pointer Events drag/resize
-├── charts/   # @pallattu/charts: native SVG charts (bar, stacked/horizontal bar, line, area, pie, donut, scatter) & KPI cards
-├── table/    # @pallattu/table: virtualized data table, multi-sort, column resize/pinning, search, filters, grouping, selection, CSV export
-└── deck/     # @pallattu/deck: dashboard controller, store, config schema, widget adapters, builder UI, Web Component
+├── charts/   # @pallattu/charts: native SVG charts (16 chart families) & KPI cards
+├── table/    # @pallattu/table: virtualized data table, editing, grouping, tree/detail rows, remote row model, CSV export
+├── deck/     # @pallattu/deck: dashboard controller, store, save coordinator, config schema, widget adapters, builder UI, Web Component
+└── react/    # @pallattu/react: optional thin React wrappers (peerDependency: react >= 18)
 ```
 
 - **Strict isolation rule:** `data`, `layout`, `charts`, and `table` must never import from `@pallattu/deck`.

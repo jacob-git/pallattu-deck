@@ -305,29 +305,94 @@ export function renderInspector(
     refInput.type = 'number';
     refInput.className = 'pd-input';
     refInput.placeholder = 'Optional target line value';
-    const currentRef = widget.options?.referenceLine as { value?: number } | undefined;
+    const currentRef = widget.options?.referenceLine as { value?: number; label?: string } | undefined;
     refInput.value = currentRef?.value !== undefined ? String(currentRef.value) : '';
     refInput.addEventListener('change', () => {
       const trimmed = refInput.value.trim();
       callbacks.onUpdate(widget.id, {
         options: {
-          referenceLine: trimmed === '' ? undefined : { value: Number(trimmed), label: `Target` },
+          referenceLine:
+            trimmed === ''
+              ? undefined
+              : { value: Number(trimmed), label: currentRef?.label ?? 'Target' },
         },
       });
     });
     form.appendChild(createFieldGroup('Reference Line', refInput));
+
+    const yAxisTitleInput = document.createElement('input');
+    yAxisTitleInput.type = 'text';
+    yAxisTitleInput.className = 'pd-input';
+    yAxisTitleInput.placeholder = 'Optional Y-axis title';
+    const currentYAxis = (widget.options?.yAxis as Record<string, unknown> | undefined) ?? {};
+    yAxisTitleInput.value = typeof currentYAxis.title === 'string' ? currentYAxis.title : '';
+    yAxisTitleInput.addEventListener('change', () => {
+      const nextTitle = yAxisTitleInput.value.trim();
+      callbacks.onUpdate(widget.id, {
+        options: {
+          yAxis: {
+            ...currentYAxis,
+            title: nextTitle || undefined,
+          },
+        },
+      });
+    });
+    form.appendChild(createFieldGroup('Y-Axis Title', yAxisTitleInput));
+
+    const currentXAxis = (widget.options?.xAxis as Record<string, unknown> | undefined) ?? {};
+    const xAxisTypeSelect = createSelect(
+      [
+        { value: '', label: 'Auto' },
+        { value: 'category', label: 'Category' },
+        { value: 'linear', label: 'Linear (Numeric)' },
+        { value: 'time', label: 'Time' },
+        { value: 'log', label: 'Logarithmic' },
+      ],
+      typeof currentXAxis.type === 'string' ? currentXAxis.type : '',
+      (nextType) => {
+        callbacks.onUpdate(widget.id, {
+          options: {
+            xAxis: {
+              ...currentXAxis,
+              type: nextType || undefined,
+            },
+          },
+        });
+      }
+    );
+    form.appendChild(createFieldGroup('X-Axis Scale', xAxisTypeSelect));
   }
 
   if (widget.type === 'table' && activeDataset) {
-    const currentGroup = typeof widget.options?.groupBy === 'string' ? widget.options.groupBy : '';
+    const rawGroup = widget.options?.groupBy;
+    const groupLevels = Array.isArray(rawGroup)
+      ? rawGroup.filter((g): g is string => typeof g === 'string' && g.length > 0)
+      : typeof rawGroup === 'string' && rawGroup.length > 0
+        ? [rawGroup]
+        : [];
+    const currentGroup1 = groupLevels[0] ?? '';
+    const currentGroup2 = groupLevels[1] ?? '';
     const groupOptions = [
       { value: '', label: 'None' },
       ...activeDataset.schema.map((f) => ({ value: f.name, label: f.label ?? f.name })),
     ];
-    const groupSelect = createSelect(groupOptions, currentGroup, (nextGroup) => {
-      callbacks.onUpdate(widget.id, { options: { groupBy: nextGroup } });
+    const applyGroupLevels = (g1: string, g2: string): void => {
+      const levels = [g1, g2].filter((g, i, arr) => g.length > 0 && arr.indexOf(g) === i);
+      callbacks.onUpdate(widget.id, {
+        options: {
+          groupBy: levels.length === 0 ? '' : levels.length === 1 ? levels[0] : levels,
+        },
+      });
+    };
+    const groupSelect = createSelect(groupOptions, currentGroup1, (nextGroup) => {
+      applyGroupLevels(nextGroup, currentGroup2);
     });
     form.appendChild(createFieldGroup('Group Rows By', groupSelect));
+
+    const subGroupSelect = createSelect(groupOptions, currentGroup2, (nextSubGroup) => {
+      applyGroupLevels(currentGroup1, nextSubGroup);
+    });
+    form.appendChild(createFieldGroup('Then Sub-Group By', subGroupSelect));
 
     const makeToggle = (labelText: string, optionKey: string, defaultVal: boolean) => {
       const wrap = document.createElement('label');
@@ -350,6 +415,8 @@ export function renderInspector(
     makeToggle('Enable Search', 'searchable', true);
     makeToggle('Enable Column Filters', 'columnFilters', false);
     makeToggle('Enable Row Selection', 'selectable', false);
+    makeToggle('Pinned Totals Footer', 'pinnedTotals', false);
+    makeToggle('Editable Cells', 'editable', false);
 
     // Column visibility selector (preserves all existing column definitions and order)
     const existingCols = Array.isArray(widget.options?.columns)

@@ -7,6 +7,7 @@ import {
   readFileSync,
   rmSync,
   statSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { createServer } from 'node:http';
@@ -25,6 +26,7 @@ const PACKAGES = [
   { dir: 'packages/charts', name: '@pallattu/charts', foundation: true },
   { dir: 'packages/table', name: '@pallattu/table', foundation: true },
   { dir: 'packages/deck', name: '@pallattu/deck', foundation: false },
+  { dir: 'packages/react', name: '@pallattu/react', foundation: false },
 ];
 
 function run(cmd, args, cwd) {
@@ -458,7 +460,7 @@ async function main() {
   mkdirSync(tarballsDir, { recursive: true });
   mkdirSync(consumersDir, { recursive: true });
 
-  console.log(`\n[1/5] Packing all 5 workspaces into ${tarballsDir}`);
+  console.log(`\n[1/6] Packing all ${PACKAGES.length} workspaces into ${tarballsDir}`);
   const packed = {};
   const bundleBaseline = [];
 
@@ -483,7 +485,11 @@ async function main() {
     assert(existsSync(dtsPath), `${pkg.name} missing dist/index.d.ts`);
     assert(existsSync(licensePath), `${pkg.name} missing bundled LICENSE file`);
     if (!pkg.foundation) {
-      for (const depName of ['@pallattu/data', '@pallattu/layout', '@pallattu/charts', '@pallattu/table']) {
+      const expectedDeps =
+        pkg.name === '@pallattu/react'
+          ? ['@pallattu/charts', '@pallattu/table', '@pallattu/deck']
+          : ['@pallattu/data', '@pallattu/layout', '@pallattu/charts', '@pallattu/table'];
+      for (const depName of expectedDeps) {
         assert(
           manifest.dependencies?.[depName] === manifest.version,
           `${pkg.name} internal dependency ${depName} (${manifest.dependencies?.[depName]}) must match version ${manifest.version}`
@@ -705,7 +711,61 @@ if (deck.query({ datasetId: 'sales' }).totalRows !== 2) throw new Error('Dataset
   run(process.execPath, ['consumer-cjs.cjs'], studioDir);
   run(process.execPath, ['consumer-esm.mjs'], studioDir);
 
-  console.log('[5/5] All packed-package consumer checks passed!');
+  // 5. React adapter packed consumer (@pallattu/react)
+  console.log('[5/6] Verifying @pallattu/react packed consumer...');
+  const reactDir = join(consumersDir, 'react-consumer');
+  mkdirSync(reactDir, { recursive: true });
+  writeFileSync(
+    join(reactDir, 'package.json'),
+    JSON.stringify({ name: 'react-consumer', private: true, type: 'module' }, null, 2)
+  );
+  run(
+    'npm',
+    [
+      'install',
+      '--no-audit',
+      '--no-fund',
+      '--legacy-peer-deps',
+      packed['@pallattu/data'],
+      packed['@pallattu/layout'],
+      packed['@pallattu/charts'],
+      packed['@pallattu/table'],
+      packed['@pallattu/deck'],
+      packed['@pallattu/react'],
+    ],
+    reactDir
+  );
+  const reactPkgJson = JSON.parse(
+    readFileSync(join(reactDir, 'node_modules', '@pallattu', 'react', 'package.json'), 'utf8')
+  );
+  assert(
+    Boolean(reactPkgJson.peerDependencies?.react),
+    '@pallattu/react must declare react in peerDependencies'
+  );
+  assert(
+    !reactPkgJson.dependencies?.react,
+    '@pallattu/react must not bundle react in runtime dependencies'
+  );
+  // Symlink local react and react-dom peer dependencies into the isolated consumer (offline-safe)
+  for (const peer of ['react', 'react-dom']) {
+    const dest = join(reactDir, 'node_modules', peer);
+    if (!existsSync(dest)) {
+      symlinkSync(join(ROOT, 'node_modules', peer), dest, 'dir');
+    }
+  }
+  writeFileSync(
+    join(reactDir, 'consumer-esm.mjs'),
+    `import { createElement } from 'react';
+import { renderToString } from 'react-dom/server';
+import { PallattuTableView, PallattuChartView, PallattuDeckView } from '@pallattu/react';
+const html = renderToString(createElement(PallattuTableView, { rows: [{ id: '1' }], className: 'packed-react-tbl' }));
+if (!html.includes('packed-react-tbl')) throw new Error('Packed @pallattu/react SSR failed');
+if (typeof PallattuChartView !== 'object' || typeof PallattuDeckView !== 'object') throw new Error('Missing React forwardRef exports');
+`
+  );
+  run(process.execPath, ['consumer-esm.mjs'], reactDir);
+
+  console.log('[6/6] All 6 packed-package consumer checks passed!');
 
   if (serveMode) {
     const harnessDir = buildBrowserHarness(consumersDir);
