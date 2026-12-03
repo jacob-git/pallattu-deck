@@ -210,5 +210,5 @@ The following issues were identified by source review. Add executable reproducti
   - Horizontal bars now resolve colors from `seriesColorMap` (keyed by original series index) so hiding the first series preserves remaining legend colors. Verified by `packages/charts/tests/series-state.test.ts` and browser visual validation.
 - [x] **P0: Reconcile hidden series after chart updates** (`packages/charts/src/chart.ts`)
   - `update()` and chart renderers reconcile `hiddenSeries` via `packages/charts/src/series-state.ts`, pruning obsolete keys and ensuring at least one current series stays visible. Covered by `packages/charts/tests/series-state.test.ts`.
-- [ ] **P1: Define live Web Component attribute behavior** (`packages/deck/src/web-component.ts`)
-  - `show-toolbar` is observed but ignored by `attributeChangedCallback()`, and removed attributes are ignored. Define and test post-mount updates and removal defaults; either support live toolbar changes or document it as initialization-only and stop observing it.
+- [x] **P1: Define live Web Component attribute behavior** (`packages/deck/src/web-component.ts`)
+  - Added `setShowToolbar()`/`getShowToolbar()` on `PallattuDeck` and live `attributeChangedCallback()` support for `mode`, `theme`, and `show-toolbar` including removal defaults (`view`, `light`, `true`). Covered by `packages/deck/tests/web-component.test.ts`.

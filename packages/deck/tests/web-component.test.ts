@@ -75,4 +75,35 @@ describe('PallattuDeckElement reconnection', () => {
       { id: 'w2', title: 'Added Widget' },
     ]);
   });
+
+  it('supports live mode, theme, and show-toolbar updates plus attribute removal defaults', () => {
+    vi.spyOn(PallattuDeck.prototype, 'mount').mockImplementation(function (this: PallattuDeck) {
+      return this;
+    });
+    vi.spyOn(PallattuDeck.prototype, 'destroy').mockImplementation(() => {});
+
+    const el = createElement({ mode: 'view', theme: 'light', 'show-toolbar': 'true' });
+    el.config = createDefaultConfig({ id: 'wc-attrs', title: 'Attrs' });
+    el.connectedCallback();
+
+    expect(el.deck!.getMode()).toBe('view');
+    expect(el.deck!.exportConfig().theme).toBe('light');
+    expect(el.deck!.getShowToolbar()).toBe(true);
+
+    // Live updates
+    el.attributeChangedCallback('mode', 'view', 'edit');
+    el.attributeChangedCallback('theme', 'light', 'dark');
+    el.attributeChangedCallback('show-toolbar', 'true', 'false');
+    expect(el.deck!.getMode()).toBe('edit');
+    expect(el.deck!.exportConfig().theme).toBe('dark');
+    expect(el.deck!.getShowToolbar()).toBe(false);
+
+    // Attribute removals reset to defaults
+    el.attributeChangedCallback('mode', 'edit', null);
+    el.attributeChangedCallback('theme', 'dark', null);
+    el.attributeChangedCallback('show-toolbar', 'false', null);
+    expect(el.deck!.getMode()).toBe('view');
+    expect(el.deck!.exportConfig().theme).toBe('light');
+    expect(el.deck!.getShowToolbar()).toBe(true);
+  });
 });

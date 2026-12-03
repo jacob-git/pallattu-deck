@@ -223,6 +223,28 @@ export class PallattuDeck {
     return this.store.getMode();
   }
 
+  getShowToolbar(): boolean {
+    return this.showToolbar;
+  }
+
+  setShowToolbar(show: boolean): void {
+    if (this.showToolbar === show) return;
+    this.showToolbar = show;
+    if (!this.rootEl) return;
+    if (show) {
+      if (!this.toolbarEl) {
+        this.toolbarEl = document.createElement('header');
+        this.toolbarEl.className = 'pd-toolbar';
+        this.rootEl.insertBefore(this.toolbarEl, this.rootEl.firstChild);
+      }
+      const { config, mode } = this.store.getState();
+      this.renderToolbar(config, mode);
+    } else if (this.toolbarEl) {
+      this.toolbarEl.remove();
+      this.toolbarEl = null;
+    }
+  }
+
   setMode(mode: DeckMode): void {
     if (this.store.getMode() === mode) return;
     this.store.setMode(mode);

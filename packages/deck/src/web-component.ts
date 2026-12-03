@@ -79,24 +79,31 @@ export class PallattuDeckElement extends BaseElement {
   }
 
   attributeChangedCallback(name: string, _oldValue: string | null, newValue: string | null): void {
-    if (newValue === null) return;
-    if (!this._deck) {
-      if (name === 'mode' && (newValue === 'view' || newValue === 'edit')) {
-        this._lastMode = newValue;
-      } else if (
-        name === 'theme' &&
-        (newValue === 'light' || newValue === 'dark') &&
-        this._config &&
-        typeof this._config === 'object'
-      ) {
-        this._config = { ...this._config, theme: newValue };
+    if (name === 'mode') {
+      const resolved: DeckMode = newValue === 'edit' ? 'edit' : 'view';
+      if (this._deck) {
+        this._deck.setMode(resolved);
+      } else {
+        this._lastMode = resolved;
       }
       return;
     }
-    if (name === 'mode' && (newValue === 'view' || newValue === 'edit')) {
-      this._deck.setMode(newValue);
-    } else if (name === 'theme' && (newValue === 'light' || newValue === 'dark')) {
-      this._deck.setTheme(newValue);
+
+    if (name === 'theme') {
+      const resolved: DeckTheme = newValue === 'dark' ? 'dark' : 'light';
+      if (this._deck) {
+        this._deck.setTheme(resolved);
+      } else if (this._config && typeof this._config === 'object') {
+        this._config = { ...this._config, theme: resolved };
+      }
+      return;
+    }
+
+    if (name === 'show-toolbar') {
+      const resolved = newValue === null ? true : newValue !== 'false';
+      if (this._deck) {
+        this._deck.setShowToolbar(resolved);
+      }
     }
   }
 }
