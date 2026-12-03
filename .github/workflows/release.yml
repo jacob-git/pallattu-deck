@@ -1,0 +1,67 @@
+name: Publish Packages to npm
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Run npm publish with --dry-run only'
+        required: true
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: 'https://registry.npmjs.org'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run verify:packages
+
+      - name: Verify package versions match release tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          node -e '
+            const fs = require("node:fs");
+            const expected = process.argv[1];
+            for (const dir of ["data", "layout", "charts", "table", "deck"]) {
+              const pkg = JSON.parse(fs.readFileSync(`packages/${dir}/package.json`, "utf8"));
+              if (pkg.version !== expected) {
+                throw new Error(`${pkg.name} version ${pkg.version} does not match tag ${expected}`);
+              }
+            }
+          ' "$TAG_VERSION"
+
+      - name: Dry-run publish all packages in dependency order
+        run: |
+          npm publish --dry-run -w @pallattu/data
+          npm publish --dry-run -w @pallattu/layout
+          npm publish --dry-run -w @pallattu/charts
+          npm publish --dry-run -w @pallattu/table
+          npm publish --dry-run -w @pallattu/deck
+
+      - name: Publish packages in dependency order
+        if: github.event_name == 'push' || inputs.dry_run == false
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          npm publish --provenance --access public -w @pallattu/data
+          npm publish --provenance --access public -w @pallattu/layout
+          npm publish --provenance --access public -w @pallattu/charts
+          npm publish --provenance --access public -w @pallattu/table
+          npm publish --provenance --access public -w @pallattu/deck

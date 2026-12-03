@@ -477,9 +477,19 @@ async function main() {
     const esPath = join(pkgDir, 'dist', 'index.es.js');
     const umdPath = join(pkgDir, 'dist', 'index.umd.cjs');
     const dtsPath = join(pkgDir, 'dist', 'index.d.ts');
+    const licensePath = join(pkgDir, 'LICENSE');
     assert(existsSync(esPath), `${pkg.name} missing dist/index.es.js (run npm run build first)`);
     assert(existsSync(umdPath), `${pkg.name} missing dist/index.umd.cjs`);
     assert(existsSync(dtsPath), `${pkg.name} missing dist/index.d.ts`);
+    assert(existsSync(licensePath), `${pkg.name} missing bundled LICENSE file`);
+    if (!pkg.foundation) {
+      for (const depName of ['@pallattu/data', '@pallattu/layout', '@pallattu/charts', '@pallattu/table']) {
+        assert(
+          manifest.dependencies?.[depName] === manifest.version,
+          `${pkg.name} internal dependency ${depName} (${manifest.dependencies?.[depName]}) must match version ${manifest.version}`
+        );
+      }
+    }
 
     const esSize = measureFile(esPath);
     const umdSize = measureFile(umdPath);

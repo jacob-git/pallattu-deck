@@ -38,11 +38,11 @@ The next milestone proves three consumer journeys: a standalone table, a standal
   - Expand per-package READMEs (`data`, `layout`, `charts`, `table`, `deck`) with install instructions, API summaries, and usage examples.
   - Cover CSS setup, data updates, event payloads, save failures, cleanup, custom widget lifecycle, config limitations, and supported browsers. Use the packed consumer as the executable quick start.
   - Add `CHANGELOG.md` and `CONTRIBUTING.md`.
-- [ ] **Live demo deployment (GitHub Pages)**
-  - Add a GitHub Actions workflow to build `npm run build:demo` and publish `dist-demo/` to GitHub Pages on pushes to `main`.
-- [ ] **npm release workflow**
-  - Add a tag-triggered GitHub Actions publish workflow that runs `build`, `typecheck`, `test`, and publishes packages in dependency order (`@pallattu/data`, `@pallattu/layout`, `@pallattu/charts`, `@pallattu/table`, then `@pallattu/deck`).
-  - Require the consumer and browser workflow checks before publishing. Check tarball contents, bundled license files, CSS and declarations, package versions, and internal dependency versions in a dry run first.
+- [x] **Live demo deployment (GitHub Pages)**
+  - Add a GitHub Actions workflow (`.github/workflows/pages.yml`) to build `npm run build:demo` and publish `dist-demo/` to GitHub Pages on pushes to `main`.
+- [x] **npm release workflow**
+  - Add a tag-triggered GitHub Actions publish workflow (`.github/workflows/release.yml`) that runs `build`, `typecheck`, `test`, `verify:packages`, checks tag/package version alignment, runs dry-run publish checks, and publishes packages in dependency order (`@pallattu/data`, `@pallattu/layout`, `@pallattu/charts`, `@pallattu/table`, then `@pallattu/deck`).
+  - Note: wire the browser workflow regression check into `.github/workflows/release.yml` as soon as the CI browser regression suite is added.
 
 ---
 
