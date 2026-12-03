@@ -555,5 +555,34 @@ export function validateDeckConfig(input: unknown): ValidationResult {
     errors.push('density: must be "compact", "comfortable", or "spacious" if provided.');
   }
 
+  if (input.comments !== undefined) {
+    if (!Array.isArray(input.comments)) {
+      errors.push('comments: must be an array if provided.');
+    } else {
+      input.comments.forEach((c, idx) => {
+        const cPath = `comments[${idx}]`;
+        if (!isPlainObject(c)) {
+          errors.push(`${cPath}: must be an object.`);
+          return;
+        }
+        if (typeof c.id !== 'string' || !c.id.trim()) {
+          errors.push(`${cPath}.id: must be a non-empty string.`);
+        }
+        if (typeof c.widgetId !== 'string' || !c.widgetId.trim()) {
+          errors.push(`${cPath}.widgetId: must be a non-empty string.`);
+        }
+        if (typeof c.author !== 'string' || !c.author.trim()) {
+          errors.push(`${cPath}.author: must be a non-empty string.`);
+        }
+        if (typeof c.text !== 'string' || !c.text.trim()) {
+          errors.push(`${cPath}.text: must be a non-empty string.`);
+        }
+        if (typeof c.createdAt !== 'string' || !c.createdAt.trim()) {
+          errors.push(`${cPath}.createdAt: must be an ISO timestamp string.`);
+        }
+      });
+    }
+  }
+
   return { valid: errors.length === 0, errors };
 }

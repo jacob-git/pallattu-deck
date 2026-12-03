@@ -25,6 +25,7 @@ import type {
   DatasetRelationship,
   DatasetRow,
   DeckCapabilities,
+  DeckComment,
   DeckConfig,
   DeckDensity,
   DeckDirection,
@@ -370,13 +371,9 @@ export class PallattuDeck {
   }
 
   /**
-   * Runs static and semantic diagnostics against the active config and registered datasets.
+   * Returns field schemas for all registered in-memory and async datasets.
    */
-  diagnose(): DeckDiagnostic[] {
-    const datasetIds = [
-      ...this.dataEngine.listDatasets().map((d) => d.id),
-      ...Array.from(this.asyncSourcesMeta.keys()),
-    ];
+  getDatasetSchemas(): Record<string, FieldSchema[]> {
     const datasetSchemas: Record<string, FieldSchema[]> = {};
     for (const ds of this.dataEngine.listDatasets()) {
       datasetSchemas[ds.id] = ds.schema;
@@ -386,9 +383,60 @@ export class PallattuDeck {
         datasetSchemas[id] = meta.schema;
       }
     }
+    return datasetSchemas;
+  }
+
+  /**
+   * Applies a validated DeckConfig snapshot atomically onto the undo stack.
+   */
+  applyConfigSnapshot(nextConfig: DeckConfig): void {
+    const validated = this.validateAndClone(nextConfig);
+    this.store.applyConfigSnapshot(validated);
+    this.events.emit('change', { config: this.store.getConfig() });
+  }
+
+  getComments(widgetId?: string): DeckComment[] {
+    const all = this.store.getConfig().comments ?? [];
+    return widgetId ? all.filter((c) => c.widgetId === widgetId) : [...all];
+  }
+
+  addComment(input: Omit<DeckComment, 'id' | 'createdAt'> & { id?: string; createdAt?: string }): DeckComment {
+    const comment: DeckComment = {
+      id: input.id ?? `cmt-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+      widgetId: input.widgetId,
+      author: input.author,
+      text: input.text,
+      createdAt: input.createdAt ?? new Date().toISOString(),
+      ...(input.resolved !== undefined ? { resolved: input.resolved } : {}),
+    };
+    this.store.addComment(comment);
+    this.events.emit('change', { config: this.store.getConfig() });
+    return comment;
+  }
+
+  resolveComment(commentId: string, resolved = true): boolean {
+    const ok = this.store.resolveComment(commentId, resolved);
+    if (ok) this.events.emit('change', { config: this.store.getConfig() });
+    return ok;
+  }
+
+  removeComment(commentId: string): boolean {
+    const ok = this.store.removeComment(commentId);
+    if (ok) this.events.emit('change', { config: this.store.getConfig() });
+    return ok;
+  }
+
+  /**
+   * Runs static and semantic diagnostics against the active config and registered datasets.
+   */
+  diagnose(): DeckDiagnostic[] {
+    const datasetIds = [
+      ...this.dataEngine.listDatasets().map((d) => d.id),
+      ...Array.from(this.asyncSourcesMeta.keys()),
+    ];
     return diagnoseDeckConfig(this.store.getConfig(), {
       datasetIds,
-      datasetSchemas,
+      datasetSchemas: this.getDatasetSchemas(),
     });
   }
 

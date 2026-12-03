@@ -236,6 +236,60 @@ export class DeckStore {
     this.notify();
   }
 
+  applyConfigSnapshot(nextConfig: DeckConfig): void {
+    this.pushHistory();
+    this.state = {
+      ...this.state,
+      config: cloneConfig(nextConfig),
+      selectedWidgetId: null,
+    };
+    this.notify();
+  }
+
+  addComment(comment: NonNullable<DeckConfig['comments']>[number]): void {
+    this.pushHistory();
+    const existing = this.state.config.comments ?? [];
+    this.state = {
+      ...this.state,
+      config: {
+        ...this.state.config,
+        comments: [...existing, cloneConfig(comment)],
+      },
+    };
+    this.notify();
+  }
+
+  resolveComment(commentId: string, resolved = true): boolean {
+    const existing = this.state.config.comments ?? [];
+    if (!existing.some((c) => c.id === commentId)) return false;
+    this.pushHistory();
+    this.state = {
+      ...this.state,
+      config: {
+        ...this.state.config,
+        comments: existing.map((c) => (c.id === commentId ? { ...c, resolved } : c)),
+      },
+    };
+    this.notify();
+    return true;
+  }
+
+  removeComment(commentId: string): boolean {
+    const existing = this.state.config.comments ?? [];
+    const next = existing.filter((c) => c.id !== commentId);
+    if (next.length === existing.length) return false;
+    this.pushHistory();
+    this.state = {
+      ...this.state,
+      config: {
+        ...this.state.config,
+        comments: next,
+      },
+    };
+    this.notify();
+    return true;
+  }
+
   setFilters(filters: FilterRule[]): void {
     this.state = {
       ...this.state,

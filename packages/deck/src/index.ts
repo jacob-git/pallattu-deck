@@ -18,6 +18,15 @@ export {
   type DeckDiagnostic,
   type DiagnoseDeckOptions,
 } from './core/diagnostics.js';
+export {
+  createNaturalLanguageAuthoringAdapter,
+  summarizeConfigDiff,
+  type NaturalLanguageAuthoringAdapterOptions,
+  type NaturalLanguageAuthoringContext,
+  type NaturalLanguagePreviewResult,
+  type NaturalLanguageProposal,
+  type NaturalLanguageTargetDeck,
+} from './core/nl-authoring.js';
 export { DeckStore } from './core/store.js';
 export {
   DASHBOARD_TEMPLATES,
@@ -53,6 +62,7 @@ export type {
   DatasetRow,
   DateGrain,
   DeckCapabilities,
+  DeckComment,
   DeckConfig,
   DeckDensity,
   DeckDirection,

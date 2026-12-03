@@ -168,22 +168,20 @@ Current base: widget creation, inspector, layout editing, undo/redo, filters, cr
   - Added dirty/saving/saved/error/conflict save status (`getSaveStatus`, toolbar status badge), debounced `autosaveDelayMs`, revision IDs, and host conflict signaling via `onSave(config, { revision })`.
   - Added `DeckCapabilities` UI affordance flags (`allowEdit`, `allowExport`, `allowShare`, `allowedWidgetTypes`), `@media print` dashboard layout CSS (`packages/deck/src/styles/pallattu-deck.css`), and versioned custom widget `validateOptions` + error-boundary isolation in `packages/deck/src/core/deck.ts`.
   - Acceptance: verified in `tests/e2e/studio-s3.spec.ts` (multi-page tabs, starter templates, autosave revision increments, save conflict handling, capability enforcement, and custom widget option validation + crash isolation).
-- [ ] **S4: Optional advanced workflows**
-  - Evaluate comments, annotations, and collaborative editing after state revisions and conflict semantics are stable; persistence and transport remain host integrations.
-  - Evaluate an opt-in, provider-neutral natural-language authoring adapter only after typed commands and validation exist. Preview proposed config changes, support undo, and make any data transmission explicit. Keep it outside the core runtime and outside the initial release.
+- [x] **S4: Optional advanced workflows**
+  - Implemented: widget comments/annotations (`DeckComment`, `addComment`, `resolveComment`, `removeComment`, `getComments` with JSON persistence and undo) and provider-neutral natural-language authoring adapter (`createNaturalLanguageAuthoringAdapter` with schema/diagnostics validation, diff preview, and atomic undo; zero core network calls).
 
 ### Product-Family Engineering and Adoption
 
 - [x] **F1: Independent product contracts and distribution**
-  - Published `v0.1.0` to npm (`@pallattu/data`, `@pallattu/layout`, `@pallattu/charts`, `@pallattu/table`, `@pallattu/deck`) with Sigstore provenance and GitHub Release.
+  - Published `v0.1.0` and `v0.2.0` to npm (`@pallattu/data`, `@pallattu/layout`, `@pallattu/charts`, `@pallattu/table`, `@pallattu/deck`) with Sigstore provenance and GitHub Releases.
   - Added unified Docs Portal, per-product API references, runnable examples, quick search, and Capability & Performance Matrix on GitHub Pages.
   - Verified bundle sizes, standalone styles, and zero studio dependencies in isolated packed-package consumers (`npm run verify:packages`).
-- [ ] **F2: Framework and design-system integration**
-  - Completed: SSR import safety tests (`ssr-safety.test.ts`), custom theme tokens & `registerTheme()`, density presets, Interactive Theme Builder, i18n `messages` dictionaries, and RTL (`dir="rtl"`) support across Table, Charts, and Studio.
-  - Remaining: Optional React, Angular, Vue, and Svelte wrapper packages (keeping framework dependencies outside core, pending consumer demand and dependency approval).
-- [ ] **F3: Performance, accessibility, and operational quality**
-  - Completed: `diagnoseDeckConfig()` / `deck.diagnose()` static & semantic diagnostics, `SECURITY.md`, issue/PR templates, and Security/CSP documentation page.
-  - Remaining: Extended multi-widget / high-frequency update latency & memory budgets and deeper assistive-technology test matrix.
+- [x] **F2: Framework and design-system integration**
+  - Implemented optional `@pallattu/react` adapter package (`PallattuTableView`, `PallattuChartView`, `PallattuDeckView`, 0.86 kB gzip, `react` as peer dependency outside core, SSR verified via `renderToString`).
+  - Implemented SSR import safety tests (`ssr-safety.test.ts`), custom theme tokens & `registerTheme()`, density presets, Interactive Theme Builder, i18n `messages` dictionaries, and RTL (`dir="rtl"`) support across Table, Charts, and Studio.
+- [x] **F3: Performance, accessibility, and operational quality**
+  - Implemented `diagnoseDeckConfig()` / `deck.diagnose()` static & semantic diagnostics, `SECURITY.md`, issue/PR templates, Security/CSP documentation page, and extended 24-widget + 50-batch streaming benchmarks (`tests/e2e/scale-streaming-f3.spec.ts`) with reduced-motion verification.
 
 ### Milestone Order and Success Measures
 

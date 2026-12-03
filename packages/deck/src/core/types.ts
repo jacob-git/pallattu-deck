@@ -141,6 +141,15 @@ export interface DeckPageConfig {
   title: string;
 }
 
+export interface DeckComment {
+  id: string;
+  widgetId: string;
+  author: string;
+  text: string;
+  createdAt: string;
+  resolved?: boolean;
+}
+
 export interface DeckCapabilities {
   /** UI affordance flag (not a security boundary; enforce authorization on the backend). */
   allowEdit?: boolean;
@@ -172,6 +181,7 @@ export interface DeckConfig {
   widgets: WidgetConfig[];
   filters: FilterRule[];
   filterControls?: FilterControlConfig[];
+  comments?: DeckComment[];
   theme?: DeckTheme;
   themeTokens?: DeckThemeTokens;
   density?: DeckDensity;
