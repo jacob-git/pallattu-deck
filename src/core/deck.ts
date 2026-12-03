@@ -1,0 +1,477 @@
+import {
+  cloneConfig,
+  createDefaultConfig,
+  parseDeckConfig,
+  serializeDeckConfig,
+  validateDeckConfig,
+} from './config.js';
+import { EventEmitter, type EventHandler } from './events.js';
+import { DeckStore } from './store.js';
+import type {
+  DatasetDefinition,
+  DeckConfig,
+  DeckEventMap,
+  DeckMode,
+  DeckOptions,
+  DeckTheme,
+  FilterRule,
+  WidgetConfig,
+  WidgetDefinition,
+  WidgetInstance,
+} from './types.js';
+import { WidgetRegistry } from '../widgets/registry.js';
+
+interface MountedWidget {
+  cardEl: HTMLElement;
+  bodyEl: HTMLElement;
+  instance: WidgetInstance | null;
+  type: string;
+}
+
+export class PallattuDeck {
+  private store: DeckStore;
+  private events = new EventEmitter<DeckEventMap>();
+  private registry = new WidgetRegistry();
+  private datasets = new Map<string, DatasetDefinition>();
+  private mountedWidgets = new Map<string, MountedWidget>();
+
+  private hostEl: HTMLElement | null = null;
+  private rootEl: HTMLElement | null = null;
+  private toolbarEl: HTMLElement | null = null;
+  private gridEl: HTMLElement | null = null;
+  private unsubscribeStore: (() => void) | null = null;
+  private resizeObserver: ResizeObserver | null = null;
+
+  private showToolbar: boolean;
+  private onSave?: (config: DeckConfig) => void | Promise<void>;
+
+  constructor(options: DeckOptions = {}) {
+    const initialConfig = this.resolveInitialConfig(options);
+    this.store = new DeckStore(initialConfig, options.mode ?? 'view', options.maxHistory ?? 50);
+    this.showToolbar = options.showToolbar ?? true;
+    this.onSave = options.onSave;
+
+    if (options.datasets) {
+      for (const dataset of options.datasets) {
+        this.registerDataset(dataset);
+      }
+    }
+
+    if (options.widgets) {
+      for (const widgetDef of options.widgets) {
+        this.registry.register(widgetDef);
+      }
+    }
+  }
+
+  mount(target: HTMLElement | string): this {
+    const container =
+      typeof target === 'string' ? document.querySelector<HTMLElement>(target) : target;
+    if (!container) {
+      throw new Error(`PallattuDeck mount target not found: ${String(target)}`);
+    }
+
+    if (this.rootEl) {
+      this.destroy();
+    }
+
+    this.hostEl = container;
+    this.rootEl = document.createElement('div');
+    this.rootEl.className = 'pd-root';
+    this.rootEl.dataset.theme = this.store.getConfig().theme ?? 'light';
+
+    if (this.showToolbar) {
+      this.toolbarEl = document.createElement('header');
+      this.toolbarEl.className = 'pd-toolbar';
+      this.rootEl.appendChild(this.toolbarEl);
+    }
+
+    this.gridEl = document.createElement('div');
+    this.gridEl.className = 'pd-grid';
+    this.rootEl.appendChild(this.gridEl);
+
+    this.hostEl.appendChild(this.rootEl);
+
+    if (typeof ResizeObserver !== 'undefined') {
+      this.resizeObserver = new ResizeObserver(() => {
+        for (const mounted of this.mountedWidgets.values()) {
+          mounted.instance?.resize?.();
+        }
+      });
+      this.resizeObserver.observe(this.gridEl);
+    }
+
+    this.unsubscribeStore = this.store.subscribe(() => {
+      this.render();
+    });
+
+    this.render();
+    return this;
+  }
+
+  destroy(): void {
+    this.unsubscribeStore?.();
+    this.unsubscribeStore = null;
+
+    this.resizeObserver?.disconnect();
+    this.resizeObserver = null;
+
+    for (const mounted of this.mountedWidgets.values()) {
+      mounted.instance?.destroy?.();
+    }
+    this.mountedWidgets.clear();
+
+    this.rootEl?.remove();
+    this.rootEl = null;
+    this.toolbarEl = null;
+    this.gridEl = null;
+    this.hostEl = null;
+  }
+
+  on<K extends keyof DeckEventMap>(event: K, handler: EventHandler<DeckEventMap[K]>): () => void {
+    return this.events.on(event, handler);
+  }
+
+  off<K extends keyof DeckEventMap>(event: K, handler: EventHandler<DeckEventMap[K]>): void {
+    this.events.off(event, handler);
+  }
+
+  getMode(): DeckMode {
+    return this.store.getMode();
+  }
+
+  setMode(mode: DeckMode): void {
+    if (this.store.getMode() === mode) return;
+    this.store.setMode(mode);
+    this.events.emit('modeChange', { mode });
+  }
+
+  setTheme(theme: DeckTheme): void {
+    const config = this.store.getConfig();
+    if (config.theme === theme) return;
+    config.theme = theme;
+    this.store.replaceConfig(config, true);
+    this.events.emit('change', { config: this.store.getConfig() });
+  }
+
+  registerDataset(dataset: DatasetDefinition): void {
+    this.datasets.set(dataset.id, dataset);
+    if (this.rootEl) {
+      this.render();
+    }
+  }
+
+  getDataset(datasetId: string): DatasetDefinition | undefined {
+    return this.datasets.get(datasetId);
+  }
+
+  registerWidget(definition: WidgetDefinition): void {
+    this.registry.register(definition);
+    if (this.rootEl) {
+      this.render();
+    }
+  }
+
+  addWidget(widget: WidgetConfig): WidgetConfig {
+    const added = this.store.addWidget(widget);
+    this.events.emit('widgetAdd', { widget: added });
+    this.events.emit('change', { config: this.store.getConfig() });
+    return added;
+  }
+
+  updateWidget(widgetId: string, patch: Partial<Omit<WidgetConfig, 'id'>>): WidgetConfig {
+    const updated = this.store.updateWidget(widgetId, patch);
+    this.events.emit('widgetUpdate', { widget: updated });
+    this.events.emit('change', { config: this.store.getConfig() });
+    return updated;
+  }
+
+  removeWidget(widgetId: string): boolean {
+    const removed = this.store.removeWidget(widgetId);
+    if (removed) {
+      this.events.emit('widgetRemove', { widgetId });
+      this.events.emit('change', { config: this.store.getConfig() });
+    }
+    return removed;
+  }
+
+  setFilters(filters: FilterRule[]): void {
+    this.store.setFilters(filters);
+    this.events.emit('filterChange', { filters: this.store.getConfig().filters });
+    this.events.emit('change', { config: this.store.getConfig() });
+  }
+
+  undo(): boolean {
+    const changed = this.store.undo();
+    if (changed) {
+      this.events.emit('change', { config: this.store.getConfig() });
+    }
+    return changed;
+  }
+
+  redo(): boolean {
+    const changed = this.store.redo();
+    if (changed) {
+      this.events.emit('change', { config: this.store.getConfig() });
+    }
+    return changed;
+  }
+
+  loadConfig(input: DeckConfig | string): void {
+    const nextConfig =
+      typeof input === 'string' ? parseDeckConfig(input) : this.validateAndClone(input);
+    this.store.replaceConfig(nextConfig, false);
+    this.events.emit('change', { config: this.store.getConfig() });
+  }
+
+  exportConfig(): DeckConfig {
+    return this.store.getConfig();
+  }
+
+  exportConfigJSON(pretty = true): string {
+    return serializeDeckConfig(this.store.getConfig(), pretty);
+  }
+
+  async save(): Promise<DeckConfig> {
+    const config = this.store.getConfig();
+    if (this.onSave) {
+      await this.onSave(config);
+    }
+    this.events.emit('save', { config });
+    return config;
+  }
+
+  private resolveInitialConfig(options: DeckOptions): DeckConfig {
+    if (!options.config) {
+      return createDefaultConfig({ theme: options.theme ?? 'light' });
+    }
+    if (typeof options.config === 'string') {
+      return parseDeckConfig(options.config);
+    }
+    const cfg = this.validateAndClone(options.config);
+    if (options.theme) {
+      cfg.theme = options.theme;
+    }
+    return cfg;
+  }
+
+  private validateAndClone(config: DeckConfig): DeckConfig {
+    const result = validateDeckConfig(config);
+    if (!result.valid) {
+      throw new Error(`Invalid DeckConfig: ${result.errors.join(' ')}`);
+    }
+    return cloneConfig(config);
+  }
+
+  private render(): void {
+    if (!this.rootEl || !this.gridEl) return;
+
+    const { config, mode, selectedWidgetId } = this.store.getState();
+    this.rootEl.dataset.mode = mode;
+    this.rootEl.dataset.theme = config.theme ?? 'light';
+
+    this.gridEl.style.setProperty('--pd-columns', String(config.layout.columns));
+    this.gridEl.style.setProperty('--pd-row-height', `${config.layout.rowHeight}px`);
+    this.gridEl.style.setProperty('--pd-gap', `${config.layout.gap}px`);
+
+    if (this.toolbarEl) {
+      this.renderToolbar(config, mode);
+    }
+
+    this.renderWidgets(config.widgets, mode, selectedWidgetId);
+  }
+
+  private renderToolbar(config: DeckConfig, mode: DeckMode): void {
+    if (!this.toolbarEl) return;
+    this.toolbarEl.innerHTML = '';
+
+    const titleEl = document.createElement('div');
+    titleEl.className = 'pd-toolbar-title';
+    titleEl.textContent = config.title;
+
+    const actionsEl = document.createElement('div');
+    actionsEl.className = 'pd-toolbar-actions';
+
+    if (mode === 'edit') {
+      const undoBtn = this.createButton('Undo', () => this.undo(), !this.store.canUndo);
+      const redoBtn = this.createButton('Redo', () => this.redo(), !this.store.canRedo);
+      actionsEl.append(undoBtn, redoBtn);
+    }
+
+    const modeBtn = this.createButton(
+      mode === 'edit' ? 'Done Editing' : 'Edit Dashboard',
+      () => this.setMode(mode === 'edit' ? 'view' : 'edit'),
+      false,
+      mode === 'edit' ? 'primary' : 'default'
+    );
+    actionsEl.appendChild(modeBtn);
+
+    if (this.onSave) {
+      const saveBtn = this.createButton('Save', () => {
+        void this.save();
+      });
+      actionsEl.appendChild(saveBtn);
+    }
+
+    this.toolbarEl.append(titleEl, actionsEl);
+  }
+
+  private renderWidgets(
+    widgets: WidgetConfig[],
+    mode: DeckMode,
+    selectedWidgetId: string | null
+  ): void {
+    if (!this.gridEl) return;
+
+    const nextIds = new Set(widgets.map((w) => w.id));
+
+    for (const [id, mounted] of this.mountedWidgets.entries()) {
+      if (!nextIds.has(id)) {
+        mounted.instance?.destroy?.();
+        mounted.cardEl.remove();
+        this.mountedWidgets.delete(id);
+      }
+    }
+
+    if (widgets.length === 0) {
+      let emptyEl = this.gridEl.querySelector<HTMLElement>('.pd-empty');
+      if (!emptyEl) {
+        emptyEl = document.createElement('div');
+        emptyEl.className = 'pd-empty';
+        emptyEl.textContent = 'No widgets configured yet.';
+        this.gridEl.appendChild(emptyEl);
+      }
+      return;
+    }
+
+    this.gridEl.querySelector('.pd-empty')?.remove();
+
+    for (const widget of widgets) {
+      let mounted = this.mountedWidgets.get(widget.id);
+
+      if (mounted && mounted.type !== widget.type) {
+        mounted.instance?.destroy?.();
+        mounted.cardEl.remove();
+        this.mountedWidgets.delete(widget.id);
+        mounted = undefined;
+      }
+
+      if (!mounted) {
+        mounted = this.mountWidgetCard(widget, mode);
+        this.mountedWidgets.set(widget.id, mounted);
+        this.gridEl.appendChild(mounted.cardEl);
+      } else {
+        this.updateWidgetCardChrome(mounted.cardEl, widget, mode, selectedWidgetId);
+        mounted.instance?.update?.(widget, mode);
+      }
+
+      this.applyGridPosition(mounted.cardEl, widget);
+      mounted.cardEl.classList.toggle('pd-widget-selected', widget.id === selectedWidgetId);
+    }
+  }
+
+  private mountWidgetCard(widget: WidgetConfig, mode: DeckMode): MountedWidget {
+    const cardEl = document.createElement('section');
+    cardEl.className = 'pd-widget';
+    cardEl.dataset.widgetId = widget.id;
+
+    const headerEl = document.createElement('div');
+    headerEl.className = 'pd-widget-header';
+
+    const titleEl = document.createElement('h3');
+    titleEl.className = 'pd-widget-title';
+    titleEl.textContent = widget.title;
+
+    const removeBtn = document.createElement('button');
+    removeBtn.type = 'button';
+    removeBtn.className = 'pd-widget-remove';
+    removeBtn.setAttribute('aria-label', `Remove ${widget.title}`);
+    removeBtn.textContent = '×';
+    removeBtn.addEventListener('click', (event) => {
+      event.stopPropagation();
+      this.removeWidget(widget.id);
+    });
+
+    headerEl.append(titleEl, removeBtn);
+
+    const bodyEl = document.createElement('div');
+    bodyEl.className = 'pd-widget-body';
+
+    cardEl.append(headerEl, bodyEl);
+    cardEl.addEventListener('click', () => {
+      if (this.store.getMode() === 'edit') {
+        this.store.selectWidget(widget.id);
+        this.events.emit('widgetSelect', { widgetId: widget.id });
+      }
+    });
+
+    const definition = this.registry.get(widget.type);
+    let instance: WidgetInstance | null = null;
+
+    if (definition) {
+      const result = definition.mount({
+        container: bodyEl,
+        widget,
+        mode,
+        getDataset: (id) => this.datasets.get(id),
+        emitFilter: (rule) => {
+          const current = this.store.getConfig().filters.filter((f) => f.id !== widget.id);
+          if (rule) {
+            current.push({ ...rule, id: widget.id });
+          }
+          this.setFilters(current);
+        },
+        updateOptions: (patch) => {
+          this.updateWidget(widget.id, { options: patch });
+        },
+      });
+      instance = result ?? null;
+    } else {
+      const fallback = document.createElement('div');
+      fallback.className = 'pd-widget-unknown';
+      fallback.textContent = `Unknown widget type: "${widget.type}"`;
+      bodyEl.appendChild(fallback);
+    }
+
+    return {
+      cardEl,
+      bodyEl,
+      instance,
+      type: widget.type,
+    };
+  }
+
+  private updateWidgetCardChrome(
+    cardEl: HTMLElement,
+    widget: WidgetConfig,
+    _mode: DeckMode,
+    selectedWidgetId: string | null
+  ): void {
+    const titleEl = cardEl.querySelector<HTMLElement>('.pd-widget-title');
+    if (titleEl && titleEl.textContent !== widget.title) {
+      titleEl.textContent = widget.title;
+    }
+    cardEl.classList.toggle('pd-widget-selected', widget.id === selectedWidgetId);
+  }
+
+  private applyGridPosition(cardEl: HTMLElement, widget: WidgetConfig): void {
+    const { x, y, w, h } = widget.position;
+    cardEl.style.gridColumn = `${x + 1} / span ${w}`;
+    cardEl.style.gridRow = `${y + 1} / span ${h}`;
+  }
+
+  private createButton(
+    label: string,
+    onClick: () => void,
+    disabled = false,
+    variant: 'default' | 'primary' = 'default'
+  ): HTMLButtonElement {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = variant === 'primary' ? 'pd-btn pd-btn-primary' : 'pd-btn';
+    btn.textContent = label;
+    btn.disabled = disabled;
+    btn.addEventListener('click', onClick);
+    return btn;
+  }
+}

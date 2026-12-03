@@ -1,0 +1,210 @@
+import { cloneConfig } from './config.js';
+import type { DeckConfig, DeckMode, FilterRule, WidgetConfig } from './types.js';
+
+export interface StoreListener {
+  (state: DeckState): void;
+}
+
+export interface DeckState {
+  config: DeckConfig;
+  mode: DeckMode;
+  selectedWidgetId: string | null;
+}
+
+export class DeckStore {
+  private state: DeckState;
+  private past: DeckConfig[] = [];
+  private future: DeckConfig[] = [];
+  private listeners = new Set<StoreListener>();
+  private maxHistory: number;
+
+  constructor(initialConfig: DeckConfig, mode: DeckMode = 'view', maxHistory = 50) {
+    this.state = {
+      config: cloneConfig(initialConfig),
+      mode,
+      selectedWidgetId: null,
+    };
+    this.maxHistory = Math.max(1, maxHistory);
+  }
+
+  getState(): DeckState {
+    return {
+      config: cloneConfig(this.state.config),
+      mode: this.state.mode,
+      selectedWidgetId: this.state.selectedWidgetId,
+    };
+  }
+
+  getConfig(): DeckConfig {
+    return cloneConfig(this.state.config);
+  }
+
+  getMode(): DeckMode {
+    return this.state.mode;
+  }
+
+  getSelectedWidgetId(): string | null {
+    return this.state.selectedWidgetId;
+  }
+
+  get canUndo(): boolean {
+    return this.past.length > 0;
+  }
+
+  get canRedo(): boolean {
+    return this.future.length > 0;
+  }
+
+  subscribe(listener: StoreListener): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  setMode(mode: DeckMode): void {
+    if (this.state.mode === mode) return;
+    this.state = {
+      ...this.state,
+      mode,
+      selectedWidgetId: mode === 'view' ? null : this.state.selectedWidgetId,
+    };
+    this.notify();
+  }
+
+  selectWidget(widgetId: string | null): void {
+    if (this.state.selectedWidgetId === widgetId) return;
+    this.state = {
+      ...this.state,
+      selectedWidgetId: widgetId,
+    };
+    this.notify();
+  }
+
+  replaceConfig(nextConfig: DeckConfig, recordHistory = false): void {
+    if (recordHistory) {
+      this.pushHistory();
+    } else {
+      this.past = [];
+      this.future = [];
+    }
+    this.state = {
+      ...this.state,
+      config: cloneConfig(nextConfig),
+      selectedWidgetId: null,
+    };
+    this.notify();
+  }
+
+  addWidget(widget: WidgetConfig): WidgetConfig {
+    if (this.state.config.widgets.some((w) => w.id === widget.id)) {
+      throw new Error(`Widget with id "${widget.id}" already exists.`);
+    }
+    this.pushHistory();
+    const copy = cloneConfig(widget);
+    this.state = {
+      ...this.state,
+      config: {
+        ...this.state.config,
+        widgets: [...this.state.config.widgets, copy],
+      },
+    };
+    this.notify();
+    return cloneConfig(copy);
+  }
+
+  updateWidget(widgetId: string, patch: Partial<Omit<WidgetConfig, 'id'>>): WidgetConfig {
+    const index = this.state.config.widgets.findIndex((w) => w.id === widgetId);
+    if (index === -1) {
+      throw new Error(`Widget with id "${widgetId}" not found.`);
+    }
+    this.pushHistory();
+    const current = this.state.config.widgets[index]!;
+    const updated: WidgetConfig = cloneConfig({
+      ...current,
+      ...patch,
+      id: current.id,
+      position: patch.position ? { ...current.position, ...patch.position } : current.position,
+      options: patch.options ? { ...(current.options ?? {}), ...patch.options } : current.options,
+    });
+    const nextWidgets = [...this.state.config.widgets];
+    nextWidgets[index] = updated;
+    this.state = {
+      ...this.state,
+      config: {
+        ...this.state.config,
+        widgets: nextWidgets,
+      },
+    };
+    this.notify();
+    return cloneConfig(updated);
+  }
+
+  removeWidget(widgetId: string): boolean {
+    const exists = this.state.config.widgets.some((w) => w.id === widgetId);
+    if (!exists) return false;
+    this.pushHistory();
+    this.state = {
+      ...this.state,
+      selectedWidgetId:
+        this.state.selectedWidgetId === widgetId ? null : this.state.selectedWidgetId,
+      config: {
+        ...this.state.config,
+        widgets: this.state.config.widgets.filter((w) => w.id !== widgetId),
+      },
+    };
+    this.notify();
+    return true;
+  }
+
+  setFilters(filters: FilterRule[]): void {
+    this.pushHistory();
+    this.state = {
+      ...this.state,
+      config: {
+        ...this.state.config,
+        filters: cloneConfig(filters),
+      },
+    };
+    this.notify();
+  }
+
+  undo(): boolean {
+    const previous = this.past.pop();
+    if (!previous) return false;
+    this.future.push(cloneConfig(this.state.config));
+    this.state = {
+      ...this.state,
+      config: previous,
+    };
+    this.notify();
+    return true;
+  }
+
+  redo(): boolean {
+    const next = this.future.pop();
+    if (!next) return false;
+    this.past.push(cloneConfig(this.state.config));
+    this.state = {
+      ...this.state,
+      config: next,
+    };
+    this.notify();
+    return true;
+  }
+
+  private pushHistory(): void {
+    this.past.push(cloneConfig(this.state.config));
+    if (this.past.length > this.maxHistory) {
+      this.past.shift();
+    }
+    this.future = [];
+  }
+
+  private notify(): void {
+    const snapshot = this.getState();
+    for (const listener of [...this.listeners]) {
+      listener(snapshot);
+    }
+  }
+}

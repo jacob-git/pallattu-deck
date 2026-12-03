@@ -1,0 +1,199 @@
+.pd-root {
+  --pd-font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --pd-bg: #f8fafc;
+  --pd-surface: #ffffff;
+  --pd-surface-subtle: #f1f5f9;
+  --pd-border: #e2e8f0;
+  --pd-text: #0f172a;
+  --pd-text-muted: #64748b;
+  --pd-accent: #2563eb;
+  --pd-accent-hover: #1d4ed8;
+  --pd-accent-text: #ffffff;
+  --pd-radius: 8px;
+  --pd-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+
+  font-family: var(--pd-font-family);
+  color: var(--pd-text);
+  background: var(--pd-bg);
+  border: 1px solid var(--pd-border);
+  border-radius: var(--pd-radius);
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.pd-root *,
+.pd-root *::before,
+.pd-root *::after {
+  box-sizing: border-box;
+}
+
+.pd-root[data-theme="dark"] {
+  --pd-bg: #0f172a;
+  --pd-surface: #1e293b;
+  --pd-surface-subtle: #334155;
+  --pd-border: #334155;
+  --pd-text: #f8fafc;
+  --pd-text-muted: #94a3b8;
+  --pd-accent: #3b82f6;
+  --pd-accent-hover: #2563eb;
+  --pd-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+
+.pd-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  background: var(--pd-surface);
+  border-bottom: 1px solid var(--pd-border);
+}
+
+.pd-toolbar-title {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.pd-toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pd-btn {
+  appearance: none;
+  border: 1px solid var(--pd-border);
+  background: var(--pd-surface);
+  color: var(--pd-text);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 6px 12px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.pd-btn:hover:not(:disabled) {
+  background: var(--pd-surface-subtle);
+}
+
+.pd-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.pd-btn-primary {
+  background: var(--pd-accent);
+  border-color: var(--pd-accent);
+  color: var(--pd-accent-text);
+}
+
+.pd-btn-primary:hover:not(:disabled) {
+  background: var(--pd-accent-hover);
+  border-color: var(--pd-accent-hover);
+}
+
+.pd-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--pd-columns, 12), minmax(0, 1fr));
+  grid-auto-rows: var(--pd-row-height, 72px);
+  gap: var(--pd-gap, 12px);
+  padding: 16px;
+  min-height: 240px;
+}
+
+.pd-empty {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--pd-text-muted);
+  font-size: 14px;
+  border: 1px dashed var(--pd-border);
+  border-radius: var(--pd-radius);
+  padding: 32px;
+}
+
+.pd-widget {
+  display: flex;
+  flex-direction: column;
+  background: var(--pd-surface);
+  border: 1px solid var(--pd-border);
+  border-radius: var(--pd-radius);
+  box-shadow: var(--pd-shadow);
+  overflow: hidden;
+  min-width: 0;
+  min-height: 0;
+}
+
+.pd-root[data-mode="edit"] .pd-widget {
+  cursor: pointer;
+}
+
+.pd-widget-selected {
+  border-color: var(--pd-accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--pd-accent) 25%, transparent);
+}
+
+.pd-widget-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--pd-border);
+}
+
+.pd-widget-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pd-widget-remove {
+  display: none;
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--pd-text-muted);
+  font-size: 16px;
+  line-height: 1;
+  padding: 2px 6px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.pd-root[data-mode="edit"] .pd-widget-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pd-widget-remove:hover {
+  background: var(--pd-surface-subtle);
+  color: var(--pd-text);
+}
+
+.pd-widget-body {
+  flex: 1;
+  padding: 12px;
+  overflow: auto;
+  min-height: 0;
+}
+
+.pd-text-widget {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--pd-text-muted);
+}
+
+.pd-widget-unknown {
+  font-size: 13px;
+  color: var(--pd-text-muted);
+  font-style: italic;
+}
