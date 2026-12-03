@@ -1,6 +1,6 @@
 {
   "name": "@pallattu/deck",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Dependency-free TypeScript toolkit for embedding interactive, user-editable dashboards into web applications.",
   "type": "module",
   "main": "./dist/index.umd.cjs",
@@ -35,9 +35,9 @@
   },
   "license": "MIT",
   "dependencies": {
-    "@pallattu/data": "0.2.0",
-    "@pallattu/layout": "0.2.0",
-    "@pallattu/charts": "0.2.0",
-    "@pallattu/table": "0.2.0"
+    "@pallattu/data": "0.3.0",
+    "@pallattu/layout": "0.3.0",
+    "@pallattu/charts": "0.3.0",
+    "@pallattu/table": "0.3.0"
   }
 }
