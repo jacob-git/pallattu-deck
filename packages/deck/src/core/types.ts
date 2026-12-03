@@ -59,6 +59,13 @@ export interface DeckLayoutConfig {
   gap: number;
 }
 
+export interface FilterControlConfig {
+  id: string;
+  datasetId: string;
+  field: string;
+  label?: string;
+}
+
 export interface DeckConfig {
   version: 1;
   id: string;
@@ -66,6 +73,7 @@ export interface DeckConfig {
   layout: DeckLayoutConfig;
   widgets: WidgetConfig[];
   filters: FilterRule[];
+  filterControls?: FilterControlConfig[];
   theme?: DeckTheme;
 }
 

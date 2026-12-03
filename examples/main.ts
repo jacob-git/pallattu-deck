@@ -26,6 +26,11 @@ const formatUsd = (v: number) => `$${Math.round(v).toLocaleString()}`;
 const initialConfig = createDefaultConfig({
   id: 'sales-analytics-v1',
   title: 'Sales Analytics Overview',
+  filterControls: [
+    { id: 'filter-region', datasetId: 'sales', field: 'region', label: 'Region' },
+    { id: 'filter-category', datasetId: 'sales', field: 'category', label: 'Category' },
+    { id: 'filter-month', datasetId: 'sales', field: 'month', label: 'Month' },
+  ],
   widgets: [
     {
       id: 'kpi-revenue',

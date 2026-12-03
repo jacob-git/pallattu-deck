@@ -1,0 +1,282 @@
+import type {
+  AggregationOp,
+  RegisteredDataset,
+  WidgetConfig,
+} from '../core/types.js';
+
+export interface InspectorCallbacks {
+  datasets: RegisteredDataset[];
+  onUpdate: (widgetId: string, patch: Partial<Omit<WidgetConfig, 'id'>>) => void;
+  onRemove: (widgetId: string) => void;
+  onClose: () => void;
+}
+
+const CHART_TYPES = [
+  { value: 'bar', label: 'Bar Chart' },
+  { value: 'line', label: 'Line Chart' },
+  { value: 'area', label: 'Area Chart' },
+  { value: 'pie', label: 'Pie Chart' },
+  { value: 'donut', label: 'Donut Chart' },
+];
+
+const AGG_OPS: Array<{ value: AggregationOp; label: string }> = [
+  { value: 'sum', label: 'Sum' },
+  { value: 'avg', label: 'Average' },
+  { value: 'min', label: 'Min' },
+  { value: 'max', label: 'Max' },
+  { value: 'count', label: 'Count' },
+  { value: 'countDistinct', label: 'Count Distinct' },
+];
+
+function createFieldGroup(labelText: string, control: HTMLElement): HTMLElement {
+  const wrap = document.createElement('label');
+  wrap.className = 'pd-inspector-field';
+  const label = document.createElement('span');
+  label.className = 'pd-inspector-label';
+  label.textContent = labelText;
+  wrap.append(label, control);
+  return wrap;
+}
+
+function createSelect(
+  options: Array<{ value: string; label: string }>,
+  selected: string,
+  onChange: (value: string) => void
+): HTMLSelectElement {
+  const select = document.createElement('select');
+  select.className = 'pd-select';
+  for (const item of options) {
+    const opt = document.createElement('option');
+    opt.value = item.value;
+    opt.textContent = item.label;
+    if (item.value === selected) opt.selected = true;
+    select.appendChild(opt);
+  }
+  select.addEventListener('change', () => onChange(select.value));
+  return select;
+}
+
+export function renderInspector(
+  container: HTMLElement,
+  widget: WidgetConfig | null,
+  callbacks: InspectorCallbacks
+): void {
+  container.innerHTML = '';
+
+  if (!widget) {
+    container.style.display = 'none';
+    return;
+  }
+
+  container.style.display = 'flex';
+
+  const header = document.createElement('div');
+  header.className = 'pd-inspector-header';
+
+  const heading = document.createElement('div');
+  heading.className = 'pd-inspector-heading';
+  heading.textContent = 'Widget Settings';
+
+  const closeBtn = document.createElement('button');
+  closeBtn.type = 'button';
+  closeBtn.className = 'pd-widget-remove pd-inspector-close';
+  closeBtn.setAttribute('aria-label', 'Close inspector');
+  closeBtn.textContent = '×';
+  closeBtn.addEventListener('click', callbacks.onClose);
+
+  header.append(heading, closeBtn);
+
+  const form = document.createElement('div');
+  form.className = 'pd-inspector-body';
+
+  // Title
+  const titleInput = document.createElement('input');
+  titleInput.type = 'text';
+  titleInput.className = 'pd-input';
+  titleInput.value = widget.title;
+  titleInput.addEventListener('change', () => {
+    callbacks.onUpdate(widget.id, { title: titleInput.value });
+  });
+  form.appendChild(createFieldGroup('Title', titleInput));
+
+  const activeDatasetId = widget.query?.datasetId ?? widget.datasetId ?? callbacks.datasets[0]?.id ?? '';
+  const activeDataset = callbacks.datasets.find((d) => d.id === activeDatasetId);
+
+  if (widget.type === 'chart' || widget.type === 'kpi' || widget.type === 'table') {
+    if (callbacks.datasets.length > 0) {
+      const datasetSelect = createSelect(
+        callbacks.datasets.map((d) => ({ value: d.id, label: d.name })),
+        activeDatasetId,
+        (nextDatasetId) => {
+          const nextDs = callbacks.datasets.find((d) => d.id === nextDatasetId);
+          const firstDim = nextDs?.schema.find((f) => f.role === 'dimension')?.name ?? nextDs?.schema[0]?.name;
+          const firstMeasure = nextDs?.schema.find((f) => f.role === 'measure')?.name ?? nextDs?.schema[0]?.name;
+          if (widget.type === 'chart' && firstDim && firstMeasure) {
+            callbacks.onUpdate(widget.id, {
+              datasetId: nextDatasetId,
+              query: {
+                datasetId: nextDatasetId,
+                groupBy: [firstDim],
+                aggregations: [{ field: firstMeasure, op: 'sum', as: firstMeasure }],
+              },
+              options: { xField: firstDim, yField: firstMeasure },
+            });
+          } else if (widget.type === 'kpi' && firstMeasure) {
+            callbacks.onUpdate(widget.id, {
+              datasetId: nextDatasetId,
+              query: {
+                datasetId: nextDatasetId,
+                aggregations: [{ field: firstMeasure, op: 'sum', as: firstMeasure }],
+              },
+              options: { yField: firstMeasure },
+            });
+          } else {
+            callbacks.onUpdate(widget.id, {
+              datasetId: nextDatasetId,
+              query: { datasetId: nextDatasetId },
+            });
+          }
+        }
+      );
+      form.appendChild(createFieldGroup('Dataset', datasetSelect));
+    }
+  }
+
+  if (widget.type === 'chart' && activeDataset) {
+    const currentType = typeof widget.options?.chartType === 'string' ? widget.options.chartType : 'bar';
+    const chartTypeSelect = createSelect(CHART_TYPES, currentType, (nextType) => {
+      callbacks.onUpdate(widget.id, { options: { chartType: nextType } });
+    });
+    form.appendChild(createFieldGroup('Chart Type', chartTypeSelect));
+
+    const currentX =
+      (typeof widget.options?.xField === 'string' ? widget.options.xField : widget.query?.groupBy?.[0]) ?? '';
+    const fieldOptions = activeDataset.schema.map((f) => ({
+      value: f.name,
+      label: f.label ?? f.name,
+    }));
+
+    const xSelect = createSelect(fieldOptions, currentX, (nextX) => {
+      const currentAgg = widget.query?.aggregations?.[0] ?? {
+        field: activeDataset.schema.find((f) => f.role === 'measure')?.name ?? nextX,
+        op: 'sum' as AggregationOp,
+      };
+      callbacks.onUpdate(widget.id, {
+        query: {
+          ...(widget.query ?? { datasetId: activeDataset.id }),
+          datasetId: activeDataset.id,
+          groupBy: [nextX],
+          aggregations: [currentAgg],
+        },
+        options: { xField: nextX },
+      });
+    });
+    form.appendChild(createFieldGroup('Category / X-Axis', xSelect));
+
+    const currentAgg = widget.query?.aggregations?.[0];
+    const currentYField = currentAgg?.field ?? (typeof widget.options?.yField === 'string' ? widget.options.yField : '');
+    const currentOp: AggregationOp = currentAgg?.op ?? 'sum';
+
+    const yFieldOptions = [
+      { value: '*', label: 'All Rows (*)' },
+      ...fieldOptions,
+    ];
+
+    const ySelect = createSelect(yFieldOptions, currentYField, (nextY) => {
+      const alias = nextY === '*' ? 'count' : nextY;
+      const op: AggregationOp = nextY === '*' ? 'count' : currentOp;
+      callbacks.onUpdate(widget.id, {
+        query: {
+          ...(widget.query ?? { datasetId: activeDataset.id }),
+          datasetId: activeDataset.id,
+          groupBy: currentX ? [currentX] : undefined,
+          aggregations: [{ field: nextY, op, as: alias }],
+        },
+        options: { yField: alias },
+      });
+    });
+    form.appendChild(createFieldGroup('Measure / Y-Axis', ySelect));
+
+    const opSelect = createSelect(AGG_OPS, currentOp, (nextOp) => {
+      const field = currentYField || '*';
+      const alias = field === '*' ? 'count' : field;
+      callbacks.onUpdate(widget.id, {
+        query: {
+          ...(widget.query ?? { datasetId: activeDataset.id }),
+          datasetId: activeDataset.id,
+          groupBy: currentX ? [currentX] : undefined,
+          aggregations: [{ field, op: nextOp as AggregationOp, as: alias }],
+        },
+        options: { yField: alias },
+      });
+    });
+    form.appendChild(createFieldGroup('Aggregation', opSelect));
+  }
+
+  if (widget.type === 'kpi' && activeDataset) {
+    const currentAgg = widget.query?.aggregations?.[0];
+    const currentField = currentAgg?.field ?? '*';
+    const currentOp: AggregationOp = currentAgg?.op ?? 'sum';
+    const fieldOptions = [
+      { value: '*', label: 'All Rows (*)' },
+      ...activeDataset.schema.map((f) => ({ value: f.name, label: f.label ?? f.name })),
+    ];
+
+    const fieldSelect = createSelect(fieldOptions, currentField, (nextField) => {
+      const alias = nextField === '*' ? 'count' : nextField;
+      const op: AggregationOp = nextField === '*' ? 'count' : currentOp;
+      callbacks.onUpdate(widget.id, {
+        query: {
+          datasetId: activeDataset.id,
+          aggregations: [{ field: nextField, op, as: alias }],
+        },
+        options: { yField: alias },
+      });
+    });
+    form.appendChild(createFieldGroup('Metric Field', fieldSelect));
+
+    const opSelect = createSelect(AGG_OPS, currentOp, (nextOp) => {
+      const alias = currentField === '*' ? 'count' : currentField;
+      callbacks.onUpdate(widget.id, {
+        query: {
+          datasetId: activeDataset.id,
+          aggregations: [{ field: currentField, op: nextOp as AggregationOp, as: alias }],
+        },
+        options: { yField: alias },
+      });
+    });
+    form.appendChild(createFieldGroup('Aggregation', opSelect));
+
+    const subInput = document.createElement('input');
+    subInput.type = 'text';
+    subInput.className = 'pd-input';
+    subInput.value = typeof widget.options?.kpiLabel === 'string' ? widget.options.kpiLabel : '';
+    subInput.addEventListener('change', () => {
+      callbacks.onUpdate(widget.id, { options: { kpiLabel: subInput.value } });
+    });
+    form.appendChild(createFieldGroup('Subtitle', subInput));
+  }
+
+  if (widget.type === 'text') {
+    const textarea = document.createElement('textarea');
+    textarea.className = 'pd-textarea';
+    textarea.rows = 4;
+    textarea.value = typeof widget.options?.content === 'string' ? widget.options.content : '';
+    textarea.addEventListener('change', () => {
+      callbacks.onUpdate(widget.id, { options: { content: textarea.value } });
+    });
+    form.appendChild(createFieldGroup('Content', textarea));
+  }
+
+  const footer = document.createElement('div');
+  footer.className = 'pd-inspector-footer';
+
+  const deleteBtn = document.createElement('button');
+  deleteBtn.type = 'button';
+  deleteBtn.className = 'pd-btn pd-btn-danger';
+  deleteBtn.textContent = 'Delete Widget';
+  deleteBtn.addEventListener('click', () => callbacks.onRemove(widget.id));
+  footer.appendChild(deleteBtn);
+
+  container.append(header, form, footer);
+}

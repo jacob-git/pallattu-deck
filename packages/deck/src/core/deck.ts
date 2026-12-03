@@ -31,6 +31,8 @@ import type {
   WidgetInstance,
 } from './types.js';
 import { WidgetRegistry } from '../widgets/registry.js';
+import { renderFilterBar } from '../ui/filter-bar.js';
+import { renderInspector } from '../ui/inspector.js';
 
 interface MountedWidget {
   cardEl: HTMLElement;
@@ -49,7 +51,10 @@ export class PallattuDeck {
   private hostEl: HTMLElement | null = null;
   private rootEl: HTMLElement | null = null;
   private toolbarEl: HTMLElement | null = null;
+  private filterBarEl: HTMLElement | null = null;
+  private workspaceEl: HTMLElement | null = null;
   private gridEl: HTMLElement | null = null;
+  private inspectorEl: HTMLElement | null = null;
   private unsubscribeStore: (() => void) | null = null;
   private resizeObserver: ResizeObserver | null = null;
   private layoutController: GridInteractionController | null = null;
@@ -98,9 +103,21 @@ export class PallattuDeck {
       this.rootEl.appendChild(this.toolbarEl);
     }
 
+    this.filterBarEl = document.createElement('div');
+    this.filterBarEl.className = 'pd-filter-bar';
+    this.rootEl.appendChild(this.filterBarEl);
+
+    this.workspaceEl = document.createElement('div');
+    this.workspaceEl.className = 'pd-workspace';
+
     this.gridEl = document.createElement('div');
     this.gridEl.className = 'pd-grid';
-    this.rootEl.appendChild(this.gridEl);
+
+    this.inspectorEl = document.createElement('aside');
+    this.inspectorEl.className = 'pd-inspector';
+
+    this.workspaceEl.append(this.gridEl, this.inspectorEl);
+    this.rootEl.appendChild(this.workspaceEl);
 
     this.hostEl.appendChild(this.rootEl);
 
@@ -162,7 +179,10 @@ export class PallattuDeck {
     this.rootEl?.remove();
     this.rootEl = null;
     this.toolbarEl = null;
+    this.filterBarEl = null;
+    this.workspaceEl = null;
     this.gridEl = null;
+    this.inspectorEl = null;
     this.hostEl = null;
   }
 
@@ -185,10 +205,8 @@ export class PallattuDeck {
   }
 
   setTheme(theme: DeckTheme): void {
-    const config = this.store.getConfig();
-    if (config.theme === theme) return;
-    config.theme = theme;
-    this.store.replaceConfig(config, true);
+    if (this.store.getConfig().theme === theme) return;
+    this.store.setTheme(theme);
     this.events.emit('change', { config: this.store.getConfig() });
   }
 
@@ -356,7 +374,40 @@ export class PallattuDeck {
       this.renderToolbar(config, mode);
     }
 
+    if (this.filterBarEl) {
+      renderFilterBar(
+        this.filterBarEl,
+        config.filterControls ?? [],
+        config.filters,
+        {
+          getDistinctValues: (datasetId, field) =>
+            this.dataEngine.getDistinctValues(datasetId, field),
+          onFilterChange: (controlId, rule) => {
+            const next = this.store.getConfig().filters.filter((f) => f.id !== controlId);
+            if (rule) next.push(rule);
+            this.setFilters(next);
+          },
+        }
+      );
+    }
+
     this.renderWidgets(config.widgets, mode, selectedWidgetId);
+
+    if (this.inspectorEl) {
+      const selectedWidget =
+        mode === 'edit' && selectedWidgetId
+          ? config.widgets.find((w) => w.id === selectedWidgetId) ?? null
+          : null;
+      renderInspector(this.inspectorEl, selectedWidget, {
+        datasets: this.dataEngine.listDatasets(),
+        onUpdate: (widgetId, patch) => this.updateWidget(widgetId, patch),
+        onRemove: (widgetId) => this.removeWidget(widgetId),
+        onClose: () => {
+          this.store.selectWidget(null);
+          this.events.emit('widgetSelect', { widgetId: null });
+        },
+      });
+    }
   }
 
   private renderToolbar(config: DeckConfig, mode: DeckMode): void {
@@ -382,9 +433,32 @@ export class PallattuDeck {
     }
 
     if (mode === 'edit') {
+      const addSelect = document.createElement('select');
+      addSelect.className = 'pd-select pd-add-widget-select';
+      addSelect.setAttribute('aria-label', 'Add widget');
+
+      const placeholderOpt = document.createElement('option');
+      placeholderOpt.value = '';
+      placeholderOpt.textContent = '+ Add Widget';
+      addSelect.appendChild(placeholderOpt);
+
+      for (const def of this.registry.list()) {
+        const opt = document.createElement('option');
+        opt.value = def.type;
+        opt.textContent = def.label;
+        addSelect.appendChild(opt);
+      }
+
+      addSelect.addEventListener('change', () => {
+        const type = addSelect.value;
+        if (!type) return;
+        addSelect.value = '';
+        this.createDefaultWidgetOfType(type);
+      });
+
       const undoBtn = this.createButton('Undo', () => this.undo(), !this.store.canUndo);
       const redoBtn = this.createButton('Redo', () => this.redo(), !this.store.canRedo);
-      actionsEl.append(undoBtn, redoBtn);
+      actionsEl.append(addSelect, undoBtn, redoBtn);
     }
 
     const modeBtn = this.createButton(
@@ -593,5 +667,67 @@ export class PallattuDeck {
     btn.disabled = disabled;
     btn.addEventListener('click', onClick);
     return btn;
+  }
+
+  private createDefaultWidgetOfType(type: string): void {
+    const def = this.registry.get(type);
+    const id = `w-${type}-${Date.now().toString(36)}`;
+    const firstDataset = this.dataEngine.listDatasets()[0];
+    const firstDim =
+      firstDataset?.schema.find((f) => f.role === 'dimension')?.name ??
+      firstDataset?.schema[0]?.name;
+    const firstMeasure =
+      firstDataset?.schema.find((f) => f.role === 'measure')?.name ??
+      firstDataset?.schema[0]?.name;
+
+    let added: WidgetConfig;
+    if (type === 'chart' && firstDataset && firstDim && firstMeasure) {
+      added = this.addWidget({
+        id,
+        type: 'chart',
+        title: `New ${def?.label ?? 'Chart'}`,
+        query: {
+          datasetId: firstDataset.id,
+          groupBy: [firstDim],
+          aggregations: [{ field: firstMeasure, op: 'sum', as: firstMeasure }],
+        },
+        options: {
+          chartType: 'bar',
+          xField: firstDim,
+          yField: firstMeasure,
+        },
+      });
+    } else if (type === 'kpi' && firstDataset && firstMeasure) {
+      added = this.addWidget({
+        id,
+        type: 'kpi',
+        title: `New ${def?.label ?? 'KPI'}`,
+        query: {
+          datasetId: firstDataset.id,
+          aggregations: [{ field: firstMeasure, op: 'sum', as: firstMeasure }],
+        },
+        options: {
+          yField: firstMeasure,
+          kpiLabel: firstDataset.name,
+        },
+      });
+    } else if (type === 'table' && firstDataset) {
+      added = this.addWidget({
+        id,
+        type: 'table',
+        title: firstDataset.name,
+        query: { datasetId: firstDataset.id },
+      });
+    } else {
+      added = this.addWidget({
+        id,
+        type,
+        title: `New ${def?.label ?? type}`,
+        options: type === 'text' ? { content: 'Edit this note in the Widget Settings panel.' } : {},
+      });
+    }
+
+    this.store.selectWidget(added.id);
+    this.events.emit('widgetSelect', { widgetId: added.id });
   }
 }

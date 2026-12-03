@@ -194,6 +194,18 @@ export class DeckStore {
     this.notify();
   }
 
+  setTheme(theme: DeckConfig['theme']): void {
+    if (this.state.config.theme === theme) return;
+    this.state = {
+      ...this.state,
+      config: {
+        ...this.state.config,
+        theme,
+      },
+    };
+    this.notify();
+  }
+
   setFilters(filters: FilterRule[]): void {
     this.state = {
       ...this.state,

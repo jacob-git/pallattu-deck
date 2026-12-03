@@ -28,6 +28,7 @@ export type {
   FieldRole,
   FieldSchema,
   FieldType,
+  FilterControlConfig,
   FilterOperator,
   FilterRule,
   GridPosition,
