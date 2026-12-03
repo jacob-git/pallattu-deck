@@ -1,6 +1,6 @@
 import { formatChartValue } from './format.js';
-import { computeLinearScale } from './scales.js';
-import type { ChartDatum, ChartOptions, ChartSeries } from './types.js';
+import { computeLinearRegression, computeLinearScale } from './scales.js';
+import type { ChartDatum, ChartOptions, ChartSeries, ReferenceLineSpec } from './types.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -378,6 +378,12 @@ export class PallattuChart {
       }
     }
 
+    if (this.options.referenceLine && Number.isFinite(this.options.referenceLine.value)) {
+      const refVal = this.options.referenceLine.value;
+      if (refVal > maxVal) maxVal = refVal;
+      if (refVal < minVal) minVal = refVal;
+    }
+
     const yScale = computeLinearScale(minVal, maxVal, 4);
     const maxTickLen = yScale.ticks.reduce(
       (max, tick) => Math.max(max, this.formatVal(tick).length),
@@ -661,6 +667,37 @@ export class PallattuChart {
         const category = xField ? row[xField] : i;
         this.appendXAxisLabel(g, String(category), x, plotH + 18, Math.max(40, slotW));
       });
+
+      if (this.options.showTrendline && data.length >= 2 && seriesList[0]) {
+        const firstSeries = seriesList[0];
+        const reg = computeLinearRegression(
+          data.map((row, idx) => [idx, toNumber(row[firstSeries.key])])
+        );
+        if (reg) {
+          const y1 = yScale.map(reg.predict(0), plotH, 0);
+          const y2 = yScale.map(reg.predict(data.length - 1), plotH, 0);
+          g.appendChild(
+            createSvgEl('line', {
+              x1: 0,
+              x2: plotW,
+              y1,
+              y2,
+              stroke: '#f59e0b',
+              'stroke-width': 1.75,
+              'stroke-dasharray': '6 4',
+            })
+          );
+        }
+      }
+    }
+
+    if (this.options.referenceLine && Number.isFinite(this.options.referenceLine.value)) {
+      this.appendReferenceLine(
+        g,
+        this.options.referenceLine,
+        yScale.map(this.options.referenceLine.value, plotH, 0),
+        plotW
+      );
     }
 
     if (showLegend) {
@@ -984,7 +1021,87 @@ export class PallattuChart {
       g.appendChild(dot);
     }
 
+    if (this.options.showTrendline && data.length >= 2) {
+      const reg = computeLinearRegression(
+        data.map((row) => [toNumber(row[xField]), toNumber(row[yField])])
+      );
+      if (reg) {
+        const clampY = (val: number) => Math.max(0, Math.min(plotH, val));
+        const x1 = xScale.map(xMin, 0, plotW);
+        const x2 = xScale.map(xMax, 0, plotW);
+        const y1 = clampY(yScale.map(reg.predict(xMin), plotH, 0));
+        const y2 = clampY(yScale.map(reg.predict(xMax), plotH, 0));
+        g.appendChild(
+          createSvgEl('line', {
+            x1,
+            x2,
+            y1,
+            y2,
+            stroke: '#f59e0b',
+            'stroke-width': 1.75,
+            'stroke-dasharray': '6 4',
+          })
+        );
+      }
+    }
+
+    if (this.options.referenceLine && Number.isFinite(this.options.referenceLine.value)) {
+      this.appendReferenceLine(
+        g,
+        this.options.referenceLine,
+        yScale.map(this.options.referenceLine.value, plotH, 0),
+        plotW
+      );
+    }
+
     this.canvasEl.appendChild(svg);
+  }
+
+  private appendReferenceLine(
+    group: SVGGElement,
+    spec: ReferenceLineSpec,
+    y: number,
+    plotW: number
+  ): void {
+    const color = spec.color ?? '#ef4444';
+    group.appendChild(
+      createSvgEl('line', {
+        x1: 0,
+        x2: plotW,
+        y1: y,
+        y2: y,
+        stroke: color,
+        'stroke-width': 1.5,
+        'stroke-dasharray': '5 4',
+      })
+    );
+    const labelText = spec.label ?? this.formatVal(spec.value);
+    const pillW = Math.max(44, Math.ceil(labelText.length * 6.8) + 12);
+    const pillH = 18;
+    const pillY = Math.max(2, y - pillH - 3);
+    group.appendChild(
+      createSvgEl('rect', {
+        x: plotW - pillW - 2,
+        y: pillY,
+        width: pillW,
+        height: pillH,
+        rx: 4,
+        fill: 'var(--pd-surface, #ffffff)',
+        stroke: color,
+        'stroke-width': 1,
+        opacity: 0.96,
+      })
+    );
+    const text = createSvgEl('text', {
+      x: plotW - 8,
+      y: pillY + 12.5,
+      'text-anchor': 'end',
+      fill: color,
+      'font-size': 11,
+      'font-weight': 600,
+    });
+    text.textContent = labelText;
+    group.appendChild(text);
   }
 
   private renderPieOrDonut(

@@ -59,11 +59,14 @@ export interface DeckLayoutConfig {
   gap: number;
 }
 
+export type FilterControlKind = 'select' | 'multiSelect' | 'range' | 'dateRange';
+
 export interface FilterControlConfig {
   id: string;
   datasetId: string;
   field: string;
   label?: string;
+  kind?: FilterControlKind;
 }
 
 export interface DeckConfig {

@@ -64,3 +64,40 @@ export function formatCompactNumber(value: number): string {
   if (Number.isInteger(value)) return value.toLocaleString();
   return value.toFixed(2).replace(/\.?0+$/, '');
 }
+
+export interface LinearRegressionResult {
+  slope: number;
+  intercept: number;
+  predict: (x: number) => number;
+}
+
+export function computeLinearRegression(
+  points: Array<[number, number]>
+): LinearRegressionResult | null {
+  const n = points.length;
+  if (n < 2) return null;
+
+  let sumX = 0;
+  let sumY = 0;
+  let sumXY = 0;
+  let sumXX = 0;
+
+  for (const [x, y] of points) {
+    sumX += x;
+    sumY += y;
+    sumXY += x * y;
+    sumXX += x * x;
+  }
+
+  const denom = n * sumXX - sumX * sumX;
+  if (denom === 0) return null;
+
+  const slope = (n * sumXY - sumX * sumY) / denom;
+  const intercept = (sumY - slope * sumX) / n;
+
+  return {
+    slope,
+    intercept,
+    predict: (x: number) => slope * x + intercept,
+  };
+}

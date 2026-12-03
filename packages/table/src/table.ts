@@ -41,6 +41,9 @@ export class PallattuTable {
   private columns: TableColumn[] = [];
   private columnWidths = new Map<string, number>();
   private hiddenColumns = new Set<string>();
+  private columnFilterValues = new Map<string, string>();
+  private selectedRowKeys = new Set<string>();
+  private focusedDisplayIndex = -1;
   private sorts: TableSort[] = [];
   private searchQuery = '';
   private processedRows: TableRow[] = [];
@@ -52,7 +55,9 @@ export class PallattuTable {
   private searchInputEl: HTMLInputElement | null = null;
   private countEl: HTMLElement;
   private scrollerEl: HTMLElement;
+  private headerWrapEl: HTMLElement;
   private headerEl: HTMLElement;
+  private filterRowEl: HTMLElement;
   private spacerEl: HTMLElement;
   private viewportEl: HTMLElement;
   private resizeObserver: ResizeObserver | null = null;
@@ -87,22 +92,35 @@ export class PallattuTable {
 
     this.scrollerEl = document.createElement('div');
     this.scrollerEl.className = 'pt-table-scroller';
+    this.scrollerEl.tabIndex = 0;
     this.scrollerEl.style.flex = '1';
     this.scrollerEl.style.minHeight = '0';
     this.scrollerEl.style.overflow = 'auto';
     this.scrollerEl.style.position = 'relative';
     this.scrollerEl.style.border = '1px solid var(--pd-border, #e2e8f0)';
     this.scrollerEl.style.borderRadius = '6px';
+    this.scrollerEl.style.outline = 'none';
+
+    this.headerWrapEl = document.createElement('div');
+    this.headerWrapEl.style.position = 'sticky';
+    this.headerWrapEl.style.top = '0';
+    this.headerWrapEl.style.zIndex = '4';
+    this.headerWrapEl.style.background = 'var(--pd-surface-subtle, #f1f5f9)';
 
     this.headerEl = document.createElement('div');
     this.headerEl.className = 'pt-table-header';
-    this.headerEl.style.position = 'sticky';
-    this.headerEl.style.top = '0';
-    this.headerEl.style.zIndex = '2';
     this.headerEl.style.display = 'flex';
     this.headerEl.style.background = 'var(--pd-surface-subtle, #f1f5f9)';
     this.headerEl.style.borderBottom = '1px solid var(--pd-border, #e2e8f0)';
     this.headerEl.style.fontWeight = '600';
+
+    this.filterRowEl = document.createElement('div');
+    this.filterRowEl.className = 'pt-table-filter-row';
+    this.filterRowEl.style.display = 'none';
+    this.filterRowEl.style.background = 'var(--pd-surface, #ffffff)';
+    this.filterRowEl.style.borderBottom = '1px solid var(--pd-border, #e2e8f0)';
+
+    this.headerWrapEl.append(this.headerEl, this.filterRowEl);
 
     this.spacerEl = document.createElement('div');
     this.spacerEl.style.position = 'relative';
@@ -114,11 +132,12 @@ export class PallattuTable {
     this.viewportEl.style.top = '0';
 
     this.spacerEl.appendChild(this.viewportEl);
-    this.scrollerEl.append(this.headerEl, this.spacerEl);
+    this.scrollerEl.append(this.headerWrapEl, this.spacerEl);
     this.rootEl.append(this.controlsEl, this.scrollerEl);
     this.container.appendChild(this.rootEl);
 
     this.scrollerEl.addEventListener('scroll', this.handleScroll, { passive: true });
+    this.scrollerEl.addEventListener('keydown', this.handleKeyDown);
 
     if (typeof ResizeObserver !== 'undefined') {
       this.resizeObserver = new ResizeObserver(() => {
@@ -161,7 +180,28 @@ export class PallattuTable {
     this.resizeObserver?.disconnect();
     this.resizeObserver = null;
     this.scrollerEl.removeEventListener('scroll', this.handleScroll);
+    this.scrollerEl.removeEventListener('keydown', this.handleKeyDown);
     this.rootEl.remove();
+  }
+
+  getSelectedRows(): TableRow[] {
+    if (!this.options.selectable || this.selectedRowKeys.size === 0) return [];
+    return this.options.rows.filter((row, idx) =>
+      this.selectedRowKeys.has(this.getRowKey(row, idx))
+    );
+  }
+
+  private getRowKey(row: TableRow, fallbackIndex: number): string {
+    const keyField = this.options.rowKey ?? 'id';
+    const raw = row[keyField];
+    if (raw !== null && raw !== undefined && raw !== '') {
+      return String(raw);
+    }
+    return `__row_${fallbackIndex}`;
+  }
+
+  private get selectColWidth(): number {
+    return this.options.selectable ? 36 : 0;
   }
 
   private get rowHeight(): number {
@@ -199,7 +239,7 @@ export class PallattuTable {
 
   private getPinnedLeftOffsets(cols: TableColumn[]): Map<string, number> {
     const offsets = new Map<string, number>();
-    let acc = 0;
+    let acc = this.selectColWidth;
     for (const col of cols) {
       if (col.pinned === 'left') {
         offsets.set(col.key, acc);
@@ -214,7 +254,10 @@ export class PallattuTable {
   }
 
   private getTotalWidth(): number {
-    return this.getVisibleColumns().reduce((sum, col) => sum + this.getColumnWidth(col), 0);
+    return (
+      this.selectColWidth +
+      this.getVisibleColumns().reduce((sum, col) => sum + this.getColumnWidth(col), 0)
+    );
   }
 
   private buildControls(): void {
@@ -358,6 +401,16 @@ export class PallattuTable {
       );
     }
 
+    if (this.columnFilterValues.size > 0) {
+      for (const [colKey, query] of this.columnFilterValues.entries()) {
+        if (!query) continue;
+        rows = rows.filter((row) => {
+          const val = row[colKey];
+          return val !== null && val !== undefined && String(val).toLowerCase().includes(query);
+        });
+      }
+    }
+
     if (this.sorts.length > 0) {
       const activeSorts = this.sorts;
       rows = [...rows].sort((a, b) => {
@@ -373,16 +426,25 @@ export class PallattuTable {
 
     this.processedRows = rows;
     this.rebuildDisplayRows();
-
-    this.countEl.textContent =
-      rows.length === this.options.rows.length
-        ? `${rows.length.toLocaleString()} rows`
-        : `${rows.length.toLocaleString()} of ${this.options.rows.length.toLocaleString()} rows`;
+    this.updateCountText();
 
     const totalWidth = Math.max(this.getTotalWidth(), this.scrollerEl.clientWidth);
+    this.headerWrapEl.style.minWidth = `${totalWidth}px`;
     this.headerEl.style.minWidth = `${totalWidth}px`;
+    this.filterRowEl.style.minWidth = `${totalWidth}px`;
     this.spacerEl.style.minWidth = `${totalWidth}px`;
     this.spacerEl.style.height = `${this.displayRows.length * this.rowHeight}px`;
+  }
+
+  private updateCountText(): void {
+    const baseText =
+      this.processedRows.length === this.options.rows.length
+        ? `${this.processedRows.length.toLocaleString()} rows`
+        : `${this.processedRows.length.toLocaleString()} of ${this.options.rows.length.toLocaleString()} rows`;
+    this.countEl.textContent =
+      this.options.selectable && this.selectedRowKeys.size > 0
+        ? `${baseText} (${this.selectedRowKeys.size.toLocaleString()} selected)`
+        : baseText;
   }
 
   private rebuildDisplayRows(): void {
@@ -453,7 +515,44 @@ export class PallattuTable {
     const visibleCols = this.getVisibleColumns();
     const pinnedOffsets = this.getPinnedLeftOffsets(visibleCols);
     const totalWidth = Math.max(this.getTotalWidth(), this.scrollerEl.clientWidth);
+    this.headerWrapEl.style.minWidth = `${totalWidth}px`;
     this.headerEl.style.minWidth = `${totalWidth}px`;
+
+    if (this.options.selectable) {
+      const selCell = document.createElement('div');
+      selCell.style.position = 'sticky';
+      selCell.style.left = '0px';
+      selCell.style.zIndex = '3';
+      selCell.style.width = `${this.selectColWidth}px`;
+      selCell.style.minWidth = `${this.selectColWidth}px`;
+      selCell.style.flex = '0 0 auto';
+      selCell.style.display = 'flex';
+      selCell.style.alignItems = 'center';
+      selCell.style.justifyContent = 'center';
+      selCell.style.background = 'var(--pd-surface-subtle, #f1f5f9)';
+
+      const allChk = document.createElement('input');
+      allChk.type = 'checkbox';
+      allChk.setAttribute('aria-label', 'Select all rows');
+      const allSelected =
+        this.processedRows.length > 0 &&
+        this.processedRows.every((row, idx) => this.selectedRowKeys.has(this.getRowKey(row, idx)));
+      allChk.checked = allSelected;
+      allChk.addEventListener('change', () => {
+        if (allChk.checked) {
+          this.processedRows.forEach((row, idx) =>
+            this.selectedRowKeys.add(this.getRowKey(row, idx))
+          );
+        } else {
+          this.selectedRowKeys.clear();
+        }
+        this.updateCountText();
+        this.renderVisibleRows();
+        this.options.onSelectionChange?.(this.getSelectedRows());
+      });
+      selCell.appendChild(allChk);
+      this.headerEl.appendChild(selCell);
+    }
 
     for (let colIdx = 0; colIdx < visibleCols.length; colIdx++) {
       const col = visibleCols[colIdx]!;
@@ -559,11 +658,124 @@ export class PallattuTable {
       cell.appendChild(resizer);
       this.headerEl.appendChild(cell);
     }
+
+    this.renderColumnFilterRow(visibleCols, pinnedOffsets, totalWidth);
+  }
+
+  private renderColumnFilterRow(
+    visibleCols: TableColumn[],
+    pinnedOffsets: Map<string, number>,
+    totalWidth: number
+  ): void {
+    this.filterRowEl.innerHTML = '';
+    if (!this.options.columnFilters) {
+      this.filterRowEl.style.display = 'none';
+      return;
+    }
+
+    this.filterRowEl.style.display = 'flex';
+    this.filterRowEl.style.minWidth = `${totalWidth}px`;
+
+    if (this.options.selectable) {
+      const spacer = document.createElement('div');
+      spacer.style.position = 'sticky';
+      spacer.style.left = '0px';
+      spacer.style.zIndex = '3';
+      spacer.style.width = `${this.selectColWidth}px`;
+      spacer.style.minWidth = `${this.selectColWidth}px`;
+      spacer.style.flex = '0 0 auto';
+      spacer.style.background = 'var(--pd-surface, #ffffff)';
+      this.filterRowEl.appendChild(spacer);
+    }
+
+    for (let colIdx = 0; colIdx < visibleCols.length; colIdx++) {
+      const col = visibleCols[colIdx]!;
+      const isLast = colIdx === visibleCols.length - 1;
+      const cell = document.createElement('div');
+      const width = this.getColumnWidth(col);
+      const pinnedLeft = pinnedOffsets.get(col.key);
+
+      if (pinnedLeft !== undefined) {
+        cell.style.position = 'sticky';
+        cell.style.left = `${pinnedLeft}px`;
+        cell.style.zIndex = '3';
+        cell.style.background = 'var(--pd-surface, #ffffff)';
+        cell.style.borderRight = '1px solid var(--pd-border, #e2e8f0)';
+      }
+      cell.style.width = `${width}px`;
+      cell.style.minWidth = `${width}px`;
+      cell.style.flex = isLast ? '1 0 auto' : '0 0 auto';
+      cell.style.padding = '4px 6px';
+
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.placeholder = `Filter ${col.label ?? col.key}...`;
+      input.value = this.columnFilterValues.get(col.key) ?? '';
+      input.style.width = '100%';
+      input.style.boxSizing = 'border-box';
+      input.style.padding = '3px 6px';
+      input.style.fontSize = '11px';
+      input.style.border = '1px solid var(--pd-border, #cbd5e1)';
+      input.style.borderRadius = '4px';
+      input.style.background = 'var(--pd-surface, #ffffff)';
+      input.style.color = 'var(--pd-text, #0f172a)';
+      input.addEventListener('input', () => {
+        const val = input.value.trim().toLowerCase();
+        if (val === '') this.columnFilterValues.delete(col.key);
+        else this.columnFilterValues.set(col.key, val);
+        this.scrollerEl.scrollTop = 0;
+        this.recomputeRows();
+        this.renderVisibleRows();
+      });
+
+      cell.appendChild(input);
+      this.filterRowEl.appendChild(cell);
+    }
   }
 
   private handleScroll = (): void => {
     this.renderVisibleRows();
   };
+
+  private handleKeyDown = (event: KeyboardEvent): void => {
+    if (this.displayRows.length === 0) return;
+    if ((event.target as HTMLElement)?.tagName === 'INPUT') return;
+
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      this.focusedDisplayIndex = Math.min(this.displayRows.length - 1, this.focusedDisplayIndex + 1);
+      this.ensureRowVisible(this.focusedDisplayIndex);
+      this.renderVisibleRows();
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      this.focusedDisplayIndex = Math.max(0, this.focusedDisplayIndex - 1);
+      this.ensureRowVisible(this.focusedDisplayIndex);
+      this.renderVisibleRows();
+    } else if (event.key === ' ' && this.options.selectable && this.focusedDisplayIndex >= 0) {
+      const entry = this.displayRows[this.focusedDisplayIndex];
+      if (entry && entry.kind === 'data') {
+        event.preventDefault();
+        const key = this.getRowKey(entry.row, entry.dataIndex);
+        if (this.selectedRowKeys.has(key)) this.selectedRowKeys.delete(key);
+        else this.selectedRowKeys.add(key);
+        this.updateCountText();
+        this.renderHeader();
+        this.renderVisibleRows();
+        this.options.onSelectionChange?.(this.getSelectedRows());
+      }
+    }
+  };
+
+  private ensureRowVisible(index: number): void {
+    const top = index * this.rowHeight;
+    const bottom = top + this.rowHeight;
+    const headerOffset = this.headerWrapEl.offsetHeight || 36;
+    if (top < this.scrollerEl.scrollTop) {
+      this.scrollerEl.scrollTop = top;
+    } else if (bottom > this.scrollerEl.scrollTop + this.scrollerEl.clientHeight - headerOffset) {
+      this.scrollerEl.scrollTop = bottom - (this.scrollerEl.clientHeight - headerOffset);
+    }
+  }
 
   private renderVisibleRows(): void {
     const total = this.displayRows.length;
@@ -613,6 +825,18 @@ export class PallattuTable {
           this.renderVisibleRows();
         });
 
+        if (this.options.selectable) {
+          const spacer = document.createElement('div');
+          spacer.style.position = 'sticky';
+          spacer.style.left = '0px';
+          spacer.style.zIndex = '1';
+          spacer.style.width = `${this.selectColWidth}px`;
+          spacer.style.minWidth = `${this.selectColWidth}px`;
+          spacer.style.flex = '0 0 auto';
+          spacer.style.background = 'var(--pd-surface-subtle, #f1f5f9)';
+          rowEl.appendChild(spacer);
+        }
+
         for (let colIdx = 0; colIdx < visibleCols.length; colIdx++) {
           const col = visibleCols[colIdx]!;
           const isLast = colIdx === visibleCols.length - 1;
@@ -654,16 +878,55 @@ export class PallattuTable {
       }
 
       const row = entry.row;
-      const rowBg =
-        i % 2 === 1
+      const rowKey = this.getRowKey(row, entry.dataIndex);
+      const isSelected = Boolean(this.options.selectable && this.selectedRowKeys.has(rowKey));
+      const isFocused = i === this.focusedDisplayIndex;
+      const rowBg = isSelected
+        ? 'color-mix(in srgb, var(--pd-accent, #2563eb) 12%, var(--pd-surface, #ffffff))'
+        : i % 2 === 1
           ? 'color-mix(in srgb, var(--pd-surface-subtle, #f1f5f9) 45%, var(--pd-surface, #ffffff))'
           : 'var(--pd-surface, #ffffff)';
       rowEl.style.background = rowBg;
+      if (isFocused) {
+        rowEl.style.outline = '1px solid var(--pd-accent, #2563eb)';
+        rowEl.style.outlineOffset = '-1px';
+      }
+
+      if (this.options.selectable) {
+        const selCell = document.createElement('div');
+        selCell.style.position = 'sticky';
+        selCell.style.left = '0px';
+        selCell.style.zIndex = '1';
+        selCell.style.width = `${this.selectColWidth}px`;
+        selCell.style.minWidth = `${this.selectColWidth}px`;
+        selCell.style.flex = '0 0 auto';
+        selCell.style.display = 'flex';
+        selCell.style.alignItems = 'center';
+        selCell.style.justifyContent = 'center';
+        selCell.style.background = rowBg;
+
+        const chk = document.createElement('input');
+        chk.type = 'checkbox';
+        chk.checked = isSelected;
+        chk.addEventListener('click', (ev) => ev.stopPropagation());
+        chk.addEventListener('change', () => {
+          if (chk.checked) this.selectedRowKeys.add(rowKey);
+          else this.selectedRowKeys.delete(rowKey);
+          this.updateCountText();
+          this.renderHeader();
+          this.renderVisibleRows();
+          this.options.onSelectionChange?.(this.getSelectedRows());
+        });
+        selCell.appendChild(chk);
+        rowEl.appendChild(selCell);
+      }
 
       if (this.options.onRowClick) {
         rowEl.style.cursor = 'pointer';
         rowEl.addEventListener('click', () => {
+          this.focusedDisplayIndex = i;
           this.options.onRowClick?.(row, entry.dataIndex);
+          this.renderVisibleRows();
         });
       }
 

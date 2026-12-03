@@ -454,7 +454,12 @@ export class PallattuDeck {
       for (const rule of config.filters) {
         const pill = document.createElement('span');
         pill.className = 'pd-filter-pill';
-        pill.textContent = `${rule.field}: ${String(rule.value)}`;
+        const formattedValue = Array.isArray(rule.value)
+          ? rule.operator === 'between'
+            ? `${String(rule.value[0])} to ${String(rule.value[1])}`
+            : rule.value.map(String).join(', ')
+          : `${rule.operator === 'gte' ? '>= ' : rule.operator === 'lte' ? '<= ' : ''}${String(rule.value)}`;
+        pill.textContent = `${rule.field}: ${formattedValue}`;
         actionsEl.appendChild(pill);
       }
       const clearBtn = this.createButton('Clear Filters', () => this.setFilters([]));

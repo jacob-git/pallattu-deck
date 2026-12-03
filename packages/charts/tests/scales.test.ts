@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  computeLinearRegression,
   computeLinearScale,
   formatChartValue,
   formatCompactNumber,
@@ -34,5 +35,18 @@ describe('@pallattu/charts scales', () => {
     expect(formatChartValue(42000, { type: 'currency', currency: 'USD', locale: 'en-US' })).toBe('$42,000');
     expect(formatChartValue(0.256, { type: 'percent', decimals: 1, locale: 'en-US' })).toBe('25.6%');
     expect(formatChartValue(1234.5, { type: 'number', locale: 'en-US' })).toBe('1,234.5');
+  });
+
+  it('computes accurate OLS linear regression for trendlines', () => {
+    const reg = computeLinearRegression([
+      [1, 3],
+      [2, 5],
+      [3, 7],
+      [4, 9],
+    ]);
+    expect(reg).not.toBeNull();
+    expect(reg!.slope).toBeCloseTo(2);
+    expect(reg!.intercept).toBeCloseTo(1);
+    expect(reg!.predict(5)).toBeCloseTo(11);
   });
 });

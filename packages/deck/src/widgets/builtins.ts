@@ -65,6 +65,11 @@ function buildChartOptions(ctx: WidgetContext, widget: WidgetConfig): ChartOptio
     colors,
     showLegend: typeof opts.showLegend === 'boolean' ? opts.showLegend : undefined,
     showGrid: typeof opts.showGrid === 'boolean' ? opts.showGrid : undefined,
+    showTrendline: typeof opts.showTrendline === 'boolean' ? opts.showTrendline : undefined,
+    referenceLine:
+      opts.referenceLine && typeof opts.referenceLine === 'object'
+        ? (opts.referenceLine as ChartOptions['referenceLine'])
+        : undefined,
     selectedCategory,
     valueFormat,
     formatValue,
@@ -175,6 +180,8 @@ export const tableWidgetDefinition: WidgetDefinition = {
         groupBy: typeof opts.groupBy === 'string' && opts.groupBy !== '' ? opts.groupBy : undefined,
         rowHeight: typeof opts.rowHeight === 'number' ? opts.rowHeight : undefined,
         searchable: typeof opts.searchable === 'boolean' ? opts.searchable : true,
+        columnFilters: typeof opts.columnFilters === 'boolean' ? opts.columnFilters : false,
+        selectable: typeof opts.selectable === 'boolean' ? opts.selectable : false,
         exportable: typeof opts.exportable === 'boolean' ? opts.exportable : true,
         exportFilename:
           typeof opts.exportFilename === 'string'

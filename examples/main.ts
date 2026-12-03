@@ -4,37 +4,38 @@ import { PallattuDeck, createDefaultConfig } from '@pallattu/deck';
 import { GridInteractionController, type LayoutItem } from '@pallattu/layout';
 import { PallattuTable } from '@pallattu/table';
 
-const STORAGE_KEY = 'pallattu-deck-demo-v3';
+const STORAGE_KEY = 'pallattu-deck-demo-v4';
 
 const salesRows = [
-  { id: 'ORD-101', month: 'Jan', region: 'North', category: 'Platform', revenue: 42000, units: 14, rep: 'A. Patel' },
-  { id: 'ORD-102', month: 'Jan', region: 'South', category: 'Analytics', revenue: 28500, units: 9, rep: 'M. Chen' },
-  { id: 'ORD-103', month: 'Jan', region: 'West', category: 'Services', revenue: 19200, units: 6, rep: 'R. Alvarez' },
-  { id: 'ORD-104', month: 'Feb', region: 'North', category: 'Analytics', revenue: 36400, units: 12, rep: 'A. Patel' },
-  { id: 'ORD-105', month: 'Feb', region: 'East', category: 'Platform', revenue: 51000, units: 17, rep: 'J. Kim' },
-  { id: 'ORD-106', month: 'Feb', region: 'West', category: 'Platform', revenue: 33800, units: 11, rep: 'R. Alvarez' },
-  { id: 'ORD-107', month: 'Mar', region: 'South', category: 'Services', revenue: 22400, units: 8, rep: 'M. Chen' },
-  { id: 'ORD-108', month: 'Mar', region: 'North', category: 'Platform', revenue: 58900, units: 19, rep: 'A. Patel' },
-  { id: 'ORD-109', month: 'Mar', region: 'East', category: 'Analytics', revenue: 41200, units: 13, rep: 'J. Kim' },
-  { id: 'ORD-110', month: 'Apr', region: 'West', category: 'Analytics', revenue: 46500, units: 15, rep: 'R. Alvarez' },
-  { id: 'ORD-111', month: 'Apr', region: 'South', category: 'Platform', revenue: 39800, units: 13, rep: 'M. Chen' },
-  { id: 'ORD-112', month: 'Apr', region: 'East', category: 'Services', revenue: 27600, units: 10, rep: 'J. Kim' },
-  { id: 'ORD-113', month: 'May', region: 'North', category: 'Services', revenue: 31000, units: 11, rep: 'A. Patel' },
-  { id: 'ORD-114', month: 'May', region: 'West', category: 'Platform', revenue: 62400, units: 21, rep: 'R. Alvarez' },
-  { id: 'ORD-115', month: 'May', region: 'East', category: 'Platform', revenue: 54700, units: 18, rep: 'J. Kim' },
-  { id: 'ORD-116', month: 'Jun', region: 'South', category: 'Analytics', revenue: 48200, units: 16, rep: 'M. Chen' },
-  { id: 'ORD-117', month: 'Jun', region: 'North', category: 'Platform', revenue: 67500, units: 22, rep: 'A. Patel' },
-  { id: 'ORD-118', month: 'Jun', region: 'West', category: 'Services', revenue: 29400, units: 9, rep: 'R. Alvarez' },
+  { id: 'ORD-101', month: 'Jan', orderDate: '2026-01-08', region: 'North', category: 'Platform', revenue: 42000, units: 14, rep: 'A. Patel' },
+  { id: 'ORD-102', month: 'Jan', orderDate: '2026-01-16', region: 'South', category: 'Analytics', revenue: 28500, units: 9, rep: 'M. Chen' },
+  { id: 'ORD-103', month: 'Jan', orderDate: '2026-01-24', region: 'West', category: 'Services', revenue: 19200, units: 6, rep: 'R. Alvarez' },
+  { id: 'ORD-104', month: 'Feb', orderDate: '2026-02-05', region: 'North', category: 'Analytics', revenue: 36400, units: 12, rep: 'A. Patel' },
+  { id: 'ORD-105', month: 'Feb', orderDate: '2026-02-14', region: 'East', category: 'Platform', revenue: 51000, units: 17, rep: 'J. Kim' },
+  { id: 'ORD-106', month: 'Feb', orderDate: '2026-02-22', region: 'West', category: 'Platform', revenue: 33800, units: 11, rep: 'R. Alvarez' },
+  { id: 'ORD-107', month: 'Mar', orderDate: '2026-03-04', region: 'South', category: 'Services', revenue: 22400, units: 8, rep: 'M. Chen' },
+  { id: 'ORD-108', month: 'Mar', orderDate: '2026-03-15', region: 'North', category: 'Platform', revenue: 58900, units: 19, rep: 'A. Patel' },
+  { id: 'ORD-109', month: 'Mar', orderDate: '2026-03-26', region: 'East', category: 'Analytics', revenue: 41200, units: 13, rep: 'J. Kim' },
+  { id: 'ORD-110', month: 'Apr', orderDate: '2026-04-06', region: 'West', category: 'Analytics', revenue: 46500, units: 15, rep: 'R. Alvarez' },
+  { id: 'ORD-111', month: 'Apr', orderDate: '2026-04-17', region: 'South', category: 'Platform', revenue: 39800, units: 13, rep: 'M. Chen' },
+  { id: 'ORD-112', month: 'Apr', orderDate: '2026-04-27', region: 'East', category: 'Services', revenue: 27600, units: 10, rep: 'J. Kim' },
+  { id: 'ORD-113', month: 'May', orderDate: '2026-05-03', region: 'North', category: 'Services', revenue: 31000, units: 11, rep: 'A. Patel' },
+  { id: 'ORD-114', month: 'May', orderDate: '2026-05-14', region: 'West', category: 'Platform', revenue: 62400, units: 21, rep: 'R. Alvarez' },
+  { id: 'ORD-115', month: 'May', orderDate: '2026-05-25', region: 'East', category: 'Platform', revenue: 54700, units: 18, rep: 'J. Kim' },
+  { id: 'ORD-116', month: 'Jun', orderDate: '2026-06-05', region: 'South', category: 'Analytics', revenue: 48200, units: 16, rep: 'M. Chen' },
+  { id: 'ORD-117', month: 'Jun', orderDate: '2026-06-14', region: 'North', category: 'Platform', revenue: 67500, units: 22, rep: 'A. Patel' },
+  { id: 'ORD-118', month: 'Jun', orderDate: '2026-06-23', region: 'West', category: 'Services', revenue: 29400, units: 9, rep: 'R. Alvarez' },
 ];
 
 function makeDefaultDemoConfig() {
   return createDefaultConfig({
-    id: 'sales-analytics-v2',
+    id: 'sales-analytics-v4',
     title: 'Sales Analytics Overview',
     filterControls: [
-      { id: 'filter-region', datasetId: 'sales', field: 'region', label: 'Region' },
-      { id: 'filter-category', datasetId: 'sales', field: 'category', label: 'Category' },
-      { id: 'filter-month', datasetId: 'sales', field: 'month', label: 'Month' },
+      { id: 'filter-region', datasetId: 'sales', field: 'region', label: 'Region', kind: 'multiSelect' },
+      { id: 'filter-category', datasetId: 'sales', field: 'category', label: 'Category', kind: 'select' },
+      { id: 'filter-revenue', datasetId: 'sales', field: 'revenue', label: 'Revenue', kind: 'range' },
+      { id: 'filter-date', datasetId: 'sales', field: 'orderDate', label: 'Date', kind: 'dateRange' },
     ],
     widgets: [
       {
@@ -116,6 +117,7 @@ function makeDefaultDemoConfig() {
           seriesField: 'category',
           yField: 'revenue',
           valueFormat: 'currency',
+          referenceLine: { value: 120000, label: 'Target $120K' },
         },
       },
       {
@@ -143,17 +145,23 @@ function makeDefaultDemoConfig() {
         position: { x: 4, y: 6, w: 8, h: 4 },
         query: {
           datasetId: 'sales',
+          computedFields: [
+            { as: 'unitPrice', op: 'div', left: 'revenue', right: 'units', label: 'Unit Price' },
+          ],
           sort: [{ field: 'revenue', direction: 'desc' }],
         },
         options: {
+          selectable: true,
+          columnFilters: true,
           columns: [
             { key: 'id', label: 'Order ID', width: 100, pinned: 'left' },
-            { key: 'month', label: 'Month', width: 80 },
-            { key: 'region', label: 'Region', width: 95 },
-            { key: 'category', label: 'Category', width: 110 },
-            { key: 'rep', label: 'Rep', width: 110 },
-            { key: 'units', label: 'Units', width: 75, align: 'right', valueFormat: 'number' },
-            { key: 'revenue', label: 'Revenue', width: 110, align: 'right', valueFormat: 'currency' },
+            { key: 'orderDate', label: 'Date', width: 100 },
+            { key: 'region', label: 'Region', width: 90 },
+            { key: 'category', label: 'Category', width: 100 },
+            { key: 'rep', label: 'Rep', width: 100 },
+            { key: 'units', label: 'Units', width: 70, align: 'right', valueFormat: 'number' },
+            { key: 'unitPrice', label: 'Unit Price', width: 95, align: 'right', valueFormat: 'currency' },
+            { key: 'revenue', label: 'Revenue', width: 105, align: 'right', valueFormat: 'currency' },
           ],
         },
       },
@@ -313,6 +321,7 @@ function initStandaloneCharts(): void {
     xField: 'units',
     yField: 'revenue',
     valueFormat: 'currency',
+    showTrendline: true,
     data: salesRows,
   });
 

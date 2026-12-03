@@ -35,7 +35,11 @@ export interface TableOptions {
   rowHeight?: number;
   overscan?: number;
   searchable?: boolean;
+  columnFilters?: boolean;
+  selectable?: boolean;
+  rowKey?: string;
   exportable?: boolean;
   exportFilename?: string;
   onRowClick?: (row: TableRow, index: number) => void;
+  onSelectionChange?: (selectedRows: TableRow[]) => void;
 }

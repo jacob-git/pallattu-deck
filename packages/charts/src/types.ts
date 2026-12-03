@@ -35,6 +35,12 @@ export interface ChartSelectEvent {
   datum: ChartDatum;
 }
 
+export interface ReferenceLineSpec {
+  value: number;
+  label?: string;
+  color?: string;
+}
+
 export interface ChartOptions {
   type: ChartType;
   data: ChartDatum[];
@@ -44,6 +50,8 @@ export interface ChartOptions {
   colors?: string[];
   showLegend?: boolean;
   showGrid?: boolean;
+  showTrendline?: boolean;
+  referenceLine?: ReferenceLineSpec;
   selectedCategory?: unknown;
   valueFormat?: ValueFormatSpec;
   formatValue?: (value: number) => string;

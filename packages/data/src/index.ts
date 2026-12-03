@@ -1,3 +1,4 @@
+export { applyComputedFields, evaluateComputedField } from './computed.js';
 export { parseCsv, parseCsvMatrix, type ParseCsvOptions } from './csv.js';
 export {
   DataEngine,
@@ -19,6 +20,8 @@ export { sortRows } from './sort.js';
 export type {
   AggregationOp,
   AggregationSpec,
+  ComputedFieldOp,
+  ComputedFieldSpec,
   DatasetDefinition,
   DatasetRow,
   FieldRole,

@@ -1,4 +1,5 @@
 import { getAggregationAlias, groupAndAggregate } from './aggregate.js';
+import { applyComputedFields } from './computed.js';
 import { applyFilters } from './filter.js';
 import { formatFieldLabel, normalizeSchema } from './schema.js';
 import { sortRows } from './sort.js';
@@ -125,16 +126,28 @@ export class DataEngine {
     const applicableGlobal = this.scopeFilters(spec.datasetId, globalFilters);
     const combinedFilters = [...applicableGlobal, ...(spec.filters ?? [])];
 
-    let rows = applyFilters(dataset.rows, combinedFilters);
+    let rows = applyComputedFields(dataset.rows, spec.computedFields);
+    rows = applyFilters(rows, combinedFilters);
 
     const hasGrouping = (spec.groupBy?.length ?? 0) > 0;
     const hasAggregations = (spec.aggregations?.length ?? 0) > 0;
 
     let resultSchema = dataset.schema;
+    if (spec.computedFields && spec.computedFields.length > 0) {
+      resultSchema = [
+        ...dataset.schema,
+        ...spec.computedFields.map((cf) => ({
+          name: cf.as,
+          type: 'number' as const,
+          role: 'measure' as const,
+          label: cf.label ?? formatFieldLabel(cf.as),
+        })),
+      ];
+    }
 
     if (hasGrouping || hasAggregations) {
       rows = groupAndAggregate(rows, spec.groupBy ?? [], spec.aggregations ?? []);
-      resultSchema = this.buildDerivedSchema(dataset.schema, spec);
+      resultSchema = this.buildDerivedSchema(resultSchema, spec);
     }
 
     if (spec.sort && spec.sort.length > 0) {

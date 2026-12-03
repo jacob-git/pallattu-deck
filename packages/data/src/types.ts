@@ -65,8 +65,20 @@ export interface SortSpec {
   direction: 'asc' | 'desc';
 }
 
+export type ComputedFieldOp = 'add' | 'sub' | 'mul' | 'div';
+
+export interface ComputedFieldSpec {
+  as: string;
+  label?: string;
+  op?: ComputedFieldOp;
+  left?: string | number;
+  right?: string | number;
+  compute?: (row: DatasetRow) => unknown;
+}
+
 export interface QuerySpec {
   datasetId: string;
+  computedFields?: ComputedFieldSpec[];
   filters?: FilterRule[];
   groupBy?: string[];
   aggregations?: AggregationSpec[];

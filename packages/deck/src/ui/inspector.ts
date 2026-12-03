@@ -246,6 +246,35 @@ export function renderInspector(
       });
     });
     form.appendChild(createFieldGroup('Color Palette', paletteSelect));
+
+    const trendWrap = document.createElement('label');
+    trendWrap.className = 'pd-multiselect-item';
+    const trendChk = document.createElement('input');
+    trendChk.type = 'checkbox';
+    trendChk.checked = Boolean(widget.options?.showTrendline);
+    trendChk.addEventListener('change', () => {
+      callbacks.onUpdate(widget.id, { options: { showTrendline: trendChk.checked } });
+    });
+    const trendLabel = document.createElement('span');
+    trendLabel.textContent = 'Show Trendline (Line / Area / Scatter)';
+    trendWrap.append(trendChk, trendLabel);
+    form.appendChild(trendWrap);
+
+    const refInput = document.createElement('input');
+    refInput.type = 'number';
+    refInput.className = 'pd-input';
+    refInput.placeholder = 'Optional target line value';
+    const currentRef = widget.options?.referenceLine as { value?: number } | undefined;
+    refInput.value = currentRef?.value !== undefined ? String(currentRef.value) : '';
+    refInput.addEventListener('change', () => {
+      const trimmed = refInput.value.trim();
+      callbacks.onUpdate(widget.id, {
+        options: {
+          referenceLine: trimmed === '' ? undefined : { value: Number(trimmed), label: `Target` },
+        },
+      });
+    });
+    form.appendChild(createFieldGroup('Reference Line', refInput));
   }
 
   if (widget.type === 'table' && activeDataset) {

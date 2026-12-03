@@ -189,4 +189,20 @@ describe('DataEngine', () => {
 
     expect(result.rows).toEqual([{ source: 'remote-sql', filterCount: 1 }]);
   });
+
+  it('evaluates declarative computedFields before filtering and aggregation', () => {
+    const engine = new DataEngine();
+    engine.registerDataset({ id: 'orders', rows: sampleOrders });
+
+    const res = engine.query({
+      datasetId: 'orders',
+      computedFields: [{ as: 'unitPrice', op: 'div', left: 'revenue', right: 'units' }],
+      filters: [{ field: 'unitPrice', operator: 'gte', value: 340 }],
+      sort: [{ field: 'unitPrice', direction: 'desc' }],
+    });
+
+    expect(res.rows.map((r) => r.id)).toEqual([3, 2]);
+    expect(res.rows[0]?.unitPrice).toBe(400);
+    expect(res.schema.some((f) => f.name === 'unitPrice' && f.role === 'measure')).toBe(true);
+  });
 });
