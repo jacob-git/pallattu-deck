@@ -1,0 +1,220 @@
+import { formatTableCellValue } from './format.js';
+import type { DisplayRow } from './row-model.js';
+import type { TableColumn, TableOptions, TableRow } from './types.js';
+
+export interface TableViewportContext {
+  options: TableOptions;
+  scrollerEl: HTMLElement;
+  viewportEl: HTMLElement;
+  displayRows: DisplayRow[];
+  visibleCols: TableColumn[];
+  pinnedOffsets: Map<string, number>;
+  columnMaxValues: Map<string, number>;
+  selectedRowKeys: Set<string>;
+  focusedDisplayIndex: number;
+  rowHeight: number;
+  overscan: number;
+  selectColWidth: number;
+  getColumnWidth: (col: TableColumn) => number;
+  getRowKey: (row: TableRow, fallbackIndex: number) => string;
+  onToggleGroup: (groupKey: string) => void;
+  onToggleRowSelect: (rowKey: string, checked: boolean) => void;
+  onRowActivate: (displayIndex: number, row: TableRow, dataIndex: number) => void;
+}
+
+export function renderTableViewport(ctx: TableViewportContext): void {
+  const total = ctx.displayRows.length;
+  const rowH = ctx.rowHeight;
+  const scrollTop = ctx.scrollerEl.scrollTop;
+  const viewHeight = ctx.scrollerEl.clientHeight || 240;
+
+  const startIndex = Math.max(0, Math.floor(scrollTop / rowH) - ctx.overscan);
+  const visibleCount = Math.ceil(viewHeight / rowH) + ctx.overscan * 2;
+  const endIndex = Math.min(total, startIndex + visibleCount);
+
+  ctx.viewportEl.style.transform = `translateY(${startIndex * rowH}px)`;
+  ctx.viewportEl.innerHTML = '';
+
+  if (total === 0) {
+    const empty = document.createElement('div');
+    empty.style.padding = '24px';
+    empty.style.textAlign = 'center';
+    empty.style.color = 'var(--pd-text-muted, #64748b)';
+    empty.textContent = 'No matching rows';
+    ctx.viewportEl.appendChild(empty);
+    return;
+  }
+
+  const fragment = document.createDocumentFragment();
+  for (let i = startIndex; i < endIndex; i++) {
+    const entry = ctx.displayRows[i]!;
+    const rowEl = document.createElement('div');
+    rowEl.style.display = 'flex';
+    rowEl.style.height = `${rowH}px`;
+    rowEl.style.alignItems = 'center';
+    rowEl.style.borderBottom = '1px solid var(--pd-border, #e2e8f0)';
+
+    if (entry.kind === 'group') {
+      rowEl.style.background = 'var(--pd-surface-subtle, #f1f5f9)';
+      rowEl.style.fontWeight = '600';
+      rowEl.style.cursor = 'pointer';
+      rowEl.addEventListener('click', () => ctx.onToggleGroup(entry.groupKey));
+
+      if (ctx.options.selectable) {
+        const spacer = document.createElement('div');
+        spacer.style.position = 'sticky';
+        spacer.style.left = '0px';
+        spacer.style.zIndex = '1';
+        spacer.style.width = `${ctx.selectColWidth}px`;
+        spacer.style.minWidth = `${ctx.selectColWidth}px`;
+        spacer.style.flex = '0 0 auto';
+        spacer.style.background = 'var(--pd-surface-subtle, #f1f5f9)';
+        rowEl.appendChild(spacer);
+      }
+
+      for (let colIdx = 0; colIdx < ctx.visibleCols.length; colIdx++) {
+        const col = ctx.visibleCols[colIdx]!;
+        const isLast = colIdx === ctx.visibleCols.length - 1;
+        const cell = document.createElement('div');
+        const width = ctx.getColumnWidth(col);
+        const pinnedLeft = ctx.pinnedOffsets.get(col.key);
+        if (pinnedLeft !== undefined) {
+          cell.style.position = 'sticky';
+          cell.style.left = `${pinnedLeft}px`;
+          cell.style.zIndex = '1';
+          cell.style.background = 'var(--pd-surface-subtle, #f1f5f9)';
+          cell.style.borderRight = '1px solid var(--pd-border, #cbd5e1)';
+        }
+        cell.style.width = `${width}px`;
+        cell.style.minWidth = `${width}px`;
+        cell.style.flex = isLast ? '1 0 auto' : '0 0 auto';
+        cell.style.padding = '0 10px';
+        cell.style.overflow = 'hidden';
+        cell.style.textOverflow = 'ellipsis';
+        cell.style.whiteSpace = 'nowrap';
+        cell.style.textAlign = col.align ?? 'left';
+
+        if (colIdx === 0) {
+          const arrow = entry.collapsed ? '▸' : '▾';
+          cell.textContent = `${arrow} ${entry.label} (${entry.count.toLocaleString()})`;
+        } else if (col.key in entry.subtotals) {
+          const subtotal = entry.subtotals[col.key]!;
+          cell.textContent = col.format
+            ? col.format(subtotal, {})
+            : col.valueFormat
+              ? formatTableCellValue(subtotal, col.valueFormat)
+              : subtotal.toLocaleString();
+        }
+        rowEl.appendChild(cell);
+      }
+
+      fragment.appendChild(rowEl);
+      continue;
+    }
+
+    const row = entry.row;
+    const rowKey = ctx.getRowKey(row, entry.dataIndex);
+    const isSelected = Boolean(ctx.options.selectable && ctx.selectedRowKeys.has(rowKey));
+    const isFocused = i === ctx.focusedDisplayIndex;
+    const rowBg = isSelected
+      ? 'color-mix(in srgb, var(--pd-accent, #2563eb) 12%, var(--pd-surface, #ffffff))'
+      : i % 2 === 1
+        ? 'color-mix(in srgb, var(--pd-surface-subtle, #f1f5f9) 45%, var(--pd-surface, #ffffff))'
+        : 'var(--pd-surface, #ffffff)';
+    rowEl.style.background = rowBg;
+    if (isFocused) {
+      rowEl.style.outline = '1px solid var(--pd-accent, #2563eb)';
+      rowEl.style.outlineOffset = '-1px';
+    }
+
+    if (ctx.options.selectable) {
+      const selCell = document.createElement('div');
+      selCell.style.position = 'sticky';
+      selCell.style.left = '0px';
+      selCell.style.zIndex = '1';
+      selCell.style.width = `${ctx.selectColWidth}px`;
+      selCell.style.minWidth = `${ctx.selectColWidth}px`;
+      selCell.style.flex = '0 0 auto';
+      selCell.style.display = 'flex';
+      selCell.style.alignItems = 'center';
+      selCell.style.justifyContent = 'center';
+      selCell.style.background = rowBg;
+
+      const chk = document.createElement('input');
+      chk.type = 'checkbox';
+      chk.checked = isSelected;
+      chk.addEventListener('click', (ev) => ev.stopPropagation());
+      chk.addEventListener('change', () => ctx.onToggleRowSelect(rowKey, chk.checked));
+      selCell.appendChild(chk);
+      rowEl.appendChild(selCell);
+    }
+
+    if (ctx.options.onRowClick) {
+      rowEl.style.cursor = 'pointer';
+      rowEl.addEventListener('click', () => ctx.onRowActivate(i, row, entry.dataIndex));
+    }
+
+    for (let colIdx = 0; colIdx < ctx.visibleCols.length; colIdx++) {
+      const col = ctx.visibleCols[colIdx]!;
+      const isLast = colIdx === ctx.visibleCols.length - 1;
+      const cell = document.createElement('div');
+      const width = ctx.getColumnWidth(col);
+      const pinnedLeft = ctx.pinnedOffsets.get(col.key);
+      if (pinnedLeft !== undefined) {
+        cell.style.position = 'sticky';
+        cell.style.left = `${pinnedLeft}px`;
+        cell.style.zIndex = '1';
+        cell.style.background = rowBg;
+        cell.style.borderRight = '1px solid var(--pd-border, #e2e8f0)';
+      }
+      cell.style.width = `${width}px`;
+      cell.style.minWidth = `${width}px`;
+      cell.style.flex = isLast ? '1 0 auto' : '0 0 auto';
+      cell.style.padding = '0 10px';
+      cell.style.overflow = 'hidden';
+      cell.style.textOverflow = 'ellipsis';
+      cell.style.whiteSpace = 'nowrap';
+      cell.style.textAlign = col.align ?? 'left';
+
+      const raw = row[col.key];
+      const formatted = col.format
+        ? col.format(raw, row)
+        : col.valueFormat
+          ? formatTableCellValue(raw, col.valueFormat)
+          : raw === null || raw === undefined
+            ? ''
+            : String(raw);
+
+      if (col.thresholds && typeof raw === 'number' && Number.isFinite(raw)) {
+        for (const rule of col.thresholds) {
+          const gteOk = rule.gte === undefined || raw >= rule.gte;
+          const lteOk = rule.lte === undefined || raw <= rule.lte;
+          if (gteOk && lteOk) {
+            cell.style.color = rule.color;
+            cell.style.fontWeight = '600';
+            break;
+          }
+        }
+      }
+
+      if (col.dataBar && typeof raw === 'number' && Number.isFinite(raw) && raw > 0) {
+        const maxVal = ctx.columnMaxValues.get(col.key) ?? 0;
+        if (maxVal > 0) {
+          const pct = Math.min(100, Math.max(0, (raw / maxVal) * 100));
+          const barColor =
+            typeof col.dataBar === 'object' && col.dataBar.color
+              ? col.dataBar.color
+              : 'color-mix(in srgb, var(--pd-accent, #2563eb) 18%, transparent)';
+          cell.style.backgroundImage = `linear-gradient(to right, ${barColor} ${pct.toFixed(1)}%, transparent ${pct.toFixed(1)}%)`;
+        }
+      }
+
+      cell.textContent = formatted;
+      rowEl.appendChild(cell);
+    }
+
+    fragment.appendChild(rowEl);
+  }
+
+  ctx.viewportEl.appendChild(fragment);
+}

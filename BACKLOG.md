@@ -63,8 +63,8 @@ The next milestone proves three consumer journeys: a standalone table, a standal
   - Verified 4 consecutive mount/update/destroy cycles leak 0 DOM nodes and 0 duplicate event listeners.
 - [x] **Split `packages/charts/src/chart.ts` (1,300+ lines)**
   - Extracted into focused internal modules: `svg-helpers.ts`, `render-cartesian.ts`, `render-horizontal-bar.ts`, `render-scatter.ts`, `render-pie.ts` (including KPI), and `series-state.ts`, bringing `chart.ts` down to ~260 lines with full unit + Playwright coverage.
-- [ ] **Split `packages/table/src/table.ts` (1,000+ lines)**
-  - Break into focused internal modules: header/column controls, column filter row, row grouping/subtotals, virtualized body renderer, selection/keyboard navigation, and cell formatting/data bars.
+- [x] **Split `packages/table/src/table.ts` (1,000+ lines)**
+  - Extracted into focused internal modules: `row-model.ts` (sorting, filtering, grouping/subtotals, data-bar maxima, pinning math), `render-header.ts` (sticky sortable headers, resize handles, column filter row), and `render-body.ts` (virtualized viewport, group/data rows, selection, data bars, thresholds), bringing `table.ts` down to ~420 lines.
 
 ---
 
