@@ -230,7 +230,7 @@ export class DocsController {
             ${sec.table.rows
               .map(
                 (row) =>
-                  `<tr>${row.map((cell, ci) => `<td>${ci === 0 ? `<code>${escapeHtml(cell)}</code>` : escapeHtml(cell)}</td>`).join('')}</tr>`
+                  `<tr>${row.map((cell, ci) => `<td>${ci === 0 ? `<code>${escapeHtml(cell)}</code>` : renderCellWithLinks(cell)}</td>`).join('')}</tr>`
               )
               .join('')}
           </tbody>
@@ -426,4 +426,12 @@ function escapeHtml(text: string): string {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
+}
+
+function renderCellWithLinks(text: string): string {
+  const escaped = escapeHtml(text);
+  return escaped.replace(
+    /\[([^\]]+)\]\((#(?:docs|example)\/[a-zA-Z0-9_-]+)\)/g,
+    '<a href="$2" style="color:var(--accent);text-decoration:underline;">$1</a>'
+  );
 }

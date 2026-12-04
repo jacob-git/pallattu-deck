@@ -84,14 +84,24 @@ export function RevenueChart({ data }: { data: Record<string, unknown>[] }) {
         id: 'chart-types',
         heading: 'Supported Chart Types (16 Families)',
         table: {
-          headers: ['Category', 'ChartType Values', 'Primary Use Case'],
+          headers: ['ChartType', 'Required Fields', 'Where Demonstrated'],
           rows: [
-            ['Comparison', 'bar, stackedBar, normalizedStackedBar, horizontalBar', 'Category comparisons, composition totals, and 100% shares'],
-            ['Trend & Combo', 'line, area, combo', 'Time series, cumulative trends, and dual-axis bar + line overlays'],
-            ['Part-to-Whole', 'pie, donut', 'Share breakdowns with interactive slice selection'],
-            ['Distribution', 'scatter, histogram, boxPlot', 'Correlations, frequency bins, quartiles, and outliers'],
-            ['Multi-Variable', 'bubble, heatmap, waterfall', '3-metric bubbles, matrix intensity grids, and bridge variances'],
-            ['Metric Card', 'kpi', 'Headline metric value with kpiLabel and kpiSubtext'],
+            ['bar', 'xField, yField', 'Studio Sales Analytics & Returns Report'],
+            ['stackedBar', 'xField, series[]', 'Charts Gallery: Stacked Bar (#example/standalone-stacked)'],
+            ['normalizedStackedBar', 'xField, series[] (supports +/-)', 'Charts Gallery: Normalized Stack (#example/standalone-normalized)'],
+            ['horizontalBar', 'xField, yField', 'Charts Gallery: Horizontal Bar (#example/standalone-horizontal)'],
+            ['line', 'xField, yField or series[]', 'Charts Gallery: 10K Downsampling (#example/standalone-dense)'],
+            ['area', 'xField, yField or series[]', 'Studio Sales Analytics & Inspector switcher'],
+            ['combo', 'xField, series[] (bar/line/area + yAxis)', 'Charts Gallery: Interactive Explorer (#example/standalone-explorer)'],
+            ['pie', 'xField, yField', 'Studio Inspector chart type switcher'],
+            ['donut', 'xField, yField', 'Charts Gallery: Donut Chart (#example/standalone-donut)'],
+            ['scatter', 'xField (numeric), yField', 'Charts Gallery: Scatter + Trendline (#example/standalone-scatter)'],
+            ['histogram', 'yField (or xField), optional bins', 'Charts Gallery: Histogram (#example/standalone-histogram)'],
+            ['bubble', 'xField, yField, sizeField', 'Charts Gallery: Bubble Chart (#example/standalone-bubble)'],
+            ['heatmap', 'xField, yField, valueField', 'Charts Gallery: Heatmap (#example/standalone-heatmap)'],
+            ['waterfall', 'xField, yField, optional totalField', 'Charts Gallery: Waterfall (#example/standalone-waterfall)'],
+            ['boxPlot', 'xField (group), yField (numeric)', 'Charts Gallery: Box Plot (#example/standalone-boxplot)'],
+            ['kpi', 'yField, kpiLabel, kpiSubtext', 'Studio Sales Analytics & Executive KPI template'],
           ],
         },
       },
@@ -273,12 +283,20 @@ export function RevenueChart({ data }: { data: Record<string, unknown>[] }) {
           language: 'ts',
           content: `import { PallattuChart, createChartTableSyncAdapter } from '@pallattu/charts';
 
-const sync = createChartTableSyncAdapter(table, {
-  categoryField: 'region',
-  rangeField: 'date',
+let chart!: PallattuChart;
+const sync = createChartTableSyncAdapter({
+  applyTableFilter(field, value) {
+    table.setColumnFilter(field, value == null ? null : { type: 'set', values: [String(value)] });
+  },
+  applyTableRange(field, values) {
+    table.setColumnFilter(field, values.length ? { type: 'set', values: values.map(String) } : null);
+  },
+  applyChartSelection(category) {
+    chart.setSelectedCategory(category);
+  },
 });
 
-const chart = new PallattuChart(container, {
+chart = new PallattuChart(container, {
   type: 'line',
   xField: 'date',
   yField: 'orders',
@@ -289,8 +307,8 @@ const chart = new PallattuChart(container, {
   crosshair: true,
   sharedTooltip: true,
   downsample: { enabled: true, maxPoints: 500, strategy: 'minmax' },
-  onSelect: (ev) => sync.handleSelect(ev),
-  onRangeSelect: (range) => sync.handleRangeSelect(range),
+  onSelect: (ev) => sync.handleChartSelect(ev),
+  onRangeSelect: (range) => sync.handleChartRangeSelect('date', range),
 });`,
         },
       },

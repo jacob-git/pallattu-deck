@@ -33,6 +33,11 @@ const CHART_TYPES = [
   { value: 'pie', label: 'Pie Chart' },
   { value: 'donut', label: 'Donut Chart' },
   { value: 'scatter', label: 'Scatter Plot' },
+  { value: 'bubble', label: 'Bubble Chart' },
+  { value: 'heatmap', label: 'Heatmap' },
+  { value: 'histogram', label: 'Histogram' },
+  { value: 'waterfall', label: 'Waterfall Chart' },
+  { value: 'boxPlot', label: 'Box Plot' },
 ];
 
 const VALUE_FORMATS = [
@@ -309,6 +314,86 @@ export function renderInspector(
     trendLabel.textContent = 'Show Trendline (Line / Area / Scatter)';
     trendWrap.append(trendChk, trendLabel);
     form.appendChild(trendWrap);
+
+    if (currentType === 'bubble') {
+      const currentSizeField =
+        typeof widget.options?.sizeField === 'string' ? widget.options.sizeField : '';
+      const sizeSelect = createSelect(
+        [{ value: '', label: '(None)' }, ...fieldOptions],
+        currentSizeField,
+        (nextSize) => {
+          callbacks.onUpdate(widget.id, { options: { sizeField: nextSize || undefined } });
+        }
+      );
+      sizeSelect.setAttribute('data-pd-size-field', 'true');
+      form.appendChild(createFieldGroup('Bubble Size Field', sizeSelect));
+    }
+
+    if (currentType === 'heatmap') {
+      const currentValueField =
+        typeof widget.options?.valueField === 'string' ? widget.options.valueField : '';
+      const valSelect = createSelect(
+        [{ value: '', label: '(None)' }, ...fieldOptions],
+        currentValueField,
+        (nextVal) => {
+          callbacks.onUpdate(widget.id, { options: { valueField: nextVal || undefined } });
+        }
+      );
+      valSelect.setAttribute('data-pd-value-field', 'true');
+      form.appendChild(createFieldGroup('Heatmap Value Field', valSelect));
+    }
+
+    if (currentType === 'waterfall') {
+      const currentTotalField =
+        typeof widget.options?.totalField === 'string' ? widget.options.totalField : '';
+      const totalSelect = createSelect(
+        [{ value: '', label: '(None)' }, ...fieldOptions],
+        currentTotalField,
+        (nextTotal) => {
+          callbacks.onUpdate(widget.id, { options: { totalField: nextTotal || undefined } });
+        }
+      );
+      totalSelect.setAttribute('data-pd-total-field', 'true');
+      form.appendChild(createFieldGroup('Waterfall Total Flag Field', totalSelect));
+    }
+
+    if (currentType === 'histogram') {
+      const binsInput = document.createElement('input');
+      binsInput.type = 'number';
+      binsInput.min = '2';
+      binsInput.max = '60';
+      binsInput.className = 'pd-input';
+      binsInput.placeholder = 'Auto';
+      binsInput.setAttribute('data-pd-histogram-bins', 'true');
+      binsInput.value =
+        typeof widget.options?.bins === 'number' ? String(widget.options.bins) : '';
+      binsInput.addEventListener('change', () => {
+        const parsed = Number(binsInput.value);
+        callbacks.onUpdate(widget.id, {
+          options: { bins: Number.isFinite(parsed) && parsed >= 2 ? parsed : undefined },
+        });
+      });
+      form.appendChild(createFieldGroup('Histogram Bins', binsInput));
+    }
+
+    const addChartFlag = (key: 'interactiveZoom' | 'brushSelection' | 'sharedTooltip', labelText: string) => {
+      const wrap = document.createElement('label');
+      wrap.className = 'pd-multiselect-item';
+      const chk = document.createElement('input');
+      chk.type = 'checkbox';
+      chk.setAttribute(`data-pd-opt-${key}`, 'true');
+      chk.checked = Boolean(widget.options?.[key]);
+      chk.addEventListener('change', () => {
+        callbacks.onUpdate(widget.id, { options: { [key]: chk.checked } });
+      });
+      const span = document.createElement('span');
+      span.textContent = labelText;
+      wrap.append(chk, span);
+      form.appendChild(wrap);
+    };
+    addChartFlag('interactiveZoom', 'Interactive Zoom & Pan');
+    addChartFlag('brushSelection', 'Brush Range Selection');
+    addChartFlag('sharedTooltip', 'Shared Multi-Series Tooltip');
 
     const refInput = document.createElement('input');
     refInput.type = 'number';

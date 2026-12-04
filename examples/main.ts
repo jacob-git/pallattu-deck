@@ -1,4 +1,4 @@
-import { PallattuChart } from '@pallattu/charts';
+import { PallattuChart, createChartTableSyncAdapter } from '@pallattu/charts';
 import { parseCsv } from '@pallattu/data';
 import {
   PallattuDeck,
@@ -13,10 +13,16 @@ import {
   type DeckThemeTokens,
 } from '@pallattu/deck';
 import { GridInteractionController, type LayoutItem } from '@pallattu/layout';
-import { PallattuTable, type TableColumn } from '@pallattu/table';
+import { PallattuTable, matchesColumnFilter, type TableColumn, type TableState } from '@pallattu/table';
 import { DOC_PAGES } from './docs-content.js';
 import { DocsController, initQuickSearch, type SearchEntry } from './docs-ui.js';
 import { attachDemoCodeDrawers } from './demo-code.js';
+import {
+  RETURNS_DEMO_ORDERS,
+  RETURNS_DEMO_RETURNS,
+  makeBlankReturnsReportConfig,
+  makeFinishedReturnsReportConfig,
+} from './returns-report-fixture.js';
 
 registerPallattuDeckElement();
 
@@ -235,11 +241,25 @@ const hashConfig = decodeConfigFromHash(window.location.hash);
 const savedJson = localStorage.getItem(STORAGE_KEY);
 const previewEl = document.getElementById('config-preview')!;
 
+const studioSaveModeSelect = document.getElementById('select-studio-save-mode') as HTMLSelectElement | null;
+
 const deck = new PallattuDeck({
   config: hashConfig ?? savedJson ?? makeDefaultDemoConfig(),
-  datasets: [{ id: 'sales', name: 'Sales Orders', rows: salesRows }],
+  datasets: [
+    { id: 'sales', name: 'Sales Orders', rows: salesRows },
+    { id: 'orders', name: 'Orders (Returns Demo)', rows: RETURNS_DEMO_ORDERS },
+    { id: 'returns', name: 'Returns (Returns Demo)', rows: RETURNS_DEMO_RETURNS },
+  ],
   mode: 'view',
-  onSave(config, meta) {
+  async onSave(config, meta) {
+    const mode = studioSaveModeSelect?.value ?? 'instant';
+    if (mode === 'slow') {
+      await new Promise((r) => setTimeout(r, 500));
+    } else if (mode === 'conflict') {
+      await new Promise((r) => setTimeout(r, 120));
+      showToast('Save conflict: server revision is ahead. Switch save mode to Instant and retry.');
+      return { conflict: true, revision: meta.revision + 2, message: 'Server has a newer revision' };
+    }
     localStorage.setItem(STORAGE_KEY, JSON.stringify(config));
     syncPreview();
     showToast(`Saved dashboard (rev ${meta.revision + 1})`);
@@ -248,6 +268,60 @@ const deck = new PallattuDeck({
   onDrillThrough(ev) {
     showToast(`Drill-through: ${ev.field} = ${String(ev.value)}`);
   },
+});
+
+// Register runnable custom widget matching the Studio Modeling & Widgets API guide
+deck.registerWidget({
+  type: 'status-banner',
+  label: 'Status Banner',
+  defaultSize: { w: 12, h: 2 },
+  validateOptions: (opts) => {
+    const msg = opts?.message;
+    return typeof msg === 'string' && msg.trim().length > 0
+      ? null
+      : 'options.message must be a non-empty string';
+  },
+  mount(ctx) {
+    const el = document.createElement('div');
+    el.className = 'demo-status-banner-widget';
+    el.style.cssText =
+      'display:flex;align-items:center;justify-content:space-between;gap:12px;height:100%;padding:12px 16px;border-radius:8px;background:var(--pd-surface-subtle);border:1px solid var(--pd-border);font-size:13px;';
+    const render = (widget: typeof ctx.widget) => {
+      const msg = String(widget.options?.message ?? 'All systems operational');
+      const severity = String(widget.options?.severity ?? 'ok');
+      el.innerHTML = `<strong>Custom Widget (status-banner)</strong><span>${msg}</span><span style="padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600;background:var(--accent-soft);color:var(--accent);">${severity}</span>`;
+    };
+    render(ctx.widget);
+    ctx.container.appendChild(el);
+    return {
+      update(nextWidget) {
+        render(nextWidget);
+      },
+      destroy() {
+        el.remove();
+      },
+    };
+  },
+});
+
+document.getElementById('btn-add-custom-widget')?.addEventListener('click', () => {
+  deck.addWidget({
+    id: `custom-banner-${Date.now()}`,
+    type: 'status-banner',
+    title: 'System Status (Custom Plugin)',
+    options: { message: 'All regional pipelines healthy (custom WidgetDefinition)', severity: 'Healthy' },
+  });
+  showToast('Added runnable status-banner custom widget');
+});
+
+document.getElementById('btn-add-invalid-widget')?.addEventListener('click', () => {
+  deck.addWidget({
+    id: `invalid-banner-${Date.now()}`,
+    type: 'status-banner',
+    title: 'Invalid Custom Widget (Isolated Error)',
+    options: { message: '' },
+  });
+  showToast('Added status-banner with invalid options to demonstrate error isolation');
 });
 
 function syncPreview(): void {
@@ -265,10 +339,33 @@ if (deck.exportConfig().theme === 'dark') {
 
 // Template selector
 const templateSelect = document.getElementById('select-template') as HTMLSelectElement | null;
+const returnsGuideBanner = document.getElementById('returns-guide-banner');
+const returnsGuideTitle = document.getElementById('returns-guide-title');
+
+function syncReturnsGuideBanner(templateVal: string): void {
+  const isReturns = templateVal === 'returns-finished' || templateVal === 'returns-blank';
+  if (returnsGuideBanner) {
+    returnsGuideBanner.style.display = isReturns ? 'block' : 'none';
+  }
+  if (returnsGuideTitle) {
+    returnsGuideTitle.textContent =
+      templateVal === 'returns-blank'
+        ? 'Returns Report Walkthrough: Blank Starting Point (Edit Mode)'
+        : 'Returns Report Walkthrough: Finished Report (orders + returns)';
+  }
+}
+
 templateSelect?.addEventListener('change', () => {
   const val = templateSelect.value;
   if (val === 'default') {
     deck.loadConfig(makeDefaultDemoConfig());
+    deck.setMode('view');
+  } else if (val === 'returns-finished') {
+    deck.loadConfig(makeFinishedReturnsReportConfig());
+    deck.setMode('view');
+  } else if (val === 'returns-blank') {
+    deck.loadConfig(makeBlankReturnsReportConfig());
+    deck.setMode('edit');
   } else {
     deck.loadConfig(
       createConfigFromTemplate(val as DashboardTemplateId, {
@@ -278,7 +375,31 @@ templateSelect?.addEventListener('change', () => {
       })
     );
   }
+  syncReturnsGuideBanner(val);
   showToast(`Loaded template: ${templateSelect.options[templateSelect.selectedIndex]?.text ?? val}`);
+});
+
+document.getElementById('btn-returns-load-finished')?.addEventListener('click', () => {
+  if (templateSelect) {
+    templateSelect.value = 'returns-finished';
+    templateSelect.dispatchEvent(new Event('change'));
+  }
+});
+
+document.getElementById('btn-returns-load-blank')?.addEventListener('click', () => {
+  if (templateSelect) {
+    templateSelect.value = 'returns-blank';
+    templateSelect.dispatchEvent(new Event('change'));
+  }
+});
+
+document.getElementById('btn-returns-reopen')?.addEventListener('click', () => {
+  const json = deck.exportConfigJSON(false);
+  localStorage.setItem(STORAGE_KEY, json);
+  deck.loadConfig(json);
+  deck.setMode('view');
+  syncPreview();
+  showToast('Saved JSON and reopened report against host datasets');
 });
 
 // Import/Export JSON modal
@@ -313,6 +434,7 @@ document.getElementById('btn-reset-demo')?.addEventListener('click', () => {
   }
   deck.loadConfig(makeDefaultDemoConfig());
   if (templateSelect) templateSelect.value = 'default';
+  syncReturnsGuideBanner('default');
   document.body.classList.remove('dark');
   showToast('Demo reset to defaults');
 });
@@ -533,7 +655,57 @@ function initStandaloneCharts(): void {
     };
   });
 
-  const explorerChart = new PallattuChart(document.getElementById('standalone-explorer')!, {
+  const syncStatusEl = document.getElementById('explorer-sync-status');
+  const explorerTableHost = document.getElementById('standalone-explorer-table');
+  let explorerTable: PallattuTable | null = null;
+  if (explorerTableHost) {
+    explorerTable = new PallattuTable(explorerTableHost, {
+      rows: explorerData,
+      rowKey: 'month',
+      searchable: false,
+      exportable: false,
+      selectable: true,
+      columns: [
+        { key: 'month', label: 'Month', width: 110 },
+        { key: 'revenue', label: 'Revenue', align: 'right', valueFormat: 'currency', width: 130 },
+        { key: 'margin', label: 'Gross Margin', align: 'right', valueFormat: 'percent', width: 120 },
+      ],
+    });
+  }
+
+  let explorerChart!: PallattuChart;
+  const explorerSync = createChartTableSyncAdapter({
+    applyTableFilter(field, value) {
+      if (!explorerTable) return;
+      if (value === undefined || value === null) {
+        explorerTable.setColumnFilter(field, null);
+        if (syncStatusEl) syncStatusEl.textContent = `Showing all ${explorerData.length} months`;
+      } else {
+        explorerTable.setColumnFilter(field, { type: 'set', values: [String(value)] });
+        if (syncStatusEl) syncStatusEl.textContent = `Filtered to ${String(value)}`;
+      }
+    },
+    applyTableRange(field, values) {
+      if (!explorerTable) return;
+      if (values.length === 0) {
+        explorerTable.setColumnFilter(field, null);
+        if (syncStatusEl) syncStatusEl.textContent = `Showing all ${explorerData.length} months`;
+      } else {
+        explorerTable.setColumnFilter(field, {
+          type: 'set',
+          values: values.map((v) => String(v)),
+        });
+        if (syncStatusEl) {
+          syncStatusEl.textContent = `Brushed ${values.length} months (${String(values[0])} .. ${String(values[values.length - 1])})`;
+        }
+      }
+    },
+    applyChartSelection(category) {
+      explorerChart?.setSelectedCategory(category);
+    },
+  });
+
+  explorerChart = new PallattuChart(document.getElementById('standalone-explorer')!, {
     type: 'combo',
     xField: 'month',
     yAxis: { title: 'Revenue', valueFormat: 'currency' },
@@ -544,14 +716,23 @@ function initStandaloneCharts(): void {
     ],
     interactiveZoom: true,
     showNavigator: true,
+    brushSelection: true,
     crosshair: true,
     sharedTooltip: true,
     annotations: [
       { id: 'target-zone', type: 'band', axis: 'y', from: 160000, to: 210000, label: 'Target Band', color: '#10b981' },
       { id: 'v2-launch', type: 'line', axis: 'x', value: '2025-09', label: 'v2 Launch', color: '#f59e0b' },
     ],
+    onSelect: (ev) => explorerSync.handleChartSelect(ev),
+    onRangeSelect: (range) => explorerSync.handleChartRangeSelect('month', range),
     onDrillThrough: (ev) => showToast(`Chart drill-through: ${ev.field} = ${String(ev.value)}`),
     data: explorerData,
+  });
+
+  document.getElementById('btn-explorer-clear-sync')?.addEventListener('click', () => {
+    explorerSync.clear('month');
+    explorerChart.clearSelection();
+    if (syncStatusEl) syncStatusEl.textContent = `Showing all ${explorerData.length} months`;
   });
 
   document.getElementById('btn-export-explorer-svg')?.addEventListener('click', () => {
@@ -700,6 +881,50 @@ function initStandaloneCharts(): void {
       { category: 'Services', revenue: 129600 },
     ],
   }));
+
+  const bubbleHost = document.getElementById('standalone-bubble');
+  if (bubbleHost) {
+    mountedDemoCharts.push(
+      new PallattuChart(bubbleHost, {
+        type: 'bubble',
+        xField: 'deals',
+        yField: 'revenue',
+        sizeField: 'teamSize',
+        xAxis: { title: 'Closed Deals', type: 'linear' },
+        yAxis: { title: 'ARR', valueFormat: 'currency' },
+        data: [
+          { segment: 'North', deals: 18, revenue: 310000, teamSize: 12 },
+          { segment: 'South', deals: 11, revenue: 165000, teamSize: 6 },
+          { segment: 'East', deals: 26, revenue: 485000, teamSize: 19 },
+          { segment: 'West', deals: 15, revenue: 245000, teamSize: 9 },
+          { segment: 'EMEA', deals: 22, revenue: 410000, teamSize: 15 },
+        ],
+      })
+    );
+  }
+
+  const normHost = document.getElementById('standalone-normalized');
+  if (normHost) {
+    mountedDemoCharts.push(
+      new PallattuChart(normHost, {
+        type: 'normalizedStackedBar',
+        xField: 'quarter',
+        yAxis: { title: 'Share (%)', valueFormat: 'percent' },
+        series: [
+          { key: 'expansion', label: 'Expansion', color: '#10b981' },
+          { key: 'newBiz', label: 'New Business', color: '#2563eb' },
+          { key: 'churn', label: 'Churn', color: '#ef4444' },
+          { key: 'discounts', label: 'Discounts', color: '#f59e0b' },
+        ],
+        data: [
+          { quarter: 'Q1', expansion: 120000, newBiz: 180000, churn: -45000, discounts: -25000 },
+          { quarter: 'Q2', expansion: 145000, newBiz: 210000, churn: -38000, discounts: -30000 },
+          { quarter: 'Q3', expansion: 170000, newBiz: 195000, churn: -62000, discounts: -18000 },
+          { quarter: 'Q4', expansion: 205000, newBiz: 240000, churn: -51000, discounts: -29000 },
+        ],
+      })
+    );
+  }
 }
 
 // 3. Standalone 50,000-Row Table + Tree + 120-Col Wide Table Demo
@@ -973,45 +1198,85 @@ function initStandaloneTable(): void {
   if (remoteHost) {
     let fetchCount = 0;
     const fetchBadge = document.getElementById('remote-fetch-badge');
+    const reqPreview = document.getElementById('remote-request-preview');
     const errorChk = document.getElementById('chk-remote-error') as HTMLInputElement | null;
     const regions = ['North', 'South', 'East', 'West'];
+    // Deterministic 100,000-row simulated server catalog
+    const remoteCatalog = Array.from({ length: 100_000 }, (_, i) => ({
+      id: `REM-${String(i + 1).padStart(6, '0')}`,
+      region: regions[i % 4]!,
+      account: `Enterprise ${((i * 37) % 500) + 1}`,
+      amount: 1250 + ((i * 197) % 48000),
+    }));
+
     new PallattuTable(remoteHost, {
       rows: [],
       rowKey: 'id',
+      columnFilters: true,
       exportable: false,
       columns: [
-        { key: 'id', label: 'Row ID', width: 110 },
-        { key: 'region', label: 'Region', width: 95 },
-        { key: 'account', label: 'Account', width: 130 },
-        { key: 'amount', label: 'Amount', width: 110, align: 'right', valueFormat: 'currency' },
+        { key: 'id', label: 'Row ID', width: 115 },
+        { key: 'region', label: 'Region', width: 95, filterType: 'text' },
+        { key: 'account', label: 'Account', width: 135, filterType: 'text' },
+        { key: 'amount', label: 'Amount', width: 110, align: 'right', valueFormat: 'currency', filterType: 'number' },
       ],
       remoteRowSource: {
         blockSize: 100,
         maxCachedBlocks: 8,
-        getRows: async ({ startRow, endRow, searchQuery }) => {
+        getRows: async ({ startRow, endRow, sorts, searchQuery, columnFilters }) => {
           fetchCount += 1;
           if (fetchBadge) fetchBadge.textContent = `${fetchCount} fetches`;
-          await new Promise((r) => setTimeout(r, 90));
+          await new Promise((r) => setTimeout(r, 70));
           if (errorChk?.checked) {
             throw new Error('Simulated backend timeout');
           }
-          const totalRows = searchQuery ? 500 : 100_000;
-          const rows: Record<string, unknown>[] = [];
-          for (let i = startRow; i < Math.min(endRow, totalRows); i++) {
-            rows.push({
-              id: `REM-${String(i + 1).padStart(6, '0')}`,
-              region: regions[i % 4]!,
-              account: searchQuery ? `${searchQuery} #${i + 1}` : `Enterprise ${i + 1}`,
-              amount: 1250 + ((i * 197) % 48000),
+          const q = searchQuery.trim().toLowerCase();
+          const filterEntries = Object.entries(columnFilters);
+          let matched = remoteCatalog;
+          if (q || filterEntries.length > 0) {
+            matched = remoteCatalog.filter((row) => {
+              if (
+                q &&
+                !row.id.toLowerCase().includes(q) &&
+                !row.region.toLowerCase().includes(q) &&
+                !row.account.toLowerCase().includes(q)
+              ) {
+                return false;
+              }
+              for (const [colKey, spec] of filterEntries) {
+                if (!matchesColumnFilter((row as Record<string, unknown>)[colKey], spec)) {
+                  return false;
+                }
+              }
+              return true;
             });
           }
-          return { rows, totalRows };
+          let ordered = matched;
+          if (sorts.length > 0) {
+            ordered = [...matched].sort((a, b) => {
+              for (const s of sorts) {
+                const av = (a as Record<string, unknown>)[s.key];
+                const bv = (b as Record<string, unknown>)[s.key];
+                const cmp =
+                  typeof av === 'number' && typeof bv === 'number'
+                    ? av - bv
+                    : String(av ?? '').localeCompare(String(bv ?? ''));
+                if (cmp !== 0) return s.direction === 'asc' ? cmp : -cmp;
+              }
+              return 0;
+            });
+          }
+          const rows = ordered.slice(startRow, endRow);
+          if (reqPreview) {
+            reqPreview.textContent = `Request #${fetchCount}: range [${startRow}..${endRow}) | sorts=${JSON.stringify(sorts)} | search=${JSON.stringify(searchQuery)} | filters=${JSON.stringify(columnFilters)} -> ${rows.length} loaded / ${ordered.length.toLocaleString()} total matches`;
+          }
+          return { rows, totalRows: ordered.length };
         },
       },
     });
   }
 
-  // Custom Cell Renderers, Validation & Context Menu showcase
+  // Editing Lifecycle, Custom Cell Renderers, Validation & Saved View showcase
   const customHost = document.getElementById('standalone-custom-table');
   if (customHost) {
     const statusPalette: Record<string, [string, string]> = {
@@ -1026,21 +1291,29 @@ function initStandaloneTable(): void {
       { id: 'p4', project: 'Legacy Sunset', status: 'Blocked', budget: 64000, owner: 'M. Chen' },
       { id: 'p5', project: 'Mobile Analytics', status: 'Healthy', budget: 118000, owner: 'S. Nair' },
     ];
-    new PallattuTable(customHost, {
+    const saveModeSelect = document.getElementById('select-edit-save-mode') as HTMLSelectElement | null;
+    const statusEl = document.getElementById('custom-edit-status');
+    const VIEW_STORAGE_KEY = 'pallattu-custom-table-view-v1';
+    let savedViewSnapshot: TableState | null = null;
+
+    const customTable = new PallattuTable(customHost, {
       rows: projectRows,
       rowKey: 'id',
       editable: true,
+      selectable: true,
+      columnFilters: true,
       searchable: false,
       exportable: false,
       columns: [
-        { key: 'project', label: 'Project', width: 150 },
+        { key: 'project', label: 'Project', width: 155, filterType: 'text' },
         {
           key: 'status',
           label: 'Status',
-          width: 100,
+          width: 105,
+          filterType: 'text',
           editor: 'select',
           editorOptions: ['Healthy', 'At Risk', 'Blocked'],
-          renderer: ({ value }) => {
+          cellRenderer: ({ value }) => {
             const label = String(value ?? '');
             const [bg, fg] = statusPalette[label] ?? ['#f1f5f9', '#334155'];
             const pill = document.createElement('span');
@@ -1052,14 +1325,35 @@ function initStandaloneTable(): void {
         {
           key: 'budget',
           label: 'Budget',
-          width: 115,
+          width: 120,
           align: 'right',
           editor: 'number',
           valueFormat: 'currency',
-          validator: (next) => (Number(next) < 0 ? 'Budget must be >= 0' : null),
+          validate: (next) => (Number(next) < 0 ? 'Budget must be >= 0' : null),
         },
-        { key: 'owner', label: 'Owner', width: 100 },
+        { key: 'owner', label: 'Owner', width: 105 },
       ],
+      async onBeforeEditCommit(changes) {
+        const mode = saveModeSelect?.value ?? 'instant';
+        if (statusEl) {
+          statusEl.textContent = `Pending host commit for ${changes.length} cell(s) (${mode})...`;
+        }
+        if (mode === 'delayed') {
+          await new Promise((r) => setTimeout(r, 400));
+        } else if (mode === 'reject') {
+          await new Promise((r) => setTimeout(r, 150));
+          throw new Error('Host rejected save (simulated server conflict)');
+        }
+      },
+      onCellEdit(changes) {
+        const summary = changes
+          .map((c) => `${c.rowKey}.${c.columnKey}: ${String(c.previousValue)} -> ${String(c.nextValue)}`)
+          .join(', ');
+        if (statusEl) statusEl.textContent = `Committed to host: ${summary}`;
+      },
+      onEditError(err) {
+        if (statusEl) statusEl.textContent = `Rolled back: ${err.message}. Switch mode to Instant and click Retry.`;
+      },
       getContextMenuItems: ({ row }) => [
         {
           id: 'notify',
@@ -1067,6 +1361,34 @@ function initStandaloneTable(): void {
           onSelect: () => showToast(`Flagged ${String(row.project)} (${String(row.owner)})`),
         },
       ],
+    });
+
+    document.getElementById('btn-custom-undo')?.addEventListener('click', () => {
+      const ok = customTable.undo();
+      if (statusEl) statusEl.textContent = ok ? 'Undid last edit.' : 'Nothing to undo.';
+    });
+    document.getElementById('btn-custom-redo')?.addEventListener('click', () => {
+      const ok = customTable.redo();
+      if (statusEl) statusEl.textContent = ok ? 'Redid edit.' : 'Nothing to redo.';
+    });
+    document.getElementById('btn-custom-save-view')?.addEventListener('click', () => {
+      savedViewSnapshot = customTable.getState();
+      localStorage.setItem(VIEW_STORAGE_KEY, JSON.stringify(savedViewSnapshot));
+      if (statusEl) {
+        statusEl.textContent = `Saved view state (columns=${savedViewSnapshot.columnOrder.join(',')}, filters=${Object.keys(savedViewSnapshot.columnFilters).length}, selected=${savedViewSnapshot.selectedRowKeys.length}).`;
+      }
+      showToast('Saved table view state');
+    });
+    document.getElementById('btn-custom-restore-view')?.addEventListener('click', () => {
+      const raw = localStorage.getItem(VIEW_STORAGE_KEY);
+      const state = savedViewSnapshot ?? (raw ? (JSON.parse(raw) as TableState) : null);
+      if (state) {
+        customTable.setState(state);
+        if (statusEl) statusEl.textContent = 'Restored saved column order, filters, and selection.';
+        showToast('Restored table view state');
+      } else if (statusEl) {
+        statusEl.textContent = 'No saved view yet. Click Save View first.';
+      }
     });
   }
 }
@@ -1339,6 +1661,60 @@ if (qsDialog && qsInput && qsList) {
       kind: 'Demo',
       keywords: 'table grid 50k virtualized edit undo tree detail pinned totals csv',
       onSelect: () => activateTab('table'),
+    },
+    {
+      id: 'demo-returns-report',
+      title: 'Returns Report Studio Example (Finished & Blank)',
+      subtitle: 'Join orders + returns, distinct conditional counts, returnRate, March spike annotation',
+      kind: 'Demo',
+      keywords: 'returns report join orders countDistinct whereField postCalculatedFields studio',
+      onSelect: () => {
+        activateTab('studio');
+        if (templateSelect) {
+          templateSelect.value = 'returns-finished';
+          templateSelect.dispatchEvent(new Event('change'));
+        }
+      },
+    },
+    {
+      id: 'demo-explorer-sync',
+      title: 'Interactive Explorer & Linked Table Sync',
+      subtitle: 'Brush time ranges or click bars to filter a standalone @pallattu/table via createChartTableSyncAdapter',
+      kind: 'Demo',
+      keywords: 'explorer sync brush linked table createChartTableSyncAdapter zoom navigator',
+      onSelect: () => activateExamplePage('charts', 'standalone-explorer', 'Interactive Explorer & Sync'),
+    },
+    {
+      id: 'demo-bubble',
+      title: 'Bubble Chart (3-Metric sizeField)',
+      subtitle: 'Standalone @pallattu/charts bubble plot with xField, yField, and sizeField',
+      kind: 'Demo',
+      keywords: 'bubble sizeField scatter multi-variable charts',
+      onSelect: () => activateExamplePage('charts', 'standalone-bubble', 'Bubble (sizeField)'),
+    },
+    {
+      id: 'demo-normalized',
+      title: 'Normalized Stacked Bar (+/- Values)',
+      subtitle: '100% composition chart with positive expansion and negative churn/discount series',
+      kind: 'Demo',
+      keywords: 'normalizedStackedBar stacked mixed sign negative positive charts',
+      onSelect: () => activateExamplePage('charts', 'standalone-normalized', 'Normalized Stack (+/-)'),
+    },
+    {
+      id: 'demo-remote-table',
+      title: '100K Remote Row Model (Global Sort & Filter)',
+      subtitle: 'Block loading over 100,000 deterministic rows honoring global sorts, search, and column filters',
+      kind: 'Demo',
+      keywords: 'remoteRowSource 100k block loading server sort filter lru cache',
+      onSelect: () => activateExamplePage('table', 'standalone-remote-table', '100K Remote Row Model'),
+    },
+    {
+      id: 'demo-edit-lifecycle',
+      title: 'Grid Editing Lifecycle, Rollback & Saved View',
+      subtitle: 'Delayed/rejected saves, cellRenderer, validate, undo/redo, and save/restore table view',
+      kind: 'Demo',
+      keywords: 'editing rollback retry onBeforeEditCommit cellRenderer validate save view table',
+      onSelect: () => activateExamplePage('table', 'standalone-custom-table', 'Renderers & Validation'),
     },
     {
       id: 'demo-layout',

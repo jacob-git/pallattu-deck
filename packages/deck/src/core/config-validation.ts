@@ -32,6 +32,11 @@ const CHART_TYPES = new Set([
   'pie',
   'donut',
   'scatter',
+  'histogram',
+  'bubble',
+  'heatmap',
+  'waterfall',
+  'boxPlot',
   'kpi',
 ]);
 

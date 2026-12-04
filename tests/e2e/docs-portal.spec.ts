@@ -159,4 +159,64 @@ test.describe('Docs Portal, Interactive Theme Builder, and Quick Search', () => 
     await layoutToggle.click();
     await expect(layoutToggle).toHaveAttribute('aria-expanded', 'true');
   });
+
+  test('new gallery coverage demos (returns report, custom widget, remote sort/filter, chart-grid sync, bubble/normalized, matrix links) work end-to-end', async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (err) => errors.push(err.message));
+
+    await page.goto(DEV_BASE);
+    await page.waitForSelector('.pd-root');
+
+    // 1. Returns Report Studio example (Finished + Blank + Save & Reopen)
+    await page.locator('[data-template-jump="returns-finished"]').click();
+    await expect(page.locator('#returns-guide-banner')).toBeVisible();
+    await expect(page.locator('#deck-mount')).toContainText('Monthly Distinct-Order Return Rate');
+    await expect(page.locator('#deck-mount svg')).toContainText('March spike');
+    await page.locator('#btn-returns-reopen').click();
+    await expect(page.locator('#deck-mount svg')).toContainText('March spike');
+    await page.locator('#btn-returns-load-blank').click();
+    await expect(page.locator('#returns-guide-title')).toContainText('Blank Starting Point');
+
+    // 2. Studio custom widget & invalid options error isolation
+    await page.locator('#btn-add-custom-widget').click();
+    await expect(page.locator('#deck-mount .demo-status-banner-widget')).toBeVisible();
+    await page.locator('#btn-add-invalid-widget').click();
+    await expect(page.locator('#deck-mount')).toContainText('options.message must be a non-empty string');
+
+    // 3. Charts: Explorer linked table sync + Bubble + Normalized Stack + React subpath code tab
+    await page.locator('[data-tab="charts"]').click();
+    await expect(page.locator('#standalone-explorer-table .pt-table-root')).toBeVisible();
+    await expect(page.locator('#standalone-bubble svg')).toBeVisible();
+    await expect(page.locator('#standalone-normalized svg')).toBeVisible();
+    await page.locator('[data-code-toggle="standalone-bubble"]').click();
+    await page.locator('#standalone-bubble').locator('..').locator('.card-code-tab', { hasText: 'React' }).click();
+    await expect(page.locator('#standalone-bubble').locator('..').locator('.card-code-panel pre')).toContainText(
+      '@pallattu/react/charts'
+    );
+
+    // 4. Table: 100K remote row model honors global sort and shows request payload
+    await page.locator('[data-scroll-target="standalone-remote-table"]').click();
+    await expect(page.locator('#remote-request-preview')).toContainText('100,000 total matches');
+    await page.locator('#standalone-remote-table [role="columnheader"]', { hasText: 'Amount' }).click();
+    await expect(page.locator('#remote-request-preview')).toContainText('"key":"amount"');
+
+    // Return to gallery and verify Editing Lifecycle custom cellRenderer + Save/Restore View
+    await page.locator('#btn-back-to-gallery').click();
+    await expect(page.locator('#standalone-custom-table')).toContainText('Healthy');
+    await page.locator('#btn-custom-save-view').click();
+    await expect(page.locator('#custom-edit-status')).toContainText('Saved view state');
+    await page.locator('#btn-custom-restore-view').click();
+    await expect(page.locator('#custom-edit-status')).toContainText('Restored saved');
+
+    // 5. Capability Matrix links directly to live demos and API pages
+    await page.locator('[data-doc="matrix"]').click();
+    await expect(page.locator('#docs-content-root a[href="#example/standalone-bubble"]')).toBeVisible();
+    await page.locator('#docs-content-root a[href="#example/standalone-bubble"]').click();
+    expect(page.url()).toContain('#example/standalone-bubble');
+    await expect(page.locator('#standalone-bubble')).toBeVisible();
+
+    expect(errors).toEqual([]);
+  });
 });

@@ -22,8 +22,9 @@ const deck = new PallattuDeck({
   autosaveDelayMs: 800,
   onSave: (cfg, { revision }) => saveToBackend(cfg, revision),
 }).mount('#deck-mount');`,
-    react: `import '@pallattu/deck/style.css';
-import { PallattuDeckView } from '@pallattu/react';
+    react: `// npm install @pallattu/deck @pallattu/react react react-dom
+import '@pallattu/deck/style.css';
+import { PallattuDeckView } from '@pallattu/react/deck';
 import { createConfigFromTemplate } from '@pallattu/deck';
 
 const config = createConfigFromTemplate('analytics-grid', {
@@ -66,7 +67,8 @@ const chart = new PallattuChart(document.getElementById('standalone-explorer')!,
   ],
   data,
 });`,
-    react: `import { PallattuChartView } from '@pallattu/react';
+    react: `// npm install @pallattu/charts @pallattu/react react react-dom
+import { PallattuChartView } from '@pallattu/react/charts';
 
 export function RevenueExplorer({ data }: { data: Record<string, unknown>[] }) {
   return (
@@ -99,7 +101,8 @@ const chart = new PallattuChart(document.getElementById('standalone-dense')!, {
   downsample: { enabled: true, maxPoints: 500, strategy: 'minmax' },
   data: tenThousandPoints, // automatically preserves spikes & troughs
 });`,
-    react: `import { PallattuChartView } from '@pallattu/react';
+    react: `// npm install @pallattu/charts @pallattu/react react react-dom
+import { PallattuChartView } from '@pallattu/react/charts';
 
 export function DenseTelemetry({ data }: { data: Record<string, unknown>[] }) {
   return (
@@ -132,7 +135,8 @@ new PallattuChart(document.getElementById('standalone-waterfall')!, {
     { stage: 'Net ARR', amount: 0, isTotal: true },
   ],
 });`,
-    react: `import { PallattuChartView } from '@pallattu/react';
+    react: `// npm install @pallattu/charts @pallattu/react react react-dom
+import { PallattuChartView } from '@pallattu/react/charts';
 
 export function ArrBridge({ data }: { data: Record<string, unknown>[] }) {
   return (
@@ -158,7 +162,8 @@ new PallattuChart(document.getElementById('standalone-boxplot')!, {
   yField: 'ms',
   data: latencySamples, // computes min, Q1, median, Q3, max & outliers
 });`,
-    react: `import { PallattuChartView } from '@pallattu/react';
+    react: `// npm install @pallattu/charts @pallattu/react react react-dom
+import { PallattuChartView } from '@pallattu/react/charts';
 
 export function ServiceLatencyBoxPlot({ data }: { data: Record<string, unknown>[] }) {
   return (
@@ -178,7 +183,8 @@ new PallattuChart(document.getElementById('standalone-heatmap')!, {
   valueField: 'sessions',
   data: sessionMatrix,
 });`,
-    react: `import { PallattuChartView } from '@pallattu/react';
+    react: `// npm install @pallattu/charts @pallattu/react react react-dom
+import { PallattuChartView } from '@pallattu/react/charts';
 
 export function SessionHeatmap({ data }: { data: Record<string, unknown>[] }) {
   return (
@@ -203,7 +209,8 @@ new PallattuChart(document.getElementById('standalone-histogram')!, {
   bins: 8,
   data: responseTimes,
 });`,
-    react: `import { PallattuChartView } from '@pallattu/react';
+    react: `// npm install @pallattu/charts @pallattu/react react react-dom
+import { PallattuChartView } from '@pallattu/react/charts';
 
 export function LatencyHistogram({ data }: { data: Record<string, unknown>[] }) {
   return (
@@ -227,7 +234,8 @@ new PallattuChart(document.getElementById('standalone-stacked')!, {
   valueFormat: 'currency',
   data: quarterlyData,
 });`,
-    react: `import { PallattuChartView } from '@pallattu/react';
+    react: `// npm install @pallattu/charts @pallattu/react react react-dom
+import { PallattuChartView } from '@pallattu/react/charts';
 
 export function QuarterlyMix({ data }: { data: Record<string, unknown>[] }) {
   return (
@@ -257,7 +265,8 @@ new PallattuChart(document.getElementById('standalone-horizontal')!, {
   valueFormat: 'currency',
   data: repLeaderboard,
 });`,
-    react: `import { PallattuChartView } from '@pallattu/react';
+    react: `// npm install @pallattu/charts @pallattu/react react react-dom
+import { PallattuChartView } from '@pallattu/react/charts';
 
 export function RepLeaderboard({ data }: { data: Record<string, unknown>[] }) {
   return (
@@ -284,7 +293,8 @@ new PallattuChart(document.getElementById('standalone-scatter')!, {
   showTrendline: true,
   data: salesRows,
 });`,
-    react: `import { PallattuChartView } from '@pallattu/react';
+    react: `// npm install @pallattu/charts @pallattu/react react react-dom
+import { PallattuChartView } from '@pallattu/react/charts';
 
 export function UnitsVsRevenue({ data }: { data: Record<string, unknown>[] }) {
   return (
@@ -302,7 +312,8 @@ export function UnitsVsRevenue({ data }: { data: Record<string, unknown>[] }) {
 }`,
   },
   'standalone-donut': {
-    ts: `import { PallattuChart } from '@pallattu/charts';
+    ts: `// npm install @pallattu/charts
+import { PallattuChart } from '@pallattu/charts';
 
 new PallattuChart(document.getElementById('standalone-donut')!, {
   type: 'donut',
@@ -311,7 +322,8 @@ new PallattuChart(document.getElementById('standalone-donut')!, {
   valueFormat: 'currency',
   data: categoryTotals,
 });`,
-    react: `import { PallattuChartView } from '@pallattu/react';
+    react: `// npm install @pallattu/charts @pallattu/react react react-dom
+import { PallattuChartView } from '@pallattu/react/charts';
 
 export function CategoryShare({ data }: { data: Record<string, unknown>[] }) {
   return (
@@ -321,6 +333,76 @@ export function CategoryShare({ data }: { data: Record<string, unknown>[] }) {
         xField="category"
         yField="revenue"
         valueFormat="currency"
+        data={data}
+      />
+    </div>
+  );
+}`,
+  },
+  'standalone-bubble': {
+    ts: `// npm install @pallattu/charts
+import { PallattuChart } from '@pallattu/charts';
+
+new PallattuChart(document.getElementById('standalone-bubble')!, {
+  type: 'bubble',
+  xField: 'deals',
+  yField: 'revenue',
+  sizeField: 'teamSize',
+  xAxis: { title: 'Closed Deals', type: 'linear' },
+  yAxis: { title: 'ARR', valueFormat: 'currency' },
+  data: segmentMetrics,
+});`,
+    react: `// npm install @pallattu/charts @pallattu/react react react-dom
+import { PallattuChartView } from '@pallattu/react/charts';
+
+export function SegmentBubbles({ data }: { data: Record<string, unknown>[] }) {
+  return (
+    <div style={{ height: 260 }}>
+      <PallattuChartView
+        type="bubble"
+        xField="deals"
+        yField="revenue"
+        sizeField="teamSize"
+        xAxis={{ title: 'Closed Deals', type: 'linear' }}
+        yAxis={{ title: 'ARR', valueFormat: 'currency' }}
+        data={data}
+      />
+    </div>
+  );
+}`,
+  },
+  'standalone-normalized': {
+    ts: `// npm install @pallattu/charts
+import { PallattuChart } from '@pallattu/charts';
+
+new PallattuChart(document.getElementById('standalone-normalized')!, {
+  type: 'normalizedStackedBar',
+  xField: 'quarter',
+  yAxis: { title: 'Share (%)', valueFormat: 'percent' },
+  series: [
+    { key: 'expansion', label: 'Expansion' },
+    { key: 'newBiz', label: 'New Business' },
+    { key: 'churn', label: 'Churn' },
+    { key: 'discounts', label: 'Discounts' },
+  ],
+  data: quarterlyChanges,
+});`,
+    react: `// npm install @pallattu/charts @pallattu/react react react-dom
+import { PallattuChartView } from '@pallattu/react/charts';
+
+export function NormalizedMix({ data }: { data: Record<string, unknown>[] }) {
+  return (
+    <div style={{ height: 260 }}>
+      <PallattuChartView
+        type="normalizedStackedBar"
+        xField="quarter"
+        yAxis={{ title: 'Share (%)', valueFormat: 'percent' }}
+        series={[
+          { key: 'expansion', label: 'Expansion' },
+          { key: 'newBiz', label: 'New Business' },
+          { key: 'churn', label: 'Churn' },
+          { key: 'discounts', label: 'Discounts' },
+        ]}
         data={data}
       />
     </div>
@@ -344,7 +426,8 @@ const table = new PallattuTable(document.getElementById('standalone-table')!, {
     { key: 'revenue', label: 'Revenue', width: 130, pinned: 'right', valueFormat: 'currency', dataBar: true, aggFunc: 'sum' },
   ],
 });`,
-    react: `import { PallattuTableView } from '@pallattu/react';
+    react: `// npm install @pallattu/table @pallattu/react react react-dom
+import { PallattuTableView } from '@pallattu/react/table';
 
 export function OrdersGrid({ rows }: { rows: Record<string, unknown>[] }) {
   return (
@@ -381,7 +464,8 @@ new PallattuTable(document.getElementById('standalone-tree-table')!, {
     return el;
   },
 });`,
-    react: `import { PallattuTableView } from '@pallattu/react';
+    react: `// npm install @pallattu/table @pallattu/react react react-dom
+import { PallattuTableView } from '@pallattu/react/table';
 
 export function OrgTreeTable({ rows }: { rows: Record<string, unknown>[] }) {
   return (
@@ -405,7 +489,8 @@ new PallattuTable(document.getElementById('standalone-wide-table')!, {
   virtualizeColumns: true,
   columnOverscan: 3,
 });`,
-    react: `import { PallattuTableView } from '@pallattu/react';
+    react: `// npm install @pallattu/table @pallattu/react react react-dom
+import { PallattuTableView } from '@pallattu/react/table';
 
 export function WideMetricsTable({ rows, columns }: { rows: Record<string, unknown>[]; columns: any[] }) {
   return (
@@ -429,7 +514,8 @@ new PallattuTable(document.getElementById('standalone-grouped-table')!, {
     { key: 'margin', label: 'Avg Margin', width: 110, align: 'right', valueFormat: 'percent', aggFunc: 'avg' },
   ],
 });`,
-    react: `import { PallattuTableView } from '@pallattu/react';
+    react: `// npm install @pallattu/table @pallattu/react react react-dom
+import { PallattuTableView } from '@pallattu/react/table';
 
 export function GroupedRevenueTable({ rows }: { rows: Record<string, unknown>[] }) {
   return (
@@ -464,8 +550,9 @@ setInterval(() => {
     update: [{ symbol: 'PLTU', price: nextPrice(), change: nextDelta(), volume: nextVol() }],
   });
 }, 300);`,
-    react: `import { useEffect, useRef } from 'react';
-import { PallattuTableView } from '@pallattu/react';
+    react: `// npm install @pallattu/table @pallattu/react react react-dom
+import { useEffect, useRef } from 'react';
+import { PallattuTableView } from '@pallattu/react/table';
 import type { PallattuTable } from '@pallattu/table';
 
 export function LiveTickerGrid({ rows }: { rows: Record<string, unknown>[] }) {
@@ -494,7 +581,8 @@ new PallattuTable(document.getElementById('standalone-remote-table')!, {
     },
   },
 });`,
-    react: `import { PallattuTableView } from '@pallattu/react';
+    react: `// npm install @pallattu/table @pallattu/react react react-dom
+import { PallattuTableView } from '@pallattu/react/table';
 
 export function RemoteOrdersGrid({ remoteRowSource }: { remoteRowSource: any }) {
   return (
@@ -517,7 +605,7 @@ new PallattuTable(document.getElementById('standalone-custom-table')!, {
       key: 'status',
       label: 'Status',
       width: 110,
-      renderer: ({ value }) => {
+      cellRenderer: ({ value }) => {
         const pill = document.createElement('span');
         pill.textContent = String(value);
         pill.style.cssText = 'padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600;background:#dcfce7;color:#166534;';
@@ -527,16 +615,17 @@ new PallattuTable(document.getElementById('standalone-custom-table')!, {
     {
       key: 'budget',
       label: 'Budget',
-      type: 'number',
+      editor: 'number',
       valueFormat: 'currency',
-      validator: (next) => (Number(next) < 0 ? 'Budget must be non-negative' : null),
+      validate: (next) => (Number(next) < 0 ? 'Budget must be non-negative' : null),
     },
   ],
   getContextMenuItems: ({ row }) => [
     { id: 'inspect', label: \`Inspect \${row.project}\`, onSelect: () => alert(JSON.stringify(row)) },
   ],
 });`,
-    react: `import { PallattuTableView } from '@pallattu/react';
+    react: `// npm install @pallattu/table @pallattu/react react react-dom
+import { PallattuTableView } from '@pallattu/react/table';
 
 export function ProjectsGrid({ rows, columns }: { rows: Record<string, unknown>[]; columns: any[] }) {
   return (

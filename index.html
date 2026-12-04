@@ -1427,15 +1427,19 @@
         <div class="sidebar-section" role="tablist" aria-label="Product demos">
           <div class="sidebar-heading"><span>Studio</span><code>@pallattu/deck</code></div>
           <button type="button" class="sidebar-item active" data-tab="studio" aria-label="Full Studio (@pallattu/deck)">Full Studio</button>
+          <button type="button" class="sidebar-item" data-template-jump="returns-finished">Returns Report (Finished)</button>
+          <button type="button" class="sidebar-item" data-template-jump="returns-blank">Returns Report (Blank)</button>
           <button type="button" class="sidebar-item" data-template-jump="executive-kpi">Executive KPI Template</button>
           <button type="button" class="sidebar-item" data-template-jump="analytics-grid">Multi-Page Report</button>
           <button type="button" class="sidebar-item" data-template-jump="blank">Blank Canvas</button>
 
           <div class="sidebar-heading" style="margin-top:12px;"><span>Charts</span><code>@pallattu/charts</code></div>
           <button type="button" class="sidebar-item" data-tab="charts">Standalone Charts</button>
-          <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-explorer">Interactive Explorer</button>
+          <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-explorer">Interactive Explorer &amp; Sync</button>
           <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-dense">10K Downsampling</button>
           <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-waterfall">Waterfall &amp; Analytical</button>
+          <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-bubble">Bubble (sizeField)</button>
+          <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-normalized">Normalized Stack (+/-)</button>
 
           <div class="sidebar-heading" style="margin-top:12px;"><span>Data Grid</span><code>@pallattu/table</code></div>
           <button type="button" class="sidebar-item" data-tab="table">All Data Grid Demos</button>
@@ -1615,10 +1619,19 @@
             <div class="playground-controls">
               <select id="select-template" aria-label="Dashboard template">
                 <option value="default">Template: Sales Analytics</option>
+                <option value="returns-finished">Template: Returns Report (Finished)</option>
+                <option value="returns-blank">Template: Returns Report (Blank)</option>
                 <option value="executive-kpi">Template: Executive KPI</option>
                 <option value="analytics-grid">Template: Multi-Page Analytics</option>
                 <option value="blank">Template: Blank Canvas</option>
               </select>
+              <select id="select-studio-save-mode" aria-label="Studio save simulation">
+                <option value="instant">Save: Instant</option>
+                <option value="slow">Save: Slow (500ms)</option>
+                <option value="conflict">Save: Conflict</option>
+              </select>
+              <button id="btn-add-custom-widget" type="button">+ Custom Widget</button>
+              <button id="btn-add-invalid-widget" type="button">+ Invalid Widget</button>
               <button id="btn-load-csv" type="button">Load CSV / JSON</button>
               <input id="input-csv-file" type="file" accept=".csv,.json,text/csv,application/json" style="display:none;" />
               <button id="btn-share-link" type="button">Share Link</button>
@@ -1629,6 +1642,33 @@
 
       <!-- TAB 1: FULL STUDIO -->
       <section id="tab-studio" class="tab-panel active">
+        <div id="returns-guide-banner" class="demo-card" style="display:none;margin-bottom:14px;">
+          <div class="demo-card-header">
+            <div>
+              <h2 id="returns-guide-title">Returns Report Walkthrough (orders + returns)</h2>
+              <p class="demo-card-subtitle">
+                Left-join <code>orders.orderId → returns.orderId</code> (one-to-many), group by <code>orderDate</code> (month grain), compute <code>totalOrders = countDistinct(orderId)</code> and <code>returnedOrders = countDistinct(orderId where returnId)</code>, calculate <code>returnRate = returnedOrders / totalOrders</code>, and label the <strong>March spike</strong>.
+              </p>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button id="btn-returns-load-finished" class="demo-btn" type="button">Finished Report</button>
+              <button id="btn-returns-load-blank" class="demo-btn" type="button">Blank Starting Point</button>
+              <button id="btn-returns-reopen" class="demo-btn" type="button">Save &amp; Reopen JSON</button>
+              <button type="button" class="demo-btn" data-doc="studio-modeling-widgets-api">Modeling API Reference →</button>
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;font-size:12px;">
+            <div style="padding:10px 12px;border:1px solid var(--border);border-radius:8px;background:var(--bg-subtle);">
+              <strong>2026-01 (Duplicate returns):</strong> 4 orders, 2 distinct returned (<code>O1</code> has 2 return rows <code>R1</code> + <code>R2</code>, <code>O2</code> has <code>R3</code>) = <strong>50%</strong>
+            </div>
+            <div style="padding:10px 12px;border:1px solid var(--border);border-radius:8px;background:var(--bg-subtle);">
+              <strong>2026-02 (Zero-return month):</strong> 2 orders (<code>O5</code>, <code>O6</code>), 0 returns = <strong>0%</strong>
+            </div>
+            <div style="padding:10px 12px;border:1px solid var(--border);border-radius:8px;background:var(--bg-subtle);">
+              <strong>2026-03 (March spike):</strong> 4 orders, 3 distinct returned (<code>O7</code>, <code>O8</code>, <code>O9</code>) = <strong>75%</strong>
+            </div>
+          </div>
+        </div>
         <div id="deck-mount"></div>
         <details class="code-drawer">
           <summary>
@@ -1644,15 +1684,22 @@
         <div class="demo-card">
           <div class="demo-card-header">
             <div>
-              <h2>Interactive Explorer: Dual-Axis Combo, Zoom/Pan, Navigator, Crosshair & Annotations</h2>
-              <p class="demo-card-subtitle">Use mouse wheel or +/-/Arrows to zoom and pan, drag the navigator handles, hover for shared tooltips, or double-click a bar to drill through.</p>
+              <h2>Interactive Explorer &amp; Linked Table Sync</h2>
+              <p class="demo-card-subtitle">Drag across the chart to brush a time range or click a bar to filter the linked <code>@pallattu/table</code> below via <code>createChartTableSyncAdapter()</code>. Use wheel or +/-/Arrows to zoom and pan.</p>
             </div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              <span id="explorer-sync-status" class="badge">Showing all 18 months</span>
+              <button id="btn-explorer-clear-sync" class="demo-btn" type="button">Clear Sync</button>
               <button id="btn-export-explorer-svg" class="demo-btn" type="button">Export SVG</button>
               <button id="btn-export-explorer-png" class="demo-btn" type="button">Export PNG (2x)</button>
+              <button type="button" class="demo-btn" data-doc="charts-interactivity-api">Sync API →</button>
             </div>
           </div>
           <div id="standalone-explorer" class="demo-chart-box-tall"></div>
+          <div style="margin-top:12px;">
+            <div style="font-size:12px;font-weight:600;color:var(--text-muted);margin-bottom:6px;">Linked Records (<code>createChartTableSyncAdapter</code>: standalone chart-to-table filter coordination)</div>
+            <div id="standalone-explorer-table" style="height:210px;"></div>
+          </div>
         </div>
 
         <div class="standalone-grid">
@@ -1722,10 +1769,26 @@
           </div>
           <div class="demo-card">
             <div class="demo-card-header">
-              <h2>Donut & Bubble Charts</h2>
+              <h2>Donut Chart (@pallattu/charts)</h2>
               <span class="badge">donut</span>
             </div>
             <div id="standalone-donut" class="demo-chart-box"></div>
+          </div>
+          <div class="demo-card">
+            <div class="demo-card-header">
+              <h2>Bubble Chart (3-Metric sizeField)</h2>
+              <span class="badge">bubble</span>
+            </div>
+            <p class="demo-card-subtitle">Maps <code>xField</code> (Deals), <code>yField</code> (Revenue), and <code>sizeField</code> (Team Size) to scaled bubble radii.</p>
+            <div id="standalone-bubble" class="demo-chart-box"></div>
+          </div>
+          <div class="demo-card">
+            <div class="demo-card-header">
+              <h2>Normalized Stacked Bar (Mixed +/- Values)</h2>
+              <span class="badge">normalizedStackedBar</span>
+            </div>
+            <p class="demo-card-subtitle">Shows 100% composition shares across positive expansion and negative churn/discount series.</p>
+            <div id="standalone-normalized" class="demo-chart-box"></div>
           </div>
         </div>
 
@@ -1830,18 +1893,32 @@ const chart = new PallattuChart(document.querySelector('#chart')!, {
                 <label style="font-size:12px;display:inline-flex;align-items:center;gap:4px;">
                   <input id="chk-remote-error" type="checkbox" /> Simulate error
                 </label>
+                <button type="button" class="demo-btn" data-doc="table-rows-api">Rows API →</button>
               </div>
             </div>
-            <p class="demo-card-subtitle">Block-based server loading with LRU cache, AbortController cancellation, server sort/search, and retry.</p>
+            <p class="demo-card-subtitle">Block-based server loading across 100,000 deterministic rows. Server honors global sorts, search, and column filters before slicing blocks, distinguishing loaded rows from dataset-wide matches.</p>
+            <div id="remote-request-preview" style="font-family:ui-monospace,monospace;font-size:11px;padding:6px 10px;border-radius:6px;background:var(--bg-subtle);border:1px solid var(--border);margin-bottom:8px;overflow-x:auto;white-space:nowrap;">Waiting for first block request...</div>
             <div id="standalone-remote-table" class="demo-table-box-sm"></div>
           </div>
 
           <div class="demo-card">
             <div class="demo-card-header">
-              <h2>Custom Renderers, Validation &amp; Context Menu</h2>
-              <span class="badge">renderer + validator</span>
+              <h2>Editing Lifecycle, Renderers, Validation &amp; Saved View</h2>
+              <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+                <select id="select-edit-save-mode" class="demo-select" aria-label="Edit save simulation">
+                  <option value="instant">Save: Instant</option>
+                  <option value="delayed">Save: Delayed (400ms)</option>
+                  <option value="reject">Save: Reject &amp; Rollback</option>
+                </select>
+                <button id="btn-custom-undo" class="demo-btn" type="button">Undo</button>
+                <button id="btn-custom-redo" class="demo-btn" type="button">Redo</button>
+                <button id="btn-custom-save-view" class="demo-btn" type="button">Save View</button>
+                <button id="btn-custom-restore-view" class="demo-btn" type="button">Restore View</button>
+                <button type="button" class="demo-btn" data-doc="table-editing-api">Editing API →</button>
+              </div>
             </div>
-            <p class="demo-card-subtitle">Double-click Budget and enter a negative number to test validation rollback, or right-click any row for actions.</p>
+            <p class="demo-card-subtitle">Double-click Budget or paste TSV cells. <code>onBeforeEditCommit</code> guards commits before <code>onCellEdit</code> fires; rejected saves roll back with retry. Save/Restore View persists column order, filters, and selection.</p>
+            <div id="custom-edit-status" style="font-size:12px;color:var(--text-muted);margin-bottom:8px;">Ready. Edit any cell, test Reject &amp; Rollback, or save/restore table view state.</div>
             <div id="standalone-custom-table" class="demo-table-box-sm"></div>
           </div>
         </div>

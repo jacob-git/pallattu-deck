@@ -162,6 +162,19 @@ const json = serializeDeckConfig(deck.exportConfig());`,
         },
       },
       {
+        id: 'json-contract',
+        heading: 'What Report JSON Preserves vs What Host Supplies on Reopen',
+        table: {
+          headers: ['Category', 'Preserved in Report JSON', 'Host Must Supply on Reopen'],
+          rows: [
+            ['Layout & Pages', 'Widgets, grid positions, pages, activePageId, titles, descriptions', 'Container element and mount() lifecycle'],
+            ['Modeling & Queries', 'relationships, joins, groupBy, dateGrains, aggregations, whereField, postCalculatedFields, annotations', 'datasets[] rows or asyncSources[] query adapters'],
+            ['Filters & State', 'filterControls, initial filters, scoped filter rules, comments', 'Auth/tenant scoping inside host data queries'],
+            ['Extensibility & Saving', 'Custom widget type IDs and JSON-serializable widget options', 'registerWidget() plugin definitions, onSave() handler, and function formatters (dropped by JSON)'],
+          ],
+        },
+      },
+      {
         id: 'config-persistence-helpers',
         heading: 'Config Validation, Serialization & Template Helpers',
         apiRows: [
@@ -230,13 +243,13 @@ const result = deck.query({
   datasetId: 'orders',
   joins: [{ relationshipId: 'orders-returns' }],
   groupBy: ['orderDate'],
-  dateGrain: { field: 'orderDate', grain: 'month' },
+  dateGrains: { orderDate: 'month' },
   aggregations: [
     { field: 'orderId', op: 'countDistinct', as: 'totalOrders' },
     { field: 'orderId', op: 'countDistinct', whereField: 'returnId', as: 'returnedOrders' },
   ],
   postCalculatedFields: [
-    { name: 'returnRate', expression: 'returnedOrders / totalOrders' },
+    { as: 'returnRate', expression: 'returnedOrders / totalOrders' },
   ],
 });`,
           },
@@ -247,15 +260,18 @@ const result = deck.query({
   type: 'status-banner',
   label: 'Status Banner',
   defaultSize: { w: 12, h: 2 },
-  validateOptions: (opts) => (typeof opts?.message === 'string' ? [] : ['message is required']),
-  create(ctx) {
+  validateOptions: (opts) =>
+    typeof opts?.message === 'string' && opts.message.trim().length > 0
+      ? null
+      : 'options.message must be a non-empty string',
+  mount(ctx) {
     const el = document.createElement('div');
     el.className = 'my-status-banner';
     el.textContent = String(ctx.widget.options?.message ?? 'All systems operational');
     ctx.container.appendChild(el);
     return {
-      update(nextCtx) {
-        el.textContent = String(nextCtx.widget.options?.message ?? '');
+      update(nextWidget) {
+        el.textContent = String(nextWidget.options?.message ?? '');
       },
       destroy() {
         el.remove();
@@ -278,11 +294,24 @@ const result = deck.query({
         ],
       },
       {
+        id: 'studio-widget-parity',
+        heading: 'Built-in Studio Widget Supported Options Matrix',
+        table: {
+          headers: ['Widget Type', 'Supported Standalone Options (JSON-Persisted)', 'Notes'],
+          rows: [
+            ['chart (all 16 families)', 'chartType (bar, stackedBar, normalizedStackedBar, horizontalBar, line, area, combo, pie, donut, scatter, bubble, heatmap, histogram, waterfall, boxPlot, kpi), xField, yField, seriesField, series', 'All 16 chart families supported in both standalone @pallattu/charts and Studio'],
+            ['chart (analytical fields)', 'sizeField (bubble), valueField (heatmap), totalField (waterfall), bins (histogram)', 'Configurable via Inspector and preserved across JSON save/reopen'],
+            ['chart (exploration & style)', 'xAxis, yAxis, y2Axis, annotations, referenceLine, valueFormat, palette, colors, showLegend, showGrid, showTrendline, interactiveZoom, showNavigator, brushSelection, crosshair, sharedTooltip, downsample', 'Function formatters (formatValue, formatTooltip) remain host-side in memory'],
+            ['table', 'columns, searchable, columnFilters, selectable, editable, groupBy (string | string[]), pinnedTotals, pagination, density, exportable, exportFilename', 'Custom cellRenderer, detailRenderer, and onBeforeEditCommit remain host-side callbacks'],
+          ],
+        },
+      },
+      {
         id: 'custom-widgets-nl-rows',
         heading: 'Custom Widgets & Natural-Language Authoring Adapter',
         apiRows: [
-          { name: 'registerWidget(definition)', type: 'void', description: 'Registers a custom WidgetDefinition with create(ctx), update(ctx), destroy(), and optional validateOptions().' },
-          { name: 'WidgetDefinition.validateOptions', type: '(options) => string[]', description: 'Optional schema check run before mounting custom widgets inside an isolated error boundary.' },
+          { name: 'registerWidget(definition)', type: 'void', description: 'Registers a custom WidgetDefinition with mount(ctx), update(ctx), destroy(), and optional validateOptions().' },
+          { name: 'WidgetDefinition.validateOptions', type: '(options) => string | null', description: 'Optional schema check returning an error string or null before mounting inside an isolated error boundary.' },
           { name: 'createNaturalLanguageAuthoringAdapter(options)', type: 'adapter', description: 'Provider-neutral preview/diff/apply adapter for host-supplied natural-language dashboard edits.' },
           { name: 'summarizeConfigDiff(before, after)', type: 'string[]', description: 'Produces human-readable summaries of widget and layout changes before applying a proposal.' },
         ],

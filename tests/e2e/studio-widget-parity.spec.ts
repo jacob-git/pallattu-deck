@@ -1,0 +1,180 @@
+import { expect, test } from '@playwright/test';
+
+const DEV_BASE = 'http://127.0.0.1:4173';
+
+test('Studio built-in chart widgets match standalone bubble, heatmap, histogram, zoom, brush, and sharedTooltip options and survive save/reopen', async ({
+  page,
+}) => {
+  await page.goto(DEV_BASE);
+  await page.waitForSelector('.pd-root');
+
+  const result = await page.evaluate(async () => {
+    const { PallattuChart } = await import('/packages/charts/src/index.ts');
+    const { PallattuDeck, createDefaultConfig, serializeDeckConfig } = await import(
+      '/packages/deck/src/index.ts'
+    );
+
+    const host = document.createElement('div');
+    host.id = 'parity-test-host';
+    host.style.cssText = 'position:fixed;inset:0;background:#fff;z-index:10000;overflow:auto;padding:12px;';
+    document.body.appendChild(host);
+
+    const bubbleData = [
+      { segment: 'North', deals: 18, revenue: 310000, teamSize: 12 },
+      { segment: 'South', deals: 11, revenue: 165000, teamSize: 6 },
+      { segment: 'East', deals: 26, revenue: 485000, teamSize: 20 },
+    ];
+    const heatmapData = [
+      { day: 'Mon', slot: 'AM', sessions: 120 },
+      { day: 'Mon', slot: 'PM', sessions: 260 },
+      { day: 'Tue', slot: 'AM', sessions: 180 },
+      { day: 'Tue', slot: 'PM', sessions: 310 },
+    ];
+    const histData = [12, 18, 22, 24, 31, 45, 52, 60, 74, 88].map((ms, i) => ({ id: i, ms }));
+
+    // 1. Standalone Bubble, Heatmap, and Histogram baselines
+    const standaloneWrap = document.createElement('div');
+    standaloneWrap.style.cssText = 'display:grid;grid-template-columns:repeat(3,320px);gap:12px;';
+    const sbEl = document.createElement('div');
+    sbEl.style.height = '220px';
+    const shEl = document.createElement('div');
+    shEl.style.height = '220px';
+    const shiEl = document.createElement('div');
+    shiEl.style.height = '220px';
+    standaloneWrap.append(sbEl, shEl, shiEl);
+    host.appendChild(standaloneWrap);
+
+    const standaloneBubble = new PallattuChart(sbEl, {
+      type: 'bubble',
+      xField: 'deals',
+      yField: 'revenue',
+      sizeField: 'teamSize',
+      data: bubbleData,
+    });
+    const standaloneHeatmap = new PallattuChart(shEl, {
+      type: 'heatmap',
+      xField: 'day',
+      yField: 'slot',
+      valueField: 'sessions',
+      data: heatmapData,
+    });
+    const standaloneHistogram = new PallattuChart(shiEl, {
+      type: 'histogram',
+      yField: 'ms',
+      bins: 5,
+      data: histData,
+    });
+
+    const standaloneBubbleCount = sbEl.querySelectorAll('svg circle').length;
+    const standaloneHeatmapCount = shEl.querySelectorAll('svg rect').length;
+    const standaloneHistogramCount = shiEl.querySelectorAll('svg rect').length;
+
+    // 2. Equivalent Studio widgets with zoom, brushing, and sharedTooltip
+    const studioEl = document.createElement('div');
+    host.appendChild(studioEl);
+
+    const config = createDefaultConfig({
+      id: 'parity-report',
+      title: 'Standalone Option Parity',
+      widgets: [
+        {
+          id: 'w-bubble',
+          type: 'chart',
+          title: 'Bubble Widget',
+          position: { x: 0, y: 0, w: 4, h: 4 },
+          query: { datasetId: 'bubbles' },
+          options: {
+            chartType: 'bubble',
+            xField: 'deals',
+            yField: 'revenue',
+            sizeField: 'teamSize',
+          },
+        },
+        {
+          id: 'w-heatmap',
+          type: 'chart',
+          title: 'Heatmap Widget',
+          position: { x: 4, y: 0, w: 4, h: 4 },
+          query: { datasetId: 'heat' },
+          options: {
+            chartType: 'heatmap',
+            xField: 'day',
+            yField: 'slot',
+            valueField: 'sessions',
+          },
+        },
+        {
+          id: 'w-hist',
+          type: 'chart',
+          title: 'Histogram Widget',
+          position: { x: 8, y: 0, w: 4, h: 4 },
+          query: { datasetId: 'hist' },
+          options: {
+            chartType: 'histogram',
+            yField: 'ms',
+            bins: 5,
+            interactiveZoom: true,
+            brushSelection: true,
+            sharedTooltip: true,
+          },
+        },
+      ],
+    });
+
+    const datasets = [
+      { id: 'bubbles', rows: bubbleData },
+      { id: 'heat', rows: heatmapData },
+      { id: 'hist', rows: histData },
+    ];
+
+    const deck = new PallattuDeck({ config, datasets, mode: 'view' }).mount(studioEl);
+    const savedJson = serializeDeckConfig(deck.exportConfig());
+    deck.destroy();
+
+    // 3. Reopen purely from saved JSON + host datasets
+    studioEl.innerHTML = '';
+    const reopened = new PallattuDeck({ config: savedJson, datasets, mode: 'view' }).mount(studioEl);
+    const reopenedWidgets = reopened.exportConfig().widgets;
+
+    const studioBubbleCount = studioEl.querySelectorAll('[data-widget-id="w-bubble"] svg circle').length;
+    const studioHeatmapCount = studioEl.querySelectorAll('[data-widget-id="w-heatmap"] svg rect').length;
+    const studioHistogramCount = studioEl.querySelectorAll('[data-widget-id="w-hist"] svg rect').length;
+
+    const histOpts = reopenedWidgets.find((w) => w.id === 'w-hist')?.options;
+    const bubbleOpts = reopenedWidgets.find((w) => w.id === 'w-bubble')?.options;
+    const heatOpts = reopenedWidgets.find((w) => w.id === 'w-heatmap')?.options;
+
+    standaloneBubble.destroy();
+    standaloneHeatmap.destroy();
+    standaloneHistogram.destroy();
+    reopened.destroy();
+    host.remove();
+
+    return {
+      standaloneBubbleCount,
+      studioBubbleCount,
+      standaloneHeatmapCount,
+      studioHeatmapCount,
+      standaloneHistogramCount,
+      studioHistogramCount,
+      bubbleSizeField: bubbleOpts?.sizeField,
+      heatValueField: heatOpts?.valueField,
+      histBins: histOpts?.bins,
+      histZoom: histOpts?.interactiveZoom,
+      histBrush: histOpts?.brushSelection,
+      histSharedTooltip: histOpts?.sharedTooltip,
+    };
+  });
+
+  expect(result.studioBubbleCount).toBe(result.standaloneBubbleCount);
+  expect(result.studioBubbleCount).toBeGreaterThanOrEqual(3);
+  expect(result.studioHeatmapCount).toBe(result.standaloneHeatmapCount);
+  expect(result.studioHeatmapCount).toBeGreaterThanOrEqual(4);
+  expect(result.studioHistogramCount).toBe(result.standaloneHistogramCount);
+  expect(result.bubbleSizeField).toBe('teamSize');
+  expect(result.heatValueField).toBe('sessions');
+  expect(result.histBins).toBe(5);
+  expect(result.histZoom).toBe(true);
+  expect(result.histBrush).toBe(true);
+  expect(result.histSharedTooltip).toBe(true);
+});

@@ -56,6 +56,10 @@ function buildChartOptions(
     data,
     xField,
     yField,
+    sizeField: typeof opts.sizeField === 'string' ? opts.sizeField : undefined,
+    valueField: typeof opts.valueField === 'string' ? opts.valueField : undefined,
+    totalField: typeof opts.totalField === 'string' ? opts.totalField : undefined,
+    bins: typeof opts.bins === 'number' && Number.isFinite(opts.bins) ? opts.bins : undefined,
     series,
     colors,
     xAxis:
@@ -73,6 +77,15 @@ function buildChartOptions(
     showLegend: typeof opts.showLegend === 'boolean' ? opts.showLegend : undefined,
     showGrid: typeof opts.showGrid === 'boolean' ? opts.showGrid : undefined,
     showTrendline: typeof opts.showTrendline === 'boolean' ? opts.showTrendline : undefined,
+    interactiveZoom: typeof opts.interactiveZoom === 'boolean' ? opts.interactiveZoom : undefined,
+    showNavigator: typeof opts.showNavigator === 'boolean' ? opts.showNavigator : undefined,
+    brushSelection: typeof opts.brushSelection === 'boolean' ? opts.brushSelection : undefined,
+    crosshair: typeof opts.crosshair === 'boolean' ? opts.crosshair : undefined,
+    sharedTooltip: typeof opts.sharedTooltip === 'boolean' ? opts.sharedTooltip : undefined,
+    downsample:
+      typeof opts.downsample === 'boolean' || (opts.downsample && typeof opts.downsample === 'object')
+        ? (opts.downsample as ChartOptions['downsample'])
+        : undefined,
     annotations: Array.isArray(opts.annotations)
       ? (opts.annotations as ChartOptions['annotations'])
       : undefined,
