@@ -219,7 +219,7 @@ Potential strengths to validate are low integration cost, small independently us
 
 - [ ] **Verify chart readability, keyboard exploration, and export fidelity.** Use representative pilot data with long labels, large values, and dense series. Check narrow and wide layouts in both themes. Verify that a keyboard user can identify a series and value, and that SVG and PNG exports retain readable labels, colors, legend, and annotations. Use these results to prioritize chart work before expanding the chart catalog.
 
-- [ ] **Run critical journeys across browsers and with a screen reader.** Enable the existing Firefox and WebKit Playwright projects in CI alongside Chromium. Cover table edit and rollback, chart selection and export, and studio save and reopen. Have a screen-reader user complete those tasks. Record the browser and assistive technology, where focus moves, which values and save states are announced, and any step that prevents completion.
+- [ ] **Verify critical journeys against the WCAG 2.2 AA release target.** CI already runs selected journeys in Firefox and WebKit alongside the Chromium suite. Check which steps have accessibility assertions, including table edit and rollback, chart exploration and export, and Studio save and reopen. Have a screen-reader user complete each task. Record the revision, browser and assistive technology versions, focus movement, announced values and errors, and pass or fail for each task. Link defects and record retest results before closing this item.
 - [ ] **Controller modularization**: Continue extracting focused helpers from `packages/table/src/table.ts` and `packages/deck/src/core/deck.ts` as those areas evolve (started with `SaveCoordinator`).
 
 ---
@@ -291,15 +291,18 @@ GitHub Issues hold detailed reproductions, discussion, and acceptance criteria. 
 
 ### Open Review Fixes
 
-- [ ] **P1 / Table** [#7 Expanded remote groups stop after the first child block](https://github.com/jacob-git/pallattu-deck/issues/7)
-- [ ] **P1 / Table** [#8 XLSX exports label non-dollar currencies as dollars](https://github.com/jacob-git/pallattu-deck/issues/8)
-- [ ] **P1 / Table** [#9 Control characters in cell text produce invalid XLSX worksheets](https://github.com/jacob-git/pallattu-deck/issues/9)
-- [ ] **P2 / Table** [#10 Retry clears a remote group error without reloading its children](https://github.com/jacob-git/pallattu-deck/issues/10)
-- [ ] **P2 / Table** [#11 Keyboard navigation scrolls to the wrong offset with variable row heights](https://github.com/jacob-git/pallattu-deck/issues/11)
-- [ ] **P2 / Table** [#12 Scrolling a merged cell’s anchor out of view exposes covered cells](https://github.com/jacob-git/pallattu-deck/issues/12)
-- [ ] **P2 / Table** [#13 Clipboard and selection summaries omit derived column values](https://github.com/jacob-git/pallattu-deck/issues/13)
+- None.
 
 ### Completed Fixes
+
+- [x] **P1 / Table:** [#7: Expanded remote groups stop after the first child block](https://github.com/jacob-git/pallattu-deck/issues/7) (paged group child blocks in `RemoteRowModel` and scroll-driven child block loading in `PallattuTable`; covered in `packages/table/tests/remote-grouping.test.ts` and `tests/e2e/table-issue-regressions-7-13.spec.ts`).
+- [x] **P1 / Table:** [#8: XLSX exports label non-dollar currencies as dollars](https://github.com/jacob-git/pallattu-deck/issues/8) (dynamic per-column currency `numFmts`/`cellXfs` in `packages/table/src/xlsx.ts` for USD, EUR, GBP, JPY, INR, and ISO-code fallback across data and totals rows; covered in `packages/table/tests/xlsx.test.ts` and `tests/e2e/table-issue-regressions-7-13.spec.ts`).
+- [x] **P1 / Table:** [#9: Control characters in cell text produce invalid XLSX worksheets](https://github.com/jacob-git/pallattu-deck/issues/9) (XML 1.0 illegal control-character stripping in `escapeXml()` and `sanitizeSheetName()`; covered in `packages/table/tests/xlsx.test.ts` and `tests/e2e/table-issue-regressions-7-13.spec.ts` with browser `DOMParser` validation).
+- [x] **P2 / Table:** [#10: Retry clears a remote group error without reloading its children](https://github.com/jacob-git/pallattu-deck/issues/10) (tracked failed group child block requests in `RemoteRowModel.retryFailed()` so Retry reissues only failed child blocks while preserving cached sibling groups; covered in `packages/table/tests/remote-grouping.test.ts` and `tests/e2e/table-issue-regressions-7-13.spec.ts`).
+- [x] **P2 / Table:** [#11: Keyboard navigation scrolls to the wrong offset with variable row heights](https://github.com/jacob-git/pallattu-deck/issues/11) (`ensureRowVisible()` now uses `rowLayout.getOffset()` and `rowLayout.getHeight()`; covered in `tests/e2e/table-issue-regressions-7-13.spec.ts`).
+- [x] **P2 / Table:** [#12: Scrolling a merged cell's anchor out of view exposes covered cells](https://github.com/jacob-git/pallattu-deck/issues/12) (viewport pre-scan in `packages/table/src/render-body.ts` carries scrolled-above `rowSpan` anchors across remaining covered rows while keeping covered cells hidden; covered in `tests/e2e/table-issue-regressions-7-13.spec.ts`).
+- [x] **P2 / Table:** [#13: Clipboard and selection summaries omit derived column values](https://github.com/jacob-git/pallattu-deck/issues/13) (`getSelectionSummary()` and `copySelectionToTsv()` now resolve cell values via `getTableCellValue()`; covered in `tests/e2e/table-issue-regressions-7-13.spec.ts`).
+
 
 - [x] **P1 / Studio: Preserve saving across remounts**: Moving a mounted deck preserves pending saves and autosave. Explicit destroy cancels scheduled work and invalidates pending completions; mounting again restores saving with the retained revision and dirty state. Covered by `tests/e2e/studio-remount.spec.ts` and `packages/deck/tests/save-coordinator.test.ts`.
 - [x] **P2 / React: Detach replaced refs**: All three wrappers clear the previous object or callback ref on replacement, retain the same instance, and clean up the current ref on unmount. React callback cleanup functions are supported. Covered by `tests/e2e/react-consumer.spec.ts` under Strict Mode.

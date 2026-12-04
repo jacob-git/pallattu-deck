@@ -175,20 +175,23 @@ export interface RemoteQueryParams {
   pivot?: TableRemotePivotMetadata;
 }
 
-interface CachedGroupChildren {
-  pathKey: string;
-  rows: TableRow[];
-  totalRows: number;
-  lastUsed: number;
+interface FailedGroupBlock {
+  groupPath: string[];
+  blockIndex: number;
+  message: string;
 }
 
 function encodeGroupPath(path: string[]): string {
   return path.join('\u001f');
 }
 
+function encodeGroupBlockKey(pathKey: string, blockIndex: number): string {
+  return `${pathKey}::${blockIndex}`;
+}
+
 /**
  * Independent remote row-source manager with block caching, LRU eviction,
- * remote group-path child loading, unloaded-row grand aggregates,
+ * paged remote group-path child loading, unloaded-row grand aggregates,
  * AbortController cancellation, generation invalidation, and retry support.
  */
 export class RemoteRowModel {
@@ -199,8 +202,10 @@ export class RemoteRowModel {
   private inFlight = new Map<number, AbortController>();
   private failedBlocks = new Map<number, string>();
   private rootGroups: TableRemoteGroupRow[] | null = null;
-  private groupChildrenCache = new Map<string, CachedGroupChildren>();
+  private groupChildBlocks = new Map<string, Map<number, CachedBlock>>();
+  private groupTotalRows = new Map<string, number>();
   private groupInFlight = new Map<string, AbortController>();
+  private failedGroupBlocks = new Map<string, FailedGroupBlock>();
   private grandAggregates: Record<string, number> | null = null;
   private totalRows = 0;
   private initialized = false;
@@ -232,6 +237,9 @@ export class RemoteRowModel {
     for (const msg of this.failedBlocks.values()) {
       return msg;
     }
+    for (const failed of this.failedGroupBlocks.values()) {
+      return failed.message;
+    }
     return null;
   }
 
@@ -251,39 +259,93 @@ export class RemoteRowModel {
     return this.grandAggregates ? { ...this.grandAggregates } : null;
   }
 
+  getGroupChildCount(groupPath: string[], fallbackCount = 0): number {
+    const pathKey = encodeGroupPath(groupPath);
+    return this.groupTotalRows.get(pathKey) ?? fallbackCount;
+  }
+
+  getGroupChildRowAt(groupPath: string[], index: number): TableRow | null {
+    const pathKey = encodeGroupPath(groupPath);
+    const blocks = this.groupChildBlocks.get(pathKey);
+    if (!blocks) return null;
+    const blockIndex = Math.floor(index / this.blockSize);
+    const block = blocks.get(blockIndex);
+    if (!block) return null;
+    block.lastUsed = ++this.lruClock;
+    const offset = index - blockIndex * this.blockSize;
+    return block.rows[offset] ?? null;
+  }
+
   getGroupChildren(
     groupPath: string[]
   ): { rows: TableRow[]; totalRows: number; loading: boolean } | null {
     const pathKey = encodeGroupPath(groupPath);
-    const cached = this.groupChildrenCache.get(pathKey);
-    if (cached) {
-      cached.lastUsed = ++this.lruClock;
-      return { rows: cached.rows, totalRows: cached.totalRows, loading: false };
+    const blocks = this.groupChildBlocks.get(pathKey);
+    const hasInFlight = Array.from(this.groupInFlight.keys()).some((k) =>
+      k.startsWith(`${pathKey}::`)
+    );
+    if (blocks && blocks.size > 0) {
+      const sorted = Array.from(blocks.values()).sort((a, b) => a.blockIndex - b.blockIndex);
+      const rows: TableRow[] = [];
+      for (const block of sorted) {
+        block.lastUsed = ++this.lruClock;
+        rows.push(...block.rows);
+      }
+      return {
+        rows,
+        totalRows: this.groupTotalRows.get(pathKey) ?? rows.length,
+        loading: hasInFlight,
+      };
     }
-    if (this.groupInFlight.has(pathKey)) {
+    if (hasInFlight) {
       return { rows: [], totalRows: 0, loading: true };
     }
     return null;
   }
 
-  ensureGroupChildren(groupPath: string[], params: RemoteQueryParams): void {
+  ensureGroupChildren(
+    groupPath: string[],
+    params: RemoteQueryParams,
+    startRow = 0,
+    endRow = this.blockSize - 1
+  ): void {
     if (this.destroyed || groupPath.length === 0) return;
     const pathKey = encodeGroupPath(groupPath);
-    if (this.groupChildrenCache.has(pathKey) || this.groupInFlight.has(pathKey)) {
-      const cached = this.groupChildrenCache.get(pathKey);
-      if (cached) cached.lastUsed = ++this.lruClock;
-      return;
-    }
+    const startBlock = Math.max(0, Math.floor(startRow / this.blockSize));
+    const endBlock = Math.max(startBlock, Math.floor(Math.max(0, endRow) / this.blockSize));
+    const cachedBlocks = this.groupChildBlocks.get(pathKey);
 
+    for (let b = startBlock; b <= endBlock; b++) {
+      const blockKey = encodeGroupBlockKey(pathKey, b);
+      if (
+        cachedBlocks?.has(b) ||
+        this.groupInFlight.has(blockKey) ||
+        this.failedGroupBlocks.has(blockKey)
+      ) {
+        const existing = cachedBlocks?.get(b);
+        if (existing) existing.lastUsed = ++this.lruClock;
+        continue;
+      }
+      this.fetchGroupBlock(groupPath, b, params);
+    }
+  }
+
+  private fetchGroupBlock(
+    groupPath: string[],
+    blockIndex: number,
+    params: RemoteQueryParams
+  ): void {
+    const pathKey = encodeGroupPath(groupPath);
+    const blockKey = encodeGroupBlockKey(pathKey, blockIndex);
     const epoch = this.queryEpoch;
     const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
     if (controller) {
-      this.groupInFlight.set(pathKey, controller);
+      this.groupInFlight.set(blockKey, controller);
     }
 
     const request: TableRemoteBlockRequest = {
-      startRow: 0,
-      endRow: this.blockSize,
+      startRow: blockIndex * this.blockSize,
+      endRow: (blockIndex + 1) * this.blockSize,
       sorts: params.sorts.map((s) => ({ ...s })),
       searchQuery: params.searchQuery,
       columnFilters: { ...params.columnFilters },
@@ -298,20 +360,33 @@ export class RemoteRowModel {
       .getRows(request)
       .then((result) => {
         if (this.destroyed || epoch !== this.queryEpoch) return;
-        this.groupInFlight.delete(pathKey);
-        this.groupChildrenCache.set(pathKey, {
-          pathKey,
+        this.groupInFlight.delete(blockKey);
+        this.failedGroupBlocks.delete(blockKey);
+        let blocks = this.groupChildBlocks.get(pathKey);
+        if (!blocks) {
+          blocks = new Map<number, CachedBlock>();
+          this.groupChildBlocks.set(pathKey, blocks);
+        }
+        blocks.set(blockIndex, {
+          blockIndex,
           rows: result.rows,
-          totalRows: Math.max(result.rows.length, result.totalRows),
           lastUsed: ++this.lruClock,
         });
+        this.groupTotalRows.set(
+          pathKey,
+          Math.max(result.totalRows, blockIndex * this.blockSize + result.rows.length)
+        );
         this.onUpdate();
       })
       .catch((err) => {
         if (this.destroyed || epoch !== this.queryEpoch) return;
-        this.groupInFlight.delete(pathKey);
+        this.groupInFlight.delete(blockKey);
         const msg = err instanceof Error ? err.message : String(err);
-        this.failedBlocks.set(-1, msg);
+        this.failedGroupBlocks.set(blockKey, {
+          groupPath: [...groupPath],
+          blockIndex,
+          message: msg,
+        });
         this.onUpdate();
       });
   }
@@ -354,14 +429,18 @@ export class RemoteRowModel {
     this.cache.clear();
     this.failedBlocks.clear();
     this.rootGroups = null;
-    this.groupChildrenCache.clear();
+    this.groupChildBlocks.clear();
+    this.groupTotalRows.clear();
+    this.failedGroupBlocks.clear();
     this.grandAggregates = null;
     this.initialized = false;
     this.ensureRange(0, this.blockSize - 1, params);
   }
 
   retryFailed(params: RemoteQueryParams): void {
-    if (this.destroyed || this.failedBlocks.size === 0) return;
+    if (this.destroyed) return;
+    if (this.failedBlocks.size === 0 && this.failedGroupBlocks.size === 0) return;
+
     const blocks = Array.from(this.failedBlocks.keys());
     this.failedBlocks.clear();
     for (const b of blocks) {
@@ -369,6 +448,13 @@ export class RemoteRowModel {
         this.fetchBlock(b, params);
       }
     }
+
+    const groupFailures = Array.from(this.failedGroupBlocks.values());
+    this.failedGroupBlocks.clear();
+    for (const failed of groupFailures) {
+      this.fetchGroupBlock(failed.groupPath, failed.blockIndex, params);
+    }
+
     this.onUpdate();
   }
 
@@ -379,7 +465,9 @@ export class RemoteRowModel {
     this.cache.clear();
     this.failedBlocks.clear();
     this.rootGroups = null;
-    this.groupChildrenCache.clear();
+    this.groupChildBlocks.clear();
+    this.groupTotalRows.clear();
+    this.failedGroupBlocks.clear();
     this.grandAggregates = null;
   }
 

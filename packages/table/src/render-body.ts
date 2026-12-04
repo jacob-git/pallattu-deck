@@ -101,8 +101,52 @@ export function renderTableViewport(ctx: TableViewportContext): void {
     return;
   }
 
-  // Track cells covered by an active vertical rowSpan from an earlier visible row
+  // Track cells covered by an active vertical rowSpan (including anchors scrolled above startIndex)
   const coveredRowSpanCells = new Set<string>();
+  const continuedRowSpanAnchors = new Map<
+    string,
+    { anchorRow: TableRow; anchorDataIndex: number; remainingSpan: number }
+  >();
+  if (startIndex > 0) {
+    const rowSpanCols = ctx.visibleCols.filter((c) => typeof c.rowSpan === 'function');
+    for (const col of rowSpanCols) {
+      let r = 0;
+      while (r < startIndex) {
+        const prev = ctx.displayRows[r];
+        if (!prev || prev.kind !== 'data') {
+          r += 1;
+          continue;
+        }
+        const req = Math.floor(col.rowSpan!(prev.row, prev.dataIndex));
+        if (req <= 1) {
+          r += 1;
+          continue;
+        }
+        // Clamp effective span at group/detail boundaries across displayRows
+        let effective = 1;
+        while (effective < req && r + effective < total) {
+          const next = ctx.displayRows[r + effective];
+          if (!next || next.kind !== 'data') break;
+          effective += 1;
+        }
+        const spanEndExclusive = r + effective;
+        if (spanEndExclusive > startIndex) {
+          // Anchor at r extends into the rendered window [startIndex, endIndex)
+          const visibleSpanEnd = Math.min(endIndex, spanEndExclusive);
+          const remainingSpan = visibleSpanEnd - startIndex;
+          continuedRowSpanAnchors.set(`${startIndex}::${col.key}`, {
+            anchorRow: prev.row,
+            anchorDataIndex: prev.dataIndex,
+            remainingSpan,
+          });
+          for (let cov = startIndex + 1; cov < visibleSpanEnd; cov++) {
+            coveredRowSpanCells.add(`${cov}::${col.key}`);
+          }
+        }
+        r += effective;
+      }
+    }
+  }
 
   let focusEditorFn: (() => void) | null = null;
   const fragment = document.createDocumentFragment();
@@ -337,10 +381,16 @@ export function renderTableViewport(ctx: TableViewportContext): void {
         continue;
       }
 
-      // Compute vertical rowSpan (clamped at group/detail boundaries)
+      // Compute vertical rowSpan (including continuation from an anchor scrolled above startIndex)
+      const continuedAnchor = continuedRowSpanAnchors.get(spanCoverKey);
       let rowSpanCount = 1;
       let spannedHeight = thisRowH;
-      if (typeof col.rowSpan === 'function') {
+      if (continuedAnchor) {
+        rowSpanCount = continuedAnchor.remainingSpan;
+        for (let rStep = 1; rStep < rowSpanCount && i + rStep < endIndex; rStep++) {
+          spannedHeight += ctx.rowLayout ? ctx.rowLayout.getHeight(i + rStep) : rowH;
+        }
+      } else if (typeof col.rowSpan === 'function') {
         const requestedRowSpan = Math.floor(col.rowSpan(row, entry.dataIndex));
         if (requestedRowSpan > 1) {
           for (let rStep = 1; rStep < requestedRowSpan && i + rStep < endIndex; rStep++) {
@@ -416,13 +466,15 @@ export function renderTableViewport(ctx: TableViewportContext): void {
         seqIdx += colSpanCount - 1;
       }
 
-      const raw = getTableCellValue(row, col);
+      const valueRow = continuedAnchor ? continuedAnchor.anchorRow : row;
+      const valueDataIndex = continuedAnchor ? continuedAnchor.anchorDataIndex : entry.dataIndex;
+      const raw = getTableCellValue(valueRow, col);
       const renderCtx: TableCellRenderContext = {
         value: raw,
-        row,
+        row: valueRow,
         rowKey,
         column: col,
-        rowIndex: entry.dataIndex,
+        rowIndex: valueDataIndex,
       };
 
       if (isEditing && canEdit) {

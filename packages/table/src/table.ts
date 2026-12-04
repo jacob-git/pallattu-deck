@@ -26,6 +26,7 @@ import {
   clampColumnWidth,
   computeColumnTotals,
   computePinnedOffsets,
+  getTableCellValue,
   getTableRowKey,
   processTableRows,
   resolveTableColumns,
@@ -104,6 +105,11 @@ export class PallattuTable {
   private lastScrollLeft = 0;
   private remoteModel: RemoteRowModel | null = null;
   private expandedRemoteGroups = new Set<string>();
+  private remoteExpandedGroupSpans: Array<{
+    path: string[];
+    startDisplayIndex: number;
+    count: number;
+  }> = [];
   private rowLayout: RowHeightLayout | null = null;
   private appliedThemeProps: string[] = [];
   private cellCommitTracks = new Map<
@@ -965,10 +971,14 @@ export class PallattuTable {
 
   getSelectionSummary(): TableSelectionSummary {
     const coords = this.getSelectedCellRange();
+    const colByKey = new Map(this.columns.map((c) => [c.key, c]));
     const values: unknown[] = [];
     for (const c of coords) {
       const entry = this.findDataRowByKey(c.rowKey);
-      if (entry) values.push(entry.row[c.columnKey]);
+      if (entry) {
+        const col = colByKey.get(c.columnKey);
+        values.push(col ? getTableCellValue(entry.row, col) : entry.row[c.columnKey]);
+      }
     }
     return computeSelectionSummary(values);
   }
@@ -1046,6 +1056,7 @@ export class PallattuTable {
   copySelectionToTsv(): string {
     const coords = this.getSelectedCellRange();
     if (coords.length === 0) return '';
+    const colByKey = new Map(this.columns.map((c) => [c.key, c]));
     const byRow = new Map<string, Map<string, unknown>>();
     const rowOrder: string[] = [];
     const colOrder: string[] = [];
@@ -1056,7 +1067,13 @@ export class PallattuTable {
       }
       if (!colOrder.includes(c.columnKey)) colOrder.push(c.columnKey);
       const entry = this.findDataRowByKey(c.rowKey);
-      byRow.get(c.rowKey)!.set(c.columnKey, entry?.row[c.columnKey]);
+      const col = colByKey.get(c.columnKey);
+      const val = entry
+        ? col
+          ? getTableCellValue(entry.row, col)
+          : entry.row[c.columnKey]
+        : undefined;
+      byRow.get(c.rowKey)!.set(c.columnKey, val);
     }
     const grid = rowOrder.map((rk) => colOrder.map((ck) => byRow.get(rk)!.get(ck)));
     return serializeGridToTsv(grid);
@@ -1541,28 +1558,36 @@ export class PallattuTable {
     let display: DisplayRow[];
     let loadedRows: TableRow[] = [];
 
+    this.remoteExpandedGroupSpans = [];
     if (this.remoteModel.isGrouped()) {
       display = [];
       let dataIdx = 0;
       for (const group of this.remoteModel.getRootGroups()) {
         const isExpanded = this.expandedRemoteGroups.has(group.groupKey);
+        const childCount = this.remoteModel.getGroupChildCount(group.path, group.childCount);
         display.push({
           kind: 'group',
           groupKey: group.groupKey,
           label: group.label,
           depth: Math.max(0, group.path.length - 1),
-          count: group.childCount,
+          count: childCount,
           subtotals: group.aggregates ?? {},
           collapsed: !isExpanded,
         });
         if (isExpanded) {
-          const children = this.remoteModel.getGroupChildren(group.path);
-          if (!children || children.loading) {
-            display.push({ kind: 'loading', dataIndex: dataIdx++ });
-          } else {
-            for (const row of children.rows) {
+          const slotCount = Math.max(1, childCount);
+          this.remoteExpandedGroupSpans.push({
+            path: group.path,
+            startDisplayIndex: display.length,
+            count: slotCount,
+          });
+          for (let cIdx = 0; cIdx < slotCount; cIdx++) {
+            const row = this.remoteModel.getGroupChildRowAt(group.path, cIdx);
+            if (row) {
               loadedRows.push(row);
               display.push({ kind: 'data', row, dataIndex: dataIdx++ });
+            } else {
+              display.push({ kind: 'loading', dataIndex: dataIdx++ });
             }
           }
         }
@@ -2039,10 +2064,28 @@ export class PallattuTable {
       }
     }
     if (this.remoteModel) {
-      const rowH = this.rowHeight;
-      const start = Math.max(0, Math.floor(this.scrollerEl.scrollTop / rowH) - this.overscan);
-      const count = Math.ceil((this.scrollerEl.clientHeight || 360) / rowH) + this.overscan * 2;
-      this.remoteModel.ensureRange(start, start + count, this.getRemoteQueryParams());
+      const viewH = this.scrollerEl.clientHeight || 360;
+      const { startIdx, endIdx } = this.rowLayout
+        ? this.rowLayout.findRange(this.scrollerEl.scrollTop, viewH, this.overscan)
+        : {
+            startIdx: Math.max(0, Math.floor(this.scrollerEl.scrollTop / this.rowHeight) - this.overscan),
+            endIdx:
+              Math.max(0, Math.floor(this.scrollerEl.scrollTop / this.rowHeight) - this.overscan) +
+              Math.ceil(viewH / this.rowHeight) +
+              this.overscan * 2,
+          };
+      const params = this.getRemoteQueryParams();
+      if (this.remoteModel.isGrouped()) {
+        for (const span of this.remoteExpandedGroupSpans) {
+          const spanEnd = span.startDisplayIndex + span.count - 1;
+          if (endIdx < span.startDisplayIndex || startIdx > spanEnd) continue;
+          const localStart = Math.max(0, startIdx - span.startDisplayIndex);
+          const localEnd = Math.min(span.count - 1, endIdx - span.startDisplayIndex);
+          this.remoteModel.ensureGroupChildren(span.path, params, localStart, localEnd);
+        }
+      } else {
+        this.remoteModel.ensureRange(startIdx, endIdx, params);
+      }
     }
     this.renderVisibleRows();
   };
@@ -2178,13 +2221,15 @@ export class PallattuTable {
   };
 
   private ensureRowVisible(index: number): void {
-    const top = index * this.rowHeight;
-    const bottom = top + this.rowHeight;
+    const top = this.rowLayout ? this.rowLayout.getOffset(index) : index * this.rowHeight;
+    const height = this.rowLayout ? this.rowLayout.getHeight(index) : this.rowHeight;
+    const bottom = top + height;
     const headerOffset = this.headerWrapEl.offsetHeight || 36;
+    const visibleBodyHeight = Math.max(height, this.scrollerEl.clientHeight - headerOffset);
     if (top < this.scrollerEl.scrollTop) {
       this.scrollerEl.scrollTop = top;
-    } else if (bottom > this.scrollerEl.scrollTop + this.scrollerEl.clientHeight - headerOffset) {
-      this.scrollerEl.scrollTop = bottom - (this.scrollerEl.clientHeight - headerOffset);
+    } else if (bottom > this.scrollerEl.scrollTop + visibleBodyHeight) {
+      this.scrollerEl.scrollTop = bottom - visibleBodyHeight;
     }
   }
 
