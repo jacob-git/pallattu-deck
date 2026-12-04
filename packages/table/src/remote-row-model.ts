@@ -4,6 +4,9 @@ import type {
   TableColumnFilter,
   TableOptions,
   TableRemoteBlockRequest,
+  TableRemoteGroupRow,
+  TableRemoteMeasureSpec,
+  TableRemotePivotMetadata,
   TableRemoteRowSource,
   TableRow,
   TableRowTransaction,
@@ -167,10 +170,25 @@ export interface RemoteQueryParams {
   sorts: TableSort[];
   searchQuery: string;
   columnFilters: Record<string, TableColumnFilter>;
+  groupKeys?: string[];
+  measures?: TableRemoteMeasureSpec[];
+  pivot?: TableRemotePivotMetadata;
+}
+
+interface CachedGroupChildren {
+  pathKey: string;
+  rows: TableRow[];
+  totalRows: number;
+  lastUsed: number;
+}
+
+function encodeGroupPath(path: string[]): string {
+  return path.join('\u001f');
 }
 
 /**
  * Independent remote row-source manager with block caching, LRU eviction,
+ * remote group-path child loading, unloaded-row grand aggregates,
  * AbortController cancellation, generation invalidation, and retry support.
  */
 export class RemoteRowModel {
@@ -180,6 +198,10 @@ export class RemoteRowModel {
   private cache = new Map<number, CachedBlock>();
   private inFlight = new Map<number, AbortController>();
   private failedBlocks = new Map<number, string>();
+  private rootGroups: TableRemoteGroupRow[] | null = null;
+  private groupChildrenCache = new Map<string, CachedGroupChildren>();
+  private groupInFlight = new Map<string, AbortController>();
+  private grandAggregates: Record<string, number> | null = null;
   private totalRows = 0;
   private initialized = false;
   private queryEpoch = 0;
@@ -214,7 +236,84 @@ export class RemoteRowModel {
   }
 
   isLoading(): boolean {
-    return this.inFlight.size > 0;
+    return this.inFlight.size > 0 || this.groupInFlight.size > 0;
+  }
+
+  isGrouped(): boolean {
+    return this.rootGroups !== null;
+  }
+
+  getRootGroups(): TableRemoteGroupRow[] {
+    return this.rootGroups ?? [];
+  }
+
+  getGrandAggregates(): Record<string, number> | null {
+    return this.grandAggregates ? { ...this.grandAggregates } : null;
+  }
+
+  getGroupChildren(
+    groupPath: string[]
+  ): { rows: TableRow[]; totalRows: number; loading: boolean } | null {
+    const pathKey = encodeGroupPath(groupPath);
+    const cached = this.groupChildrenCache.get(pathKey);
+    if (cached) {
+      cached.lastUsed = ++this.lruClock;
+      return { rows: cached.rows, totalRows: cached.totalRows, loading: false };
+    }
+    if (this.groupInFlight.has(pathKey)) {
+      return { rows: [], totalRows: 0, loading: true };
+    }
+    return null;
+  }
+
+  ensureGroupChildren(groupPath: string[], params: RemoteQueryParams): void {
+    if (this.destroyed || groupPath.length === 0) return;
+    const pathKey = encodeGroupPath(groupPath);
+    if (this.groupChildrenCache.has(pathKey) || this.groupInFlight.has(pathKey)) {
+      const cached = this.groupChildrenCache.get(pathKey);
+      if (cached) cached.lastUsed = ++this.lruClock;
+      return;
+    }
+
+    const epoch = this.queryEpoch;
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    if (controller) {
+      this.groupInFlight.set(pathKey, controller);
+    }
+
+    const request: TableRemoteBlockRequest = {
+      startRow: 0,
+      endRow: this.blockSize,
+      sorts: params.sorts.map((s) => ({ ...s })),
+      searchQuery: params.searchQuery,
+      columnFilters: { ...params.columnFilters },
+      groupKeys: params.groupKeys ? [...params.groupKeys] : undefined,
+      groupPath: [...groupPath],
+      measures: params.measures ? params.measures.map((m) => ({ ...m })) : undefined,
+      pivot: params.pivot ? { ...params.pivot } : undefined,
+      signal: controller?.signal,
+    };
+
+    void this.source
+      .getRows(request)
+      .then((result) => {
+        if (this.destroyed || epoch !== this.queryEpoch) return;
+        this.groupInFlight.delete(pathKey);
+        this.groupChildrenCache.set(pathKey, {
+          pathKey,
+          rows: result.rows,
+          totalRows: Math.max(result.rows.length, result.totalRows),
+          lastUsed: ++this.lruClock,
+        });
+        this.onUpdate();
+      })
+      .catch((err) => {
+        if (this.destroyed || epoch !== this.queryEpoch) return;
+        this.groupInFlight.delete(pathKey);
+        const msg = err instanceof Error ? err.message : String(err);
+        this.failedBlocks.set(-1, msg);
+        this.onUpdate();
+      });
   }
 
   getRowAt(index: number): TableRow | null {
@@ -254,6 +353,9 @@ export class RemoteRowModel {
     this.abortAll();
     this.cache.clear();
     this.failedBlocks.clear();
+    this.rootGroups = null;
+    this.groupChildrenCache.clear();
+    this.grandAggregates = null;
     this.initialized = false;
     this.ensureRange(0, this.blockSize - 1, params);
   }
@@ -263,7 +365,9 @@ export class RemoteRowModel {
     const blocks = Array.from(this.failedBlocks.keys());
     this.failedBlocks.clear();
     for (const b of blocks) {
-      this.fetchBlock(b, params);
+      if (b >= 0) {
+        this.fetchBlock(b, params);
+      }
     }
     this.onUpdate();
   }
@@ -274,6 +378,9 @@ export class RemoteRowModel {
     this.abortAll();
     this.cache.clear();
     this.failedBlocks.clear();
+    this.rootGroups = null;
+    this.groupChildrenCache.clear();
+    this.grandAggregates = null;
   }
 
   private abortAll(): void {
@@ -281,6 +388,10 @@ export class RemoteRowModel {
       ctrl.abort();
     }
     this.inFlight.clear();
+    for (const ctrl of this.groupInFlight.values()) {
+      ctrl.abort();
+    }
+    this.groupInFlight.clear();
   }
 
   private fetchBlock(blockIndex: number, params: RemoteQueryParams): void {
@@ -296,6 +407,10 @@ export class RemoteRowModel {
       sorts: params.sorts.map((s) => ({ ...s })),
       searchQuery: params.searchQuery,
       columnFilters: { ...params.columnFilters },
+      groupKeys: params.groupKeys ? [...params.groupKeys] : undefined,
+      groupPath: params.groupKeys && params.groupKeys.length > 0 ? [] : undefined,
+      measures: params.measures ? params.measures.map((m) => ({ ...m })) : undefined,
+      pivot: params.pivot ? { ...params.pivot } : undefined,
       signal: controller?.signal,
     };
 
@@ -306,6 +421,12 @@ export class RemoteRowModel {
         this.inFlight.delete(blockIndex);
         this.failedBlocks.delete(blockIndex);
         this.totalRows = Math.max(0, result.totalRows);
+        if (result.aggregates) {
+          this.grandAggregates = { ...result.aggregates };
+        }
+        if (Array.isArray(result.groups)) {
+          this.rootGroups = result.groups;
+        }
         this.initialized = true;
         this.cache.set(blockIndex, {
           blockIndex,

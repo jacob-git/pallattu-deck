@@ -1270,13 +1270,14 @@ function initStandaloneTable(): void {
     });
   }
 
-  // Async Remote Row Model (100K Virtual Rows) showcase
+  // Async Remote Row Model (100K Virtual Rows + Remote Grouping & Unloaded Totals) showcase
   const remoteHost = document.getElementById('standalone-remote-table');
   if (remoteHost) {
     let fetchCount = 0;
     const fetchBadge = document.getElementById('remote-fetch-badge');
     const reqPreview = document.getElementById('remote-request-preview');
     const errorChk = document.getElementById('chk-remote-error') as HTMLInputElement | null;
+    const groupChk = document.getElementById('chk-remote-group') as HTMLInputElement | null;
     const regions = ['North', 'South', 'East', 'West'];
     // Deterministic 100,000-row simulated server catalog
     const remoteCatalog = Array.from({ length: 100_000 }, (_, i) => ({
@@ -1286,70 +1287,136 @@ function initStandaloneTable(): void {
       amount: 1250 + ((i * 197) % 48000),
     }));
 
-    new PallattuTable(remoteHost, {
-      rows: [],
-      rowKey: 'id',
-      columnFilters: true,
-      exportable: false,
-      columns: [
-        { key: 'id', label: 'Row ID', width: 115 },
-        { key: 'region', label: 'Region', width: 95, filterType: 'text' },
-        { key: 'account', label: 'Account', width: 135, filterType: 'text' },
-        { key: 'amount', label: 'Amount', width: 110, align: 'right', valueFormat: 'currency', filterType: 'number' },
-      ],
-      remoteRowSource: {
-        blockSize: 100,
-        maxCachedBlocks: 8,
-        getRows: async ({ startRow, endRow, sorts, searchQuery, columnFilters }) => {
-          fetchCount += 1;
-          if (fetchBadge) fetchBadge.textContent = `${fetchCount} fetches`;
-          await new Promise((r) => setTimeout(r, 70));
-          if (errorChk?.checked) {
-            throw new Error('Simulated backend timeout');
-          }
-          const q = searchQuery.trim().toLowerCase();
-          const filterEntries = Object.entries(columnFilters);
-          let matched = remoteCatalog;
-          if (q || filterEntries.length > 0) {
-            matched = remoteCatalog.filter((row) => {
-              if (
-                q &&
-                !row.id.toLowerCase().includes(q) &&
-                !row.region.toLowerCase().includes(q) &&
-                !row.account.toLowerCase().includes(q)
-              ) {
+    const remoteColumns: TableColumn[] = [
+      { key: 'id', label: 'Row ID', width: 115 },
+      { key: 'region', label: 'Region', width: 95, filterType: 'text' },
+      { key: 'account', label: 'Account', width: 135, filterType: 'text' },
+      { key: 'amount', label: 'Amount', width: 120, align: 'right', valueFormat: 'currency', filterType: 'number', aggFunc: 'sum' },
+    ];
+
+    const remoteSource = {
+      blockSize: 100,
+      maxCachedBlocks: 8,
+      getRows: async ({ startRow, endRow, sorts, searchQuery, columnFilters, groupKeys, groupPath, measures }: {
+        startRow: number;
+        endRow: number;
+        sorts: Array<{ key: string; direction: 'asc' | 'desc' }>;
+        searchQuery: string;
+        columnFilters: Record<string, any>;
+        groupKeys?: string[];
+        groupPath?: string[];
+        measures?: Array<{ field: string; aggFunc: string }>;
+      }) => {
+        fetchCount += 1;
+        if (fetchBadge) fetchBadge.textContent = `${fetchCount} fetches`;
+        await new Promise((r) => setTimeout(r, 70));
+        if (errorChk?.checked) {
+          throw new Error('Simulated backend timeout');
+        }
+        const q = searchQuery.trim().toLowerCase();
+        const filterEntries = Object.entries(columnFilters);
+        let matched = remoteCatalog;
+        if (q || filterEntries.length > 0) {
+          matched = remoteCatalog.filter((row) => {
+            if (
+              q &&
+              !row.id.toLowerCase().includes(q) &&
+              !row.region.toLowerCase().includes(q) &&
+              !row.account.toLowerCase().includes(q)
+            ) {
+              return false;
+            }
+            for (const [colKey, spec] of filterEntries) {
+              if (!matchesColumnFilter((row as Record<string, unknown>)[colKey], spec)) {
                 return false;
               }
-              for (const [colKey, spec] of filterEntries) {
-                if (!matchesColumnFilter((row as Record<string, unknown>)[colKey], spec)) {
-                  return false;
-                }
-              }
-              return true;
-            });
-          }
-          let ordered = matched;
-          if (sorts.length > 0) {
-            ordered = [...matched].sort((a, b) => {
-              for (const s of sorts) {
-                const av = (a as Record<string, unknown>)[s.key];
-                const bv = (b as Record<string, unknown>)[s.key];
-                const cmp =
-                  typeof av === 'number' && typeof bv === 'number'
-                    ? av - bv
-                    : String(av ?? '').localeCompare(String(bv ?? ''));
-                if (cmp !== 0) return s.direction === 'asc' ? cmp : -cmp;
-              }
-              return 0;
-            });
-          }
-          const rows = ordered.slice(startRow, endRow);
+            }
+            return true;
+          });
+        }
+
+        // Compute grand total across ALL matching (including unloaded) rows
+        let grandAmount = 0;
+        for (const r of matched) grandAmount += r.amount;
+
+        // Remote group path child request (e.g. expanding "North")
+        if (groupKeys && groupKeys.length > 0 && groupPath && groupPath.length > 0) {
+          const regionTarget = groupPath[0]!;
+          const children = matched.filter((r) => r.region === regionTarget);
+          const slice = children.slice(startRow, endRow);
           if (reqPreview) {
-            reqPreview.textContent = `Request #${fetchCount}: range [${startRow}..${endRow}) | sorts=${JSON.stringify(sorts)} | search=${JSON.stringify(searchQuery)} | filters=${JSON.stringify(columnFilters)} -> ${rows.length} loaded / ${ordered.length.toLocaleString()} total matches`;
+            reqPreview.textContent = `Request #${fetchCount}: groupPath=${JSON.stringify(groupPath)} | measures=${JSON.stringify(measures ?? [])} -> ${slice.length} child rows loaded of ${children.length.toLocaleString()}`;
           }
-          return { rows, totalRows: ordered.length };
-        },
+          return { rows: slice, totalRows: children.length };
+        }
+
+        // Root remote grouping request
+        if (groupKeys && groupKeys.length > 0) {
+          const buckets = new Map<string, { count: number; amount: number }>();
+          for (const r of matched) {
+            const b = buckets.get(r.region) ?? { count: 0, amount: 0 };
+            b.count += 1;
+            b.amount += r.amount;
+            buckets.set(r.region, b);
+          }
+          const groups = Array.from(buckets.entries()).map(([regionName, stats]) => ({
+            groupKey: regionName,
+            label: regionName,
+            path: [regionName],
+            childCount: stats.count,
+            aggregates: { amount: stats.amount },
+          }));
+          if (reqPreview) {
+            reqPreview.textContent = `Request #${fetchCount}: groupKeys=${JSON.stringify(groupKeys)} | measures=${JSON.stringify(measures ?? [])} -> ${groups.length} groups / ${matched.length.toLocaleString()} total rows (sum=$${grandAmount.toLocaleString()})`;
+          }
+          return {
+            rows: [],
+            totalRows: matched.length,
+            groups,
+            aggregates: { amount: grandAmount },
+          };
+        }
+
+        let ordered = matched;
+        if (sorts.length > 0) {
+          ordered = [...matched].sort((a, b) => {
+            for (const s of sorts) {
+              const av = (a as Record<string, unknown>)[s.key];
+              const bv = (b as Record<string, unknown>)[s.key];
+              const cmp =
+                typeof av === 'number' && typeof bv === 'number'
+                  ? av - bv
+                  : String(av ?? '').localeCompare(String(bv ?? ''));
+              if (cmp !== 0) return s.direction === 'asc' ? cmp : -cmp;
+            }
+            return 0;
+          });
+        }
+        const rows = ordered.slice(startRow, endRow);
+        if (reqPreview) {
+          reqPreview.textContent = `Request #${fetchCount}: range [${startRow}..${endRow}) | sorts=${JSON.stringify(sorts)} | search=${JSON.stringify(searchQuery)} | filters=${JSON.stringify(columnFilters)} -> ${rows.length} loaded / ${ordered.length.toLocaleString()} total matches`;
+        }
+        return { rows, totalRows: ordered.length, aggregates: { amount: grandAmount } };
       },
+    };
+
+    const mountRemoteTable = (grouped: boolean) => {
+      remoteHost.innerHTML = '';
+      new PallattuTable(remoteHost, {
+        rows: [],
+        rowKey: 'id',
+        columnFilters: true,
+        pinnedTotals: true,
+        groupBy: grouped ? ['region'] : undefined,
+        exportable: false,
+        columns: remoteColumns,
+        remoteRowSource: remoteSource,
+      });
+    };
+
+    mountRemoteTable(false);
+    groupChk?.addEventListener('change', () => {
+      mountRemoteTable(Boolean(groupChk.checked));
     });
   }
 

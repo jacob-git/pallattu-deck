@@ -99,6 +99,7 @@ export class PallattuTable {
   private pageSize = 50;
   private lastScrollLeft = 0;
   private remoteModel: RemoteRowModel | null = null;
+  private expandedRemoteGroups = new Set<string>();
   private appliedThemeProps: string[] = [];
   private cellCommitTracks = new Map<
     string,
@@ -340,6 +341,7 @@ export class PallattuTable {
     this.recomputeRows();
     this.renderHeader();
     this.renderVisibleRows();
+    this.renderTotalsRow();
   }
 
   setRows(rows: TableRow[]): void {
@@ -352,6 +354,7 @@ export class PallattuTable {
     this.recomputeRows();
     this.renderHeader();
     this.renderVisibleRows();
+    this.renderTotalsRow();
   }
 
   applyTransaction(tx: TableRowTransaction): {
@@ -471,6 +474,7 @@ export class PallattuTable {
     this.recomputeRows();
     this.renderHeader();
     this.renderVisibleRows();
+    this.renderTotalsRow();
   }
 
   setSorts(sorts: TableSort[]): void {
@@ -1389,10 +1393,23 @@ export class PallattuTable {
     for (const [k, v] of this.columnFilterValues.entries()) {
       columnFilters[k] = v;
     }
+    const groupKeys = Array.isArray(this.options.groupBy)
+      ? this.options.groupBy.filter(Boolean)
+      : this.options.groupBy
+        ? [this.options.groupBy]
+        : undefined;
+    const measures = this.columns
+      .filter(
+        (c): c is TableColumn & { aggFunc: 'sum' | 'avg' | 'min' | 'max' | 'count' | 'countDistinct' } =>
+          typeof c.aggFunc === 'string'
+      )
+      .map((c) => ({ field: c.key, aggFunc: c.aggFunc }));
     return {
       sorts: this.sorts.map((s) => ({ ...s })),
       searchQuery: this.searchQuery,
       columnFilters,
+      groupKeys: groupKeys && groupKeys.length > 0 ? groupKeys : undefined,
+      measures: measures.length > 0 ? measures : undefined,
     };
   }
 
@@ -1413,13 +1430,46 @@ export class PallattuTable {
   private syncRemoteView(): void {
     if (!this.remoteModel) return;
     const total = this.remoteModel.getTotalRows();
-    const display: DisplayRow[] = new Array(total);
-    for (let i = 0; i < total; i++) {
-      const row = this.remoteModel.getRowAt(i);
-      display[i] = row ? { kind: 'data', row, dataIndex: i } : { kind: 'loading', dataIndex: i };
+    let display: DisplayRow[];
+    let loadedRows: TableRow[] = [];
+
+    if (this.remoteModel.isGrouped()) {
+      display = [];
+      let dataIdx = 0;
+      for (const group of this.remoteModel.getRootGroups()) {
+        const isExpanded = this.expandedRemoteGroups.has(group.groupKey);
+        display.push({
+          kind: 'group',
+          groupKey: group.groupKey,
+          label: group.label,
+          depth: Math.max(0, group.path.length - 1),
+          count: group.childCount,
+          subtotals: group.aggregates ?? {},
+          collapsed: !isExpanded,
+        });
+        if (isExpanded) {
+          const children = this.remoteModel.getGroupChildren(group.path);
+          if (!children || children.loading) {
+            display.push({ kind: 'loading', dataIndex: dataIdx++ });
+          } else {
+            for (const row of children.rows) {
+              loadedRows.push(row);
+              display.push({ kind: 'data', row, dataIndex: dataIdx++ });
+            }
+          }
+        }
+      }
+    } else {
+      display = new Array(total);
+      for (let i = 0; i < total; i++) {
+        const row = this.remoteModel.getRowAt(i);
+        display[i] = row ? { kind: 'data', row, dataIndex: i } : { kind: 'loading', dataIndex: i };
+      }
+      loadedRows = this.remoteModel.getLoadedRows();
     }
+
     this.displayRows = display;
-    this.processedRows = this.remoteModel.getLoadedRows();
+    this.processedRows = loadedRows;
     this.spacerEl.style.height = `${this.displayRows.length * this.rowHeight}px`;
     const totalWidth = Math.max(this.getTotalWidth(), this.scrollerEl.clientWidth);
     this.headerWrapEl.style.minWidth = `${totalWidth}px`;
@@ -1456,6 +1506,7 @@ export class PallattuTable {
 
     this.renderHeader();
     this.renderVisibleRows();
+    this.renderTotalsRow();
   }
 
   private renderPagination(): void {
@@ -1521,6 +1572,7 @@ export class PallattuTable {
 
   private recomputeRows(): void {
     if (this.remoteModel) {
+      this.expandedRemoteGroups.clear();
       this.remoteModel.invalidateAndReset(this.getRemoteQueryParams());
       this.syncRemoteView();
       return;
@@ -1608,12 +1660,18 @@ export class PallattuTable {
 
   private renderTotalsRow(): void {
     this.totalsEl.innerHTML = '';
-    if (!this.options.pinnedTotals || this.remoteModel) {
+    if (!this.options.pinnedTotals) {
+      this.totalsEl.style.display = 'none';
+      return;
+    }
+    const remoteAggs = this.remoteModel ? this.remoteModel.getGrandAggregates() : null;
+    if (this.remoteModel && !remoteAggs) {
       this.totalsEl.style.display = 'none';
       return;
     }
     const visibleCols = this.getVisibleColumns();
-    const totals = computeColumnTotals(this.processedRows, visibleCols);
+    const totals = remoteAggs ?? computeColumnTotals(this.processedRows, visibleCols);
+    const totalCount = this.remoteModel ? this.remoteModel.getTotalRows() : this.processedRows.length;
     this.totalsEl.style.display = 'flex';
     this.totalsEl.style.minWidth = `${Math.max(this.getTotalWidth(), this.scrollerEl.clientWidth)}px`;
 
@@ -1640,7 +1698,7 @@ export class PallattuTable {
       cell.style.textAlign = col.align ?? 'left';
 
       if (idx === 0 && !(col.key in totals)) {
-        cell.textContent = `Total (${this.processedRows.length.toLocaleString()})`;
+        cell.textContent = `Total (${totalCount.toLocaleString()})`;
       } else if (col.key in totals) {
         const val = totals[col.key]!;
         const isCountAgg = col.aggFunc === 'count' || col.aggFunc === 'countDistinct';
@@ -2122,6 +2180,21 @@ export class PallattuTable {
       getRowKey: (row, idx) => getTableRowKey(this.options, row, idx),
       registerCleanup: (fn) => this.activeCellCleanups.push(fn),
       onToggleGroup: (groupKey) => {
+        if (this.remoteModel && this.remoteModel.isGrouped()) {
+          if (this.expandedRemoteGroups.has(groupKey)) {
+            this.expandedRemoteGroups.delete(groupKey);
+          } else {
+            this.expandedRemoteGroups.add(groupKey);
+            const targetGroup = this.remoteModel
+              .getRootGroups()
+              .find((g) => g.groupKey === groupKey);
+            if (targetGroup) {
+              this.remoteModel.ensureGroupChildren(targetGroup.path, this.getRemoteQueryParams());
+            }
+          }
+          this.syncRemoteView();
+          return;
+        }
         if (this.collapsedGroups.has(groupKey)) {
           this.collapsedGroups.delete(groupKey);
         } else {

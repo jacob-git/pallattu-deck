@@ -213,18 +213,51 @@ export interface TablePaginationInfo {
   totalPages: number;
 }
 
+export interface TableRemoteMeasureSpec {
+  field: string;
+  aggFunc: 'sum' | 'avg' | 'min' | 'max' | 'count' | 'countDistinct';
+}
+
+export interface TableRemotePivotMetadata {
+  pivotMode?: boolean;
+  pivotCols?: string[];
+  pivotValues?: string[];
+}
+
+export interface TableRemoteGroupRow {
+  groupKey: string;
+  label: string;
+  path: string[];
+  childCount: number;
+  aggregates?: Record<string, number>;
+}
+
 export interface TableRemoteBlockRequest {
   startRow: number;
   endRow: number;
   sorts: TableSort[];
   searchQuery: string;
   columnFilters: Record<string, TableColumnFilter>;
+  /** Ordered group-by column keys when remote grouping is active. */
+  groupKeys?: string[];
+  /** Path of parent group values being expanded (empty array = root level). */
+  groupPath?: string[];
+  /** Requested column measures to aggregate over all matching (including unloaded) rows. */
+  measures?: TableRemoteMeasureSpec[];
+  /** Optional pivot metadata forwarded to server-side row models. */
+  pivot?: TableRemotePivotMetadata;
   signal?: AbortSignal;
 }
 
 export interface TableRemoteBlockResult {
   rows: TableRow[];
   totalRows: number;
+  /** Optional server-computed group rows at the requested groupPath. */
+  groups?: TableRemoteGroupRow[];
+  /** Optional server-computed grand totals over all matching (including unloaded) rows. */
+  aggregates?: Record<string, number>;
+  /** Optional server-returned pivot metadata. */
+  pivot?: TableRemotePivotMetadata;
 }
 
 export interface TableRemoteRowSource {
