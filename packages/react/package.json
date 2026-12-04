@@ -1,6 +1,6 @@
 {
   "name": "@pallattu/react",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "Optional thin React wrappers for @pallattu/table, @pallattu/charts, and @pallattu/deck",
   "license": "MIT",
   "type": "module",
@@ -19,14 +19,24 @@
     "README.md",
     "LICENSE"
   ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jacob-git/pallattu-deck.git",
+    "directory": "packages/react"
+  },
+  "homepage": "https://github.com/jacob-git/pallattu-deck#readme",
+  "bugs": "https://github.com/jacob-git/pallattu-deck/issues",
   "scripts": {
     "build": "vite build && tsc --emitDeclarationOnly --declarationDir dist",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@pallattu/charts": "0.3.1",
-    "@pallattu/deck": "0.3.1",
-    "@pallattu/table": "0.3.1"
+    "@pallattu/charts": "0.3.2",
+    "@pallattu/deck": "0.3.2",
+    "@pallattu/table": "0.3.2"
   },
   "peerDependencies": {
     "react": ">=18.0.0"

@@ -484,6 +484,11 @@ async function main() {
     assert(existsSync(umdPath), `${pkg.name} missing dist/index.umd.cjs`);
     assert(existsSync(dtsPath), `${pkg.name} missing dist/index.d.ts`);
     assert(existsSync(licensePath), `${pkg.name} missing bundled LICENSE file`);
+    assert(
+      typeof manifest.repository?.url === 'string' &&
+        manifest.repository.url.includes('github.com/jacob-git/pallattu-deck'),
+      `${pkg.name} missing valid repository.url required for npm provenance`
+    );
     if (!pkg.foundation) {
       const expectedDeps =
         pkg.name === '@pallattu/react'
