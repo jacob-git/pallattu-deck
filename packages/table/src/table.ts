@@ -1575,19 +1575,23 @@ export class PallattuTable {
           collapsed: !isExpanded,
         });
         if (isExpanded) {
-          const slotCount = Math.max(1, childCount);
-          this.remoteExpandedGroupSpans.push({
-            path: group.path,
-            startDisplayIndex: display.length,
-            count: slotCount,
-          });
-          for (let cIdx = 0; cIdx < slotCount; cIdx++) {
-            const row = this.remoteModel.getGroupChildRowAt(group.path, cIdx);
-            if (row) {
-              loadedRows.push(row);
-              display.push({ kind: 'data', row, dataIndex: dataIdx++ });
-            } else {
-              display.push({ kind: 'loading', dataIndex: dataIdx++ });
+          const isGroupLoading = this.remoteModel.isGroupLoading(group.path);
+          const hasLoaded = this.remoteModel.hasLoadedGroupChildren(group.path);
+          const slotCount = childCount > 0 ? childCount : isGroupLoading && !hasLoaded ? 1 : 0;
+          if (slotCount > 0) {
+            this.remoteExpandedGroupSpans.push({
+              path: group.path,
+              startDisplayIndex: display.length,
+              count: slotCount,
+            });
+            for (let cIdx = 0; cIdx < slotCount; cIdx++) {
+              const row = this.remoteModel.getGroupChildRowAt(group.path, cIdx);
+              if (row) {
+                loadedRows.push(row);
+                display.push({ kind: 'data', row, dataIndex: dataIdx++ });
+              } else {
+                display.push({ kind: 'loading', dataIndex: dataIdx++ });
+              }
             }
           }
         }
@@ -1640,6 +1644,9 @@ export class PallattuTable {
     this.renderHeader();
     this.renderVisibleRows();
     this.renderTotalsRow();
+    if (this.remoteModel.isGrouped() && this.remoteExpandedGroupSpans.length > 0) {
+      this.ensureVisibleRemoteBlocks();
+    }
   }
 
   private renderPagination(): void {
@@ -2054,6 +2061,32 @@ export class PallattuTable {
     });
   }
 
+  private ensureVisibleRemoteBlocks(): void {
+    if (!this.remoteModel) return;
+    const viewH = this.scrollerEl.clientHeight || 360;
+    const { startIdx, endIdx } = this.rowLayout
+      ? this.rowLayout.findRange(this.scrollerEl.scrollTop, viewH, this.overscan)
+      : {
+          startIdx: Math.max(0, Math.floor(this.scrollerEl.scrollTop / this.rowHeight) - this.overscan),
+          endIdx:
+            Math.max(0, Math.floor(this.scrollerEl.scrollTop / this.rowHeight) - this.overscan) +
+            Math.ceil(viewH / this.rowHeight) +
+            this.overscan * 2,
+        };
+    const params = this.getRemoteQueryParams();
+    if (this.remoteModel.isGrouped()) {
+      for (const span of this.remoteExpandedGroupSpans) {
+        const spanEnd = span.startDisplayIndex + span.count - 1;
+        if (endIdx < span.startDisplayIndex || startIdx > spanEnd) continue;
+        const localStart = Math.max(0, startIdx - span.startDisplayIndex);
+        const localEnd = Math.min(span.count - 1, endIdx - span.startDisplayIndex);
+        this.remoteModel.ensureGroupChildren(span.path, params, localStart, localEnd);
+      }
+    } else {
+      this.remoteModel.ensureRange(startIdx, endIdx, params);
+    }
+  }
+
   private handleScroll = (): void => {
     const scrollLeft = this.scrollerEl.scrollLeft;
     if (scrollLeft !== this.lastScrollLeft) {
@@ -2063,30 +2096,7 @@ export class PallattuTable {
         this.renderHeader();
       }
     }
-    if (this.remoteModel) {
-      const viewH = this.scrollerEl.clientHeight || 360;
-      const { startIdx, endIdx } = this.rowLayout
-        ? this.rowLayout.findRange(this.scrollerEl.scrollTop, viewH, this.overscan)
-        : {
-            startIdx: Math.max(0, Math.floor(this.scrollerEl.scrollTop / this.rowHeight) - this.overscan),
-            endIdx:
-              Math.max(0, Math.floor(this.scrollerEl.scrollTop / this.rowHeight) - this.overscan) +
-              Math.ceil(viewH / this.rowHeight) +
-              this.overscan * 2,
-          };
-      const params = this.getRemoteQueryParams();
-      if (this.remoteModel.isGrouped()) {
-        for (const span of this.remoteExpandedGroupSpans) {
-          const spanEnd = span.startDisplayIndex + span.count - 1;
-          if (endIdx < span.startDisplayIndex || startIdx > spanEnd) continue;
-          const localStart = Math.max(0, startIdx - span.startDisplayIndex);
-          const localEnd = Math.min(span.count - 1, endIdx - span.startDisplayIndex);
-          this.remoteModel.ensureGroupChildren(span.path, params, localStart, localEnd);
-        }
-      } else {
-        this.remoteModel.ensureRange(startIdx, endIdx, params);
-      }
-    }
+    this.ensureVisibleRemoteBlocks();
     this.renderVisibleRows();
   };
 
@@ -2240,6 +2250,11 @@ export class PallattuTable {
         return { row, index: i };
       }
     }
+    for (const entry of this.displayRows) {
+      if (entry.kind === 'data' && getTableRowKey(this.options, entry.row, entry.dataIndex) === rowKey) {
+        return { row: entry.row, index: entry.dataIndex };
+      }
+    }
     return null;
   }
 
@@ -2355,8 +2370,17 @@ export class PallattuTable {
             const targetGroup = this.remoteModel
               .getRootGroups()
               .find((g) => g.groupKey === groupKey);
-            if (targetGroup) {
-              this.remoteModel.ensureGroupChildren(targetGroup.path, this.getRemoteQueryParams());
+            if (
+              targetGroup &&
+              targetGroup.childCount === undefined &&
+              !this.remoteModel.hasLoadedGroupChildren(targetGroup.path)
+            ) {
+              this.remoteModel.ensureGroupChildren(
+                targetGroup.path,
+                this.getRemoteQueryParams(),
+                0,
+                0
+              );
             }
           }
           this.syncRemoteView();

@@ -105,7 +105,7 @@ export function renderTableViewport(ctx: TableViewportContext): void {
   const coveredRowSpanCells = new Set<string>();
   const continuedRowSpanAnchors = new Map<
     string,
-    { anchorRow: TableRow; anchorDataIndex: number; remainingSpan: number }
+    { anchorRow: TableRow; anchorDataIndex: number; anchorDisplayIndex: number; remainingSpan: number }
   >();
   if (startIndex > 0) {
     const rowSpanCols = ctx.visibleCols.filter((c) => typeof c.rowSpan === 'function');
@@ -137,6 +137,7 @@ export function renderTableViewport(ctx: TableViewportContext): void {
           continuedRowSpanAnchors.set(`${startIndex}::${col.key}`, {
             anchorRow: prev.row,
             anchorDataIndex: prev.dataIndex,
+            anchorDisplayIndex: r,
             remainingSpan,
           });
           for (let cov = startIndex + 1; cov < visibleSpanEnd; cov++) {
@@ -403,13 +404,20 @@ export function renderTableViewport(ctx: TableViewportContext): void {
         }
       }
 
-      const cellId = `${rowKey}::${col.key}`;
+      const actionRow = continuedAnchor ? continuedAnchor.anchorRow : row;
+      const actionDataIndex = continuedAnchor ? continuedAnchor.anchorDataIndex : entry.dataIndex;
+      const actionDisplayIndex = continuedAnchor ? continuedAnchor.anchorDisplayIndex : i;
+      const actionRowKey = continuedAnchor
+        ? ctx.getRowKey(continuedAnchor.anchorRow, continuedAnchor.anchorDataIndex)
+        : rowKey;
+
+      const cellId = `${actionRowKey}::${col.key}`;
       const isActiveCell =
-        ctx.activeCell?.rowKey === rowKey && ctx.activeCell?.columnKey === col.key;
+        ctx.activeCell?.rowKey === actionRowKey && ctx.activeCell?.columnKey === col.key;
       const isInRange = ctx.selectedCellKeys.has(cellId);
       const isEditing =
-        ctx.editingCell?.rowKey === rowKey && ctx.editingCell?.columnKey === col.key;
-      const canEdit = isColumnEditable(ctx.options, col, row);
+        ctx.editingCell?.rowKey === actionRowKey && ctx.editingCell?.columnKey === col.key;
+      const canEdit = isColumnEditable(ctx.options, col, actionRow);
 
       const cellBg = isInRange
         ? 'color-mix(in srgb, var(--pd-accent, #2563eb) 14%, var(--pd-surface, #ffffff))'
@@ -466,21 +474,19 @@ export function renderTableViewport(ctx: TableViewportContext): void {
         seqIdx += colSpanCount - 1;
       }
 
-      const valueRow = continuedAnchor ? continuedAnchor.anchorRow : row;
-      const valueDataIndex = continuedAnchor ? continuedAnchor.anchorDataIndex : entry.dataIndex;
-      const raw = getTableCellValue(valueRow, col);
+      const raw = getTableCellValue(actionRow, col);
       const renderCtx: TableCellRenderContext = {
         value: raw,
-        row: valueRow,
-        rowKey,
+        row: actionRow,
+        rowKey: actionRowKey,
         column: col,
-        rowIndex: valueDataIndex,
+        rowIndex: actionDataIndex,
       };
 
       if (isEditing && canEdit) {
         const editorInstance = createBuiltinCellEditor({
           ...renderCtx,
-          commit: (nextValue) => ctx.onEditorCommit(rowKey, col.key, nextValue),
+          commit: (nextValue) => ctx.onEditorCommit(actionRowKey, col.key, nextValue),
           cancel: () => ctx.onEditorCancel(),
         });
         cell.appendChild(editorInstance.element);
@@ -492,17 +498,20 @@ export function renderTableViewport(ctx: TableViewportContext): void {
         }
       } else {
         cell.addEventListener('click', (ev) => {
-          ctx.onCellClick(rowKey, col.key, i, ev.shiftKey);
+          if (continuedAnchor) {
+            ev.stopPropagation();
+          }
+          ctx.onCellClick(actionRowKey, col.key, actionDisplayIndex, ev.shiftKey);
         });
         if (canEdit) {
           cell.addEventListener('dblclick', (ev) => {
             ev.stopPropagation();
-            ctx.onCellDoubleClick(rowKey, col.key);
+            ctx.onCellDoubleClick(actionRowKey, col.key);
           });
         }
         if (ctx.onCellContextMenu) {
           cell.addEventListener('contextmenu', (ev) => {
-            ctx.onCellContextMenu?.(ev, row, rowKey, col);
+            ctx.onCellContextMenu?.(ev, actionRow, actionRowKey, col);
           });
         }
 

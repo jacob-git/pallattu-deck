@@ -372,4 +372,255 @@ test.describe('Table GitHub Issue Regressions (#7-#13)', () => {
     expect(result.mixedSummary.sum).toBe(230);
     expect(result.mixedTsv).toBe('100\t10\n100\t20');
   });
+
+  test('#12 follow-up: clicking or editing a scrolled-past merged cell targets the anchor row', async ({
+    page,
+  }) => {
+    await page.goto(DEV_BASE);
+    await page.waitForSelector('.pd-root');
+
+    await page.evaluate(async () => {
+      const { PallattuTable } = await import('/packages/table/src/index.ts');
+      const host = document.createElement('div');
+      host.id = 'issue-12-actions-host';
+      host.style.cssText = 'position:fixed;inset:0;height:220px;background:#fff;z-index:10000;';
+      document.body.appendChild(host);
+
+      const rows = Array.from({ length: 24 }, (_, i) => ({
+        id: `r${i}`,
+        merged: i === 0 ? 'anchor' : `covered${i}`,
+        label: `Row ${i}`,
+      }));
+
+      const table = new PallattuTable(host, {
+        rows,
+        rowKey: 'id',
+        searchable: false,
+        exportable: false,
+        columns: [
+          {
+            key: 'merged',
+            label: 'Merged',
+            width: 140,
+            editable: true,
+            rowSpan: (_row, idx) => (idx === 0 ? 20 : 1),
+          },
+          { key: 'label', label: 'Label', width: 140 },
+        ],
+      });
+      (window as unknown as Record<string, unknown>).__issue12Table = table;
+    });
+
+    const host = page.locator('#issue-12-actions-host');
+    const grid = host.locator('[role="grid"]');
+
+    // Scroll anchor row (index 0) well above the rendered overscan window
+    await grid.evaluate((el) => {
+      el.scrollTop = 360;
+      el.dispatchEvent(new Event('scroll'));
+    });
+
+    // Click the visible continued merged cell labeled "anchor"
+    const visibleMergedCell = host.locator('[data-pt-col-key="merged"]', { hasText: 'anchor' }).first();
+    await expect(visibleMergedCell).toBeVisible();
+    await visibleMergedCell.click();
+
+    const copyAndActive = await page.evaluate(() => {
+      const table = (window as unknown as Record<string, unknown>).__issue12Table as {
+        copySelectionToTsv: () => string;
+        getSelectedCellRange: () => Array<{ rowKey: string; columnKey: string }>;
+      };
+      return {
+        tsv: table.copySelectionToTsv(),
+        range: table.getSelectedCellRange(),
+      };
+    });
+    expect(copyAndActive.tsv).toBe('anchor');
+    expect(copyAndActive.range).toEqual([{ rowKey: 'r0', columnKey: 'merged' }]);
+
+    // Double-clicking the continued merged cell edits the anchor row value
+    await visibleMergedCell.dblclick();
+    const editorInput = host.locator('[role="grid"] input').first();
+    await expect(editorInput).toBeVisible();
+    await expect(editorInput).toHaveValue('anchor');
+    await editorInput.fill('anchor-updated');
+    await editorInput.press('Enter');
+
+    const editedAnchor = await page.evaluate(() => {
+      const table = (window as unknown as Record<string, unknown>).__issue12Table as {
+        copySelectionToTsv: () => string;
+        getRows: () => Array<Record<string, unknown>>;
+      };
+      const rows = table.getRows();
+      return {
+        tsv: table.copySelectionToTsv(),
+        anchorVal: rows[0]?.merged,
+        covered8Val: rows[8]?.merged,
+      };
+    });
+    expect(editedAnchor.tsv).toBe('anchor-updated');
+    expect(editedAnchor.anchorVal).toBe('anchor-updated');
+    expect(editedAnchor.covered8Val).toBe('covered8');
+  });
+
+  test('#7 follow-up: tall viewport fetches all visible child blocks on expand and empty group has no loading placeholder', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 1200 });
+    await page.goto(DEV_BASE);
+    await page.waitForSelector('.pd-root');
+
+    await page.evaluate(async () => {
+      const { PallattuTable } = await import('/packages/table/src/index.ts');
+      const host = document.createElement('div');
+      host.id = 'issue-7-tall-host';
+      host.style.cssText = 'position:fixed;inset:0;height:1200px;background:#fff;z-index:10000;';
+      document.body.appendChild(host);
+
+      const allNorth = Array.from({ length: 25 }, (_, i) => ({
+        id: `N-${i + 1}`,
+        region: 'North',
+        revenue: (i + 1) * 10,
+      }));
+
+      new PallattuTable(host, {
+        rows: [],
+        rowKey: 'id',
+        searchable: false,
+        exportable: false,
+        groupBy: ['region'],
+        columns: [
+          { key: 'id', label: 'ID', width: 100 },
+          { key: 'region', label: 'Region', width: 100 },
+          { key: 'revenue', label: 'Revenue', width: 100, align: 'right' },
+        ],
+        remoteRowSource: {
+          blockSize: 10,
+          async getRows(req) {
+            if (!req.groupPath || req.groupPath.length === 0) {
+              return {
+                rows: [],
+                totalRows: 25,
+                groups: [
+                  { groupKey: 'region=North', path: ['North'], label: 'North', childCount: 25 },
+                  { groupKey: 'region=Empty', path: ['Empty'], label: 'Empty', childCount: 0 },
+                ],
+              };
+            }
+            if (req.groupPath[0] === 'Empty') {
+              return { rows: [], totalRows: 0 };
+            }
+            return {
+              rows: allNorth.slice(req.startRow, req.endRow),
+              totalRows: allNorth.length,
+            };
+          },
+        },
+      });
+    });
+
+    const host = page.locator('#issue-7-tall-host');
+    await expect(host).toContainText('North');
+    await expect(host).toContainText('Empty');
+
+    // Expand North (25 rows, blockSize 10) in a 1200px tall viewport (no scrollbar):
+    // all 3 blocks must load automatically without any scroll event
+    await host.locator('[role="row"][aria-expanded]', { hasText: 'North' }).click();
+    await expect(host).toContainText('N-1');
+    await expect(host).toContainText('N-15');
+    await expect(host).toContainText('N-25');
+    await expect(host.locator('[data-pt-row-loading="true"]')).toHaveCount(0);
+
+    // Expand Empty (0 children): must NOT leave a permanent "Loading row 1..." placeholder
+    await host.locator('[role="row"][aria-expanded]', { hasText: 'Empty' }).click();
+    await expect(host.locator('[data-pt-row-loading="true"]')).toHaveCount(0);
+    await expect(host).not.toContainText('Loading row');
+  });
+
+  test('#13 follow-up: clipboard TSV and selection summaries resolve derived columns on loaded remote rows', async ({
+    page,
+  }) => {
+    await page.goto(DEV_BASE);
+    await page.waitForSelector('.pd-root');
+
+    await page.evaluate(async () => {
+      const { PallattuTable } = await import('/packages/table/src/index.ts');
+      const host = document.createElement('div');
+      host.id = 'issue-13-remote-host';
+      host.style.cssText = 'position:fixed;inset:0;height:260px;background:#fff;z-index:10000;';
+      document.body.appendChild(host);
+
+      const remoteRows = [
+        { id: 'rem-1', revenue: 100, cost: 90 }, // derived margin = 10
+        { id: 'rem-2', revenue: 150, cost: 120 }, // derived margin = 30
+      ];
+
+      const table = new PallattuTable(host, {
+        rows: [],
+        rowKey: 'id',
+        searchable: false,
+        exportable: false,
+        columns: [
+          { key: 'revenue', label: 'Revenue', width: 100 },
+          {
+            key: 'margin',
+            label: 'Margin',
+            width: 100,
+            valueGetter: (r) => Number(r.revenue) - Number(r.cost),
+          },
+        ],
+        remoteRowSource: {
+          blockSize: 10,
+          async getRows(req) {
+            return {
+              rows: remoteRows.slice(req.startRow, req.endRow),
+              totalRows: remoteRows.length,
+            };
+          },
+        },
+      });
+      (window as unknown as Record<string, unknown>).__issue13RemoteTable = table;
+    });
+
+    const host = page.locator('#issue-13-remote-host');
+    await expect(host).toContainText('100');
+    await expect(host).toContainText('10');
+
+    // Click the derived margin cell on the first loaded remote row
+    const marginCell = host.locator('[data-pt-row-key="rem-1"] [data-pt-col-key="margin"]');
+    await marginCell.click();
+
+    const single = await page.evaluate(() => {
+      const table = (window as unknown as Record<string, unknown>).__issue13RemoteTable as {
+        copySelectionToTsv: () => string;
+        getSelectionSummary: () => { cellCount: number; numericCount: number; sum: number };
+      };
+      return {
+        tsv: table.copySelectionToTsv(),
+        summary: table.getSelectionSummary(),
+      };
+    });
+    expect(single.tsv).toBe('10');
+    expect(single.summary.cellCount).toBe(1);
+    expect(single.summary.numericCount).toBe(1);
+    expect(single.summary.sum).toBe(10);
+
+    // Shift-click second remote row's margin cell -> range sum = 40, TSV = "10\n30"
+    await host
+      .locator('[data-pt-row-key="rem-2"] [data-pt-col-key="margin"]')
+      .click({ modifiers: ['Shift'] });
+    const multi = await page.evaluate(() => {
+      const table = (window as unknown as Record<string, unknown>).__issue13RemoteTable as {
+        copySelectionToTsv: () => string;
+        getSelectionSummary: () => { cellCount: number; numericCount: number; sum: number };
+      };
+      return {
+        tsv: table.copySelectionToTsv(),
+        summary: table.getSelectionSummary(),
+      };
+    });
+    expect(multi.tsv).toBe('10\n30');
+    expect(multi.summary.cellCount).toBe(2);
+    expect(multi.summary.sum).toBe(40);
+  });
 });

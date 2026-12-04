@@ -264,6 +264,19 @@ export class RemoteRowModel {
     return this.groupTotalRows.get(pathKey) ?? fallbackCount;
   }
 
+  isGroupLoading(groupPath: string[]): boolean {
+    const pathKey = encodeGroupPath(groupPath);
+    for (const key of this.groupInFlight.keys()) {
+      if (key.startsWith(`${pathKey}::`)) return true;
+    }
+    return false;
+  }
+
+  hasLoadedGroupChildren(groupPath: string[]): boolean {
+    const pathKey = encodeGroupPath(groupPath);
+    return this.groupTotalRows.has(pathKey);
+  }
+
   getGroupChildRowAt(groupPath: string[], index: number): TableRow | null {
     const pathKey = encodeGroupPath(groupPath);
     const blocks = this.groupChildBlocks.get(pathKey);
