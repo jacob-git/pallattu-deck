@@ -18,6 +18,7 @@ export {
 export {
   computeColumnAggregation,
   computeColumnTotals,
+  getTableCellValue,
   matchesColumnFilter,
 } from './row-model.js';
 export { PallattuTable } from './table.js';
@@ -36,6 +37,7 @@ export type {
   TableContextMenuContext,
   TableContextMenuItem,
   TableCsvExportOptions,
+  TableCustomAggFunc,
   TableDensity,
   TableDetailRenderer,
   TableDirection,
@@ -57,4 +59,5 @@ export type {
   TableThresholdRule,
   TableTreeDataOptions,
   TableValueFormat,
+  TableValueGetter,
 } from './types.js';

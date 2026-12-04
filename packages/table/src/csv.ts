@@ -1,4 +1,5 @@
 import { formatTableCellValue } from './format.js';
+import { getTableCellValue } from './row-model.js';
 import type { TableColumn, TableRow } from './types.js';
 
 export interface ToCsvOptions {
@@ -32,7 +33,7 @@ export function toCsv(
   const lines = rows.map((row) =>
     columns
       .map((col) => {
-        const raw = row[col.key];
+        const raw = getTableCellValue(row, col);
         const formatted = col.format
           ? col.format(raw, row)
           : col.valueFormat
@@ -65,7 +66,7 @@ export function buildTablePrintHtml(
     .map((row) => {
       const tds = columns
         .map((col) => {
-          const raw = row[col.key];
+          const raw = getTableCellValue(row, col);
           const formatted = col.format
             ? col.format(raw, row)
             : col.valueFormat

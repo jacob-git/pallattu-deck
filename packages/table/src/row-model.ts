@@ -241,6 +241,13 @@ export function matchesColumnFilter(cellValue: unknown, filter: TableColumnFilte
   return true;
 }
 
+export function getTableCellValue(row: TableRow, col: TableColumn): unknown {
+  if (typeof col.valueGetter === 'function') {
+    return col.valueGetter(row, col);
+  }
+  return row[col.key];
+}
+
 export function processTableRows(
   allRows: TableRow[],
   columns: TableColumn[],
@@ -248,13 +255,19 @@ export function processTableRows(
   columnFilterValues: Map<string, TableColumnFilter>,
   sorts: TableSort[]
 ): { processedRows: TableRow[]; columnMaxValues: Map<string, number> } {
+  const colByKey = new Map(columns.map((c) => [c.key, c]));
+  const getVal = (row: TableRow, key: string): unknown => {
+    const col = colByKey.get(key);
+    return col ? getTableCellValue(row, col) : row[key];
+  };
+
   let rows = allRows;
 
   if (searchQuery !== '') {
     const q = searchQuery;
     rows = rows.filter((row) =>
       columns.some((col) => {
-        const val = row[col.key];
+        const val = getTableCellValue(row, col);
         return val !== null && val !== undefined && String(val).toLowerCase().includes(q);
       })
     );
@@ -262,14 +275,21 @@ export function processTableRows(
 
   if (columnFilterValues.size > 0) {
     for (const [colKey, filter] of columnFilterValues.entries()) {
-      rows = rows.filter((row) => matchesColumnFilter(row[colKey], filter));
+      rows = rows.filter((row) => matchesColumnFilter(getVal(row, colKey), filter));
     }
   }
 
   if (sorts.length > 0) {
     rows = [...rows].sort((a, b) => {
       for (const s of sorts) {
-        const cmp = compareCells(a[s.key], b[s.key]);
+        const av = getVal(a, s.key);
+        const bv = getVal(b, s.key);
+        const aNull = av === null || av === undefined;
+        const bNull = bv === null || bv === undefined;
+        if (aNull && bNull) continue;
+        if (aNull) return 1;
+        if (bNull) return -1;
+        const cmp = compareCells(av, bv);
         if (cmp !== 0) {
           return s.direction === 'desc' ? -cmp : cmp;
         }
@@ -288,7 +308,7 @@ export function processTableRows(
     }
     let maxVal = 0;
     for (const r of rows) {
-      const v = r[col.key];
+      const v = getTableCellValue(r, col);
       if (typeof v === 'number' && Number.isFinite(v) && v > maxVal) {
         maxVal = v;
       }
@@ -302,15 +322,38 @@ export function processTableRows(
 export function computeColumnAggregation(
   rows: TableRow[],
   key: string,
-  aggFunc: TableAggFunc = 'sum'
+  aggFunc: TableAggFunc = 'sum',
+  column?: TableColumn
 ): number | null {
+  const col: TableColumn = column ?? { key };
+  const extract = (r: TableRow): unknown => getTableCellValue(r, col);
+
+  if (typeof aggFunc === 'function') {
+    const values = rows.map(extract);
+    const result = aggFunc(rows, col, values);
+    return typeof result === 'number' && Number.isFinite(result) ? result : null;
+  }
+
   if (aggFunc === 'count') return rows.length;
+
+  if (aggFunc === 'countDistinct') {
+    const seen = new Set<string>();
+    for (const r of rows) {
+      const val = extract(r);
+      if (val === null || val === undefined || val === '') continue;
+      const token =
+        val instanceof Date ? `d:${val.getTime()}` : `${typeof val}:${String(val)}`;
+      seen.add(token);
+    }
+    return seen.size;
+  }
+
   let sum = 0;
   let min = Infinity;
   let max = -Infinity;
   let count = 0;
   for (const r of rows) {
-    const val = r[key];
+    const val = extract(r);
     if (typeof val === 'number' && Number.isFinite(val)) {
       sum += val;
       if (val < min) min = val;
@@ -333,7 +376,7 @@ export function computeColumnTotals(
   const totals: Record<string, number> = {};
   for (const col of columns) {
     if (skipKeys.has(col.key)) continue;
-    const agg = computeColumnAggregation(rows, col.key, col.aggFunc ?? 'sum');
+    const agg = computeColumnAggregation(rows, col.key, col.aggFunc ?? 'sum', col);
     if (agg !== null) {
       totals[col.key] = agg;
     }

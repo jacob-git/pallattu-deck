@@ -1470,6 +1470,7 @@
           <button type="button" class="sidebar-item" data-tab-jump="table" data-scroll-target="standalone-stream-table">Live Streaming &amp; Density</button>
           <button type="button" class="sidebar-item" data-tab-jump="table" data-scroll-target="standalone-remote-table">100K Remote Row Model</button>
           <button type="button" class="sidebar-item" data-tab-jump="table" data-scroll-target="standalone-custom-table">Renderers &amp; Validation</button>
+          <button type="button" class="sidebar-item" data-tab-jump="table" data-scroll-target="standalone-derived-table">Derived Margin &amp; Aggregates</button>
 
           <div class="sidebar-heading" style="margin-top:12px;"><span>Foundations</span><code>@pallattu/layout</code></div>
           <button type="button" class="sidebar-item" data-tab="layout">Standalone Layout</button>
@@ -1973,6 +1974,19 @@ const chart = new PallattuChart(document.querySelector('#chart')!, {
             <p class="demo-card-subtitle">Double-click Budget or paste TSV cells. <code>onBeforeEditCommit</code> guards commits before <code>onCellEdit</code> fires; rejected saves roll back with retry. Save/Restore View persists column order, filters, and selection.</p>
             <div id="custom-edit-status" style="font-size:12px;color:var(--text-muted);margin-bottom:8px;">Ready. Edit any cell, test Reject &amp; Rollback, or save/restore table view state.</div>
             <div id="standalone-custom-table" class="demo-table-box-sm"></div>
+          </div>
+
+          <div class="demo-card">
+            <div class="demo-card-header">
+              <h2>Derived Margin, Weighted vs Row-Avg &amp; Distinct Count</h2>
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                <span class="badge">valueGetter + custom aggFunc</span>
+                <button id="btn-derived-export-csv" class="demo-btn" type="button">Export CSV</button>
+                <button type="button" class="demo-btn" data-doc="table-columns-api">Columns API →</button>
+              </div>
+            </div>
+            <p class="demo-card-subtitle">Defines <code>margin</code> once via <code>valueGetter</code>, then sorts, filters, totals, and exports it. Compare <strong>Weighted Margin (33.1%)</strong> against <strong>Row-Avg Margin (50.0%)</strong> and <strong>Distinct Accounts (2)</strong> ignoring nulls and zero-revenue rows.</p>
+            <div id="standalone-derived-table" class="demo-table-box-sm"></div>
           </div>
         </div>
 

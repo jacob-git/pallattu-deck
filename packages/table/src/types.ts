@@ -2,7 +2,22 @@ export type TableRow = Record<string, unknown>;
 
 export type TablePinPosition = 'left' | 'right' | false;
 
-export type TableAggFunc = 'sum' | 'avg' | 'min' | 'max' | 'count';
+export type TableValueGetter = (row: TableRow, column: TableColumn) => unknown;
+
+export type TableCustomAggFunc = (
+  rows: TableRow[],
+  column: TableColumn,
+  values: unknown[]
+) => number | null;
+
+export type TableAggFunc =
+  | 'sum'
+  | 'avg'
+  | 'min'
+  | 'max'
+  | 'count'
+  | 'countDistinct'
+  | TableCustomAggFunc;
 
 export interface TableTreeDataOptions {
   idField?: string;
@@ -135,6 +150,8 @@ export interface TableColumn {
   key: string;
   label?: string;
   group?: string;
+  /** Optional derived cell value getter used consistently for rendering, sorting, filtering, aggregation, and export. */
+  valueGetter?: TableValueGetter;
   aggFunc?: TableAggFunc;
   width?: number;
   minWidth?: number;

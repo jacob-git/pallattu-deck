@@ -92,7 +92,7 @@ test.describe('Docs Portal, Interactive Theme Builder, and Quick Search', () => 
     await expect(page.locator('.docs-code-block pre').first()).toContainText('@pallattu/react/table');
 
     // Navigate to Table Columns API subpage
-    await page.locator('[data-doc="table-columns-api"]').click();
+    await page.locator('#app-sidebar [data-doc="table-columns-api"]').click();
     await expect(page.locator('#docs-content-root h2')).toHaveText('Columns API');
     await expect(page.locator('#docs-content-root .docs-breadcrumb')).toContainText('Table API');
 

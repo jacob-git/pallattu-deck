@@ -2,7 +2,7 @@ import { createBuiltinCellEditor } from './cell-editors.js';
 import { isColumnEditable } from './edit-engine.js';
 import { formatTableCellValue } from './format.js';
 import type { ColumnWindow } from './remote-row-model.js';
-import type { DisplayRow } from './row-model.js';
+import { getTableCellValue, type DisplayRow } from './row-model.js';
 import type {
   TableCellCoords,
   TableCellRenderContext,
@@ -152,11 +152,14 @@ export function renderTableViewport(ctx: TableViewportContext): void {
           cell.textContent = `${arrow} ${entry.label} (${entry.count.toLocaleString()})`;
         } else if (col.key in entry.subtotals) {
           const subtotal = entry.subtotals[col.key]!;
-          cell.textContent = col.format
-            ? col.format(subtotal, {})
-            : col.valueFormat
-              ? formatTableCellValue(subtotal, col.valueFormat)
-              : subtotal.toLocaleString();
+          const isCountAgg = col.aggFunc === 'count' || col.aggFunc === 'countDistinct';
+          cell.textContent = isCountAgg
+            ? subtotal.toLocaleString()
+            : col.format
+              ? col.format(subtotal, {})
+              : col.valueFormat
+                ? formatTableCellValue(subtotal, col.valueFormat)
+                : subtotal.toLocaleString();
         }
         rowEl.appendChild(cell);
       }
@@ -325,7 +328,7 @@ export function renderTableViewport(ctx: TableViewportContext): void {
         cell.style.cursor = 'cell';
       }
 
-      const raw = row[col.key];
+      const raw = getTableCellValue(row, col);
       const renderCtx: TableCellRenderContext = {
         value: raw,
         row,

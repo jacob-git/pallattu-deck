@@ -1468,6 +1468,72 @@ function initStandaloneTable(): void {
       }
     });
   }
+
+  // Derived Columns & Richer Aggregates showcase
+  const derivedHost = document.getElementById('standalone-derived-table');
+  if (derivedHost) {
+    const derivedRows = [
+      { id: 'd1', account: 'Northwind', revenue: 100000, cost: 80000 }, // 20.0%
+      { id: 'd2', account: 'Northwind', revenue: 10000, cost: 2000 }, // 80.0%
+      { id: 'd3', account: 'Contoso', revenue: 0, cost: 0 }, // null margin
+      { id: 'd4', account: null, revenue: 50000, cost: 25000 }, // 50.0%, null account
+    ];
+    const marginGetter = (row: Record<string, unknown>) => {
+      const rev = Number(row.revenue);
+      const cost = Number(row.cost);
+      return Number.isFinite(rev) && rev > 0 ? (rev - cost) / rev : null;
+    };
+    const weightedMarginAgg = (groupRows: Record<string, unknown>[]) => {
+      let totalRev = 0;
+      let totalProfit = 0;
+      for (const r of groupRows) {
+        const rev = Number(r.revenue);
+        const cost = Number(r.cost);
+        if (Number.isFinite(rev) && Number.isFinite(cost)) {
+          totalRev += rev;
+          totalProfit += rev - cost;
+        }
+      }
+      return totalRev > 0 ? totalProfit / totalRev : null;
+    };
+    const derivedTable = new PallattuTable(derivedHost, {
+      rows: derivedRows,
+      rowKey: 'id',
+      columnFilters: true,
+      pinnedTotals: true,
+      searchable: false,
+      exportable: false,
+      columns: [
+        { key: 'account', label: 'Account (Distinct)', width: 145, aggFunc: 'countDistinct' },
+        { key: 'revenue', label: 'Revenue', width: 115, align: 'right', valueFormat: 'currency', aggFunc: 'sum' },
+        { key: 'cost', label: 'Cost', width: 105, align: 'right', valueFormat: 'currency', aggFunc: 'sum' },
+        {
+          key: 'marginAvg',
+          label: 'Margin (Row Avg)',
+          width: 135,
+          align: 'right',
+          filterType: 'number',
+          valueGetter: marginGetter,
+          valueFormat: { type: 'percent', decimals: 1 },
+          aggFunc: 'avg',
+        },
+        {
+          key: 'marginWeighted',
+          label: 'Margin (Weighted)',
+          width: 145,
+          align: 'right',
+          filterType: 'number',
+          valueGetter: marginGetter,
+          valueFormat: { type: 'percent', decimals: 1 },
+          aggFunc: weightedMarginAgg,
+        },
+      ],
+    });
+    document.getElementById('btn-derived-export-csv')?.addEventListener('click', () => {
+      const csv = derivedTable.exportCsv({ scope: 'filtered', escapeFormulas: true });
+      showToast(`Exported derived margin CSV (${csv.split('\r\n').length - 1} rows)`);
+    });
+  }
 }
 
 // 4. Standalone Layout Demo

@@ -162,6 +162,7 @@ const columns: TableColumn[] = [
         heading: 'TableColumn Properties',
         apiRows: [
           { name: 'key / label / group', type: 'string', description: 'Field key on row objects, optional header label, and optional grouped header band title.' },
+          { name: 'valueGetter', type: '(row, column) => unknown', description: 'Derives cell values once for rendering, sorting, filtering, data bars, aggregation, and CSV/print export.' },
           { name: 'width / minWidth / maxWidth', type: 'number', description: 'Column width constraints in pixels. The last column expands cleanly with flex: 1 0 auto.' },
           { name: 'align', type: "'left' | 'right' | 'center'", description: 'Cell and header horizontal text alignment.' },
           { name: 'pinned', type: "'left' | 'right' | false", description: 'Pins the column to the left or right edge with sticky positioning.' },
@@ -170,7 +171,7 @@ const columns: TableColumn[] = [
           { name: 'dataBar', type: 'boolean | { color?: string; max?: number }', description: 'Renders an inline proportional progress bar behind numeric cell values.' },
           { name: 'thresholds', type: 'TableThresholdRule[]', description: 'Conditional color rules ({ gte?, lte?, color }) applied to numeric cells.' },
           { name: 'cellRenderer', type: 'TableCellRenderer', description: 'Returns an HTMLElement or { element, destroy } for custom DOM cells with teardown cleanup.' },
-          { name: 'aggFunc', type: "'sum' | 'avg' | 'min' | 'max' | 'count'", description: 'Aggregation computed in pinnedTotals footer rows and group summary headers.' },
+          { name: 'aggFunc', type: "'sum' | 'avg' | 'min' | 'max' | 'count' | 'countDistinct' | TableCustomAggFunc", description: 'Built-in or custom (rows, column, values) => number | null aggregation for pinnedTotals and group subtotals. Numeric built-ins ignore nulls; countDistinct ignores null/empty values and formats as an integer count; custom aggregates format with valueFormat/format (e.g., weighted margin).' },
         ],
       },
       {

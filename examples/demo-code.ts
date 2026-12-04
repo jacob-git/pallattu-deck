@@ -733,6 +733,50 @@ export function ProjectsGrid({ rows, columns }: { rows: Record<string, unknown>[
   );
 }`,
   },
+  'standalone-derived-table': {
+    ts: `// npm install @pallattu/table
+import { PallattuTable } from '@pallattu/table';
+
+const marginGetter = (row: Record<string, unknown>) => {
+  const rev = Number(row.revenue);
+  const cost = Number(row.cost);
+  return Number.isFinite(rev) && rev > 0 ? (rev - cost) / rev : null;
+};
+
+new PallattuTable(document.getElementById('standalone-derived-table')!, {
+  rows,
+  rowKey: 'id',
+  columnFilters: true,
+  pinnedTotals: true,
+  columns: [
+    { key: 'account', label: 'Account', aggFunc: 'countDistinct' },
+    { key: 'revenue', label: 'Revenue', valueFormat: 'currency', aggFunc: 'sum' },
+    { key: 'marginAvg', label: 'Row Avg Margin', valueGetter: marginGetter, valueFormat: { type: 'percent', decimals: 1 }, aggFunc: 'avg' },
+    {
+      key: 'marginWeighted',
+      label: 'Weighted Margin',
+      valueGetter: marginGetter,
+      valueFormat: { type: 'percent', decimals: 1 },
+      aggFunc: (groupRows) => {
+        const rev = groupRows.reduce((s, r) => s + Number(r.revenue || 0), 0);
+        const profit = groupRows.reduce((s, r) => s + (Number(r.revenue || 0) - Number(r.cost || 0)), 0);
+        return rev > 0 ? profit / rev : null;
+      },
+    },
+  ],
+});`,
+    react: `// npm install @pallattu/table @pallattu/react react react-dom
+import { PallattuTableView } from '@pallattu/react/table';
+import type { TableColumn } from '@pallattu/table';
+
+export function DerivedMarginGrid({ rows, columns }: { rows: Record<string, unknown>[]; columns: TableColumn[] }) {
+  return (
+    <div style={{ height: 300 }}>
+      <PallattuTableView rows={rows} rowKey="id" columnFilters pinnedTotals columns={columns} />
+    </div>
+  );
+}`,
+  },
   'standalone-layout': {
     ts: `import { GridInteractionController } from '@pallattu/layout';
 

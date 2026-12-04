@@ -1643,11 +1643,14 @@ export class PallattuTable {
         cell.textContent = `Total (${this.processedRows.length.toLocaleString()})`;
       } else if (col.key in totals) {
         const val = totals[col.key]!;
-        cell.textContent = col.format
-          ? col.format(val, {})
-          : col.valueFormat
-            ? formatTableCellValue(val, col.valueFormat)
-            : val.toLocaleString();
+        const isCountAgg = col.aggFunc === 'count' || col.aggFunc === 'countDistinct';
+        cell.textContent = isCountAgg
+          ? val.toLocaleString()
+          : col.format
+            ? col.format(val, {})
+            : col.valueFormat
+              ? formatTableCellValue(val, col.valueFormat)
+              : val.toLocaleString();
       }
       this.totalsEl.appendChild(cell);
     });
