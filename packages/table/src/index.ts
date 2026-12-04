@@ -1,4 +1,5 @@
 export { buildTablePrintHtml, toCsv, type ToCsvOptions } from './csv.js';
+export { toXlsx } from './xlsx.js';
 export {
   EditHistoryStack,
   applyChangesToRows,
@@ -68,4 +69,5 @@ export type {
   TableTreeDataOptions,
   TableValueFormat,
   TableValueGetter,
+  TableXlsxExportOptions,
 } from './types.js';

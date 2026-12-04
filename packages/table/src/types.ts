@@ -43,6 +43,13 @@ export interface TableCsvExportOptions {
   escapeFormulas?: boolean;
 }
 
+export interface TableXlsxExportOptions {
+  scope?: 'filtered' | 'selected' | 'all';
+  sheetName?: string;
+  includeTotals?: boolean;
+  escapeFormulas?: boolean;
+}
+
 export type TableDetailRenderer = (
   row: TableRow,
   rowKey: string

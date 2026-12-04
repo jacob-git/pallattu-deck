@@ -23,7 +23,10 @@ test('Derived margin column sorts, compares weighted vs row-average totals, coun
   await weightedHeader.click();
   await expect(table.locator('[role="row"][aria-rowindex="2"]')).toContainText('80%');
 
-  // Export CSV toast confirms derived rows export cleanly
+  // Export XLSX and CSV toasts confirm both typed workbook and CSV exports work
+  await page.locator('#btn-derived-export-xlsx').click();
+  await expect(page.locator('#demo-toast')).toContainText('Exported typed XLSX workbook');
+
   await page.locator('#btn-derived-export-csv').click();
   await expect(page.locator('#demo-toast')).toContainText('Exported derived margin CSV (4 rows)');
 

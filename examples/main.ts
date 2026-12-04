@@ -1540,10 +1540,10 @@ function initStandaloneTable(): void {
   const derivedHost = document.getElementById('standalone-derived-table');
   if (derivedHost) {
     const derivedRows = [
-      { id: 'd1', account: 'Northwind', revenue: 100000, cost: 80000 }, // 20.0%
-      { id: 'd2', account: 'Northwind', revenue: 10000, cost: 2000 }, // 80.0%
-      { id: 'd3', account: 'Contoso', revenue: 0, cost: 0 }, // null margin
-      { id: 'd4', account: null, revenue: 50000, cost: 25000 }, // 50.0%, null account
+      { id: 'd1', account: 'Northwind', closeDate: '2026-01-15', revenue: 100000, cost: 80000 }, // 20.0%
+      { id: 'd2', account: 'Northwind', closeDate: '2026-02-10', revenue: 10000, cost: 2000 }, // 80.0%
+      { id: 'd3', account: 'Contoso', closeDate: '2026-02-22', revenue: 0, cost: 0 }, // null margin
+      { id: 'd4', account: null, closeDate: '2026-03-08', revenue: 50000, cost: 25000 }, // 50.0%, null account
     ];
     const marginGetter = (row: Record<string, unknown>) => {
       const rev = Number(row.revenue);
@@ -1572,11 +1572,13 @@ function initStandaloneTable(): void {
       exportable: false,
       columns: [
         { key: 'account', label: 'Account (Distinct)', width: 145, aggFunc: 'countDistinct' },
-        { key: 'revenue', label: 'Revenue', width: 115, align: 'right', valueFormat: 'currency', aggFunc: 'sum' },
-        { key: 'cost', label: 'Cost', width: 105, align: 'right', valueFormat: 'currency', aggFunc: 'sum' },
+        { key: 'closeDate', label: 'Close Date', width: 105, filterType: 'date' },
+        { key: 'revenue', label: 'Revenue', group: 'Financials', width: 115, align: 'right', valueFormat: 'currency', aggFunc: 'sum' },
+        { key: 'cost', label: 'Cost', group: 'Financials', width: 105, align: 'right', valueFormat: 'currency', aggFunc: 'sum' },
         {
           key: 'marginAvg',
           label: 'Margin (Row Avg)',
+          group: 'Financials',
           width: 135,
           align: 'right',
           filterType: 'number',
@@ -1587,6 +1589,7 @@ function initStandaloneTable(): void {
         {
           key: 'marginWeighted',
           label: 'Margin (Weighted)',
+          group: 'Financials',
           width: 145,
           align: 'right',
           filterType: 'number',
@@ -1595,6 +1598,14 @@ function initStandaloneTable(): void {
           aggFunc: weightedMarginAgg,
         },
       ],
+    });
+    document.getElementById('btn-derived-export-xlsx')?.addEventListener('click', () => {
+      const bytes = derivedTable.downloadXlsx('pallattu-derived-margin.xlsx', {
+        sheetName: 'Derived Margin',
+        includeTotals: true,
+        escapeFormulas: true,
+      });
+      showToast(`Exported typed XLSX workbook (${bytes.byteLength.toLocaleString()} bytes)`);
     });
     document.getElementById('btn-derived-export-csv')?.addEventListener('click', () => {
       const csv = derivedTable.exportCsv({ scope: 'filtered', escapeFormulas: true });

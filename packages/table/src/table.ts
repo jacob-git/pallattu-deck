@@ -1,4 +1,5 @@
 import { buildTablePrintHtml, toCsv } from './csv.js';
+import { toXlsx } from './xlsx.js';
 import { formatTableCellValue } from './format.js';
 import {
   EditHistoryStack,
@@ -45,6 +46,7 @@ import type {
   TableSelectionSummary,
   TableSort,
   TableState,
+  TableXlsxExportOptions,
 } from './types.js';
 
 export class PallattuTable {
@@ -628,6 +630,39 @@ export class PallattuTable {
     return toCsv(rows, this.getVisibleColumns(), {
       escapeFormulas: options?.escapeFormulas ?? true,
     });
+  }
+
+  exportXlsx(options?: TableXlsxExportOptions): Uint8Array {
+    const scope = options?.scope ?? 'filtered';
+    const rows =
+      scope === 'selected'
+        ? this.getSelectedRows()
+        : scope === 'all'
+          ? this.options.rows
+          : this.processedRows;
+    return toXlsx(rows, this.getVisibleColumns(), {
+      sheetName: options?.sheetName ?? 'Table Export',
+      includeTotals: options?.includeTotals ?? Boolean(this.options.pinnedTotals),
+      escapeFormulas: options?.escapeFormulas ?? true,
+    });
+  }
+
+  downloadXlsx(filename = 'pallattu-table.xlsx', options?: TableXlsxExportOptions): Uint8Array {
+    const bytes = this.exportXlsx(options);
+    if (typeof document !== 'undefined' && typeof URL !== 'undefined') {
+      const copy = new Uint8Array(bytes.byteLength);
+      copy.set(bytes);
+      const blob = new Blob([copy], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      link.click();
+      URL.revokeObjectURL(url);
+    }
+    return bytes;
   }
 
   buildPrintHtml(title = 'Table Export', scope: 'filtered' | 'selected' | 'all' = 'filtered'): string {
