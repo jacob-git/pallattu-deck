@@ -1,0 +1,292 @@
+import type { DocPage } from './docs-types.js';
+
+export const STUDIO_API_PAGES: DocPage[] = [
+  {
+    id: 'studio-api',
+    title: 'Studio API (@pallattu/deck)',
+    category: 'API Reference',
+    summary:
+      'Embeddable dashboard builder composing tables, charts, filters, KPI cards, multi-page tabs, semantic modeling, persistence, and custom widgets.',
+    keywords: [
+      'deck',
+      'studio',
+      'PallattuDeck',
+      'DeckOptions',
+      'web component',
+      'pallattu-deck',
+      'react',
+      'capabilities',
+      'events',
+    ],
+    sections: [
+      {
+        id: 'studio-quickstart',
+        heading: 'Mounting Studio (TypeScript, React & Web Component)',
+        paragraphs: [
+          'Embed @pallattu/deck directly in TypeScript, via the typed <pallattu-deck> Web Component, or with @pallattu/react/deck.',
+        ],
+        codeTabs: [
+          {
+            label: 'TypeScript',
+            language: 'ts',
+            content: `import { PallattuDeck, createConfigFromTemplate } from '@pallattu/deck';
+import '@pallattu/deck/style.css';
+
+const config = createConfigFromTemplate('analytics-grid', {
+  datasetId: 'sales',
+  dimensionField: 'region',
+  measureField: 'revenue',
+});
+
+const deck = new PallattuDeck({
+  config,
+  datasets: [{ id: 'sales', rows }],
+  mode: 'edit',
+  autosaveDelayMs: 600,
+  onSave: async (nextConfig, meta) => {
+    await saveDashboardToServer(nextConfig, meta.revision);
+    return { revision: meta.revision + 1 };
+  },
+}).mount('#app');`,
+          },
+          {
+            label: 'React',
+            language: 'tsx',
+            content: `import { useRef } from 'react';
+import { PallattuDeckView } from '@pallattu/react/deck';
+import type { PallattuDeck } from '@pallattu/deck';
+import '@pallattu/deck/style.css';
+
+export function AnalyticsStudio({ config, datasets }: { config: any; datasets: any[] }) {
+  const deckRef = useRef<PallattuDeck | null>(null);
+
+  return (
+    <PallattuDeckView
+      ref={deckRef}
+      config={config}
+      datasets={datasets}
+      mode="edit"
+      onSave={async (nextConfig) => {
+        await persistConfig(nextConfig);
+      }}
+    />
+  );
+}`,
+          },
+          {
+            label: 'Web Component',
+            language: 'html',
+            content: `<pallattu-deck mode="view" theme="light">
+  <script type="application/json">
+    {
+      "version": 1,
+      "title": "Executive Overview",
+      "layout": { "columns": 12, "rowHeight": 72, "gap": 12 },
+      "widgets": []
+    }
+  </script>
+</pallattu-deck>`,
+          },
+        ],
+      },
+      {
+        id: 'deck-core-options',
+        heading: 'Core DeckOptions',
+        apiRows: [
+          { name: 'config', type: 'DeckConfig | string', description: 'Initial dashboard config object or validated JSON string.' },
+          { name: 'mode', type: "'view' | 'edit'", description: 'Controls whether layout drag/resize, inspector authoring, and edit controls are active.' },
+          { name: 'theme / themeTokens / density', type: 'DeckTheme / DeckThemeTokens / DeckDensity', description: 'Built-in light/dark, registered brand theme name, inline CSS tokens, and spacing density.' },
+          { name: 'dir / locale / messages', type: "'ltr' | 'rtl' / string / DeckMessages", description: 'RTL layout support, locale formatting default, and UI label overrides.' },
+          { name: 'capabilities', type: 'DeckCapabilities', description: 'UI capability flags (allowEdit, allowExport, allowShare, allowedWidgetTypes). Host still enforces authorization.' },
+          { name: 'showToolbar', type: 'boolean', description: 'Shows or hides the built-in Studio toolbar.' },
+          { name: 'onSave / autosaveDelayMs', type: 'callback / number', description: 'Debounced autosave and manual save handler with generation-tracked race protection and revision conflict handling.' },
+        ],
+      },
+      {
+        id: 'deck-lifecycle-methods',
+        heading: 'Core Instance Methods',
+        apiRows: [
+          { name: 'mount(target) / destroy()', type: 'this / void', description: 'Mounts into a selector or HTMLElement, or cleans up widgets, listeners, and observers.' },
+          { name: 'setMode(mode) / setTheme(theme) / setThemeTokens(tokens) / setDensity(density)', type: 'void', description: 'Updates presentation mode, active theme, custom brand tokens, or density live.' },
+          { name: 'addWidget(w) / updateWidget(id, patch) / removeWidget(id)', type: 'WidgetConfig / boolean', description: 'Programmatically adds, updates, or deletes widgets on the active page.' },
+          { name: 'refreshWidget(id) / toggleExpandWidget(id)', type: 'void', description: 'Refreshes a widget data query or toggles fullscreen expansion.' },
+          { name: 'setFilters(filters) / clearFilters() / addFilterControl(ctrl)', type: 'void', description: 'Controls global/page/widget-scoped filters and filter bar controls.' },
+          { name: 'diagnose()', type: 'DeckDiagnostic[]', description: 'Runs non-destructive config health checks (missing datasets, fields, or broken references).' },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'studio-config-persistence-api',
+    title: 'Config, Pages, Saving & Templates',
+    parentTitle: 'Studio API',
+    category: 'API Reference',
+    summary:
+      'Persist validated JSON configs with race-safe SaveCoordinator revisions, manage multi-page dashboards, share URL hashes, and bootstrap from templates.',
+    keywords: [
+      'DeckConfig',
+      'save',
+      'autosave',
+      'revision',
+      'pages',
+      'templates',
+      'createConfigFromTemplate',
+      'serializeDeckConfig',
+      'parseDeckConfig',
+      'validateDeckConfig',
+      'diagnoseDeckConfig',
+      'comments',
+    ],
+    sections: [
+      {
+        id: 'config-pages-example',
+        heading: 'Pages, Persistence & Diagnostics',
+        code: {
+          label: 'TypeScript',
+          language: 'ts',
+          content: `import {
+  parseDeckConfig,
+  serializeDeckConfig,
+  diagnoseDeckConfig,
+} from '@pallattu/deck';
+
+// Validate untrusted JSON before loading
+const parsed = parseDeckConfig(savedJsonString);
+const issues = diagnoseDeckConfig(parsed, { datasets });
+
+deck.loadConfig(parsed);
+deck.addPage('Regional Breakdown');
+
+// Export validated JSON (note: functions are omitted by JSON serialization)
+const json = serializeDeckConfig(deck.exportConfig());`,
+        },
+      },
+      {
+        id: 'config-persistence-helpers',
+        heading: 'Config Validation, Serialization & Template Helpers',
+        apiRows: [
+          { name: 'createDefaultConfig() / createConfigFromTemplate(id, opts)', type: 'DeckConfig', description: 'Creates a blank config or prebuilt executive-kpi / analytics-grid / blank template.' },
+          { name: 'parseDeckConfig(json) / serializeDeckConfig(config)', type: 'DeckConfig / string', description: 'Parses and validates JSON configs or serializes them for durable host storage.' },
+          { name: 'validateDeckConfig(input) / cloneConfig(config)', type: 'ValidationResult / DeckConfig', description: 'Validates nested config structure or deep-clones in memory while preserving formatter functions.' },
+          { name: 'encodeConfigToHash(config) / decodeConfigFromHash(hash)', type: 'string / DeckConfig | null', description: 'Encodes or decodes shareable URL hash fragments without embedding credentials.' },
+          { name: 'diagnoseDeckConfig(config, opts?)', type: 'DeckDiagnostic[]', description: 'Audits widgets, relationships, and filters against registered dataset schemas.' },
+        ],
+      },
+      {
+        id: 'pages-saving-comments-methods',
+        heading: 'Multi-Page, Save, Undo & Comments Methods',
+        apiRows: [
+          { name: 'exportConfig() / loadConfig(config) / applyConfigSnapshot(config)', type: 'DeckConfig / void', description: 'Reads or replaces the active dashboard config.' },
+          { name: 'save() / getSaveStatus()', type: 'Promise<void> / DeckSaveStatus', description: 'Triggers a save through SaveCoordinator, tracking edit generations so newer edits are never marked saved by stale responses.' },
+          { name: 'addPage(title) / setActivePage(pageId) / removePage(pageId)', type: 'DeckPageConfig / void', description: 'Manages multi-page report tabs with independent layouts and page-scoped filters.' },
+          { name: 'undo() / redo()', type: 'boolean', description: 'Steps through atomic edit-mode layout and widget snapshots (interactive cross-filters do not pollute undo).' },
+          { name: 'getComments(widgetId?) / addComment(input) / resolveComment(id) / removeComment(id)', type: 'DeckComment[] / DeckComment / boolean', description: 'Host-persisted annotation comments anchored to individual widgets.' },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'studio-modeling-widgets-api',
+    title: 'Semantic Modeling, Async Sources & Custom Widgets',
+    parentTitle: 'Studio API',
+    category: 'API Reference',
+    summary:
+      'Register in-memory or async datasets, persist dataset relationships with cardinality checks, define reusable measures and post-aggregation calculations, and plug in custom widgets.',
+    keywords: [
+      'datasets',
+      'asyncSources',
+      'relationships',
+      'measures',
+      'postCalculatedFields',
+      'whereField',
+      'WidgetDefinition',
+      'registerWidget',
+      'nl-authoring',
+    ],
+    sections: [
+      {
+        id: 'modeling-custom-widget-example',
+        heading: 'Relationships, Conditional Measures & Custom Widgets',
+        codeTabs: [
+          {
+            label: 'Semantic Modeling',
+            language: 'ts',
+            content: `deck.registerDataset({ id: 'orders', rows: orderRows });
+deck.registerDataset({ id: 'returns', rows: returnRows });
+
+// Persistable dataset relationship with cardinality validation
+deck.addConfigRelationship({
+  id: 'orders-returns',
+  fromDataset: 'orders',
+  fromField: 'orderId',
+  toDataset: 'returns',
+  toField: 'orderId',
+  joinType: 'left',
+  cardinality: 'one-to-many',
+});
+
+// Post-aggregation calculated fields and conditional distinct counts
+const result = deck.query({
+  datasetId: 'orders',
+  joins: [{ relationshipId: 'orders-returns' }],
+  groupBy: ['orderDate'],
+  dateGrain: { field: 'orderDate', grain: 'month' },
+  aggregations: [
+    { field: 'orderId', op: 'countDistinct', as: 'totalOrders' },
+    { field: 'orderId', op: 'countDistinct', whereField: 'returnId', as: 'returnedOrders' },
+  ],
+  postCalculatedFields: [
+    { name: 'returnRate', expression: 'returnedOrders / totalOrders' },
+  ],
+});`,
+          },
+          {
+            label: 'Custom Widget Plugin',
+            language: 'ts',
+            content: `deck.registerWidget({
+  type: 'status-banner',
+  label: 'Status Banner',
+  defaultSize: { w: 12, h: 2 },
+  validateOptions: (opts) => (typeof opts?.message === 'string' ? [] : ['message is required']),
+  create(ctx) {
+    const el = document.createElement('div');
+    el.className = 'my-status-banner';
+    el.textContent = String(ctx.widget.options?.message ?? 'All systems operational');
+    ctx.container.appendChild(el);
+    return {
+      update(nextCtx) {
+        el.textContent = String(nextCtx.widget.options?.message ?? '');
+      },
+      destroy() {
+        el.remove();
+      },
+    };
+  },
+});`,
+          },
+        ],
+      },
+      {
+        id: 'modeling-api-rows',
+        heading: 'Datasets, Async Sources, Relationships & Measures',
+        apiRows: [
+          { name: 'registerDataset(ds) / updateDatasetRows(id, rows) / removeDataset(id)', type: 'methods', description: 'Registers, updates, or removes in-memory datasets with automatic field schema inference.' },
+          { name: 'registerAsyncSource(source) / invalidateAsyncCache(id?) / refreshData(id?)', type: 'methods', description: 'Connects remote async query adapters with optional TTL caching and stale-response cancellation.' },
+          { name: 'registerRelationship(rel) / addConfigRelationship(rel) / getRelationships()', type: 'methods', description: 'Registers runtime or persisted DeckConfig dataset joins with cardinality validation.' },
+          { name: 'registerMeasure(measure) / getMeasures()', type: 'methods', description: 'Defines reusable semantic KPI measures shared across widgets.' },
+          { name: 'query(spec, widgetId?) / queryAsync(spec, widgetId?)', type: 'QueryResult / Promise<QueryResult>', description: 'Executes filtering, joins, grouping, date grain, whereField aggregations, and postCalculatedFields.' },
+        ],
+      },
+      {
+        id: 'custom-widgets-nl-rows',
+        heading: 'Custom Widgets & Natural-Language Authoring Adapter',
+        apiRows: [
+          { name: 'registerWidget(definition)', type: 'void', description: 'Registers a custom WidgetDefinition with create(ctx), update(ctx), destroy(), and optional validateOptions().' },
+          { name: 'WidgetDefinition.validateOptions', type: '(options) => string[]', description: 'Optional schema check run before mounting custom widgets inside an isolated error boundary.' },
+          { name: 'createNaturalLanguageAuthoringAdapter(options)', type: 'adapter', description: 'Provider-neutral preview/diff/apply adapter for host-supplied natural-language dashboard edits.' },
+          { name: 'summarizeConfigDiff(before, after)', type: 'string[]', description: 'Produces human-readable summaries of widget and layout changes before applying a proposal.' },
+        ],
+      },
+    ],
+  },
+];

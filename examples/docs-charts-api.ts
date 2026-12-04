@@ -1,0 +1,389 @@
+import type { DocPage } from './docs-types.js';
+
+export const CHARTS_API_PAGES: DocPage[] = [
+  {
+    id: 'charts-api',
+    title: 'Charts API (@pallattu/charts)',
+    category: 'API Reference',
+    summary:
+      '16 native SVG chart families with interactive zoom/pan, range navigator, brush selection, downsampling, annotations, and self-contained SVG/PNG export.',
+    keywords: [
+      'charts',
+      'svg',
+      'PallattuChart',
+      'ChartOptions',
+      'ChartType',
+      'bar',
+      'line',
+      'area',
+      'combo',
+      'pie',
+      'donut',
+      'scatter',
+      'histogram',
+      'bubble',
+      'heatmap',
+      'waterfall',
+      'boxPlot',
+      'kpi',
+    ],
+    sections: [
+      {
+        id: 'charts-quickstart',
+        heading: 'Mounting a Chart (TypeScript & React)',
+        paragraphs: [
+          'Install @pallattu/charts standalone with zero runtime dependencies, or use @pallattu/react/charts to mount charts in React without installing Table or Studio.',
+        ],
+        codeTabs: [
+          {
+            label: 'TypeScript',
+            language: 'ts',
+            content: `import { PallattuChart } from '@pallattu/charts';
+
+const chart = new PallattuChart(document.getElementById('chart')!, {
+  type: 'bar',
+  xField: 'quarter',
+  yField: 'revenue',
+  valueFormat: 'currency',
+  interactiveZoom: true,
+  data: [
+    { quarter: 'Q1', revenue: 310000 },
+    { quarter: 'Q2', revenue: 407000 },
+    { quarter: 'Q3', revenue: 474000 },
+    { quarter: 'Q4', revenue: 571000 },
+  ],
+});`,
+          },
+          {
+            label: 'React',
+            language: 'tsx',
+            content: `import { useRef } from 'react';
+import { PallattuChartView } from '@pallattu/react/charts';
+import type { PallattuChart } from '@pallattu/charts';
+
+export function RevenueChart({ data }: { data: Record<string, unknown>[] }) {
+  const chartRef = useRef<PallattuChart | null>(null);
+
+  return (
+    <PallattuChartView
+      ref={chartRef}
+      type="bar"
+      xField="quarter"
+      yField="revenue"
+      valueFormat="currency"
+      interactiveZoom
+      data={data}
+      style={{ height: 320 }}
+    />
+  );
+}`,
+          },
+        ],
+      },
+      {
+        id: 'chart-types',
+        heading: 'Supported Chart Types (16 Families)',
+        table: {
+          headers: ['Category', 'ChartType Values', 'Primary Use Case'],
+          rows: [
+            ['Comparison', 'bar, stackedBar, normalizedStackedBar, horizontalBar', 'Category comparisons, composition totals, and 100% shares'],
+            ['Trend & Combo', 'line, area, combo', 'Time series, cumulative trends, and dual-axis bar + line overlays'],
+            ['Part-to-Whole', 'pie, donut', 'Share breakdowns with interactive slice selection'],
+            ['Distribution', 'scatter, histogram, boxPlot', 'Correlations, frequency bins, quartiles, and outliers'],
+            ['Multi-Variable', 'bubble, heatmap, waterfall', '3-metric bubbles, matrix intensity grids, and bridge variances'],
+            ['Metric Card', 'kpi', 'Headline metric value with kpiLabel and kpiSubtext'],
+          ],
+        },
+      },
+      {
+        id: 'chart-core-options',
+        heading: 'Core ChartOptions & Lifecycle Methods',
+        apiRows: [
+          { name: 'type', type: 'ChartType', description: 'One of the 16 built-in native SVG chart families.' },
+          { name: 'data', type: 'ChartDatum[]', description: 'Array of record objects to plot.' },
+          { name: 'caption', type: 'string', description: 'Accessible SVG title/description text alternative for screen readers.' },
+          { name: 'showLegend / showGrid / showTrendline', type: 'boolean', description: 'Toggles interactive series legend, background gridlines, and linear regression trendline.' },
+          { name: 'animate', type: 'boolean', description: 'Enables subtle transitions (automatically disabled when prefers-reduced-motion is active).' },
+          { name: 'kpiLabel / kpiSubtext', type: 'string', description: 'Headline label and supporting delta/subtext when type is kpi.' },
+          { name: 'update(nextOptions)', type: 'void', description: 'Re-renders the chart in place with new data, chart type, axes, or theme.' },
+          { name: 'resize() / destroy()', type: 'void', description: 'Forces layout reflow or disconnects ResizeObserver and removes SVG listeners.' },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'charts-series-api',
+    title: 'Data & Series API',
+    parentTitle: 'Charts API',
+    category: 'API Reference',
+    summary:
+      'Map fields for single-series, multi-series, dual-axis combo, bubble, heatmap, waterfall, histogram, and box-plot charts.',
+    keywords: [
+      'ChartSeries',
+      'xField',
+      'yField',
+      'series',
+      'sizeField',
+      'valueField',
+      'totalField',
+      'bins',
+      'yAxis',
+      'connectNulls',
+      'stats',
+    ],
+    sections: [
+      {
+        id: 'combo-series-example',
+        heading: 'Multi-Series & Dual-Axis Combo Example',
+        code: {
+          label: 'TypeScript',
+          language: 'ts',
+          content: `const chart = new PallattuChart(container, {
+  type: 'combo',
+  xField: 'month',
+  data: monthlyMetrics,
+  series: [
+    { key: 'revenue', label: 'Revenue', type: 'bar', yAxis: 'left', color: '#2563eb' },
+    { key: 'marginPct', label: 'Gross Margin', type: 'line', yAxis: 'right', color: '#0ea5e9', connectNulls: true },
+  ],
+  yAxis: { title: 'Revenue', valueFormat: 'currency' },
+  y2Axis: { title: 'Margin %', valueFormat: 'percent', min: 0, max: 1 },
+});`,
+        },
+      },
+      {
+        id: 'series-mapping-options',
+        heading: 'Field Mapping & ChartSeries Properties',
+        apiRows: [
+          { name: 'xField / yField', type: 'string', description: 'Primary category/X-axis field and numeric Y-axis field.' },
+          { name: 'series', type: 'ChartSeries[]', description: 'Explicit multi-series definitions ({ key, label?, color?, type?, yAxis?, connectNulls? }).' },
+          { name: 'series[].type', type: "'bar' | 'line' | 'area'", description: 'Per-series geometry override for combo charts.' },
+          { name: 'series[].yAxis', type: "'left' | 'right'", description: 'Binds a series to the primary yAxis or secondary y2Axis.' },
+          { name: 'series[].connectNulls', type: 'boolean', description: 'Connects line/area segments across null or missing points instead of breaking the path.' },
+          { name: 'sizeField', type: 'string', description: 'Numeric field mapped to bubble radius when type is bubble.' },
+          { name: 'valueField', type: 'string', description: 'Numeric intensity field mapped to cell color when type is heatmap.' },
+          { name: 'totalField', type: 'string', description: 'Optional boolean field marking subtotal/total bars in waterfall charts.' },
+          { name: 'bins', type: 'number', description: 'Optional bin count override for histogram charts.' },
+        ],
+      },
+      {
+        id: 'analytical-helpers',
+        heading: 'Exported Statistical Helpers',
+        apiRows: [
+          { name: 'computeHistogramBins(values, bins?)', type: 'HistogramBin[]', description: 'Bins numeric values into frequency buckets.' },
+          { name: 'computeBoxPlotStats(data, xField, yField)', type: 'BoxPlotGroupStats[]', description: 'Computes min, Q1, median, Q3, max, and outliers per category.' },
+          { name: 'computeWaterfallSteps(data, xField, yField, totalField?)', type: 'WaterfallStep[]', description: 'Computes cumulative running totals and start/end offsets for bridge charts.' },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'charts-axes-api',
+    title: 'Axes, Scales & Formatting API',
+    parentTitle: 'Charts API',
+    category: 'API Reference',
+    summary:
+      'Configure category, linear, log, and time axes, dynamic margin sizing, locale-aware value formatting, and exported scale math utilities.',
+    keywords: [
+      'AxisConfig',
+      'AxisScaleType',
+      'xAxis',
+      'yAxis',
+      'y2Axis',
+      'ValueFormatSpec',
+      'formatValue',
+      'formatChartValue',
+      'computeLinearScale',
+      'computeLogScale',
+      'computeTimeScale',
+    ],
+    sections: [
+      {
+        id: 'axes-formatting-example',
+        heading: 'Time Axis, Dual Y-Axis & Custom Formatting',
+        code: {
+          label: 'TypeScript',
+          language: 'ts',
+          content: `const chart = new PallattuChart(container, {
+  type: 'line',
+  xField: 'timestamp',
+  yField: 'latencyMs',
+  data: telemetryPoints,
+  xAxis: { type: 'time', title: 'Time (UTC)', timeZone: 'UTC', ticks: 6 },
+  yAxis: {
+    type: 'log',
+    title: 'p99 Latency (ms)',
+    min: 1,
+    valueFormat: { type: 'number', decimals: 0 },
+  },
+  locale: 'en-US',
+});`,
+        },
+      },
+      {
+        id: 'axis-config-properties',
+        heading: 'AxisConfig & Value Formatting Options',
+        apiRows: [
+          { name: 'xAxis / yAxis / y2Axis', type: 'AxisConfig', description: 'Per-axis scale, title, domain bounds, tick count, and formatter configuration.' },
+          { name: 'axis.type', type: "'category' | 'linear' | 'time' | 'log'", description: 'Selects scale type for cartesian axes.' },
+          { name: 'axis.title / axis.ticks', type: 'string / number', description: 'Axis label title and target tick count. Cartesian charts auto-size margin.left from formatted ticks.' },
+          { name: 'axis.min / axis.max', type: 'number', description: 'Explicit numeric domain bounds overriding auto-computed nice bounds.' },
+          { name: 'axis.timeZone', type: 'string', description: 'IANA time zone (for example UTC or America/New_York) when axis.type is time.' },
+          { name: 'valueFormat / axis.valueFormat', type: "'compact' | 'number' | 'currency' | 'percent' | ValueFormatObject", description: 'Built-in locale-aware formatting with optional currency, decimals, and locale.' },
+          { name: 'formatValue / axis.format', type: 'functions', description: 'Custom value or tick label formatting callbacks.' },
+        ],
+      },
+      {
+        id: 'scale-utilities',
+        heading: 'Exported Scale & Formatting Utilities',
+        apiRows: [
+          { name: 'formatChartValue(value, spec?, locale?)', type: 'string', description: 'Formats numbers using Pallattu ValueFormatSpec rules.' },
+          { name: 'computeLinearScale / computeLogScale / computeTimeScale', type: 'scale helpers', description: 'Pure math helpers for computing nice ticks and domain bounds.' },
+          { name: 'computeLinearRegression(points)', type: 'LinearRegressionResult', description: 'Computes slope, intercept, and R-squared for trendlines.' },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'charts-interactivity-api',
+    title: 'Zoom, Brush, Downsampling & Sync API',
+    parentTitle: 'Charts API',
+    category: 'API Reference',
+    summary:
+      'Interactive wheel/keyboard zoom, pan, range navigator, drag-to-brush selection, shared tooltips, dense-data downsampling, and chart-to-table filter sync.',
+    keywords: [
+      'interactiveZoom',
+      'showNavigator',
+      'brushSelection',
+      'crosshair',
+      'sharedTooltip',
+      'downsample',
+      'minmax',
+      'lttb',
+      'ChartState',
+      'ChartViewport',
+      'createChartTableSyncAdapter',
+    ],
+    sections: [
+      {
+        id: 'interactivity-sync-example',
+        heading: 'Interactive Exploration & Chart-Table Sync',
+        code: {
+          label: 'TypeScript',
+          language: 'ts',
+          content: `import { PallattuChart, createChartTableSyncAdapter } from '@pallattu/charts';
+
+const sync = createChartTableSyncAdapter(table, {
+  categoryField: 'region',
+  rangeField: 'date',
+});
+
+const chart = new PallattuChart(container, {
+  type: 'line',
+  xField: 'date',
+  yField: 'orders',
+  data: denseSeries,
+  interactiveZoom: true,
+  showNavigator: true,
+  brushSelection: true,
+  crosshair: true,
+  sharedTooltip: true,
+  downsample: { enabled: true, maxPoints: 500, strategy: 'minmax' },
+  onSelect: (ev) => sync.handleSelect(ev),
+  onRangeSelect: (range) => sync.handleRangeSelect(range),
+});`,
+        },
+      },
+      {
+        id: 'interactivity-options',
+        heading: 'Exploration, Tooltip, State & Downsampling Options',
+        apiRows: [
+          { name: 'interactiveZoom / showNavigator', type: 'boolean', description: 'Enables wheel/keyboard zoom, pan, reset button, and overview range navigator strip.' },
+          { name: 'brushSelection', type: 'boolean', description: 'Enables drag-to-brush range selection on cartesian plots and fires onRangeSelect.' },
+          { name: 'crosshair / sharedTooltip / formatTooltip', type: 'boolean / callback', description: 'Vertical hover crosshair, multi-series tooltip, and custom tooltip text formatter.' },
+          { name: 'downsample', type: 'boolean | { enabled?, maxPoints?, strategy?: "minmax" | "lttb" }', description: 'Extrema-preserving minmax or LTTB data reduction (auto-enabled above 2,000 points).' },
+          { name: 'state / initialState / selectedCategory', type: 'Partial<ChartState> / unknown', description: 'Controlled or initial viewport, selected category/range, and hidden series list.' },
+          { name: 'onSelect / onDrillThrough / onViewportChange / onRangeSelect / onStateChange', type: 'callbacks', description: 'Event hooks for clicks, drill-through, zoom/pan viewport changes, and brush selections.' },
+        ],
+      },
+      {
+        id: 'interactivity-methods',
+        heading: 'Viewport, Selection, State & Sync Methods',
+        apiRows: [
+          { name: 'getState() / setState(next)', type: 'ChartState / void', description: 'Reads or restores normalized viewport, selection, and hidden series.' },
+          { name: 'setViewport(vp) / zoomIn(factor?, anchor?) / zoomOut(factor?, anchor?) / pan(delta) / resetZoom()', type: 'void', description: 'Programmatic viewport zoom and pan controls.' },
+          { name: 'setSelectedCategory(value) / clearSelection()', type: 'void', description: 'Highlights a category or clears active point/range selection.' },
+          { name: 'getRenderMeta()', type: 'ChartRenderMeta', description: 'Returns originalCount, renderedCount, downsampled flag, and strategy used.' },
+          { name: 'createChartTableSyncAdapter(target, mapping)', type: 'ChartTableSyncAdapter', description: 'Bridges standalone chart clicks and brush ranges directly to @pallattu/table filters.' },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'charts-annotations-export-api',
+    title: 'Annotations, Theming & Export API',
+    parentTitle: 'Charts API',
+    category: 'API Reference',
+    summary:
+      'Add reference lines, shaded bands, and point callouts, customize brand palettes and RTL/i18n labels, and export self-contained SVG or PNG images.',
+    keywords: [
+      'annotations',
+      'ChartAnnotation',
+      'referenceLine',
+      'theme',
+      'colors',
+      'CHART_PALETTES',
+      'exportSvg',
+      'downloadSvg',
+      'exportPngDataUrl',
+      'downloadPng',
+    ],
+    sections: [
+      {
+        id: 'annotations-export-example',
+        heading: 'Annotations & Self-Contained SVG/PNG Export',
+        code: {
+          label: 'TypeScript',
+          language: 'ts',
+          content: `const chart = new PallattuChart(container, {
+  type: 'line',
+  xField: 'month',
+  yField: 'returnRate',
+  data: monthlyReturns,
+  annotations: [
+    { type: 'line', axis: 'y', value: 0.25, label: 'Target Ceiling', color: '#dc2626' },
+    { type: 'band', axis: 'y', from: 0, to: 0.15, label: 'Healthy Band', color: '#16a34a', opacity: 0.12 },
+    { type: 'point', value: '2026-03', yValue: 0.75, label: 'March spike', color: '#ea580c' },
+  ],
+  theme: { accent: '#0f766e', colors: ['#0f766e', '#0284c7', '#d97706'] },
+});
+
+// Download resolved SVG or 2x retina PNG
+chart.downloadSvg('returns-report.svg', { includeLegend: true });
+await chart.downloadPng('returns-report.png', 2, { includeLegend: true, background: '#ffffff' });`,
+        },
+      },
+      {
+        id: 'annotations-theme-options',
+        heading: 'Annotation, Theme & Localization Options',
+        apiRows: [
+          { name: 'annotations', type: 'ChartAnnotation[]', description: 'Array of reference lines (type: "line"), shaded bands (type: "band"), and point callouts (type: "point").' },
+          { name: 'referenceLine', type: '{ value: number; label?: string; color?: string }', description: 'Shorthand for a single horizontal reference line.' },
+          { name: 'theme / colors', type: 'ChartThemeOverrides / string[]', description: 'Per-chart --pd-* CSS token overrides and custom series color palette (inherits --pd-chart-1..8 by default).' },
+          { name: 'CHART_PALETTES / DEFAULT_CHART_PALETTE', type: 'exported constants', description: 'Built-in accessible color palettes ready to pass to colors or theme.colors.' },
+          { name: 'dir / locale / messages', type: "'ltr' | 'rtl' / string / ChartMessages", description: 'RTL chart direction, locale formatting default, and noData / resetZoom label overrides.' },
+        ],
+      },
+      {
+        id: 'chart-export-methods',
+        heading: 'SVG & PNG Export Methods',
+        apiRows: [
+          { name: 'exportSvg(options?)', type: 'string | null', description: 'Serializes a standalone SVG string with resolved CSS custom properties, fonts, legend, and annotations.' },
+          { name: 'downloadSvg(filename?, options?)', type: 'boolean', description: 'Triggers a browser download of the self-contained SVG file.' },
+          { name: 'exportPngDataUrl(scale?, options?)', type: 'Promise<string | null>', description: 'Rasterizes the standalone SVG to a PNG data URL (default scale 2 for retina displays).' },
+          { name: 'downloadPng(filename?, scale?, options?)', type: 'Promise<boolean>', description: 'Rasterizes and downloads a PNG image with optional custom background and legend.' },
+        ],
+      },
+    ],
+  },
+];

@@ -224,6 +224,50 @@ Potential strengths to validate are low integration cost, small independently us
 
 ---
 
+## Front-end feature, demo, and documentation coverage
+
+This inventory covers the v0.4.0 product APIs and the current playground source, including the API pages being edited locally. The index already offers Studio templates, ten standalone chart cards, seven grid cards, and a layout playground. The portal includes product API references, install guides, theming, diagnostics, and performance baselines. A reference snippet or automated fixture still needs a discoverable live example to count as a gallery demo.
+
+### Existing features to demonstrate or document
+
+- [ ] **Make the returns report a Studio example.** Reuse the orders and returns fixture from `tests/e2e/studio-returns-report.spec.ts`. Offer a finished report and a blank starting point. Link the modeling reference from the example. Show how to join the datasets, count distinct returned orders, calculate the monthly rate, annotate a spike, and reopen the result. Include expected totals for duplicate returns and a zero-return month.
+- [ ] **Make the grid editing lifecycle visible.** Extend the renderers and validation example with a controllable delayed or rejected save. Let visitors paste a range, observe the invalid cell or rollback, retry, undo, and redo. Link the editing reference and explain when the host receives changes. Add a save/restore-view action showing column order, filters, and selection after reload.
+- [ ] **Complete the remote grid demonstration.** Keep the existing 100K-row block loading and timeout controls. The demo source currently reads range and search inputs but ignores requested sorts and column filters. Demonstrate these against a deterministic dataset, show the incoming request, and verify global ordering and matching rows across two blocks. Explain the distinction between loaded rows and dataset-wide results.
+- [ ] **Demonstrate coordinated chart and grid exploration.** The chart API guide shows the sync adapter and the explorer already shows zoom, crosshairs, annotations, and export. Add a linked table where brushing a time range visibly changes the matching records and clearing restores them. Distinguish this existing adapter from the proposed create-chart-from-range feature below.
+- [ ] **Map every supported chart type to a runnable example.** Cross-reference the 16-entry chart type list with the gallery cards, Studio widgets, and API pages. Add a dedicated bubble example showing the size field and a normalized stack with positive and negative values. Reuse existing waterfall, box plot, heatmap, histogram, and other cards. Link directly to each demonstration and explain the required input fields.
+- [ ] **Demonstrate Studio persistence and extensibility.** Extend the existing local save/reload flow with deterministic slow-save, conflict, and retry scenarios. Add a runnable custom widget from the modeling guide and show how invalid options affect that widget. Document what the report JSON preserves and which data and callbacks the host must supply on reopen.
+- [ ] **Make installation snippets match the live examples.** The gallery code in `examples/demo-code.ts` uses root React imports while the new API pages show product subpaths. Provide a complete minimal install command for each product and its required peers, use the matching React subpath in standalone cards, and compile the displayed examples against packed packages. Verify the example reproduces the visible behavior, beyond opening its code tab.
+- [ ] **Make coverage discoverable and verifiable.** In the capability matrix link each shipped capability to its API entry and runnable example where available. Identify standalone versus built-in Studio widget support. For each new demo, check search, direct navigation, reload, return to gallery, keyboard operation, and one meaningful interaction with an observable result. Reuse `tests/e2e/docs-portal.spec.ts` and the existing readability and accessibility pilot tasks above.
+
+### Product extensions and their example requirements
+
+The first implementation candidates are Studio widget parity, grid pivoting (subject to the pilot decision above), and shared time comparisons. The remaining rows are candidates for prioritization. Each row includes an example and the documentation needed when it ships.
+
+| Product | Feature to track | Runnable example and documentation acceptance |
+| --- | --- | --- |
+| Studio | [ ] Standalone widget option parity | Compare the same data in a standalone chart and a Studio widget. Start with bubble size, heatmap value, histogram bins, zoom, brushing, and shared tooltips. Verify widget configuration survives save/reopen. Publish a supported-options matrix for built-in chart and table widgets. |
+| Table | [ ] Pivot mode, if pilot demand is confirmed | Use the existing pivot pilot above. Put region on rows, quarter on columns, and two measures in values. Swap dimensions, filter, and restore the view. Show expected subtotals and grand totals and explain the difference from the data package's series pivot helper. |
+| Studio and Data | [ ] Prior-period and window calculations | Build quarterly revenue, year-over-year change, rolling average, regional rank, and share of parent. Show a missing comparison period and zero denominator. Document ordering, partitioning, filter order, and consistent results across KPI, chart, and grid. |
+| Table | [ ] Derived columns and richer aggregates | Define margin once, then sort, filter, total, and export it. Compare weighted margin with the average of row percentages. Document distinct count, custom aggregation, nulls, and formatting. |
+| Table | [ ] Remote grouping and aggregate requests | Expand a region, fetch its children, and show totals over unloaded rows with a local simulated source. Document group paths, requested measures, pivot metadata, caching, and cancellation in the client contract. |
+| Table | [ ] Automatic row height and cell spanning | Wrap a long description and expand a detail panel while scrolling a virtualized grid. Show row/column spanning and document interactions with pinning, keyboard navigation, and virtualization. |
+| Table | [ ] Typed spreadsheet export | Download a workbook with dates, currency, grouped headers, and totals. Verify cell types and formats after opening it. Compare XLSX, existing CSV scopes, and print output. |
+| Table and Charts | [ ] Create a chart from a selected range | Select cells, choose a chart, then edit or filter the grid and observe the result. Document selection semantics, snapshot versus linked data, and optional integration imports. |
+| Charts | [ ] Per-series styling and selective labels | Show actuals as a solid line, forecast as dashed, and label only the final values. Cover marker shape, label placement, collisions, and SVG/PNG fidelity. |
+| Charts | [ ] Small multiples with shared scales | Facet regional performance with comparable axes, one legend, synchronized exploration, and one export. Document shared versus independent domains and empty panels. |
+| Charts | [ ] Interval series and error bars | Plot a forecast whose bounds change each month and a measured value with uncertainty. Document lower/upper fields, missing bounds, and how these differ from fixed annotation bands. |
+| Charts | [ ] Noncontiguous point selection | Lasso a scatter cluster or select separate points and inspect the corresponding records. Document event payloads, clearing, and a keyboard alternative. |
+| Charts | [ ] Incremental series updates | Append samples and correct the latest point in a bounded time series. Compare with full updates on a named workload and document zoom and selection behavior. |
+| Charts | [ ] Demand-led maps and treemaps | Validate a territory or portfolio question with a pilot dataset before choosing a family. For maps show geographic keys and unmatched regions. For treemaps explain hierarchy, size, and color. |
+| Studio | [ ] Configurable dashboard actions and drill paths | Select a quarterly result, open an order-detail page, and navigate back with the original context. Document source, target, parameter mapping, filter scope, and reset behavior. |
+| Studio | [ ] Named views and bookmarks | Save a regional exceptions view and a national overview in one report, switch between them, and restore after reload. Define which filters, page, and component states belong to a bookmark. |
+| Studio | [ ] Typed parameters and conditional presentation | Switch revenue to margin across a KPI and chart, change a target, and reveal a detail section. Document defaults, permitted values, expression binding, and persistence. |
+| Studio | [ ] Page composition and paginated output | Group widgets into sections, customize a narrow-screen arrangement, and preview page breaks and repeated headers. Document how saved layouts and print output relate to the existing responsive grid. |
+
+For an end-to-end acceptance example, combine the first three candidates into a quarterly sales page. Pivot by region, switch from revenue to year-over-year growth, select a weak quarter to inspect its orders, then reopen the view and verify its filters and hand-checked totals.
+
+---
+
 ## Known Fixes & Maintenance
 
 GitHub Issues hold detailed reproductions, discussion, and acceptance criteria. Keep this list concise and close entries when the linked fix and regression tests are verified. Priorities in the review list indicate bug severity, separate from the roadmap milestone priorities above.

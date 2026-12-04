@@ -58,13 +58,12 @@ export class DocsController {
 
     const header = document.createElement('header');
     header.className = 'docs-header';
+    const crumbTrail = page.parentTitle
+      ? `<span>Docs</span><span>/</span><span>${escapeHtml(page.parentTitle)}</span><span>/</span><strong>${escapeHtml(page.title)}</strong>`
+      : `<span>Docs</span><span>/</span><span>${escapeHtml(page.category)}</span><span>/</span><strong>${escapeHtml(page.title)}</strong>`;
     header.innerHTML = `
       <div class="docs-breadcrumb">
-        <span>Docs</span>
-        <span>/</span>
-        <span>${escapeHtml(page.category)}</span>
-        <span>/</span>
-        <strong>${escapeHtml(page.title)}</strong>
+        ${crumbTrail}
       </div>
       <h2>${escapeHtml(page.title)}</h2>
       <p class="docs-summary">${escapeHtml(page.summary)}</p>
@@ -95,7 +94,66 @@ export class DocsController {
         pendingThemeBuilderHost = builderHost;
       }
 
-      if (sec.code) {
+      if (sec.codeTabs && sec.codeTabs.length > 0) {
+        const tabs = sec.codeTabs;
+        let activeTabIndex = 0;
+
+        const codeWrap = document.createElement('div');
+        codeWrap.className = 'docs-code-block';
+
+        const bar = document.createElement('div');
+        bar.className = 'docs-code-bar';
+
+        const tabStrip = document.createElement('div');
+        tabStrip.className = 'docs-code-tabs';
+        tabStrip.setAttribute('role', 'tablist');
+
+        const pre = document.createElement('pre');
+        const code = document.createElement('code');
+        code.textContent = tabs[0]!.content;
+        pre.appendChild(code);
+
+        const tabButtons: HTMLButtonElement[] = [];
+        tabs.forEach((tab, tabIdx) => {
+          const tabBtn = document.createElement('button');
+          tabBtn.type = 'button';
+          tabBtn.className = `docs-code-tab${tabIdx === 0 ? ' active' : ''}`;
+          tabBtn.setAttribute('role', 'tab');
+          tabBtn.setAttribute('aria-selected', String(tabIdx === 0));
+          tabBtn.textContent = tab.label;
+          tabBtn.addEventListener('click', () => {
+            activeTabIndex = tabIdx;
+            code.textContent = tab.content;
+            tabButtons.forEach((b, bi) => {
+              b.classList.toggle('active', bi === tabIdx);
+              b.setAttribute('aria-selected', String(bi === tabIdx));
+            });
+          });
+          tabButtons.push(tabBtn);
+          tabStrip.appendChild(tabBtn);
+        });
+
+        const copyBtn = document.createElement('button');
+        copyBtn.type = 'button';
+        copyBtn.className = 'demo-btn';
+        copyBtn.textContent = 'Copy';
+        copyBtn.addEventListener('click', async () => {
+          const snippet = tabs[activeTabIndex]?.content ?? '';
+          try {
+            await navigator.clipboard.writeText(snippet);
+          } catch {
+            // Clipboard may be unavailable in non-HTTPS contexts
+          }
+          copyBtn.textContent = 'Copied!';
+          setTimeout(() => {
+            copyBtn.textContent = 'Copy';
+          }, 1400);
+        });
+
+        bar.append(tabStrip, copyBtn);
+        codeWrap.append(bar, pre);
+        sectionEl.appendChild(codeWrap);
+      } else if (sec.code) {
         const codeWrap = document.createElement('div');
         codeWrap.className = 'docs-code-block';
 

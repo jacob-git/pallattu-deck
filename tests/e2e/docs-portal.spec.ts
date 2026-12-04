@@ -64,7 +64,52 @@ test.describe('Docs Portal, Interactive Theme Builder, and Quick Search', () => 
     await page.locator('#quick-search-input').press('Enter');
 
     await expect(page.locator('#quick-search-modal')).not.toBeVisible();
+    await expect(page.locator('#docs-content-root h2')).toHaveText('Rows & Data Model API');
+    await expect(page.locator('.sidebar-group[data-doc-group="table-api"]')).toHaveClass(/open/);
+  });
+
+  test('collapsible Table, Charts, and Studio API submenus expand on navigation and switch TS/React tabs', async ({
+    page,
+  }) => {
+    await page.goto(DEV_BASE);
+    await page.waitForSelector('.pd-root');
+
+    const tableGroup = page.locator('.sidebar-group[data-doc-group="table-api"]');
+    const chartsGroup = page.locator('.sidebar-group[data-doc-group="charts-api"]');
+    const studioGroup = page.locator('.sidebar-group[data-doc-group="studio-api"]');
+
+    // All API submenus start collapsed
+    await expect(tableGroup).not.toHaveClass(/open/);
+    await expect(chartsGroup).not.toHaveClass(/open/);
+    await expect(studioGroup).not.toHaveClass(/open/);
+
+    // Open Table API -> expands Table submenu and shows TS + React code tabs
+    await page.locator('[data-doc="table-api"]').click();
+    await expect(tableGroup).toHaveClass(/open/);
+    await expect(chartsGroup).not.toHaveClass(/open/);
     await expect(page.locator('#docs-content-root h2')).toHaveText('Table API (@pallattu/table)');
+    await page.locator('.docs-code-tab', { hasText: 'React' }).click();
+    await expect(page.locator('.docs-code-block pre').first()).toContainText('@pallattu/react/table');
+
+    // Navigate to Table Columns API subpage
+    await page.locator('[data-doc="table-columns-api"]').click();
+    await expect(page.locator('#docs-content-root h2')).toHaveText('Columns API');
+    await expect(page.locator('#docs-content-root .docs-breadcrumb')).toContainText('Table API');
+
+    // Open Charts API -> collapses Table submenu, expands Charts submenu
+    await page.locator('[data-doc="charts-api"]').click();
+    await expect(tableGroup).not.toHaveClass(/open/);
+    await expect(chartsGroup).toHaveClass(/open/);
+    await page.locator('[data-doc="charts-axes-api"]').click();
+    await expect(page.locator('#docs-content-root h2')).toHaveText('Axes, Scales & Formatting API');
+
+    // Deep link directly into Studio Modeling & Widgets subpage
+    await page.goto(`${DEV_BASE}#docs/studio-modeling-widgets-api`);
+    await expect(studioGroup).toHaveClass(/open/);
+    await expect(chartsGroup).not.toHaveClass(/open/);
+    await expect(page.locator('#docs-content-root h2')).toHaveText(
+      'Semantic Modeling, Async Sources & Custom Widgets'
+    );
   });
 
   test('every demo card exposes an inline </> Code toggle with TypeScript and React tabs', async ({

@@ -1243,17 +1243,38 @@ backToGalleryBtn?.addEventListener('click', () => {
   activateTab(parent);
 });
 
-function activateDoc(docId: string): void {
+const docGroups = document.querySelectorAll<HTMLElement>('.sidebar-group[data-doc-group]');
+
+function syncDocSidebarGroups(docId: string): void {
+  docGroups.forEach((group) => {
+    const containsDoc = Boolean(group.querySelector(`[data-doc="${docId}"]`));
+    group.classList.toggle('open', containsDoc);
+    const toggle = group.querySelector<HTMLButtonElement>('.sidebar-group-toggle');
+    toggle?.setAttribute('aria-expanded', String(containsDoc));
+  });
+}
+
+function activateDoc(docId: string, sectionId?: string): void {
   clearExampleFocus();
   document.body.classList.add('docs-mode');
   tabButtons.forEach((b) => b.classList.remove('active'));
   docButtons.forEach((b) => b.classList.toggle('active', b.dataset.doc === docId));
+  syncDocSidebarGroups(docId);
   tabPanels.forEach((p) => p.classList.toggle('active', p.id === 'tab-docs'));
   docsController?.renderDoc(docId);
   if (!window.location.hash.startsWith('#deck=')) {
     window.history.replaceState(null, '', `#docs/${docId}`);
   }
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  if (sectionId) {
+    requestAnimationFrame(() => {
+      document.getElementById(`doc-sec-${sectionId}`)?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'start',
+      });
+    });
+  } else {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
   closeMobileSidebar();
 }
 
@@ -1341,12 +1362,12 @@ if (qsDialog && qsInput && qsList) {
     for (const sec of page.sections) {
       for (const api of sec.apiRows ?? []) {
         entries.push({
-          id: `api-${page.id}-${api.name}`,
+          id: `api-${page.id}-${sec.id}-${api.name}`,
           title: api.name,
           subtitle: `${page.title}: ${api.description}`,
           kind: 'API',
-          keywords: `${api.type} ${api.description} ${page.id}`,
-          onSelect: () => activateDoc(page.id),
+          keywords: `${api.type} ${api.description} ${page.id} ${page.parentTitle ?? ''}`,
+          onSelect: () => activateDoc(page.id, sec.id),
         });
       }
     }

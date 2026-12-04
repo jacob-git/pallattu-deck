@@ -1,34 +1,9 @@
-export interface DocApiRow {
-  name: string;
-  type: string;
-  description: string;
-}
+import { CHARTS_API_PAGES } from './docs-charts-api.js';
+import { STUDIO_API_PAGES } from './docs-studio-api.js';
+import { TABLE_API_PAGES } from './docs-table-api.js';
+import type { DocPage } from './docs-types.js';
 
-export interface DocSection {
-  id: string;
-  heading: string;
-  paragraphs?: string[];
-  code?: {
-    label: string;
-    language: string;
-    content: string;
-  };
-  table?: {
-    headers: string[];
-    rows: string[][];
-  };
-  apiRows?: DocApiRow[];
-  mountThemeBuilder?: boolean;
-}
-
-export interface DocPage {
-  id: string;
-  title: string;
-  category: string;
-  summary: string;
-  keywords: string[];
-  sections: DocSection[];
-}
+export type { DocApiRow, DocCodeTab, DocPage, DocSection } from './docs-types.js';
 
 export const DOC_PAGES: DocPage[] = [
   {
@@ -36,14 +11,14 @@ export const DOC_PAGES: DocPage[] = [
     title: 'Getting Started',
     category: 'Documentation',
     summary:
-      'Adopt @pallattu/table, @pallattu/charts, or @pallattu/deck independently with zero runtime dependencies.',
-    keywords: ['install', 'npm', 'setup', 'quickstart', 'web component', 'esm', 'standalone'],
+      'Adopt @pallattu/table, @pallattu/charts, or @pallattu/deck independently with zero runtime dependencies, plus optional thin React subpath wrappers.',
+    keywords: ['install', 'npm', 'setup', 'quickstart', 'web component', 'esm', 'standalone', 'react'],
     sections: [
       {
         id: 'install',
         heading: 'Install Only What You Need',
         paragraphs: [
-          'Pallattu is organized as five focused packages with strict one-way dependencies. Foundation packages (@pallattu/data, @pallattu/layout, @pallattu/charts, and @pallattu/table) each have zero runtime dependencies and never import studio code.',
+          'Pallattu is organized as six focused packages with strict one-way dependencies. Foundation packages (@pallattu/data, @pallattu/layout, @pallattu/charts, @pallattu/table) and @pallattu/react each have zero runtime dependencies and never force you to install unused products.',
         ],
         code: {
           label: 'Shell',
@@ -55,7 +30,10 @@ npm install @pallattu/table
 npm install @pallattu/charts
 
 # Full Embeddable Dashboard Studio (includes table, charts, data, layout)
-npm install @pallattu/deck`,
+npm install @pallattu/deck
+
+# Optional thin React wrappers (use @pallattu/react/table, /charts, or /deck)
+npm install @pallattu/react`,
         },
       },
       {
@@ -133,208 +111,9 @@ const chart = new PallattuChart(document.getElementById('chart')!, {
       },
     ],
   },
-  {
-    id: 'table-api',
-    title: 'Table API (@pallattu/table)',
-    category: 'API Reference',
-    summary:
-      'Virtualized data grid with inline editing, undo/redo, multi-level grouping, tree data, detail rows, remote row model, and CSV/print export.',
-    keywords: [
-      'table',
-      'grid',
-      'virtualization',
-      'editing',
-      'undo',
-      'grouping',
-      'treeData',
-      'remoteRowSource',
-      'pagination',
-      'csv',
-      'density',
-    ],
-    sections: [
-      {
-        id: 'table-options',
-        heading: 'Core TableOptions',
-        apiRows: [
-          { name: 'rows', type: 'TableRow[]', description: 'Row records to display.' },
-          {
-            name: 'columns',
-            type: 'TableColumn[]',
-            description: 'Column definitions (key, label, width, pinned, editor, aggFunc, renderer).',
-          },
-          {
-            name: 'editable',
-            type: 'boolean',
-            description: 'Enables inline editors, TSV copy/paste, fill-down, and Ctrl/Cmd+Z undo.',
-          },
-          {
-            name: 'mutateRows',
-            type: 'boolean',
-            description: 'Default false (copy-on-write). Set true to mutate row objects in place.',
-          },
-          {
-            name: 'groupBy',
-            type: 'string | string[]',
-            description: 'Single or multi-level row grouping with collapsible headers and aggregates.',
-          },
-          {
-            name: 'treeData',
-            type: '{ idField?: string; parentField: string }',
-            description: 'Renders parent-child hierarchy with expand/collapse chevrons.',
-          },
-          {
-            name: 'detailRenderer',
-            type: '(row, rowKey) => HTMLElement | { element, destroy }',
-            description: 'Expandable master/detail panel per row with automatic lifecycle cleanup.',
-          },
-          {
-            name: 'pinnedTotals',
-            type: 'boolean',
-            description: 'Sticky footer row computing column aggregations across filtered rows.',
-          },
-          {
-            name: 'remoteRowSource',
-            type: 'TableRemoteRowSource',
-            description: 'Block-based async data loader with LRU cache, AbortController, and retry.',
-          },
-          {
-            name: 'theme / density',
-            type: 'TableThemeTokens / TableDensity',
-            description: 'Programmatic --pd-* tokens and compact (30px), comfortable (36px), or spacious (44px) rows.',
-          },
-        ],
-      },
-      {
-        id: 'table-methods',
-        heading: 'Instance Methods',
-        apiRows: [
-          { name: 'update(nextOptions)', type: 'void', description: 'Updates options, rows, theme, or density in place.' },
-          { name: 'applyTransaction(tx)', type: '{ added, updated, removed }', description: 'Applies incremental add/update/remove row changes.' },
-          { name: 'undo() / redo()', type: 'boolean', description: 'Steps through the edit history stack.' },
-          { name: 'exportCsv(filename?, opts?)', type: 'string', description: 'Exports filtered, selected, or all rows with optional formula escaping.' },
-          { name: 'getState() / setState(patch)', type: 'TableState', description: 'Reads or restores sorts, filters, column order, widths, pins, and visibility.' },
-          { name: 'destroy()', type: 'void', description: 'Disconnects observers, cleans up detail/cell renderers, and removes DOM.' },
-        ],
-      },
-    ],
-  },
-  {
-    id: 'charts-api',
-    title: 'Charts API (@pallattu/charts)',
-    category: 'API Reference',
-    summary:
-      '16 native SVG chart families with zoom/pan, range navigator, brush selection, downsampling, annotations, and self-contained SVG/PNG export.',
-    keywords: [
-      'charts',
-      'svg',
-      'bar',
-      'line',
-      'area',
-      'combo',
-      'pie',
-      'donut',
-      'scatter',
-      'histogram',
-      'bubble',
-      'heatmap',
-      'waterfall',
-      'boxPlot',
-      'kpi',
-      'downsample',
-      'exportSvg',
-      'navigator',
-    ],
-    sections: [
-      {
-        id: 'chart-types',
-        heading: 'Supported Chart Types (16 Families)',
-        paragraphs: [
-          'Core: bar, stackedBar, normalizedStackedBar, horizontalBar, line, area, combo, pie, donut, scatter, kpi. Analytical: histogram, bubble, heatmap, waterfall, boxPlot.',
-        ],
-      },
-      {
-        id: 'chart-options',
-        heading: 'Key ChartOptions',
-        apiRows: [
-          { name: 'type', type: 'ChartType', description: 'One of the 16 built-in chart families.' },
-          { name: 'data', type: 'ChartDatum[]', description: 'Input data array.' },
-          { name: 'xField / yField / series', type: 'string / ChartSeries[]', description: 'Field mappings and multi-series configuration (supports dual yAxis).' },
-          { name: 'interactiveZoom / showNavigator', type: 'boolean', description: 'Wheel/keyboard zoom, pan, reset button, and overview range navigator.' },
-          { name: 'brushSelection / crosshair / sharedTooltip', type: 'boolean', description: 'Drag-to-brush range selection, vertical crosshair, and multi-series tooltips.' },
-          { name: 'downsample', type: 'boolean | ChartDownsampleOptions', description: 'Extrema-preserving minmax or LTTB reduction for dense datasets (auto above 2,000 points).' },
-          { name: 'annotations', type: 'ChartAnnotation[]', description: 'Reference lines, shaded bands, and point callouts.' },
-          { name: 'theme / colors', type: 'ChartThemeOverrides / string[]', description: 'Per-chart --pd-* overrides and custom series palette (or inherit --pd-chart-1..8).' },
-        ],
-      },
-      {
-        id: 'chart-methods',
-        heading: 'Instance Methods & Helpers',
-        apiRows: [
-          { name: 'update(nextOptions)', type: 'void', description: 'Re-renders chart with new data, type, or theme.' },
-          { name: 'exportSvg(opts?) / downloadSvg()', type: 'string | null', description: 'Produces a standalone SVG with resolved CSS variables, fonts, legend, and annotations.' },
-          { name: 'exportPngDataUrl(opts?)', type: 'Promise<string | null>', description: 'Rasterizes the self-contained SVG to a PNG data URL.' },
-          { name: 'getState() / setState(patch)', type: 'ChartState', description: 'Reads or restores viewport zoom, selected category/range, and hidden series.' },
-          { name: 'createChartTableSyncAdapter()', type: 'adapter', description: 'Synchronizes chart clicks and brush ranges with @pallattu/table filters.' },
-        ],
-      },
-    ],
-  },
-  {
-    id: 'studio-api',
-    title: 'Studio API (@pallattu/deck)',
-    category: 'API Reference',
-    summary:
-      'Embeddable dashboard builder with drag/resize layout, multi-page tabs, semantic modeling, scoped filters, persistence, and custom widgets.',
-    keywords: [
-      'deck',
-      'studio',
-      'dashboard',
-      'pages',
-      'templates',
-      'capabilities',
-      'autosave',
-      'relationships',
-      'measures',
-      'calculated fields',
-      'custom widget',
-    ],
-    sections: [
-      {
-        id: 'deck-options',
-        heading: 'Core DeckOptions',
-        apiRows: [
-          { name: 'config', type: 'DeckConfig | string', description: 'Initial dashboard config object or validated JSON string.' },
-          { name: 'mode', type: "'view' | 'edit'", description: 'Controls whether layout editing and the inspector are active.' },
-          { name: 'theme / themeTokens / density', type: 'DeckTheme / DeckThemeTokens / DeckDensity', description: 'Built-in light/dark, registered brand theme name, inline tokens, and spacing density.' },
-          { name: 'datasets / asyncSources', type: 'DatasetDefinition[] / AsyncDatasetDefinition[]', description: 'In-memory datasets and async remote adapters with optional TTL caching.' },
-          { name: 'relationships / measures', type: 'DatasetRelationship[] / MeasureDefinition[]', description: 'Semantic joins with cardinality checks and reusable KPI measures.' },
-          { name: 'capabilities', type: 'DeckCapabilities', description: 'UI flags (allowEdit, allowExport, allowShare, allowedWidgetTypes).' },
-          { name: 'autosaveDelayMs / onSave', type: 'number / callback', description: 'Debounced autosave with revision tracking and conflict detection.' },
-          { name: 'widgets', type: 'WidgetDefinition[]', description: 'Custom widget plugins with optional validateOptions() and error-boundary isolation.' },
-        ],
-      },
-      {
-        id: 'deck-pages',
-        heading: 'Multi-Page & Template Helpers',
-        code: {
-          label: 'TypeScript',
-          language: 'ts',
-          content: `import { PallattuDeck, createConfigFromTemplate } from '@pallattu/deck';
-
-const config = createConfigFromTemplate('analytics-grid', {
-  datasetId: 'sales',
-  dimensionField: 'region',
-  measureField: 'revenue',
-});
-
-const deck = new PallattuDeck({ config, datasets: [{ id: 'sales', rows }] }).mount('#app');
-deck.addPage('Executive Summary');
-deck.setDensity('compact');`,
-        },
-      },
-    ],
-  },
+  ...TABLE_API_PAGES,
+  ...CHARTS_API_PAGES,
+  ...STUDIO_API_PAGES,
   {
     id: 'theming-api',
     title: 'Theming & Brand Builder',
@@ -399,8 +178,9 @@ deck.setDensity('compact');`,
             ['@pallattu/data', '0', '6.8 kB', '6.1 kB', 'none'],
             ['@pallattu/layout', '0', '2.9 kB', '2.7 kB', 'none'],
             ['@pallattu/charts', '0', '23.5 kB', '20.5 kB', 'none'],
-            ['@pallattu/table', '0', '23.6 kB', '21.3 kB', 'none'],
-            ['@pallattu/deck', '4 internal @pallattu/*', '24.6 kB', '22.1 kB', '2.4 kB'],
+            ['@pallattu/table', '0', '23.7 kB', '21.4 kB', 'none'],
+            ['@pallattu/deck', '4 internal @pallattu/*', '33.0 kB', '29.5 kB', '2.6 kB'],
+            ['@pallattu/react', '0 (optional peers)', '0.42-0.70 kB / subpath', '0.42-0.65 kB / subpath', 'none'],
           ],
         },
       },
