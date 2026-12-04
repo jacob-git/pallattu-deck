@@ -89,3 +89,16 @@ test('React wrappers in StrictMode expose live forwarded refs, handle prop updat
   expect(result.refsNullAfterUnmount).toBe(true);
   expect(result.domEmptyAfterUnmount).toBe(true);
 });
+
+test('all React wrappers detach replaced object and callback refs without recreating instances', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (err) => errors.push(err.message));
+  await page.goto(HARNESS_URL);
+  const results = await page.evaluate(() => window.__reactHarness!.checkRefReplacement());
+  expect(results).toHaveLength(9);
+  for (const result of results) {
+    expect(result).toMatchObject({ initialPresent: true, oldCleared: true, sameInstance: true,
+      stableRefNotReattached: true, bothCleared: true });
+  }
+  expect(errors).toEqual([]);
+});

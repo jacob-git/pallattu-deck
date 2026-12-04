@@ -1,3 +1,4 @@
+import { checkRefReplacement } from './ref-replacement.js';
 import { StrictMode, createElement, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { PallattuChart } from '@pallattu/charts';
@@ -8,6 +9,7 @@ import { PallattuChartView, PallattuDeckView, PallattuTableView } from '@pallatt
 declare global {
   interface Window {
     __reactHarness?: {
+      checkRefReplacement: typeof checkRefReplacement;
       getRefs: () => {
         table: PallattuTable | null;
         chart: PallattuChart | null;
@@ -105,6 +107,7 @@ const root = createRoot(rootEl);
 root.render(createElement(StrictMode, null, createElement(HarnessApp)));
 
 window.__reactHarness = {
+  checkRefReplacement,
   getRefs: () => ({ table: latestTable, chart: latestChart, deck: latestDeck }),
   getMetrics: () => ({ callbackRefLog: [...callbackRefLog], modeChanges: [...modeChanges], changeEvents }),
   setDeckMode: (m) => setModeFn(m),

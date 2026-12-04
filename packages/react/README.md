@@ -22,3 +22,7 @@ export function AnalyticsPage({ rows }: { rows: Record<string, unknown>[] }) {
   );
 }
 ```
+
+## Instance refs
+
+Each wrapper accepts an object or callback ref exposing its underlying Pallattu instance after the mount effect runs. Replacing the ref detaches the previous ref and attaches the same instance to the new ref. Unmounting clears the ref and destroys the instance. Callback refs may return a cleanup function on React versions that support it.

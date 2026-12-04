@@ -173,8 +173,9 @@ export class PallattuDeck {
     }
 
     if (this.rootEl) {
-      this.destroy();
+      this.unmount();
     }
+    this.saveCoordinator.resume();
 
     this.hostEl = container;
     this.rootEl = document.createElement('div');
@@ -276,6 +277,10 @@ export class PallattuDeck {
 
   destroy(): void {
     this.saveCoordinator.destroy();
+    this.unmount();
+  }
+
+  private unmount(): void {
     this.unsubscribeStore?.();
     this.unsubscribeStore = null;
 

@@ -26,6 +26,7 @@ export class SaveCoordinator {
   private inFlightCount = 0;
   private autosaveTimer: ReturnType<typeof setTimeout> | null = null;
   private destroyed = false;
+  private lifecycleEpoch = 0;
 
   constructor(options: SaveCoordinatorOptions) {
     this.options = options;
@@ -67,6 +68,8 @@ export class SaveCoordinator {
   }
 
   async save(): Promise<DeckConfig> {
+    if (this.destroyed) throw new Error('Cannot save a destroyed deck. Mount it before saving.');
+    const epoch = this.lifecycleEpoch;
     if (this.autosaveTimer !== null) {
       clearTimeout(this.autosaveTimer);
       this.autosaveTimer = null;
@@ -106,10 +109,8 @@ export class SaveCoordinator {
 
     try {
       const res = await this.options.onSave(configToSave, { revision: baseRevision });
+      if (this.destroyed || epoch !== this.lifecycleEpoch) return configToSave;
       this.inFlightCount = Math.max(0, this.inFlightCount - 1);
-      if (this.destroyed) {
-        return { ...configToSave, revision: this.status.revision };
-      }
 
       // Ignore stale out-of-order responses from earlier save requests, but settle 'saving' once all finish
       if (requestId < this.latestAppliedRequestId) {
@@ -166,10 +167,8 @@ export class SaveCoordinator {
       }
       return savedSnapshot;
     } catch (err) {
+      if (this.destroyed || epoch !== this.lifecycleEpoch) throw err;
       this.inFlightCount = Math.max(0, this.inFlightCount - 1);
-      if (this.destroyed) {
-        throw err;
-      }
       if (requestId >= this.latestAppliedRequestId) {
         this.latestAppliedRequestId = requestId;
         const msg = err instanceof Error ? err.message : String(err);
@@ -190,8 +189,22 @@ export class SaveCoordinator {
     }
   }
 
+  resume(): void {
+    if (!this.destroyed) return;
+    this.destroyed = false;
+    if (this.generation > this.savedGeneration) this.scheduleAutosave();
+  }
+
   destroy(): void {
     this.destroyed = true;
+    this.lifecycleEpoch += 1;
+    this.inFlightCount = 0;
+    if (this.status.status === 'saving') {
+      this.status = {
+        ...this.status,
+        status: this.generation > this.savedGeneration ? 'dirty' : 'clean',
+      };
+    }
     if (this.autosaveTimer !== null) {
       clearTimeout(this.autosaveTimer);
       this.autosaveTimer = null;

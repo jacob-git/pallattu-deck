@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { SaveCoordinator } from '../src/core/save-coordinator.js';
 import { PallattuDeck, createDefaultConfig } from '../src/index.js';
 
 function deferred<T>() {
@@ -97,4 +98,36 @@ describe('Studio save race reconciliation (SaveCoordinator)', () => {
     await p1;
     expect(deck.getSaveStatus().revision).toBe(5);
   });
+});
+
+
+it('ignores pre-destroy saves after resuming without settling a new save early', async () => {
+  const old = deferred<{ revision: number }>();
+  const current = deferred<{ revision: number }>();
+  const saved: number[] = [];
+  let calls = 0;
+  const coordinator = new SaveCoordinator({
+    initialRevision: 1,
+    autosaveDelayMs: 0,
+    getConfig: () => createDefaultConfig(),
+    onSave: () => ++calls === 1 ? old.promise : current.promise,
+    onStatusChange: () => {},
+    onSaved: (config) => saved.push(config.revision!),
+  });
+  coordinator.markDirty();
+  const beforeDestroy = coordinator.save();
+  coordinator.destroy();
+  await expect(coordinator.save()).rejects.toThrow('destroyed');
+  expect(calls).toBe(1);
+  coordinator.resume();
+  const afterResume = coordinator.save();
+  old.resolve({ revision: 99 });
+  await beforeDestroy;
+  expect(coordinator.getStatus()).toMatchObject({ status: 'saving', revision: 1 });
+  expect(saved).toEqual([]);
+  current.resolve({ revision: 2 });
+  await afterResume;
+  expect(coordinator.getStatus()).toMatchObject({ status: 'saved', revision: 2 });
+  expect(saved).toEqual([2]);
+  coordinator.destroy();
 });

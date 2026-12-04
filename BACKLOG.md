@@ -200,7 +200,29 @@ Potential strengths to validate are low integration cost, small independently us
 - [x] **P1 / React: Fix forwarded instance refs** (`packages/react/src/index.ts`, `tests/e2e/react-consumer.spec.ts`): Fixed `PallattuTableView`, `PallattuChartView`, and `PallattuDeckView` so forwarded object and callback refs receive the live instance after mount and reset to `null` on unmount under React Strict Mode.
 - [x] **Real React consumer coverage & 6-package verification** (`tests/e2e/react-consumer.spec.ts`, `scripts/verify-packed-consumer.mjs`): Verified React mount, refs, prop updates, callbacks, Strict Mode cleanup, and packed tarball verification for all 6 packages including `@pallattu/react`.
 - [x] **Studio visual authoring depth** (`packages/deck/src/ui/inspector.ts`, `packages/deck/src/widgets/builtins.ts`): Added visual controls for chart Y-axis titles, X-axis scale types, multi-level table grouping (`groupBy: string[]`), pinned totals footer, and inline editable table toggle.
-- [ ] **Cross-browser CI & manual screen-reader checks**: `PW_CROSS_BROWSER=1` projects for Firefox and WebKit are configured in `playwright.config.ts`; add Firefox/WebKit CI job for critical journeys and complete manual screen-reader verification checklist.
+
+#### Pilot preparation and product work
+
+- [x] **Land the studio remount and React ref fixes before distributing the pilot build.** Verified 88 unit tests, 39 Chromium tests, and packed-consumer checks for all six packages (`v0.3.2` line); both fixes are listed under [Completed Fixes](#completed-fixes) and landed on `main`.
+- [ ] **Run three independent adoption pilots.** Give each participant the public installation guide and a representative dataset. Record the browser, framework, time to first useful result, steps that needed maintainer help, and any incorrect results or lost work.
+  - **Table:** Have a host team install only the table, connect its own rows, edit a record, handle a rejected save, and restore a saved table view. Ask which analysis task still requires developer help.
+  - **Charts:** Have a second team install only charts, plot its own series, explore values by keyboard, and export a chart for a report. Compare the exported result with what the team saw on screen.
+  - **Studio:** Have an analyst attempt the returns report below in an embedded studio. Record each step requiring code, a workaround, or an explanation. Repeat the task after addressing blockers.
+  - Finish with one short report per pilot. Link reproducible defects to issues, identify where the guides fell short, and rank feature requests by the tasks they blocked.
+
+- [ ] **Build the returns report entirely in Studio.** Expose existing relationships, calculated expressions, and chart annotations through the authoring UI. Let the analyst choose join keys, preview the joined rows, define a measure, and see which field or relationship caused an invalid result.
+  - Start with orders and returns linked by order ID. Group by order month and calculate the percentage of distinct orders with at least one return. Include a month with no returns and an order with two return records so duplicated rows cannot silently inflate the rate.
+  - Acceptance requires an analyst to start from a blank report, build the monthly chart, label a spike, save, and reopen it without editing JSON. With the same host datasets registered, the restored report must reproduce the expected monthly values, axes, and annotation. Add a browser regression using a fixture with hand-checked totals.
+
+- [ ] **Provide independent React installs for Table, Charts, and Studio.** Today the React adapter installs all three. Choose a distribution approach that preserves existing imports and document a minimal install and runnable example for each product.
+  - Verify each option in a fresh application with packed packages. Inspect the installed dependency tree and production bundle. A table-only or charts-only app must work without Studio, its stylesheet, or the other visualization package. Exercise prop updates, refs, and unmount in the browser.
+
+- [ ] **Validate demand for interactive table pivoting.** Ask the Table pilot to summarize revenue by region and month, swap the two dimensions, and change the aggregation without changing application code. Record how often users need this task before committing to implementation.
+  - If prioritized, build controls for row dimensions, column dimensions, and values. Verify totals against a known dataset after filtering, changing the aggregation, and restoring the saved view. Keep the table usable on its own.
+
+- [ ] **Verify chart readability, keyboard exploration, and export fidelity.** Use representative pilot data with long labels, large values, and dense series. Check narrow and wide layouts in both themes. Verify that a keyboard user can identify a series and value, and that SVG and PNG exports retain readable labels, colors, legend, and annotations. Use these results to prioritize chart work before expanding the chart catalog.
+
+- [ ] **Run critical journeys across browsers and with a screen reader.** Enable the existing Firefox and WebKit Playwright projects in CI alongside Chromium. Cover table edit and rollback, chart selection and export, and studio save and reopen. Have a screen-reader user complete those tasks. Record the browser and assistive technology, where focus moves, which values and save states are announced, and any step that prevents completion.
 - [ ] **Controller modularization**: Continue extracting focused helpers from `packages/table/src/table.ts` and `packages/deck/src/core/deck.ts` as those areas evolve (started with `SaveCoordinator`).
 
 ---
@@ -214,6 +236,9 @@ GitHub Issues hold detailed reproductions, discussion, and acceptance criteria. 
 None currently open.
 
 ### Completed Fixes
+
+- [x] **P1 / Studio: Preserve saving across remounts**: Moving a mounted deck preserves pending saves and autosave. Explicit destroy cancels scheduled work and invalidates pending completions; mounting again restores saving with the retained revision and dirty state. Covered by `tests/e2e/studio-remount.spec.ts` and `packages/deck/tests/save-coordinator.test.ts`.
+- [x] **P2 / React: Detach replaced refs**: All three wrappers clear the previous object or callback ref on replacement, retain the same instance, and clean up the current ref on unmount. React callback cleanup functions are supported. Covered by `tests/e2e/react-consumer.spec.ts` under Strict Mode.
 
 - [x] **P1 / Table:** [#1: Edits target the wrong record after sorting rows without IDs](https://github.com/jacob-git/pallattu-deck/issues/1) (fixed in `f23f734`; covered in `packages/table/tests/row-model.test.ts` and `tests/e2e/issue-regressions.spec.ts`).
 - [x] **P1 / Table:** [#2: A rejected save rolls back later successful edits](https://github.com/jacob-git/pallattu-deck/issues/2) (per-cell accepted/pending commit tracker and undo reconciliation; covered in `tests/e2e/issue-regressions.spec.ts` across both rejection orders, accept-second/reject-first + undo, and both `mutateRows` modes).

@@ -78,3 +78,9 @@ In-memory config cloning and JSON persistence have different guarantees:
 ## Web Component (`<pallattu-deck>`)
 
 Call `registerPallattuDeckElement()` once to register `<pallattu-deck>`. Set `.datasets` and `.config` properties in JS, and use `mode`, `theme`, and `show-toolbar` attributes. Disconnecting and reconnecting `<pallattu-deck>` preserves live edits, theme, and mode.
+
+## Remounting and saving
+
+Calling `mount()` again on the same instance moves the dashboard to the new container while retaining its configuration, save revision, pending saves, and autosave schedule. `destroy()` removes the UI, cancels scheduled autosaves, and prevents pending save responses from updating the instance. It cannot cancel storage operations already started by the host.
+
+The same instance can be mounted again after `destroy()`. Its configuration, revision, and unsaved edits are retained, and saving resumes. Call `mount()` before calling `save()` on a destroyed instance.
