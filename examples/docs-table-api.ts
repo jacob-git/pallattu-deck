@@ -349,7 +349,7 @@ table.applyTransaction({
         apiRows: [
           { name: 'startCellEdit(rowKey, columnKey) / cancelCellEdit()', type: 'boolean / void', description: 'Programmatically opens or cancels an active inline cell editor.' },
           { name: 'undo() / redo()', type: 'boolean', description: 'Steps backward or forward through the EditHistoryStack.' },
-          { name: 'setCellRange(anchor, focus) / getSelectedCellRange()', type: 'void / TableCellCoords[]', description: 'Sets or reads the selected rectangular cell range.' },
+          { name: 'setCellRange(anchor, focus) / getSelectedCellRange() / getSelectedRangeData()', type: 'void / TableCellCoords[] / TableRangeData', description: 'Sets or reads the selected rectangular cell range, or extracts structured category + numeric series rows (respecting current filters/sorts and valueGetters) for charting.' },
           { name: 'getSelectionSummary()', type: 'TableSelectionSummary', description: 'Returns cellCount, numericCount, sum, avg, min, and max for the active range.' },
           { name: 'copySelectionToTsv()', type: 'string', description: 'Serializes the selected cell range to tab-separated values for spreadsheet paste.' },
         ],

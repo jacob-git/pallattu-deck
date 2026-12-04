@@ -1472,6 +1472,7 @@
           <button type="button" class="sidebar-item" data-tab-jump="table" data-scroll-target="standalone-custom-table">Renderers &amp; Validation</button>
           <button type="button" class="sidebar-item" data-tab-jump="table" data-scroll-target="standalone-derived-table">Derived Margin &amp; Aggregates</button>
           <button type="button" class="sidebar-item" data-tab-jump="table" data-scroll-target="standalone-spanning-table">Auto Height &amp; Cell Spanning</button>
+          <button type="button" class="sidebar-item" data-tab-jump="table" data-scroll-target="standalone-range-chart-table">Chart from Selected Range</button>
 
           <div class="sidebar-heading" style="margin-top:12px;"><span>Foundations</span><code>@pallattu/layout</code></div>
           <button type="button" class="sidebar-item" data-tab="layout">Standalone Layout</button>
@@ -2005,6 +2006,34 @@ const chart = new PallattuChart(document.querySelector('#chart')!, {
             </div>
             <p class="demo-card-subtitle">Wraps long descriptions with variable-height virtualization, expands a detail panel cleanly while scrolling, and demonstrates <code>rowSpan</code> (Department) and <code>colSpan</code> (Banner rows clamped at pinned columns).</p>
             <div id="standalone-spanning-table" class="demo-table-box-sm"></div>
+          </div>
+
+          <div class="demo-card">
+            <div class="demo-card-header">
+              <h2>Create Chart from Selected Range (Linked vs Snapshot)</h2>
+              <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+                <button id="btn-range-select-demo" class="demo-btn" type="button">Select Q1-Q4 Range</button>
+                <select id="select-range-chart-type" class="demo-select" aria-label="Range chart type">
+                  <option value="bar">Bar Chart</option>
+                  <option value="line">Line Chart</option>
+                  <option value="area">Area Chart</option>
+                  <option value="donut">Donut Chart</option>
+                </select>
+                <select id="select-range-chart-mode" class="demo-select" aria-label="Range chart binding mode">
+                  <option value="linked">Mode: Linked (live)</option>
+                  <option value="snapshot">Mode: Snapshot (frozen)</option>
+                </select>
+                <button id="btn-range-create-chart" class="demo-btn" type="button">Create Chart</button>
+              </div>
+            </div>
+            <p class="demo-card-subtitle">Select cells (Shift+Click or click Select Q1-Q4 Range) and click Create Chart. In <strong>Linked</strong> mode, editing or filtering the grid updates the chart live via <code>createRangeChartAdapter()</code>; in <strong>Snapshot</strong> mode, the chart stays frozen.</p>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;">
+              <div id="standalone-range-chart-table" class="demo-table-box-sm"></div>
+              <div>
+                <div id="range-chart-status" style="font-size:12px;color:var(--text-muted);margin-bottom:6px;">Select a cell range and click Create Chart.</div>
+                <div id="standalone-range-chart" style="height:240px;border:1px solid var(--border);border-radius:8px;padding:8px;"></div>
+              </div>
+            </div>
           </div>
         </div>
 

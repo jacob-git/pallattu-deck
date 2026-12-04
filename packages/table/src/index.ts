@@ -53,6 +53,7 @@ export type {
   TablePaginationInfo,
   TablePaginationOptions,
   TablePinPosition,
+  TableRangeData,
   TableRemoteBlockRequest,
   TableRemoteBlockResult,
   TableRemoteGroupRow,

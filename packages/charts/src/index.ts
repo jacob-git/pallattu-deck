@@ -7,8 +7,10 @@ export {
 } from './downsample.js';
 export {
   DEFAULT_VIEWPORT,
+  buildChartOptionsFromTableRange,
   clampViewport,
   createChartTableSyncAdapter,
+  createRangeChartAdapter,
   isFullViewport,
   normalizeChartState,
   panViewport,
@@ -16,6 +18,10 @@ export {
   zoomViewport,
   type ChartTableSyncAdapter,
   type ChartTableSyncTarget,
+  type RangeChartAdapter,
+  type RangeChartAdapterOptions,
+  type RangeChartBindingMode,
+  type RangeChartSourceData,
   type SlicedViewportData,
 } from './exploration.js';
 export { formatChartValue } from './format.js';

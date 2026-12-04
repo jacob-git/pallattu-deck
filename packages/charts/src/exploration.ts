@@ -1,8 +1,10 @@
 import type {
   ChartDatum,
+  ChartOptions,
   ChartRangeSelection,
   ChartSelectEvent,
   ChartState,
+  ChartType,
   ChartViewport,
 } from './types.js';
 
@@ -186,5 +188,114 @@ export function createChartTableSyncAdapter(
     getActiveCategory() {
       return activeCategory;
     },
+  };
+}
+
+/**
+ * Structural contract matching `@pallattu/table`'s `getSelectedRangeData()`
+ * without introducing any runtime import between foundation packages.
+ */
+export interface RangeChartSourceData {
+  rowKeys: string[];
+  columnKeys: string[];
+  rows: ChartDatum[];
+  categoryField: string | null;
+  numericFields: string[];
+}
+
+export type RangeChartBindingMode = 'snapshot' | 'linked';
+
+export interface RangeChartAdapterOptions {
+  chartType: ChartType;
+  mode: RangeChartBindingMode;
+  getRangeData: () => RangeChartSourceData;
+  onOptions: (options: ChartOptions) => void;
+  overrides?: Partial<ChartOptions>;
+}
+
+export interface RangeChartAdapter {
+  getMode: () => RangeChartBindingMode;
+  setMode: (mode: RangeChartBindingMode) => void;
+  setChartType: (chartType: ChartType) => void;
+  /** Re-reads the source range when in `linked` mode (no-op in `snapshot` mode unless `force` is true). */
+  refresh: (force?: boolean) => ChartOptions | null;
+  getSnapshot: () => RangeChartSourceData;
+}
+
+/**
+ * Builds `ChartOptions` from a selected table cell range (single-series or multi-series).
+ */
+export function buildChartOptionsFromTableRange(
+  rangeData: RangeChartSourceData,
+  chartType: ChartType = 'bar',
+  overrides: Partial<ChartOptions> = {}
+): ChartOptions {
+  const xField = rangeData.categoryField ?? rangeData.columnKeys[0] ?? '__rowKey';
+  const numericFields = rangeData.numericFields;
+  const multiSeries =
+    numericFields.length > 1 &&
+    chartType !== 'pie' &&
+    chartType !== 'donut' &&
+    chartType !== 'kpi' &&
+    chartType !== 'histogram';
+
+  return {
+    type: chartType,
+    xField,
+    yField: numericFields[0],
+    series: multiSeries ? numericFields.map((key) => ({ key, label: key })) : undefined,
+    data: rangeData.rows.map((r) => ({ ...r })),
+    ...overrides,
+  };
+}
+
+/**
+ * Coordinates creating a chart from a selected table range in either `snapshot`
+ * (frozen copy) or `linked` (recomputes when grid edits or filters change) mode.
+ */
+export function createRangeChartAdapter(options: RangeChartAdapterOptions): RangeChartAdapter {
+  let mode: RangeChartBindingMode = options.mode;
+  let chartType: ChartType = options.chartType;
+  let snapshot: RangeChartSourceData = cloneRangeData(options.getRangeData());
+
+  const emit = (source: RangeChartSourceData): ChartOptions => {
+    const nextOpts = buildChartOptionsFromTableRange(source, chartType, options.overrides);
+    options.onOptions(nextOpts);
+    return nextOpts;
+  };
+
+  emit(snapshot);
+
+  return {
+    getMode: () => mode,
+    setMode(nextMode: RangeChartBindingMode) {
+      mode = nextMode;
+      if (mode === 'linked') {
+        snapshot = cloneRangeData(options.getRangeData());
+        emit(snapshot);
+      }
+    },
+    setChartType(nextType: ChartType) {
+      chartType = nextType;
+      const source = mode === 'linked' ? cloneRangeData(options.getRangeData()) : snapshot;
+      snapshot = source;
+      emit(source);
+    },
+    refresh(force = false) {
+      if (mode !== 'linked' && !force) return null;
+      snapshot = cloneRangeData(options.getRangeData());
+      return emit(snapshot);
+    },
+    getSnapshot: () => cloneRangeData(snapshot),
+  };
+}
+
+function cloneRangeData(data: RangeChartSourceData): RangeChartSourceData {
+  return {
+    rowKeys: [...data.rowKeys],
+    columnKeys: [...data.columnKeys],
+    rows: data.rows.map((r) => ({ ...r })),
+    categoryField: data.categoryField,
+    numericFields: [...data.numericFields],
   };
 }

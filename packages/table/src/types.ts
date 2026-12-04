@@ -127,6 +127,14 @@ export interface TableSelectionSummary {
   max: number | null;
 }
 
+export interface TableRangeData {
+  rowKeys: string[];
+  columnKeys: string[];
+  rows: TableRow[];
+  categoryField: string | null;
+  numericFields: string[];
+}
+
 export type TableColumnFilter =
   | string
   | {

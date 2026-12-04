@@ -1,4 +1,11 @@
-import { PallattuChart, createChartTableSyncAdapter } from '@pallattu/charts';
+import {
+  PallattuChart,
+  createChartTableSyncAdapter,
+  createRangeChartAdapter,
+  type ChartType,
+  type RangeChartAdapter,
+  type RangeChartBindingMode,
+} from '@pallattu/charts';
 import { parseCsv } from '@pallattu/data';
 import {
   PallattuDeck,
@@ -1671,6 +1678,108 @@ function initStandaloneTable(): void {
 
     document.getElementById('btn-spanning-toggle-detail')?.addEventListener('click', () => {
       spanningTable.toggleRowDetail('sp-2');
+    });
+  }
+
+  // Create Chart from Selected Range (Linked vs Snapshot) showcase
+  const rangeTableHost = document.getElementById('standalone-range-chart-table');
+  const rangeChartHost = document.getElementById('standalone-range-chart');
+  if (rangeTableHost && rangeChartHost) {
+    const rangeRows = [
+      { id: 'q1', quarter: 'Q1', revenue: 180000, expenses: 110000 },
+      { id: 'q2', quarter: 'Q2', revenue: 235000, expenses: 132000 },
+      { id: 'q3', quarter: 'Q3', revenue: 278000, expenses: 148000 },
+      { id: 'q4', quarter: 'Q4', revenue: 342000, expenses: 175000 },
+    ];
+    const typeSelect = document.getElementById('select-range-chart-type') as HTMLSelectElement | null;
+    const modeSelect = document.getElementById('select-range-chart-mode') as HTMLSelectElement | null;
+    const statusEl = document.getElementById('range-chart-status');
+    let rangeChart: PallattuChart | null = null;
+    let rangeAdapter: RangeChartAdapter | null = null;
+
+    const rangeTable = new PallattuTable(rangeTableHost, {
+      rows: rangeRows,
+      rowKey: 'id',
+      editable: true,
+      columnFilters: true,
+      searchable: false,
+      exportable: false,
+      columns: [
+        { key: 'quarter', label: 'Quarter', width: 90, filterType: 'text' },
+        { key: 'revenue', label: 'Revenue', width: 115, align: 'right', editor: 'number', valueFormat: 'currency' },
+        { key: 'expenses', label: 'Expenses', width: 115, align: 'right', editor: 'number', valueFormat: 'currency' },
+      ],
+      onCellEdit() {
+        const updated = rangeAdapter?.refresh();
+        if (updated && statusEl) {
+          statusEl.textContent = `Linked chart updated after cell edit (${updated.data.length} rows).`;
+        }
+      },
+      onFilterChange() {
+        const updated = rangeAdapter?.refresh();
+        if (updated && statusEl) {
+          statusEl.textContent = `Linked chart updated after grid filter (${updated.data.length} rows).`;
+        }
+      },
+    });
+
+    const createOrUpdateRangeChart = () => {
+      let rangeData = rangeTable.getSelectedRangeData();
+      if (rangeData.rows.length === 0 || rangeData.numericFields.length === 0) {
+        rangeTable.setCellRange(
+          { rowKey: 'q1', columnKey: 'quarter' },
+          { rowKey: 'q4', columnKey: 'expenses' }
+        );
+        rangeData = rangeTable.getSelectedRangeData();
+      }
+      const boundKeys = {
+        rowKeys: [...rangeData.rowKeys],
+        columnKeys: [...rangeData.columnKeys],
+      };
+      const chartType = (typeSelect?.value ?? 'bar') as ChartType;
+      const mode = (modeSelect?.value ?? 'linked') as RangeChartBindingMode;
+      rangeAdapter = createRangeChartAdapter({
+        chartType,
+        mode,
+        getRangeData: () => rangeTable.getSelectedRangeData(boundKeys),
+        overrides: { valueFormat: 'currency' },
+        onOptions: (opts) => {
+          if (!rangeChart) {
+            rangeChart = new PallattuChart(rangeChartHost, opts);
+            mountedDemoCharts.push(rangeChart);
+          } else {
+            rangeChart.update(opts);
+          }
+        },
+      });
+      const snap = rangeAdapter.getSnapshot();
+      if (statusEl) {
+        statusEl.textContent = `Created ${chartType} chart in ${mode} mode (${snap.rows.length} rows, series: ${snap.numericFields.join(', ')}).`;
+      }
+    };
+
+    document.getElementById('btn-range-select-demo')?.addEventListener('click', () => {
+      rangeTable.setCellRange(
+        { rowKey: 'q1', columnKey: 'quarter' },
+        { rowKey: 'q4', columnKey: 'expenses' }
+      );
+      if (statusEl) statusEl.textContent = 'Selected Q1-Q4 (Quarter, Revenue, Expenses). Click Create Chart.';
+    });
+
+    document.getElementById('btn-range-create-chart')?.addEventListener('click', createOrUpdateRangeChart);
+
+    typeSelect?.addEventListener('change', () => {
+      rangeAdapter?.setChartType((typeSelect.value ?? 'bar') as ChartType);
+    });
+    modeSelect?.addEventListener('change', () => {
+      const nextMode = (modeSelect.value ?? 'linked') as RangeChartBindingMode;
+      rangeAdapter?.setMode(nextMode);
+      if (statusEl) {
+        statusEl.textContent =
+          nextMode === 'linked'
+            ? 'Switched to linked mode: grid edits and filters update the chart.'
+            : 'Switched to snapshot mode: chart is frozen at current range.';
+      }
     });
   }
 }

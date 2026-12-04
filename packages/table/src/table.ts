@@ -41,6 +41,7 @@ import type {
   TableOptions,
   TablePaginationInfo,
   TablePinPosition,
+  TableRangeData,
   TableRow,
   TableRowTransaction,
   TableSelectionSummary,
@@ -970,6 +971,76 @@ export class PallattuTable {
       if (entry) values.push(entry.row[c.columnKey]);
     }
     return computeSelectionSummary(values);
+  }
+
+  getSelectedRangeData(override?: { rowKeys?: string[]; columnKeys?: string[] }): TableRangeData {
+    const coords = override?.rowKeys && override?.columnKeys ? [] : this.getSelectedCellRange();
+    const rowKeySet = new Set(override?.rowKeys ?? coords.map((c) => c.rowKey));
+    const colKeySet = new Set(override?.columnKeys ?? coords.map((c) => c.columnKey));
+    if (rowKeySet.size === 0 || colKeySet.size === 0) {
+      return { rowKeys: [], columnKeys: [], rows: [], categoryField: null, numericFields: [] };
+    }
+    const visibleCols = this.getVisibleColumns();
+    const selectedCols = visibleCols.filter((c) => colKeySet.has(c.key));
+    const colKeys = selectedCols.map((c) => c.key);
+
+    const matchedRows: Array<{ rowKey: string; row: TableRow }> = [];
+    for (let i = 0; i < this.processedRows.length; i++) {
+      const row = this.processedRows[i]!;
+      const rk = getTableRowKey(this.options, row, i);
+      if (rowKeySet.has(rk)) {
+        matchedRows.push({ rowKey: rk, row });
+      }
+    }
+
+    const numericFields: string[] = [];
+    let categoryField: string | null = null;
+    for (const col of selectedCols) {
+      let hasNumber = false;
+      let hasNonNumber = false;
+      for (const item of matchedRows) {
+        const val =
+          typeof col.valueGetter === 'function' ? col.valueGetter(item.row, col) : item.row[col.key];
+        if (val === null || val === undefined || val === '') continue;
+        if (typeof val === 'number' && Number.isFinite(val)) hasNumber = true;
+        else hasNonNumber = true;
+      }
+      if (hasNumber && !hasNonNumber) {
+        numericFields.push(col.key);
+      } else if (!categoryField) {
+        categoryField = col.key;
+      }
+    }
+
+    let fallbackCategoryCol: TableColumn | null = null;
+    if (!categoryField && matchedRows.length > 0) {
+      fallbackCategoryCol =
+        visibleCols.find((c) => !colKeySet.has(c.key) && typeof matchedRows[0]!.row[c.key] === 'string') ??
+        null;
+      categoryField = fallbackCategoryCol ? fallbackCategoryCol.key : '__rowKey';
+    }
+
+    const extractedRows: TableRow[] = matchedRows.map(({ rowKey, row }) => {
+      const out: TableRow = {};
+      if (categoryField === '__rowKey') {
+        out.__rowKey = rowKey;
+      } else if (fallbackCategoryCol) {
+        out[fallbackCategoryCol.key] = row[fallbackCategoryCol.key];
+      }
+      for (const col of selectedCols) {
+        out[col.key] =
+          typeof col.valueGetter === 'function' ? col.valueGetter(row, col) : row[col.key];
+      }
+      return out;
+    });
+
+    return {
+      rowKeys: matchedRows.map((m) => m.rowKey),
+      columnKeys: colKeys,
+      rows: extractedRows,
+      categoryField,
+      numericFields,
+    };
   }
 
   copySelectionToTsv(): string {
