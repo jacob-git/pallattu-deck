@@ -409,6 +409,104 @@ export function NormalizedMix({ data }: { data: Record<string, unknown>[] }) {
   );
 }`,
   },
+  'standalone-bar': {
+    ts: `// npm install @pallattu/charts
+import { PallattuChart } from '@pallattu/charts';
+
+new PallattuChart(document.getElementById('standalone-bar')!, {
+  type: 'bar',
+  xField: 'quarter',
+  yField: 'revenue',
+  valueFormat: 'currency',
+  yAxis: { title: 'Revenue', valueFormat: 'currency' },
+  data: quarterlyRevenue,
+});`,
+    react: `// npm install @pallattu/charts @pallattu/react react react-dom
+import { PallattuChartView } from '@pallattu/react/charts';
+
+export function QuarterlyBar({ data }: { data: Record<string, unknown>[] }) {
+  return (
+    <div style={{ height: 260 }}>
+      <PallattuChartView type="bar" xField="quarter" yField="revenue" valueFormat="currency" data={data} />
+    </div>
+  );
+}`,
+  },
+  'standalone-area': {
+    ts: `// npm install @pallattu/charts
+import { PallattuChart } from '@pallattu/charts';
+
+new PallattuChart(document.getElementById('standalone-area')!, {
+  type: 'area',
+  xField: 'month',
+  yField: 'activeUsers',
+  valueFormat: 'compact',
+  crosshair: true,
+  data: monthlyActiveUsers,
+});`,
+    react: `// npm install @pallattu/charts @pallattu/react react react-dom
+import { PallattuChartView } from '@pallattu/react/charts';
+
+export function ActiveUsersArea({ data }: { data: Record<string, unknown>[] }) {
+  return (
+    <div style={{ height: 260 }}>
+      <PallattuChartView type="area" xField="month" yField="activeUsers" valueFormat="compact" crosshair data={data} />
+    </div>
+  );
+}`,
+  },
+  'standalone-pie': {
+    ts: `// npm install @pallattu/charts
+import { PallattuChart } from '@pallattu/charts';
+
+new PallattuChart(document.getElementById('standalone-pie')!, {
+  type: 'pie',
+  xField: 'channel',
+  yField: 'revenue',
+  valueFormat: 'currency',
+  data: channelRevenue,
+});`,
+    react: `// npm install @pallattu/charts @pallattu/react react react-dom
+import { PallattuChartView } from '@pallattu/react/charts';
+
+export function ChannelPie({ data }: { data: Record<string, unknown>[] }) {
+  return (
+    <div style={{ height: 260 }}>
+      <PallattuChartView type="pie" xField="channel" yField="revenue" valueFormat="currency" data={data} />
+    </div>
+  );
+}`,
+  },
+  'standalone-kpi': {
+    ts: `// npm install @pallattu/charts
+import { PallattuChart } from '@pallattu/charts';
+
+new PallattuChart(document.getElementById('standalone-kpi')!, {
+  type: 'kpi',
+  yField: 'arr',
+  valueFormat: 'currency',
+  kpiLabel: 'Annual Recurring Revenue',
+  kpiSubtext: '+24.8% YoY across 4 regions',
+  data: [{ arr: 2480000 }],
+});`,
+    react: `// npm install @pallattu/charts @pallattu/react react react-dom
+import { PallattuChartView } from '@pallattu/react/charts';
+
+export function ArrKpi({ arr }: { arr: number }) {
+  return (
+    <div style={{ height: 220 }}>
+      <PallattuChartView
+        type="kpi"
+        yField="arr"
+        valueFormat="currency"
+        kpiLabel="Annual Recurring Revenue"
+        kpiSubtext="+24.8% YoY across 4 regions"
+        data={[{ arr }]}
+      />
+    </div>
+  );
+}`,
+  },
   'standalone-table': {
     ts: `import { PallattuTable } from '@pallattu/table';
 

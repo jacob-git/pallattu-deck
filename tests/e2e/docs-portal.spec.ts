@@ -185,11 +185,17 @@ test.describe('Docs Portal, Interactive Theme Builder, and Quick Search', () => 
     await page.locator('#btn-add-invalid-widget').click();
     await expect(page.locator('#deck-mount')).toContainText('options.message must be a non-empty string');
 
-    // 3. Charts: Explorer linked table sync + Bubble + Normalized Stack + React subpath code tab
+    // 3. Charts: Explorer linked table sync + all 16 chart types menu + Bubble/Normalized/Bar/Area/Pie/KPI
     await page.locator('[data-tab="charts"]').click();
+    await expect(page.locator('.sidebar-group[data-chart-group="charts"]')).toHaveClass(/open/);
+    await expect(page.locator('.sidebar-group[data-chart-group="charts"] [data-tab-jump="charts"]')).toHaveCount(16);
     await expect(page.locator('#standalone-explorer-table .pt-table-root')).toBeVisible();
     await expect(page.locator('#standalone-bubble svg')).toBeVisible();
     await expect(page.locator('#standalone-normalized svg')).toBeVisible();
+    await expect(page.locator('#standalone-bar svg')).toBeVisible();
+    await expect(page.locator('#standalone-area svg')).toBeVisible();
+    await expect(page.locator('#standalone-pie svg')).toBeVisible();
+    await expect(page.locator('#standalone-kpi')).toContainText('$2,480,000');
     await page.locator('[data-code-toggle="standalone-bubble"]').click();
     await page.locator('#standalone-bubble').locator('..').locator('.card-code-tab', { hasText: 'React' }).click();
     await expect(page.locator('#standalone-bubble').locator('..').locator('.card-code-panel pre')).toContainText(

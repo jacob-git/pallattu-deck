@@ -930,6 +930,78 @@ function initStandaloneCharts(): void {
       })
     );
   }
+
+  const barHost = document.getElementById('standalone-bar');
+  if (barHost) {
+    mountedDemoCharts.push(
+      new PallattuChart(barHost, {
+        type: 'bar',
+        xField: 'quarter',
+        yField: 'revenue',
+        valueFormat: 'currency',
+        yAxis: { title: 'Revenue', valueFormat: 'currency' },
+        data: [
+          { quarter: 'Q1', revenue: 310000 },
+          { quarter: 'Q2', revenue: 407000 },
+          { quarter: 'Q3', revenue: 474000 },
+          { quarter: 'Q4', revenue: 571000 },
+        ],
+      })
+    );
+  }
+
+  const areaHost = document.getElementById('standalone-area');
+  if (areaHost) {
+    mountedDemoCharts.push(
+      new PallattuChart(areaHost, {
+        type: 'area',
+        xField: 'month',
+        yField: 'activeUsers',
+        valueFormat: 'compact',
+        crosshair: true,
+        data: [
+          { month: 'Jan', activeUsers: 18400 },
+          { month: 'Feb', activeUsers: 21900 },
+          { month: 'Mar', activeUsers: 24700 },
+          { month: 'Apr', activeUsers: 29100 },
+          { month: 'May', activeUsers: 33800 },
+          { month: 'Jun', activeUsers: 38200 },
+        ],
+      })
+    );
+  }
+
+  const pieHost = document.getElementById('standalone-pie');
+  if (pieHost) {
+    mountedDemoCharts.push(
+      new PallattuChart(pieHost, {
+        type: 'pie',
+        xField: 'channel',
+        yField: 'revenue',
+        valueFormat: 'currency',
+        data: [
+          { channel: 'Direct', revenue: 482000 },
+          { channel: 'Partner', revenue: 265000 },
+          { channel: 'Self-Serve', revenue: 194000 },
+          { channel: 'Marketplace', revenue: 112000 },
+        ],
+      })
+    );
+  }
+
+  const kpiHost = document.getElementById('standalone-kpi');
+  if (kpiHost) {
+    mountedDemoCharts.push(
+      new PallattuChart(kpiHost, {
+        type: 'kpi',
+        yField: 'arr',
+        valueFormat: 'currency',
+        kpiLabel: 'Annual Recurring Revenue',
+        kpiSubtext: '+24.8% YoY across 4 regions',
+        data: [{ arr: 2480000 }],
+      })
+    );
+  }
 }
 
 // 3. Standalone 50,000-Row Table + Tree + 120-Col Wide Table Demo
@@ -1508,6 +1580,19 @@ function clearExampleFocus(): void {
   activeFocusParentTab = null;
 }
 
+const chartsGroup = document.querySelector<HTMLElement>('.sidebar-group[data-chart-group="charts"]');
+const chartsMenuToggle = document.getElementById('btn-charts-menu-toggle');
+
+function setChartsMenuOpen(open: boolean): void {
+  chartsGroup?.classList.toggle('open', open);
+  chartsMenuToggle?.setAttribute('aria-expanded', String(open));
+}
+
+chartsMenuToggle?.addEventListener('click', () => {
+  const isOpen = chartsGroup?.classList.contains('open') ?? false;
+  setChartsMenuOpen(!isOpen);
+});
+
 function activateTab(target: string): void {
   document.body.classList.remove('docs-mode');
   document.body.classList.toggle('subpage-mode', target !== 'studio');
@@ -1515,7 +1600,10 @@ function activateTab(target: string): void {
   tabButtons.forEach((b) => b.classList.toggle('active', b.dataset.tab === target));
   docButtons.forEach((b) => b.classList.remove('active'));
   tabPanels.forEach((p) => p.classList.toggle('active', p.id === `tab-${target}`));
-  if (target === 'charts') initStandaloneCharts();
+  if (target === 'charts') {
+    initStandaloneCharts();
+    setChartsMenuOpen(true);
+  }
   if (target === 'table') initStandaloneTable();
   if (target === 'layout') initStandaloneLayout();
   closeMobileSidebar();
@@ -1531,7 +1619,10 @@ function activateExamplePage(tab: string, targetId: string, label?: string): voi
   tabButtons.forEach((b) => b.classList.remove('active'));
   docButtons.forEach((b) => b.classList.remove('active'));
   tabPanels.forEach((p) => p.classList.toggle('active', p.id === `tab-${tab}`));
-  if (tab === 'charts') initStandaloneCharts();
+  if (tab === 'charts') {
+    initStandaloneCharts();
+    setChartsMenuOpen(true);
+  }
   if (tab === 'table') initStandaloneTable();
   if (tab === 'layout') initStandaloneLayout();
 
