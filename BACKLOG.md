@@ -291,7 +291,13 @@ GitHub Issues hold detailed reproductions, discussion, and acceptance criteria. 
 
 ### Open Review Fixes
 
-None currently open.
+- [ ] **P1 / Table** [#7 Expanded remote groups stop after the first child block](https://github.com/jacob-git/pallattu-deck/issues/7)
+- [ ] **P1 / Table** [#8 XLSX exports label non-dollar currencies as dollars](https://github.com/jacob-git/pallattu-deck/issues/8)
+- [ ] **P1 / Table** [#9 Control characters in cell text produce invalid XLSX worksheets](https://github.com/jacob-git/pallattu-deck/issues/9)
+- [ ] **P2 / Table** [#10 Retry clears a remote group error without reloading its children](https://github.com/jacob-git/pallattu-deck/issues/10)
+- [ ] **P2 / Table** [#11 Keyboard navigation scrolls to the wrong offset with variable row heights](https://github.com/jacob-git/pallattu-deck/issues/11)
+- [ ] **P2 / Table** [#12 Scrolling a merged cell’s anchor out of view exposes covered cells](https://github.com/jacob-git/pallattu-deck/issues/12)
+- [ ] **P2 / Table** [#13 Clipboard and selection summaries omit derived column values](https://github.com/jacob-git/pallattu-deck/issues/13)
 
 ### Completed Fixes
 

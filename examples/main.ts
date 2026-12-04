@@ -2074,14 +2074,28 @@ if (qsDialog && qsInput && qsList) {
     },
     {
       id: 'demo-returns-report',
-      title: 'Returns Report Studio Example (Finished & Blank)',
+      title: 'Order Returns & Joins (Studio Walkthrough)',
       subtitle: 'Join orders + returns, distinct conditional counts, returnRate, March spike annotation',
       kind: 'Demo',
-      keywords: 'returns report join orders countDistinct whereField postCalculatedFields studio',
+      keywords: 'returns report order joins countDistinct whereField postCalculatedFields studio',
       onSelect: () => {
         activateTab('studio');
         if (templateSelect) {
           templateSelect.value = 'returns-finished';
+          templateSelect.dispatchEvent(new Event('change'));
+        }
+      },
+    },
+    {
+      id: 'demo-windows-yoy',
+      title: 'Quarterly Growth (YoY & Window Calculations)',
+      subtitle: 'Prior-period YoY %, 3Q rolling average, regional rank, and share of total across KPI, chart, and grid',
+      kind: 'Demo',
+      keywords: 'quarterly growth yoy rolling average rank share windows postWindowFilters studio',
+      onSelect: () => {
+        activateTab('studio');
+        if (templateSelect) {
+          templateSelect.value = 'windows-yoy';
           templateSelect.dispatchEvent(new Event('change'));
         }
       },
