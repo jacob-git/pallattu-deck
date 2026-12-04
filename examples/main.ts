@@ -23,6 +23,7 @@ import {
   makeBlankReturnsReportConfig,
   makeFinishedReturnsReportConfig,
 } from './returns-report-fixture.js';
+import { QUARTERLY_WINDOW_ROWS, makeQuarterlyWindowsConfig } from './windows-report-fixture.js';
 
 registerPallattuDeckElement();
 
@@ -249,6 +250,7 @@ const deck = new PallattuDeck({
     { id: 'sales', name: 'Sales Orders', rows: salesRows },
     { id: 'orders', name: 'Orders (Returns Demo)', rows: RETURNS_DEMO_ORDERS },
     { id: 'returns', name: 'Returns (Returns Demo)', rows: RETURNS_DEMO_RETURNS },
+    { id: 'quarterly_windows', name: 'Quarterly Revenue (Windows)', rows: QUARTERLY_WINDOW_ROWS },
   ],
   mode: 'view',
   async onSave(config, meta) {
@@ -366,6 +368,9 @@ templateSelect?.addEventListener('change', () => {
   } else if (val === 'returns-blank') {
     deck.loadConfig(makeBlankReturnsReportConfig());
     deck.setMode('edit');
+  } else if (val === 'windows-yoy') {
+    deck.loadConfig(makeQuarterlyWindowsConfig());
+    deck.setMode('view');
   } else {
     deck.loadConfig(
       createConfigFromTemplate(val as DashboardTemplateId, {

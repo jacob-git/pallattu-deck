@@ -99,4 +99,6 @@ export type {
   WidgetContext,
   WidgetDefinition,
   WidgetInstance,
+  WindowFieldSpec,
+  WindowOp,
 } from './core/types.js';

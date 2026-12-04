@@ -28,6 +28,7 @@ export {
   normalizeSchema,
 } from './schema.js';
 export { sortRows } from './sort.js';
+export { applyWindowFields } from './windows.js';
 
 export type {
   AggregationOp,
@@ -52,4 +53,6 @@ export type {
   RegisteredDataset,
   RelationshipCardinality,
   SortSpec,
+  WindowFieldSpec,
+  WindowOp,
 } from './types.js';

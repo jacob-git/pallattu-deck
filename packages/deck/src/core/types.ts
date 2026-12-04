@@ -21,6 +21,8 @@ import type {
   RegisteredDataset,
   RelationshipCardinality,
   SortSpec,
+  WindowFieldSpec,
+  WindowOp,
 } from '@pallattu/data';
 
 export type {
@@ -46,6 +48,8 @@ export type {
   RegisteredDataset,
   RelationshipCardinality,
   SortSpec,
+  WindowFieldSpec,
+  WindowOp,
 };
 
 export interface AsyncDatasetDefinition {

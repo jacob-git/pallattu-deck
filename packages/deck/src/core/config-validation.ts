@@ -17,6 +17,19 @@ const FILTER_OPERATORS = new Set([
 
 const AGGREGATION_OPS = new Set(['sum', 'avg', 'min', 'max', 'count', 'countDistinct']);
 
+const WINDOW_OPS = new Set([
+  'lag',
+  'lead',
+  'diff',
+  'pctChange',
+  'rollingAvg',
+  'rollingSum',
+  'runningSum',
+  'rank',
+  'denseRank',
+  'shareOfTotal',
+]);
+
 const COMPUTED_FIELD_OPS = new Set(['add', 'sub', 'mul', 'div']);
 
 const FILTER_CONTROL_KINDS = new Set(['select', 'multiSelect', 'range', 'dateRange']);
@@ -180,6 +193,45 @@ function validateQuerySpec(input: unknown, path: string, errors: string[]): void
         if (agg.as !== undefined && !isNonEmptyString(agg.as)) {
           errors.push(`${aggPath}.as: must be a non-empty string if provided.`);
         }
+      });
+    }
+  }
+
+  if (input.windowFields !== undefined) {
+    if (!Array.isArray(input.windowFields)) {
+      errors.push(`${path}.windowFields: must be an array.`);
+    } else {
+      input.windowFields.forEach((wf, idx) => {
+        const wfPath = `${path}.windowFields[${idx}]`;
+        if (!isPlainObject(wf)) {
+          errors.push(`${wfPath}: must be an object.`);
+          return;
+        }
+        if (!isNonEmptyString(wf.as)) {
+          errors.push(`${wfPath}.as: must be a non-empty string.`);
+        }
+        if (typeof wf.op !== 'string' || !WINDOW_OPS.has(wf.op)) {
+          errors.push(`${wfPath}.op: must be a supported window operator.`);
+        }
+        if (!isNonEmptyString(wf.field)) {
+          errors.push(`${wfPath}.field: must be a non-empty string.`);
+        }
+        if (wf.offset !== undefined && (!isFiniteNumber(wf.offset) || wf.offset < 1)) {
+          errors.push(`${wfPath}.offset: must be a finite number >= 1.`);
+        }
+        if (wf.frameSize !== undefined && (!isFiniteNumber(wf.frameSize) || wf.frameSize < 1)) {
+          errors.push(`${wfPath}.frameSize: must be a finite number >= 1.`);
+        }
+      });
+    }
+  }
+
+  if (input.postWindowFilters !== undefined) {
+    if (!Array.isArray(input.postWindowFilters)) {
+      errors.push(`${path}.postWindowFilters: must be an array.`);
+    } else {
+      input.postWindowFilters.forEach((rule, idx) => {
+        validateFilterRule(rule, `${path}.postWindowFilters[${idx}]`, errors);
       });
     }
   }

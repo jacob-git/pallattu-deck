@@ -4,6 +4,7 @@ import { applyFilters } from './filter.js';
 import { applyCalculatedFields, applyDateGrains, joinDatasets } from './modeling.js';
 import { formatFieldLabel, normalizeSchema } from './schema.js';
 import { sortRows } from './sort.js';
+import { applyWindowFields } from './windows.js';
 import type {
   AggregationSpec,
   DatasetDefinition,
@@ -246,6 +247,23 @@ export class DataEngine {
           label: cf.label ?? formatFieldLabel(cf.as),
         })),
       ];
+    }
+
+    if (spec.windowFields && spec.windowFields.length > 0) {
+      rows = applyWindowFields(rows, spec.windowFields, spec.sort);
+      resultSchema = [
+        ...resultSchema,
+        ...spec.windowFields.map((wf) => ({
+          name: wf.as,
+          type: 'number' as const,
+          role: 'measure' as const,
+          label: wf.label ?? formatFieldLabel(wf.as),
+        })),
+      ];
+    }
+
+    if (spec.postWindowFilters && spec.postWindowFilters.length > 0) {
+      rows = applyFilters(rows, spec.postWindowFilters);
     }
 
     if (spec.sort && spec.sort.length > 0) {

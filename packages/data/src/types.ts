@@ -121,6 +121,29 @@ export interface ComputedFieldSpec {
   compute?: (row: DatasetRow) => unknown;
 }
 
+export type WindowOp =
+  | 'lag'
+  | 'lead'
+  | 'diff'
+  | 'pctChange'
+  | 'rollingAvg'
+  | 'rollingSum'
+  | 'runningSum'
+  | 'rank'
+  | 'denseRank'
+  | 'shareOfTotal';
+
+export interface WindowFieldSpec {
+  as: string;
+  label?: string;
+  op: WindowOp;
+  field: string;
+  partitionBy?: string[];
+  orderBy?: SortSpec[];
+  offset?: number;
+  frameSize?: number;
+}
+
 export interface QuerySpec {
   datasetId: string;
   /** Optional relationship IDs to join before filtering/aggregating. */
@@ -129,6 +152,10 @@ export interface QuerySpec {
   calculatedFields?: CalculatedFieldDefinition[];
   /** Calculated expressions evaluated after grouping and aggregation (e.g. "returnedOrders / totalOrders"). */
   postCalculatedFields?: CalculatedFieldDefinition[];
+  /** Prior-period and window calculations evaluated after grouping and post-aggregation calculations. */
+  windowFields?: WindowFieldSpec[];
+  /** Optional filters evaluated after window calculations (e.g., isolate a single period KPI without dropping prior periods). */
+  postWindowFilters?: FilterRule[];
   dateGrains?: Record<string, DateGrain>;
   filters?: FilterRule[];
   groupBy?: string[];

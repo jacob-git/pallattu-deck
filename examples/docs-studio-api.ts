@@ -294,6 +294,20 @@ const result = deck.query({
         ],
       },
       {
+        id: 'window-calculations',
+        heading: 'Prior-Period & Window Calculations (Ordering, Partitioning & Filter Order)',
+        paragraphs: [
+          'QuerySpec.windowFields evaluates lag, lead, diff, pctChange, rollingAvg, rollingSum, runningSum, rank, denseRank, and shareOfTotal over aggregated rows. Execution order is deterministic: joins -> row calculations -> dateGrains -> filters -> groupBy & aggregations -> postCalculatedFields -> windowFields -> postWindowFilters -> sort -> limit/offset.',
+          'Each WindowFieldSpec defines its own partitionBy and orderBy so window results stay independent of the final display sort. Missing comparison periods (such as the first 4 quarters of a YoY calculation) and zero denominators (in pctChange or shareOfTotal) always evaluate to null instead of Infinity or NaN.',
+          'Use postWindowFilters when isolating a single target period for a KPI card or single-region chart so prior periods remain available during window evaluation, keeping KPI, chart, and grid values identical.',
+        ],
+        apiRows: [
+          { name: 'windowFields', type: 'WindowFieldSpec[]', description: 'Window definitions ({ as, op, field, partitionBy?, orderBy?, offset?, frameSize? }) evaluated after grouping.' },
+          { name: 'WindowOp', type: "'lag' | 'lead' | 'diff' | 'pctChange' | 'rollingAvg' | 'rollingSum' | 'runningSum' | 'rank' | 'denseRank' | 'shareOfTotal'", description: 'Supported prior-period, moving-window, ranking, and share-of-parent operators.' },
+          { name: 'postWindowFilters', type: 'FilterRule[]', description: 'Filters applied after windowFields so KPIs and focused charts can slice a single period without breaking prior-period lookups.' },
+        ],
+      },
+      {
         id: 'studio-widget-parity',
         heading: 'Built-in Studio Widget Supported Options Matrix',
         table: {
