@@ -1,6 +1,6 @@
 {
   "name": "@pallattu/react",
-  "version": "0.3.2",
+  "version": "0.4.0",
   "description": "Optional thin React wrappers for @pallattu/table, @pallattu/charts, and @pallattu/deck with independent subpath entry points",
   "license": "MIT",
   "type": "module",
@@ -51,9 +51,9 @@
   "dependencies": {},
   "peerDependencies": {
     "react": ">=18.0.0",
-    "@pallattu/table": ">=0.3.0",
-    "@pallattu/charts": ">=0.3.0",
-    "@pallattu/deck": ">=0.3.0"
+    "@pallattu/table": ">=0.4.0",
+    "@pallattu/charts": ">=0.4.0",
+    "@pallattu/deck": ">=0.4.0"
   },
   "peerDependenciesMeta": {
     "@pallattu/table": {
