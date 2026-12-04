@@ -42,7 +42,7 @@ test.describe('Performance baselines and lifecycle hygiene', () => {
     const filter50kMs = Date.now() - tFilter0;
 
     // Multi-widget dashboard cross-filtering latency (7 widgets)
-    await page.getByRole('button', { name: 'Full Studio (@pallattu/deck)' }).click();
+    await page.getByRole('button', { name: 'Sales Analytics' }).click();
     const tCross0 = Date.now();
     await page.locator('[data-widget-id="chart-region"] svg rect[role="button"]').first().click();
     await expect(page.locator('[data-widget-id="kpi-revenue"]')).toContainText('$235,800');

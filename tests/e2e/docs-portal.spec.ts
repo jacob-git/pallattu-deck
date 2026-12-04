@@ -169,8 +169,12 @@ test.describe('Docs Portal, Interactive Theme Builder, and Quick Search', () => 
     await page.goto(DEV_BASE);
     await page.waitForSelector('.pd-root');
 
-    // 1. Returns Report Studio example (Finished + Blank + Save & Reopen)
+    // 1. Returns Report Studio example opens as a dedicated subpage (hero hidden, header shown, hash synced)
     await page.locator('[data-template-jump="returns-finished"]').click();
+    expect(page.url()).toContain('#studio/returns-finished');
+    await expect(page.locator('.hero')).toBeHidden();
+    await expect(page.locator('#studio-page-header')).toBeVisible();
+    await expect(page.locator('#studio-page-title')).toHaveText('Order Returns & Joins');
     await expect(page.locator('#returns-guide-banner')).toBeVisible();
     await expect(page.locator('#deck-mount')).toContainText('Monthly Distinct-Order Return Rate');
     await expect(page.locator('#deck-mount svg')).toContainText('March spike');
@@ -178,6 +182,12 @@ test.describe('Docs Portal, Interactive Theme Builder, and Quick Search', () => 
     await expect(page.locator('#deck-mount svg')).toContainText('March spike');
     await page.locator('#btn-returns-load-blank').click();
     await expect(page.locator('#returns-guide-title')).toContainText('Blank Starting Point');
+
+    // Back to Home button restores the landing hero
+    await page.locator('#btn-studio-back-home').click();
+    await expect(page.locator('.hero')).toBeVisible();
+    await expect(page.locator('#studio-page-header')).toBeHidden();
+    await page.locator('[data-template-jump="returns-finished"]').click();
 
     // 2. Studio custom widget & invalid options error isolation
     await page.locator('#btn-add-custom-widget').click();

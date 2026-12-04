@@ -388,6 +388,12 @@ templateSelect?.addEventListener('change', () => {
     );
   }
   syncReturnsGuideBanner(val);
+  if (document.body.classList.contains('studio-subpage-mode')) {
+    syncStudioSubpageHeader(val);
+    if (!window.location.hash.startsWith('#deck=')) {
+      window.history.replaceState(null, '', `#studio/${val}`);
+    }
+  }
   showToast(`Loaded template: ${templateSelect.options[templateSelect.selectedIndex]?.text ?? val}`);
 });
 
@@ -1907,11 +1913,100 @@ chartsMenuToggle?.addEventListener('click', () => {
   setChartsMenuOpen(!isOpen);
 });
 
+const STUDIO_TEMPLATES_META: Record<string, { title: string; description: string }> = {
+  default: {
+    title: 'Sales Analytics',
+    description:
+      'Interactive multi-widget dashboard with KPI cards, regional revenue breakdown, category share, and live cross-filtering.',
+  },
+  'returns-finished': {
+    title: 'Order Returns & Joins',
+    description:
+      'Left-join orders with returns, compute distinct conditional return counts and rates, and highlight the March spike.',
+  },
+  'returns-blank': {
+    title: 'Guided Report Builder (Blank)',
+    description:
+      'Blank edit-mode starting point wired to the orders and returns datasets so you can author the returns report from scratch.',
+  },
+  'windows-yoy': {
+    title: 'Quarterly Growth (YoY)',
+    description:
+      'Prior-period YoY percent change, 3-quarter rolling average, regional rank, and share of total across KPIs, charts, and grid.',
+  },
+  'executive-kpi': {
+    title: 'Executive KPI Overview',
+    description:
+      'Compact executive layout pairing top-line KPI summary cards with high-level trend and category charts.',
+  },
+  'analytics-grid': {
+    title: 'Multi-Page Analytics',
+    description:
+      'Multi-page Studio report demonstrating tabbed pages, shared filter controls, and mixed chart and table widgets.',
+  },
+  blank: {
+    title: 'Blank Canvas',
+    description:
+      'Empty 12-column Studio canvas ready for adding charts, tables, KPI cards, and custom widgets in edit mode.',
+  },
+};
+
+const templateJumpButtons = document.querySelectorAll<HTMLButtonElement>('[data-template-jump]');
+const studioBackHomeBtn = document.getElementById('btn-studio-back-home');
+const studioPageCrumb = document.getElementById('studio-page-crumb');
+const studioPageTitle = document.getElementById('studio-page-title');
+const studioPageDesc = document.getElementById('studio-page-desc');
+
+function syncStudioSubpageHeader(templateId: string): void {
+  const meta = STUDIO_TEMPLATES_META[templateId] ?? STUDIO_TEMPLATES_META.default!;
+  if (studioPageCrumb) studioPageCrumb.textContent = `Studio / ${meta.title}`;
+  if (studioPageTitle) studioPageTitle.textContent = meta.title;
+  if (studioPageDesc) studioPageDesc.textContent = meta.description;
+  const activeJumpKey = templateId === 'returns-blank' ? 'returns-finished' : templateId;
+  templateJumpButtons.forEach((b) =>
+    b.classList.toggle('active', document.body.classList.contains('studio-subpage-mode') && b.dataset.templateJump === activeJumpKey)
+  );
+}
+
+function activateStudioTemplatePage(templateId: string): void {
+  document.body.classList.remove('docs-mode', 'subpage-mode');
+  clearExampleFocus();
+  document.body.classList.add('studio-subpage-mode');
+  tabButtons.forEach((b) => b.classList.remove('active'));
+  docButtons.forEach((b) => b.classList.remove('active'));
+  tabPanels.forEach((p) => p.classList.toggle('active', p.id === 'tab-studio'));
+  if (templateSelect && templateSelect.value !== templateId) {
+    templateSelect.value = templateId;
+    templateSelect.dispatchEvent(new Event('change'));
+  } else if (templateSelect) {
+    syncReturnsGuideBanner(templateId);
+  }
+  syncStudioSubpageHeader(templateId);
+  if (!window.location.hash.startsWith('#deck=')) {
+    window.history.replaceState(null, '', `#studio/${templateId}`);
+  }
+  window.scrollTo({ top: 0 });
+  closeMobileSidebar();
+  requestAnimationFrame(() => {
+    mountedDemoCharts.forEach((c) => c.resize());
+    window.dispatchEvent(new Event('resize'));
+  });
+}
+
+studioBackHomeBtn?.addEventListener('click', () => {
+  if (window.location.hash.startsWith('#studio/')) {
+    window.history.replaceState(null, '', window.location.pathname + window.location.search);
+  }
+  activateTab('studio');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+});
+
 function activateTab(target: string): void {
-  document.body.classList.remove('docs-mode');
+  document.body.classList.remove('docs-mode', 'studio-subpage-mode');
   document.body.classList.toggle('subpage-mode', target !== 'studio');
   clearExampleFocus();
   tabButtons.forEach((b) => b.classList.toggle('active', b.dataset.tab === target));
+  templateJumpButtons.forEach((b) => b.classList.remove('active'));
   docButtons.forEach((b) => b.classList.remove('active'));
   tabPanels.forEach((p) => p.classList.toggle('active', p.id === `tab-${target}`));
   if (target === 'charts') {
@@ -1928,9 +2023,10 @@ function activateTab(target: string): void {
 }
 
 function activateExamplePage(tab: string, targetId: string, label?: string): void {
-  document.body.classList.remove('docs-mode');
+  document.body.classList.remove('docs-mode', 'studio-subpage-mode');
   clearExampleFocus();
   tabButtons.forEach((b) => b.classList.remove('active'));
+  templateJumpButtons.forEach((b) => b.classList.remove('active'));
   docButtons.forEach((b) => b.classList.remove('active'));
   tabPanels.forEach((p) => p.classList.toggle('active', p.id === `tab-${tab}`));
   if (tab === 'charts') {
@@ -1988,8 +2084,10 @@ function syncDocSidebarGroups(docId: string): void {
 
 function activateDoc(docId: string, sectionId?: string): void {
   clearExampleFocus();
+  document.body.classList.remove('studio-subpage-mode');
   document.body.classList.add('docs-mode');
   tabButtons.forEach((b) => b.classList.remove('active'));
+  templateJumpButtons.forEach((b) => b.classList.remove('active'));
   docButtons.forEach((b) => b.classList.toggle('active', b.dataset.doc === docId));
   syncDocSidebarGroups(docId);
   tabPanels.forEach((p) => p.classList.toggle('active', p.id === 'tab-docs'));
@@ -2016,12 +2114,17 @@ docButtons.forEach((btn) => {
   });
 });
 
-// Restore doc or focused example page if URL hash is #docs/<id> or #example/<id>
+// Restore doc, studio template, or focused example page if URL hash is #docs/<id>, #studio/<id>, or #example/<id>
 function syncDocFromHash(): void {
   if (window.location.hash.startsWith('#docs/')) {
     const docId = window.location.hash.slice('#docs/'.length);
     if (DOC_PAGES.some((p) => p.id === docId)) {
       activateDoc(docId);
+    }
+  } else if (window.location.hash.startsWith('#studio/')) {
+    const tplId = window.location.hash.slice('#studio/'.length);
+    if (tplId in STUDIO_TEMPLATES_META) {
+      activateStudioTemplatePage(tplId);
     }
   } else if (window.location.hash.startsWith('#example/')) {
     const targetId = window.location.hash.slice('#example/'.length);
@@ -2078,13 +2181,7 @@ if (qsDialog && qsInput && qsList) {
       subtitle: 'Join orders + returns, distinct conditional counts, returnRate, March spike annotation',
       kind: 'Demo',
       keywords: 'returns report order joins countDistinct whereField postCalculatedFields studio',
-      onSelect: () => {
-        activateTab('studio');
-        if (templateSelect) {
-          templateSelect.value = 'returns-finished';
-          templateSelect.dispatchEvent(new Event('change'));
-        }
-      },
+      onSelect: () => activateStudioTemplatePage('returns-finished'),
     },
     {
       id: 'demo-windows-yoy',
@@ -2092,13 +2189,7 @@ if (qsDialog && qsInput && qsList) {
       subtitle: 'Prior-period YoY %, 3Q rolling average, regional rank, and share of total across KPI, chart, and grid',
       kind: 'Demo',
       keywords: 'quarterly growth yoy rolling average rank share windows postWindowFilters studio',
-      onSelect: () => {
-        activateTab('studio');
-        if (templateSelect) {
-          templateSelect.value = 'windows-yoy';
-          templateSelect.dispatchEvent(new Event('change'));
-        }
-      },
+      onSelect: () => activateStudioTemplatePage('windows-yoy'),
     },
     {
       id: 'demo-explorer-sync',
@@ -2201,15 +2292,11 @@ jumpButtons.forEach((btn) => {
   });
 });
 
-// Sidebar template shortcuts
-document.querySelectorAll<HTMLButtonElement>('[data-template-jump]').forEach((btn) => {
+// Sidebar Studio template pages open as dedicated subpages (hiding the landing hero)
+templateJumpButtons.forEach((btn) => {
   btn.addEventListener('click', () => {
-    const tpl = btn.dataset.templateJump as DashboardTemplateId;
-    activateTab('studio');
-    if (templateSelect) {
-      templateSelect.value = tpl;
-      templateSelect.dispatchEvent(new Event('change'));
-    }
+    const tpl = btn.dataset.templateJump ?? 'default';
+    activateStudioTemplatePage(tpl);
   });
 });
 

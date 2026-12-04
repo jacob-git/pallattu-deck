@@ -553,10 +553,6 @@
         font-size: 12px;
         color: var(--text-muted);
       }
-        font-weight: 800;
-        letter-spacing: -0.03em;
-        line-height: 1.15;
-      }
       .hero p {
         margin: 0;
         font-size: 14px;
@@ -958,6 +954,8 @@
       body.docs-mode #studio-live-anchor,
       body.subpage-mode .hero,
       body.subpage-mode #studio-live-anchor,
+      body.studio-subpage-mode .hero,
+      body.studio-subpage-mode #studio-live-anchor,
       body.example-focus-mode .hero,
       body.example-focus-mode #studio-live-anchor,
       body.example-focus-mode .playground-bar {
@@ -965,8 +963,36 @@
       }
       body.docs-mode .playground-shell,
       body.subpage-mode .playground-shell,
+      body.studio-subpage-mode .playground-shell,
       body.example-focus-mode .playground-shell {
         padding-top: 24px;
+      }
+      .studio-page-header {
+        display: none;
+        flex-direction: column;
+        gap: 8px;
+        padding-bottom: 12px;
+        border-bottom: 1px solid var(--border);
+      }
+      body.studio-subpage-mode .studio-page-header {
+        display: flex;
+      }
+      .studio-page-header-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      .studio-page-header h2 {
+        margin: 0;
+        font-size: 20px;
+        letter-spacing: -0.02em;
+      }
+      .studio-page-header p {
+        margin: 0;
+        font-size: 13px;
+        color: var(--text-muted);
       }
       body.example-focus-mode .tab-panel.active .demo-card:not(.focused-example),
       body.example-focus-mode .tab-panel.active .code-drawer {
@@ -1426,7 +1452,7 @@
       <aside id="app-sidebar" class="sidebar" aria-label="Product navigation">
         <div class="sidebar-section" role="tablist" aria-label="Product demos">
           <div class="sidebar-heading"><span>Studio</span><code>@pallattu/deck</code></div>
-          <button type="button" class="sidebar-item active" data-tab="studio" aria-label="Full Studio (@pallattu/deck)">Sales Analytics</button>
+          <button type="button" class="sidebar-item" data-template-jump="default">Sales Analytics</button>
           <button type="button" class="sidebar-item" data-template-jump="returns-finished">Order Returns &amp; Joins</button>
           <button type="button" class="sidebar-item" data-template-jump="windows-yoy">Quarterly Growth (YoY)</button>
           <button type="button" class="sidebar-item" data-template-jump="executive-kpi">Executive KPI Overview</button>
@@ -1636,6 +1662,16 @@
           <div id="example-focus-bar" class="example-focus-bar">
             <button id="btn-back-to-gallery" class="demo-btn" type="button">← All Examples</button>
             <span id="example-focus-crumb" class="docs-breadcrumb" style="margin:0;"></span>
+          </div>
+          <div id="studio-page-header" class="studio-page-header">
+            <div class="studio-page-header-top">
+              <button id="btn-studio-back-home" class="demo-btn" type="button">← Home</button>
+              <span id="studio-page-crumb" class="docs-breadcrumb" style="margin:0;"></span>
+            </div>
+            <div>
+              <h2 id="studio-page-title">Sales Analytics</h2>
+              <p id="studio-page-desc">Interactive Studio report with cross-filtering, KPI cards, charts, and drag/resize editing.</p>
+            </div>
           </div>
           <div class="playground-bar">
             <div class="playground-controls">
