@@ -1,6 +1,6 @@
 {
   "name": "@pallattu/react",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Optional thin React wrappers for @pallattu/table, @pallattu/charts, and @pallattu/deck",
   "license": "MIT",
   "type": "module",
@@ -24,9 +24,9 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@pallattu/charts": "0.3.0",
-    "@pallattu/deck": "0.3.0",
-    "@pallattu/table": "0.3.0"
+    "@pallattu/charts": "0.3.1",
+    "@pallattu/deck": "0.3.1",
+    "@pallattu/table": "0.3.1"
   },
   "peerDependencies": {
     "react": ">=18.0.0"
