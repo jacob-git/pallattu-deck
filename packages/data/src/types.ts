@@ -101,6 +101,8 @@ export interface AggregationSpec {
   op: AggregationOp;
   as?: string;
   measureId?: string;
+  /** Optional field that must be non-null/non-empty on a row for it to be included in this aggregation. */
+  whereField?: string;
 }
 
 export interface SortSpec {
@@ -125,6 +127,8 @@ export interface QuerySpec {
   joinRelationshipIds?: string[];
   computedFields?: ComputedFieldSpec[];
   calculatedFields?: CalculatedFieldDefinition[];
+  /** Calculated expressions evaluated after grouping and aggregation (e.g. "returnedOrders / totalOrders"). */
+  postCalculatedFields?: CalculatedFieldDefinition[];
   dateGrains?: Record<string, DateGrain>;
   filters?: FilterRule[];
   groupBy?: string[];

@@ -477,11 +477,14 @@ async function main() {
     }
 
     const esPath = join(pkgDir, 'dist', 'index.es.js');
-    const umdPath = join(pkgDir, 'dist', 'index.umd.cjs');
+    const umdPath =
+      pkg.name === '@pallattu/react'
+        ? join(pkgDir, 'dist', 'index.cjs')
+        : join(pkgDir, 'dist', 'index.umd.cjs');
     const dtsPath = join(pkgDir, 'dist', 'index.d.ts');
     const licensePath = join(pkgDir, 'LICENSE');
     assert(existsSync(esPath), `${pkg.name} missing dist/index.es.js (run npm run build first)`);
-    assert(existsSync(umdPath), `${pkg.name} missing dist/index.umd.cjs`);
+    assert(existsSync(umdPath), `${pkg.name} missing CJS/UMD bundle: ${umdPath}`);
     assert(existsSync(dtsPath), `${pkg.name} missing dist/index.d.ts`);
     assert(existsSync(licensePath), `${pkg.name} missing bundled LICENSE file`);
     assert(
@@ -489,16 +492,21 @@ async function main() {
         manifest.repository.url.includes('github.com/jacob-git/pallattu-deck'),
       `${pkg.name} missing valid repository.url required for npm provenance`
     );
-    if (!pkg.foundation) {
-      const expectedDeps =
-        pkg.name === '@pallattu/react'
-          ? ['@pallattu/charts', '@pallattu/table', '@pallattu/deck']
-          : ['@pallattu/data', '@pallattu/layout', '@pallattu/charts', '@pallattu/table'];
-      for (const depName of expectedDeps) {
+    if (!pkg.foundation && pkg.name === '@pallattu/deck') {
+      for (const depName of ['@pallattu/data', '@pallattu/layout', '@pallattu/charts', '@pallattu/table']) {
         assert(
           manifest.dependencies?.[depName] === manifest.version,
           `${pkg.name} internal dependency ${depName} (${manifest.dependencies?.[depName]}) must match version ${manifest.version}`
         );
+      }
+    }
+    if (pkg.name === '@pallattu/react') {
+      assert(
+        Object.keys(manifest.dependencies ?? {}).length === 0,
+        '@pallattu/react must keep runtime dependencies empty so table/charts/deck can be installed independently'
+      );
+      for (const sub of ['table.es.js', 'charts.es.js', 'deck.es.js', 'table.d.ts', 'charts.d.ts', 'deck.d.ts']) {
+        assert(existsSync(join(pkgDir, 'dist', sub)), `@pallattu/react missing subpath build artifact dist/${sub}`);
       }
     }
 
@@ -716,8 +724,79 @@ if (deck.query({ datasetId: 'sales' }).totalRows !== 2) throw new Error('Dataset
   run(process.execPath, ['consumer-cjs.cjs'], studioDir);
   run(process.execPath, ['consumer-esm.mjs'], studioDir);
 
-  // 5. React adapter packed consumer (@pallattu/react)
-  console.log('[5/6] Verifying @pallattu/react packed consumer...');
+  // 5. Independent React adapter packed consumers (table-only, charts-only, and full studio)
+  console.log('[5/6] Verifying independent @pallattu/react packed consumers (table-only, charts-only, studio)...');
+
+  const linkReactPeers = (dir) => {
+    for (const peer of ['react', 'react-dom']) {
+      const dest = join(dir, 'node_modules', peer);
+      if (!existsSync(dest)) {
+        symlinkSync(join(ROOT, 'node_modules', peer), dest, 'dir');
+      }
+    }
+  };
+
+  // 5a. Table-only React consumer: ONLY @pallattu/table + @pallattu/react (NO deck, charts, data, layout)
+  const reactTableDir = join(consumersDir, 'react-table-only');
+  mkdirSync(reactTableDir, { recursive: true });
+  writeFileSync(
+    join(reactTableDir, 'package.json'),
+    JSON.stringify({ name: 'react-table-only', private: true, type: 'module' }, null, 2)
+  );
+  run(
+    'npm',
+    ['install', '--no-audit', '--no-fund', '--legacy-peer-deps', packed['@pallattu/table'], packed['@pallattu/react']],
+    reactTableDir
+  );
+  for (const forbidden of ['deck', 'charts', 'data', 'layout']) {
+    assert(
+      !existsSync(join(reactTableDir, 'node_modules', '@pallattu', forbidden)),
+      `Table-only React consumer must not install @pallattu/${forbidden}`
+    );
+  }
+  linkReactPeers(reactTableDir);
+  writeFileSync(
+    join(reactTableDir, 'consumer.mjs'),
+    `import { createElement } from 'react';
+import { renderToString } from 'react-dom/server';
+import { PallattuTableView } from '@pallattu/react/table';
+const html = renderToString(createElement(PallattuTableView, { rows: [{ id: '1' }], className: 'isolated-react-table' }));
+if (!html.includes('isolated-react-table')) throw new Error('Isolated @pallattu/react/table SSR failed');
+`
+  );
+  run(process.execPath, ['consumer.mjs'], reactTableDir);
+
+  // 5b. Charts-only React consumer: ONLY @pallattu/charts + @pallattu/react (NO deck, table, data, layout)
+  const reactChartsDir = join(consumersDir, 'react-charts-only');
+  mkdirSync(reactChartsDir, { recursive: true });
+  writeFileSync(
+    join(reactChartsDir, 'package.json'),
+    JSON.stringify({ name: 'react-charts-only', private: true, type: 'module' }, null, 2)
+  );
+  run(
+    'npm',
+    ['install', '--no-audit', '--no-fund', '--legacy-peer-deps', packed['@pallattu/charts'], packed['@pallattu/react']],
+    reactChartsDir
+  );
+  for (const forbidden of ['deck', 'table', 'data', 'layout']) {
+    assert(
+      !existsSync(join(reactChartsDir, 'node_modules', '@pallattu', forbidden)),
+      `Charts-only React consumer must not install @pallattu/${forbidden}`
+    );
+  }
+  linkReactPeers(reactChartsDir);
+  writeFileSync(
+    join(reactChartsDir, 'consumer.mjs'),
+    `import { createElement } from 'react';
+import { renderToString } from 'react-dom/server';
+import { PallattuChartView } from '@pallattu/react/charts';
+const html = renderToString(createElement(PallattuChartView, { type: 'bar', xField: 'x', yField: 'y', data: [{ x: 'A', y: 1 }], className: 'isolated-react-chart' }));
+if (!html.includes('isolated-react-chart')) throw new Error('Isolated @pallattu/react/charts SSR failed');
+`
+  );
+  run(process.execPath, ['consumer.mjs'], reactChartsDir);
+
+  // 5c. Full Studio React consumer: verifies @pallattu/react/deck and root @pallattu/react imports
   const reactDir = join(consumersDir, 'react-consumer');
   mkdirSync(reactDir, { recursive: true });
   writeFileSync(
@@ -740,32 +819,16 @@ if (deck.query({ datasetId: 'sales' }).totalRows !== 2) throw new Error('Dataset
     ],
     reactDir
   );
-  const reactPkgJson = JSON.parse(
-    readFileSync(join(reactDir, 'node_modules', '@pallattu', 'react', 'package.json'), 'utf8')
-  );
-  assert(
-    Boolean(reactPkgJson.peerDependencies?.react),
-    '@pallattu/react must declare react in peerDependencies'
-  );
-  assert(
-    !reactPkgJson.dependencies?.react,
-    '@pallattu/react must not bundle react in runtime dependencies'
-  );
-  // Symlink local react and react-dom peer dependencies into the isolated consumer (offline-safe)
-  for (const peer of ['react', 'react-dom']) {
-    const dest = join(reactDir, 'node_modules', peer);
-    if (!existsSync(dest)) {
-      symlinkSync(join(ROOT, 'node_modules', peer), dest, 'dir');
-    }
-  }
+  linkReactPeers(reactDir);
   writeFileSync(
     join(reactDir, 'consumer-esm.mjs'),
     `import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
-import { PallattuTableView, PallattuChartView, PallattuDeckView } from '@pallattu/react';
-const html = renderToString(createElement(PallattuTableView, { rows: [{ id: '1' }], className: 'packed-react-tbl' }));
-if (!html.includes('packed-react-tbl')) throw new Error('Packed @pallattu/react SSR failed');
-if (typeof PallattuChartView !== 'object' || typeof PallattuDeckView !== 'object') throw new Error('Missing React forwardRef exports');
+import { PallattuDeckView } from '@pallattu/react/deck';
+import { PallattuTableView, PallattuChartView } from '@pallattu/react';
+const html = renderToString(createElement(PallattuDeckView, { mode: 'view', theme: 'light', className: 'packed-react-deck' }));
+if (!html.includes('packed-react-deck')) throw new Error('Packed @pallattu/react/deck SSR failed');
+if (typeof PallattuTableView !== 'object' || typeof PallattuChartView !== 'object') throw new Error('Root @pallattu/react exports missing');
 `
   );
   run(process.execPath, ['consumer-esm.mjs'], reactDir);

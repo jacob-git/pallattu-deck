@@ -4,21 +4,17 @@ import { resolve } from 'node:path';
 export default defineConfig({
   build: {
     lib: {
-      entry: resolve(__dirname, 'src/index.ts'),
-      name: 'PallattuReact',
-      formats: ['es', 'umd'],
-      fileName: (format) => (format === 'es' ? 'index.es.js' : 'index.umd.cjs'),
+      entry: {
+        index: resolve(__dirname, 'src/index.ts'),
+        table: resolve(__dirname, 'src/table.ts'),
+        charts: resolve(__dirname, 'src/charts.ts'),
+        deck: resolve(__dirname, 'src/deck.ts'),
+      },
+      formats: ['es', 'cjs'],
+      fileName: (format, entryName) => (format === 'es' ? `${entryName}.es.js` : `${entryName}.cjs`),
     },
     rollupOptions: {
       external: ['react', '@pallattu/charts', '@pallattu/table', '@pallattu/deck'],
-      output: {
-        globals: {
-          react: 'React',
-          '@pallattu/charts': 'PallattuCharts',
-          '@pallattu/table': 'PallattuTable',
-          '@pallattu/deck': 'PallattuDeck',
-        },
-      },
     },
     sourcemap: true,
     emptyOutDir: true,

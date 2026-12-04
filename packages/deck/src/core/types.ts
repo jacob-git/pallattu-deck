@@ -181,6 +181,7 @@ export interface DeckConfig {
   widgets: WidgetConfig[];
   filters: FilterRule[];
   filterControls?: FilterControlConfig[];
+  relationships?: DatasetRelationship[];
   comments?: DeckComment[];
   theme?: DeckTheme;
   themeTokens?: DeckThemeTokens;

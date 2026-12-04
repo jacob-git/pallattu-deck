@@ -555,6 +555,42 @@ export function validateDeckConfig(input: unknown): ValidationResult {
     errors.push('density: must be "compact", "comfortable", or "spacious" if provided.');
   }
 
+  if (input.relationships !== undefined) {
+    if (!Array.isArray(input.relationships)) {
+      errors.push('relationships: must be an array if provided.');
+    } else {
+      input.relationships.forEach((r, idx) => {
+        const rPath = `relationships[${idx}]`;
+        if (!isPlainObject(r)) {
+          errors.push(`${rPath}: must be an object.`);
+          return;
+        }
+        if (typeof r.id !== 'string' || !r.id.trim()) {
+          errors.push(`${rPath}.id: must be a non-empty string.`);
+        }
+        if (typeof r.fromDataset !== 'string' || !r.fromDataset.trim()) {
+          errors.push(`${rPath}.fromDataset: must be a non-empty string.`);
+        }
+        if (typeof r.fromField !== 'string' || !r.fromField.trim()) {
+          errors.push(`${rPath}.fromField: must be a non-empty string.`);
+        }
+        if (typeof r.toDataset !== 'string' || !r.toDataset.trim()) {
+          errors.push(`${rPath}.toDataset: must be a non-empty string.`);
+        }
+        if (typeof r.toField !== 'string' || !r.toField.trim()) {
+          errors.push(`${rPath}.toField: must be a non-empty string.`);
+        }
+        if (
+          r.cardinality !== 'one-to-one' &&
+          r.cardinality !== 'many-to-one' &&
+          r.cardinality !== 'one-to-many'
+        ) {
+          errors.push(`${rPath}.cardinality: must be one-to-one, many-to-one, or one-to-many.`);
+        }
+      });
+    }
+  }
+
   if (input.comments !== undefined) {
     if (!Array.isArray(input.comments)) {
       errors.push('comments: must be an array if provided.');

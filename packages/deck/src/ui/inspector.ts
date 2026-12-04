@@ -1,12 +1,21 @@
 import type { ComputedFieldOp, ComputedFieldSpec } from '@pallattu/data';
 import type {
   AggregationOp,
+  DatasetRelationship,
+  QueryResult,
+  QuerySpec,
   RegisteredDataset,
   WidgetConfig,
 } from '../core/types.js';
+import { appendModelingControls } from './inspector-modeling.js';
 
 export interface InspectorCallbacks {
   datasets: RegisteredDataset[];
+  relationships?: DatasetRelationship[];
+  onAddRelationship?: (rel: DatasetRelationship) => void;
+  previewQuery?: (
+    spec: QuerySpec
+  ) => { ok: true; result: QueryResult } | { ok: false; error: string };
   onUpdate: (widgetId: string, patch: Partial<Omit<WidgetConfig, 'id'>>) => void;
   onDuplicate?: (widgetId: string) => void;
   onRemove: (widgetId: string) => void;
@@ -627,6 +636,18 @@ export function renderInspector(
       callbacks.onUpdate(widget.id, { options: { content: textarea.value } });
     });
     form.appendChild(createFieldGroup('Content', textarea));
+  }
+
+  if (activeDataset) {
+    appendModelingControls(form, {
+      widget,
+      activeDataset,
+      datasets: callbacks.datasets,
+      relationships: callbacks.relationships ?? [],
+      onAddRelationship: callbacks.onAddRelationship,
+      previewQuery: callbacks.previewQuery,
+      onUpdate: callbacks.onUpdate,
+    });
   }
 
   const footer = document.createElement('div');

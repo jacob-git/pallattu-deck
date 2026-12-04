@@ -246,6 +246,22 @@ export class DeckStore {
     this.notify();
   }
 
+  addRelationship(relationship: NonNullable<DeckConfig['relationships']>[number]): void {
+    this.pushHistory();
+    const existing = this.state.config.relationships ?? [];
+    this.state = {
+      ...this.state,
+      config: {
+        ...this.state.config,
+        relationships: [
+          ...existing.filter((r) => r.id !== relationship.id),
+          cloneConfig(relationship),
+        ],
+      },
+    };
+    this.notify();
+  }
+
   addComment(comment: NonNullable<DeckConfig['comments']>[number]): void {
     this.pushHistory();
     const existing = this.state.config.comments ?? [];

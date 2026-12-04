@@ -22,3 +22,26 @@ jobs:
       - run: npm run verify:packages
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
+
+  cross-browser:
+    runs-on: ubuntu-latest
+    needs: verify
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright install --with-deps firefox webkit
+      - name: Run critical journeys in Firefox and WebKit
+        env:
+          PW_CROSS_BROWSER: '1'
+        run: >
+          npx playwright test
+          --project=firefox --project=webkit
+          tests/e2e/table-t2.spec.ts
+          tests/e2e/charts-c3.spec.ts
+          tests/e2e/studio-returns-report.spec.ts
+          tests/e2e/react-consumer.spec.ts

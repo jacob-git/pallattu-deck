@@ -68,6 +68,15 @@ function buildGroupKey(row: DatasetRow, groupBy: string[]): string {
   );
 }
 
+function filterRowsForAggregation(rows: DatasetRow[], agg: AggregationSpec): DatasetRow[] {
+  if (!agg.whereField) return rows;
+  const field = agg.whereField;
+  return rows.filter((row) => {
+    const val = row[field];
+    return val !== null && val !== undefined && val !== '';
+  });
+}
+
 export function groupAndAggregate(
   rows: DatasetRow[],
   groupBy: string[] = [],
@@ -80,7 +89,11 @@ export function groupAndAggregate(
   if (groupBy.length === 0) {
     const summary: DatasetRow = {};
     for (const agg of aggregations) {
-      summary[getAggregationAlias(agg)] = computeAggregation(rows, agg.field, agg.op);
+      summary[getAggregationAlias(agg)] = computeAggregation(
+        filterRowsForAggregation(rows, agg),
+        agg.field,
+        agg.op
+      );
     }
     return [summary];
   }
@@ -105,7 +118,11 @@ export function groupAndAggregate(
   for (const bucket of groups.values()) {
     const record: DatasetRow = { ...bucket.seed };
     for (const agg of aggregations) {
-      record[getAggregationAlias(agg)] = computeAggregation(bucket.rows, agg.field, agg.op);
+      record[getAggregationAlias(agg)] = computeAggregation(
+        filterRowsForAggregation(bucket.rows, agg),
+        agg.field,
+        agg.op
+      );
     }
     output.push(record);
   }

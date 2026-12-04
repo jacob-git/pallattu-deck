@@ -235,6 +235,19 @@ export class DataEngine {
       resultSchema = this.buildDerivedSchema(resultSchema, { ...spec, aggregations: resolvedAggs });
     }
 
+    if (spec.postCalculatedFields && spec.postCalculatedFields.length > 0) {
+      rows = applyCalculatedFields(rows, spec.postCalculatedFields);
+      resultSchema = [
+        ...resultSchema,
+        ...spec.postCalculatedFields.map((cf) => ({
+          name: cf.as,
+          type: 'number' as const,
+          role: 'measure' as const,
+          label: cf.label ?? formatFieldLabel(cf.as),
+        })),
+      ];
+    }
+
     if (spec.sort && spec.sort.length > 0) {
       rows = sortRows(rows, spec.sort);
     }

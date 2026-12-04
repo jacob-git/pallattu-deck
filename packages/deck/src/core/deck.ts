@@ -151,6 +151,11 @@ export class PallattuDeck {
         this.registerRelationship(rel);
       }
     }
+    if (initialConfig.relationships) {
+      for (const rel of initialConfig.relationships) {
+        this.dataEngine.registerRelationship(rel);
+      }
+    }
 
     if (options.measures) {
       for (const measure of options.measures) {
@@ -489,6 +494,12 @@ export class PallattuDeck {
     if (this.rootEl) {
       this.render();
     }
+  }
+
+  addConfigRelationship(relationship: DatasetRelationship): void {
+    this.dataEngine.registerRelationship(relationship);
+    this.store.addRelationship(relationship);
+    this.events.emit('change', { config: this.store.getConfig() });
   }
 
   getRelationships(): DatasetRelationship[] {
@@ -857,6 +868,11 @@ export class PallattuDeck {
   loadConfig(input: DeckConfig | string): void {
     const nextConfig =
       typeof input === 'string' ? parseDeckConfig(input) : this.validateAndClone(input);
+    if (nextConfig.relationships) {
+      for (const rel of nextConfig.relationships) {
+        this.dataEngine.registerRelationship(rel);
+      }
+    }
     this.store.replaceConfig(nextConfig, false);
     this.events.emit('change', { config: this.store.getConfig() });
   }
@@ -1092,6 +1108,18 @@ export class PallattuDeck {
           : null;
       renderInspector(this.inspectorEl, selectedWidget, {
         datasets: this.listAllDatasets(),
+        relationships: this.getRelationships(),
+        onAddRelationship: (rel) => this.addConfigRelationship(rel),
+        previewQuery: (spec) => {
+          try {
+            return { ok: true as const, result: this.dataEngine.query(spec) };
+          } catch (err) {
+            return {
+              ok: false as const,
+              error: err instanceof Error ? err.message : String(err),
+            };
+          }
+        },
         onUpdate: (widgetId, patch) => this.updateWidget(widgetId, patch),
         onDuplicate: (widgetId) => {
           this.duplicateWidget(widgetId);

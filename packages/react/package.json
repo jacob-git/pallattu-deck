@@ -1,17 +1,32 @@
 {
   "name": "@pallattu/react",
   "version": "0.3.2",
-  "description": "Optional thin React wrappers for @pallattu/table, @pallattu/charts, and @pallattu/deck",
+  "description": "Optional thin React wrappers for @pallattu/table, @pallattu/charts, and @pallattu/deck with independent subpath entry points",
   "license": "MIT",
   "type": "module",
-  "main": "./dist/index.umd.cjs",
+  "main": "./dist/index.cjs",
   "module": "./dist/index.es.js",
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.es.js",
-      "require": "./dist/index.umd.cjs"
+      "require": "./dist/index.cjs"
+    },
+    "./table": {
+      "types": "./dist/table.d.ts",
+      "import": "./dist/table.es.js",
+      "require": "./dist/table.cjs"
+    },
+    "./charts": {
+      "types": "./dist/charts.d.ts",
+      "import": "./dist/charts.es.js",
+      "require": "./dist/charts.cjs"
+    },
+    "./deck": {
+      "types": "./dist/deck.d.ts",
+      "import": "./dist/deck.es.js",
+      "require": "./dist/deck.cjs"
     }
   },
   "files": [
@@ -33,12 +48,22 @@
     "build": "vite build && tsc --emitDeclarationOnly --declarationDir dist",
     "typecheck": "tsc --noEmit"
   },
-  "dependencies": {
-    "@pallattu/charts": "0.3.2",
-    "@pallattu/deck": "0.3.2",
-    "@pallattu/table": "0.3.2"
-  },
+  "dependencies": {},
   "peerDependencies": {
-    "react": ">=18.0.0"
+    "react": ">=18.0.0",
+    "@pallattu/table": ">=0.3.0",
+    "@pallattu/charts": ">=0.3.0",
+    "@pallattu/deck": ">=0.3.0"
+  },
+  "peerDependenciesMeta": {
+    "@pallattu/table": {
+      "optional": true
+    },
+    "@pallattu/charts": {
+      "optional": true
+    },
+    "@pallattu/deck": {
+      "optional": true
+    }
   }
 }
