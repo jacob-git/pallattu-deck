@@ -1601,6 +1601,67 @@ function initStandaloneTable(): void {
       showToast(`Exported derived margin CSV (${csv.split('\r\n').length - 1} rows)`);
     });
   }
+
+  // Automatic Row Height, Wrapped Text, Detail Panel & Cell Spanning showcase
+  const spanningHost = document.getElementById('standalone-spanning-table');
+  if (spanningHost) {
+    const depts = ['Platform', 'Analytics', 'Security', 'Infrastructure'];
+    const spanningRows = Array.from({ length: 24 }, (_, idx) => {
+      const isBanner = idx % 6 === 0;
+      const dept = depts[Math.floor(idx / 6) % depts.length]!;
+      return {
+        id: `sp-${idx + 1}`,
+        department: dept,
+        isBanner,
+        rowSpanCount: idx % 6 === 1 ? 2 : 1,
+        owner: isBanner ? '' : ['A. Patel', 'J. Kim', 'R. Alvarez', 'M. Chen'][idx % 4]!,
+        description: isBanner
+          ? `${dept} Q4 Milestone Summary (spans across Owner and Description columns)`
+          : idx % 3 === 1
+            ? `Long wrapped operational description for ${dept} item #${idx + 1}: validates multi-line row virtualization, prefix-sum scroll offsets, and zero overlap with expanded detail panels.`
+            : `Standard ${dept} task #${idx + 1} with normal single-line height.`,
+        status: isBanner ? 'Milestone' : idx % 2 === 0 ? 'On Track' : 'In Review',
+      };
+    });
+
+    const spanningTable = new PallattuTable(spanningHost, {
+      rows: spanningRows,
+      rowKey: 'id',
+      autoRowHeight: true,
+      detailRowHeight: 92,
+      searchable: false,
+      exportable: false,
+      columns: [
+        {
+          key: 'department',
+          label: 'Department',
+          width: 115,
+          pinned: 'left',
+          rowSpan: (row) => Number(row.rowSpanCount ?? 1),
+        },
+        {
+          key: 'description',
+          label: 'Description (Wrapped)',
+          width: 240,
+          wrapText: true,
+          colSpan: (row) => (row.isBanner ? 2 : 1),
+        },
+        { key: 'owner', label: 'Owner', width: 100 },
+        { key: 'status', label: 'Status', width: 100 },
+      ],
+      detailRenderer: (row) => {
+        const panel = document.createElement('div');
+        panel.style.cssText =
+          'padding:10px 16px;font-size:12px;line-height:1.5;background:var(--pd-surface-subtle);width:100%;';
+        panel.textContent = `Expanded Detail Panel for ${String(row.id)} (${String(row.department)}): ${String(row.description)}`;
+        return panel;
+      },
+    });
+
+    document.getElementById('btn-spanning-toggle-detail')?.addEventListener('click', () => {
+      spanningTable.toggleRowDetail('sp-2');
+    });
+  }
 }
 
 // 4. Standalone Layout Demo

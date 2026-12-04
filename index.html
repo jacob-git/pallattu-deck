@@ -1471,6 +1471,7 @@
           <button type="button" class="sidebar-item" data-tab-jump="table" data-scroll-target="standalone-remote-table">100K Remote Row Model</button>
           <button type="button" class="sidebar-item" data-tab-jump="table" data-scroll-target="standalone-custom-table">Renderers &amp; Validation</button>
           <button type="button" class="sidebar-item" data-tab-jump="table" data-scroll-target="standalone-derived-table">Derived Margin &amp; Aggregates</button>
+          <button type="button" class="sidebar-item" data-tab-jump="table" data-scroll-target="standalone-spanning-table">Auto Height &amp; Cell Spanning</button>
 
           <div class="sidebar-heading" style="margin-top:12px;"><span>Foundations</span><code>@pallattu/layout</code></div>
           <button type="button" class="sidebar-item" data-tab="layout">Standalone Layout</button>
@@ -1990,6 +1991,19 @@ const chart = new PallattuChart(document.querySelector('#chart')!, {
             </div>
             <p class="demo-card-subtitle">Defines <code>margin</code> once via <code>valueGetter</code>, then sorts, filters, totals, and exports it. Compare <strong>Weighted Margin (33.1%)</strong> against <strong>Row-Avg Margin (50.0%)</strong> and <strong>Distinct Accounts (2)</strong> ignoring nulls and zero-revenue rows.</p>
             <div id="standalone-derived-table" class="demo-table-box-sm"></div>
+          </div>
+
+          <div class="demo-card">
+            <div class="demo-card-header">
+              <h2>Automatic Row Height, Wrapped Text, Detail Panel &amp; Cell Spanning</h2>
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                <span class="badge">autoRowHeight + colSpan/rowSpan</span>
+                <button id="btn-spanning-toggle-detail" class="demo-btn" type="button">Toggle Row 1 Detail</button>
+                <button type="button" class="demo-btn" data-doc="table-columns-api">Columns API →</button>
+              </div>
+            </div>
+            <p class="demo-card-subtitle">Wraps long descriptions with variable-height virtualization, expands a detail panel cleanly while scrolling, and demonstrates <code>rowSpan</code> (Department) and <code>colSpan</code> (Banner rows clamped at pinned columns).</p>
+            <div id="standalone-spanning-table" class="demo-table-box-sm"></div>
           </div>
         </div>
 

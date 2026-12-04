@@ -2,6 +2,7 @@ import { createBuiltinCellEditor } from './cell-editors.js';
 import { isColumnEditable } from './edit-engine.js';
 import { formatTableCellValue } from './format.js';
 import type { ColumnWindow } from './remote-row-model.js';
+import type { RowHeightLayout } from './row-heights.js';
 import { getTableCellValue, type DisplayRow } from './row-model.js';
 import type {
   TableCellCoords,
@@ -27,6 +28,7 @@ export interface TableViewportContext {
   editingCell: TableCellCoords | null;
   selectedCellKeys: Set<string>;
   rowHeight: number;
+  rowLayout?: RowHeightLayout;
   overscan: number;
   selectColWidth: number;
   getColumnWidth: (col: TableColumn) => number;
@@ -73,11 +75,20 @@ export function renderTableViewport(ctx: TableViewportContext): void {
   const scrollTop = ctx.scrollerEl.scrollTop;
   const viewHeight = ctx.scrollerEl.clientHeight || 240;
 
-  const startIndex = Math.max(0, Math.floor(scrollTop / rowH) - ctx.overscan);
-  const visibleCount = Math.ceil(viewHeight / rowH) + ctx.overscan * 2;
-  const endIndex = Math.min(total, startIndex + visibleCount);
+  const { startIdx: startIndex, endIdx: endIndex } = ctx.rowLayout
+    ? ctx.rowLayout.findRange(scrollTop, viewHeight, ctx.overscan)
+    : {
+        startIdx: Math.max(0, Math.floor(scrollTop / rowH) - ctx.overscan),
+        endIdx: Math.min(
+          total,
+          Math.max(0, Math.floor(scrollTop / rowH) - ctx.overscan) +
+            Math.ceil(viewHeight / rowH) +
+            ctx.overscan * 2
+        ),
+      };
 
-  ctx.viewportEl.style.transform = `translateY(${startIndex * rowH}px)`;
+  const translateY = ctx.rowLayout ? ctx.rowLayout.getOffset(startIndex) : startIndex * rowH;
+  ctx.viewportEl.style.transform = `translateY(${translateY}px)`;
   ctx.viewportEl.innerHTML = '';
 
   if (total === 0) {
@@ -90,17 +101,21 @@ export function renderTableViewport(ctx: TableViewportContext): void {
     return;
   }
 
+  // Track cells covered by an active vertical rowSpan from an earlier visible row
+  const coveredRowSpanCells = new Set<string>();
+
   let focusEditorFn: (() => void) | null = null;
   const fragment = document.createDocumentFragment();
 
   for (let i = startIndex; i < endIndex; i++) {
     const entry = ctx.displayRows[i]!;
+    const thisRowH = ctx.rowLayout ? ctx.rowLayout.getHeight(i) : rowH;
     const rowEl = document.createElement('div');
     rowEl.setAttribute('role', 'row');
     rowEl.setAttribute('aria-rowindex', String(i + 2));
     rowEl.style.display = 'flex';
-    rowEl.style.height = `${rowH}px`;
-    rowEl.style.alignItems = 'center';
+    rowEl.style.height = `${thisRowH}px`;
+    rowEl.style.alignItems = entry.kind === 'detail' ? 'stretch' : 'center';
     rowEl.style.borderBottom = '1px solid var(--pd-border, #e2e8f0)';
 
     if (entry.kind === 'group') {
@@ -268,7 +283,8 @@ export function renderTableViewport(ctx: TableViewportContext): void {
       ctx.visibleCols.forEach((c, idx) => renderCells.push({ col: c, colIdx: idx }));
     }
 
-    for (const item of renderCells) {
+    for (let seqIdx = 0; seqIdx < renderCells.length; seqIdx++) {
+      const item = renderCells[seqIdx]!;
       if (item.spacerW !== undefined) {
         const sp = document.createElement('div');
         sp.setAttribute('aria-hidden', 'true');
@@ -280,11 +296,62 @@ export function renderTableViewport(ctx: TableViewportContext): void {
       }
       const col = item.col!;
       const colIdx = item.colIdx;
-      const isLast = !ctx.columnWindow?.virtualized && colIdx === ctx.visibleCols.length - 1;
+      const isPinnedCol = ctx.leftOffsets.has(col.key) || ctx.rightOffsets.has(col.key);
+
+      // Compute horizontal colSpan (clamped at pinned boundaries)
+      let colSpanCount = 1;
+      let width = ctx.getColumnWidth(col);
+      if (!isPinnedCol && typeof col.colSpan === 'function') {
+        const requestedSpan = Math.floor(col.colSpan(row, entry.dataIndex));
+        if (requestedSpan > 1) {
+          for (let step = 1; step < requestedSpan; step++) {
+            const nextItem = renderCells[seqIdx + step];
+            if (!nextItem || nextItem.spacerW !== undefined || !nextItem.col) break;
+            if (ctx.leftOffsets.has(nextItem.col.key) || ctx.rightOffsets.has(nextItem.col.key)) break;
+            width += ctx.getColumnWidth(nextItem.col);
+            colSpanCount += 1;
+          }
+        }
+      }
+
+      const isLast =
+        !ctx.columnWindow?.virtualized && colIdx + colSpanCount - 1 === ctx.visibleCols.length - 1;
       const cell = document.createElement('div');
       cell.setAttribute('role', 'gridcell');
       cell.setAttribute('aria-colindex', String(colIdx + 1 + (ctx.options.selectable ? 1 : 0)));
+      if (colSpanCount > 1) {
+        cell.setAttribute('aria-colspan', String(colSpanCount));
+      }
       cell.dataset.ptColKey = col.key;
+
+      // Check if covered by a vertical rowSpan from an earlier visible row
+      const spanCoverKey = `${i}::${col.key}`;
+      if (coveredRowSpanCells.has(spanCoverKey)) {
+        cell.setAttribute('aria-hidden', 'true');
+        cell.style.width = `${width}px`;
+        cell.style.minWidth = `${width}px`;
+        cell.style.flex = isLast ? '1 0 auto' : '0 0 auto';
+        cell.style.visibility = 'hidden';
+        rowEl.appendChild(cell);
+        seqIdx += colSpanCount - 1;
+        continue;
+      }
+
+      // Compute vertical rowSpan (clamped at group/detail boundaries)
+      let rowSpanCount = 1;
+      let spannedHeight = thisRowH;
+      if (typeof col.rowSpan === 'function') {
+        const requestedRowSpan = Math.floor(col.rowSpan(row, entry.dataIndex));
+        if (requestedRowSpan > 1) {
+          for (let rStep = 1; rStep < requestedRowSpan && i + rStep < endIndex; rStep++) {
+            const nextEntry = ctx.displayRows[i + rStep];
+            if (!nextEntry || nextEntry.kind !== 'data') break;
+            spannedHeight += ctx.rowLayout ? ctx.rowLayout.getHeight(i + rStep) : rowH;
+            coveredRowSpanCells.add(`${i + rStep}::${col.key}`);
+            rowSpanCount += 1;
+          }
+        }
+      }
 
       const cellId = `${rowKey}::${col.key}`;
       const isActiveCell =
@@ -294,7 +361,6 @@ export function renderTableViewport(ctx: TableViewportContext): void {
         ctx.editingCell?.rowKey === rowKey && ctx.editingCell?.columnKey === col.key;
       const canEdit = isColumnEditable(ctx.options, col, row);
 
-      const width = ctx.getColumnWidth(col);
       const cellBg = isInRange
         ? 'color-mix(in srgb, var(--pd-accent, #2563eb) 14%, var(--pd-surface, #ffffff))'
         : rowBg;
@@ -319,13 +385,35 @@ export function renderTableViewport(ctx: TableViewportContext): void {
       cell.style.width = `${width}px`;
       cell.style.minWidth = `${width}px`;
       cell.style.flex = isLast ? '1 0 auto' : '0 0 auto';
-      cell.style.padding = isEditing ? '2px 4px' : '0 10px';
-      cell.style.overflow = 'hidden';
-      cell.style.textOverflow = 'ellipsis';
-      cell.style.whiteSpace = 'nowrap';
+      if (col.wrapText && !isEditing) {
+        cell.style.padding = '6px 10px';
+        cell.style.whiteSpace = 'normal';
+        cell.style.wordBreak = 'break-word';
+        cell.style.lineHeight = '1.4';
+      } else {
+        cell.style.padding = isEditing ? '2px 4px' : '0 10px';
+        cell.style.overflow = 'hidden';
+        cell.style.textOverflow = 'ellipsis';
+        cell.style.whiteSpace = 'nowrap';
+      }
+      if (rowSpanCount > 1) {
+        cell.setAttribute('aria-rowspan', String(rowSpanCount));
+        cell.style.position = isPinnedCol ? 'sticky' : 'relative';
+        cell.style.alignSelf = 'flex-start';
+        cell.style.height = `${spannedHeight}px`;
+        cell.style.display = 'flex';
+        cell.style.alignItems = 'center';
+        cell.style.background = cellBg;
+        cell.style.zIndex = isPinnedCol ? '3' : '2';
+        cell.style.borderBottom = '1px solid var(--pd-border, #e2e8f0)';
+      }
       cell.style.textAlign = col.align ?? 'left';
       if (canEdit && !isEditing) {
         cell.style.cursor = 'cell';
+      }
+
+      if (colSpanCount > 1) {
+        seqIdx += colSpanCount - 1;
       }
 
       const raw = getTableCellValue(row, col);

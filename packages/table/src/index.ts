@@ -16,6 +16,11 @@ export {
   type RemoteQueryParams,
 } from './remote-row-model.js';
 export {
+  buildRowHeightLayout,
+  estimateWrappedRowHeight,
+  type RowHeightLayout,
+} from './row-heights.js';
+export {
   computeColumnAggregation,
   computeColumnTotals,
   getTableCellValue,

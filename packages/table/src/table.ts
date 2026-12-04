@@ -19,6 +19,7 @@ import {
 } from './remote-row-model.js';
 import { renderTableViewport } from './render-body.js';
 import { renderTableHeader } from './render-header.js';
+import { buildRowHeightLayout, type RowHeightLayout } from './row-heights.js';
 import {
   buildDisplayRows,
   clampColumnWidth,
@@ -100,6 +101,7 @@ export class PallattuTable {
   private lastScrollLeft = 0;
   private remoteModel: RemoteRowModel | null = null;
   private expandedRemoteGroups = new Set<string>();
+  private rowLayout: RowHeightLayout | null = null;
   private appliedThemeProps: string[] = [];
   private cellCommitTracks = new Map<
     string,
@@ -1470,7 +1472,7 @@ export class PallattuTable {
 
     this.displayRows = display;
     this.processedRows = loadedRows;
-    this.spacerEl.style.height = `${this.displayRows.length * this.rowHeight}px`;
+    this.rebuildRowLayout();
     const totalWidth = Math.max(this.getTotalWidth(), this.scrollerEl.clientWidth);
     this.headerWrapEl.style.minWidth = `${totalWidth}px`;
     this.groupHeaderEl.style.minWidth = `${totalWidth}px`;
@@ -1597,7 +1599,7 @@ export class PallattuTable {
     this.headerEl.style.minWidth = `${totalWidth}px`;
     this.filterRowEl.style.minWidth = `${totalWidth}px`;
     this.spacerEl.style.minWidth = `${totalWidth}px`;
-    this.spacerEl.style.height = `${this.displayRows.length * this.rowHeight}px`;
+    this.rebuildRowLayout();
   }
 
   private syncFocusedIndexFromKey(): void {
@@ -1651,11 +1653,24 @@ export class PallattuTable {
         getRowKey: (row, idx) => getTableRowKey(this.options, row, idx),
       }
     );
-    this.spacerEl.style.height = `${this.displayRows.length * this.rowHeight}px`;
+    this.rebuildRowLayout();
     const colCount = this.getVisibleColumns().length + (this.options.selectable ? 1 : 0);
     this.scrollerEl.setAttribute('aria-rowcount', String(this.displayRows.length + 1));
     this.scrollerEl.setAttribute('aria-colcount', String(colCount));
     this.renderTotalsRow();
+  }
+
+  private rebuildRowLayout(): void {
+    this.rowLayout = buildRowHeightLayout({
+      displayRows: this.displayRows,
+      columns: this.getVisibleColumns(),
+      getColumnWidth: (col) => this.getColumnWidth(col),
+      baseRowHeight: this.rowHeight,
+      autoRowHeight: this.options.autoRowHeight,
+      detailRowHeight: this.options.detailRowHeight,
+      getRowHeight: this.options.getRowHeight,
+    });
+    this.spacerEl.style.height = `${this.rowLayout.totalHeight}px`;
   }
 
   private renderTotalsRow(): void {
@@ -2174,6 +2189,7 @@ export class PallattuTable {
       editingCell: this.editingCell,
       selectedCellKeys,
       rowHeight: this.rowHeight,
+      rowLayout: this.rowLayout ?? undefined,
       overscan: this.overscan,
       selectColWidth: this.selectColWidth,
       getColumnWidth: (col) => this.getColumnWidth(col),

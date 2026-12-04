@@ -170,6 +170,12 @@ export interface TableColumn {
   thresholds?: TableThresholdRule[];
   valueFormat?: TableValueFormat;
   format?: (value: unknown, row: TableRow) => string;
+  /** Wrap long cell text across multiple lines instead of single-line ellipsis. */
+  wrapText?: boolean;
+  /** Optional horizontal cell span across adjacent unpinned columns (clamped at pinned boundaries). */
+  colSpan?: (row: TableRow, rowIndex: number) => number;
+  /** Optional vertical cell span across consecutive data rows (clamped at group/detail boundaries). */
+  rowSpan?: (row: TableRow, rowIndex: number) => number;
 }
 
 export interface TableSort {
@@ -316,6 +322,12 @@ export interface TableOptions {
   /** Optional custom context menu items on cell right-click. */
   getContextMenuItems?: (ctx: TableContextMenuContext) => TableContextMenuItem[];
   rowHeight?: number;
+  /** Enable variable-height row virtualization for wrapped text and expanded detail panels. */
+  autoRowHeight?: boolean;
+  /** Optional per-row height callback in pixels. */
+  getRowHeight?: (row: TableRow, rowIndex: number) => number;
+  /** Optional height in pixels for expanded master/detail rows. */
+  detailRowHeight?: number;
   overscan?: number;
   /** Enable horizontal column virtualization for wide tables (auto-enabled above 20 center columns unless false). */
   virtualizeColumns?: boolean;

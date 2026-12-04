@@ -777,6 +777,39 @@ export function DerivedMarginGrid({ rows, columns }: { rows: Record<string, unkn
   );
 }`,
   },
+  'standalone-spanning-table': {
+    ts: `// npm install @pallattu/table
+import { PallattuTable } from '@pallattu/table';
+
+const table = new PallattuTable(document.getElementById('standalone-spanning-table')!, {
+  rows,
+  rowKey: 'id',
+  autoRowHeight: true,
+  detailRowHeight: 92,
+  columns: [
+    { key: 'department', label: 'Department', width: 115, pinned: 'left', rowSpan: (row) => Number(row.rowSpanCount ?? 1) },
+    { key: 'description', label: 'Description', width: 240, wrapText: true, colSpan: (row) => (row.isBanner ? 2 : 1) },
+    { key: 'owner', label: 'Owner', width: 100 },
+    { key: 'status', label: 'Status', width: 100 },
+  ],
+  detailRenderer: (row) => {
+    const el = document.createElement('div');
+    el.textContent = \`Detail for \${row.id}: \${row.description}\`;
+    return el;
+  },
+});`,
+    react: `// npm install @pallattu/table @pallattu/react react react-dom
+import { PallattuTableView } from '@pallattu/react/table';
+import type { TableColumn } from '@pallattu/table';
+
+export function SpanningGrid({ rows, columns }: { rows: Record<string, unknown>[]; columns: TableColumn[] }) {
+  return (
+    <div style={{ height: 320 }}>
+      <PallattuTableView rows={rows} rowKey="id" autoRowHeight detailRowHeight={92} columns={columns} />
+    </div>
+  );
+}`,
+  },
   'standalone-layout': {
     ts: `import { GridInteractionController } from '@pallattu/layout';
 
