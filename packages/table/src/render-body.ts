@@ -1,3 +1,4 @@
+import { trailingColumnFlex } from './column-sizing.js';
 import { createBuiltinCellEditor } from './cell-editors.js';
 import { isColumnEditable } from './edit-engine.js';
 import { formatTableCellValue } from './format.js';
@@ -8,6 +9,7 @@ import type {
   TableCellCoords,
   TableCellRenderContext,
   TableColumn,
+  TableDraftCellChange,
   TableOptions,
   TableRow,
 } from './types.js';
@@ -23,10 +25,12 @@ export interface TableViewportContext {
   rightOffsets: Map<string, number>;
   columnMaxValues: Map<string, number>;
   selectedRowKeys: Set<string>;
+  isRowSelected?: (rowKey: string) => boolean;
   focusedDisplayIndex: number;
   activeCell: TableCellCoords | null;
   editingCell: TableCellCoords | null;
   selectedCellKeys: Set<string>;
+  draftChanges?: Map<string, TableDraftCellChange>;
   rowHeight: number;
   rowLayout?: RowHeightLayout;
   overscan: number;
@@ -37,8 +41,20 @@ export interface TableViewportContext {
   onToggleGroup: (groupKey: string) => void;
   onToggleRowSelect: (rowKey: string, checked: boolean) => void;
   onRowActivate: (displayIndex: number, row: TableRow, dataIndex: number) => void;
-  onCellClick: (rowKey: string, columnKey: string, displayIndex: number, shiftKey: boolean) => void;
+  onCellClick: (
+    rowKey: string,
+    columnKey: string,
+    displayIndex: number,
+    shiftKey: boolean,
+    addRange?: boolean
+  ) => void;
   onCellDoubleClick: (rowKey: string, columnKey: string) => void;
+  onFillHandleDrop?: (
+    sourceRowKey: string,
+    sourceColKey: string,
+    targetRowKey: string,
+    targetColKey: string
+  ) => void;
   onCellContextMenu?: (ev: MouseEvent, row: TableRow, rowKey: string, col: TableColumn) => void;
   onEditorCommit: (rowKey: string, columnKey: string, nextValue: unknown) => void;
   onEditorCancel: () => void;
@@ -70,6 +86,7 @@ function applyPinnedCellStyle(
 }
 
 export function renderTableViewport(ctx: TableViewportContext): void {
+  const trailingFlex = trailingColumnFlex(ctx);
   const total = ctx.displayRows.length;
   const rowH = ctx.rowHeight;
   const scrollTop = ctx.scrollerEl.scrollTop;
@@ -90,6 +107,7 @@ export function renderTableViewport(ctx: TableViewportContext): void {
   const translateY = ctx.rowLayout ? ctx.rowLayout.getOffset(startIndex) : startIndex * rowH;
   ctx.viewportEl.style.transform = `translateY(${translateY}px)`;
   ctx.viewportEl.innerHTML = '';
+  ctx.scrollerEl.removeAttribute('aria-activedescendant');
 
   if (total === 0) {
     const empty = document.createElement('div');
@@ -165,6 +183,12 @@ export function renderTableViewport(ctx: TableViewportContext): void {
 
     if (entry.kind === 'group') {
       rowEl.setAttribute('aria-expanded', String(!entry.collapsed));
+      if (i === ctx.focusedDisplayIndex) {
+        rowEl.id = ctx.viewportEl.id + '-group-' + i;
+        ctx.scrollerEl.setAttribute('aria-activedescendant', rowEl.id);
+        rowEl.style.outline = '2px solid var(--pd-accent, #2563eb)';
+        rowEl.style.outlineOffset = '-2px';
+      }
       rowEl.style.background = 'var(--pd-surface-subtle, #f1f5f9)';
       rowEl.style.fontWeight = '600';
       rowEl.style.cursor = 'pointer';
@@ -199,7 +223,8 @@ export function renderTableViewport(ctx: TableViewportContext): void {
         );
         cell.style.width = `${width}px`;
         cell.style.minWidth = `${width}px`;
-        cell.style.flex = isLast ? '1 0 auto' : '0 0 auto';
+        cell.style.boxSizing = 'border-box';
+        cell.style.flex = isLast ? trailingFlex : '0 0 auto';
         cell.style.padding = '0 10px';
         cell.style.overflow = 'hidden';
         cell.style.textOverflow = 'ellipsis';
@@ -259,7 +284,10 @@ export function renderTableViewport(ctx: TableViewportContext): void {
     const row = entry.row;
     const rowKey = ctx.getRowKey(row, entry.dataIndex);
     rowEl.dataset.ptRowKey = rowKey;
-    const isSelected = Boolean(ctx.options.selectable && ctx.selectedRowKeys.has(rowKey));
+    const isSelected = Boolean(
+      ctx.options.selectable &&
+        (ctx.isRowSelected ? ctx.isRowSelected(rowKey) : ctx.selectedRowKeys.has(rowKey))
+    );
     if (ctx.options.selectable) {
       rowEl.setAttribute('aria-selected', String(isSelected));
     }
@@ -375,7 +403,8 @@ export function renderTableViewport(ctx: TableViewportContext): void {
         cell.setAttribute('aria-hidden', 'true');
         cell.style.width = `${width}px`;
         cell.style.minWidth = `${width}px`;
-        cell.style.flex = isLast ? '1 0 auto' : '0 0 auto';
+        cell.style.boxSizing = 'border-box';
+        cell.style.flex = isLast ? trailingFlex : '0 0 auto';
         cell.style.visibility = 'hidden';
         rowEl.appendChild(cell);
         seqIdx += colSpanCount - 1;
@@ -442,7 +471,8 @@ export function renderTableViewport(ctx: TableViewportContext): void {
 
       cell.style.width = `${width}px`;
       cell.style.minWidth = `${width}px`;
-      cell.style.flex = isLast ? '1 0 auto' : '0 0 auto';
+      cell.style.boxSizing = 'border-box';
+      cell.style.flex = isLast ? trailingFlex : '0 0 auto';
       if (col.wrapText && !isEditing) {
         cell.style.padding = '6px 10px';
         cell.style.whiteSpace = 'normal';
@@ -474,7 +504,23 @@ export function renderTableViewport(ctx: TableViewportContext): void {
         seqIdx += colSpanCount - 1;
       }
 
-      const raw = getTableCellValue(actionRow, col);
+      const draft = ctx.draftChanges?.get(cellId);
+      const draftError = draft ? (draft.validationError ?? draft.saveError) : null;
+      if (draft) {
+        cell.dataset.ptCellDraft = 'true';
+        if (draftError) {
+          cell.dataset.ptCellError = 'true';
+          cell.style.boxShadow = 'inset 0 0 0 2px #dc2626';
+          cell.style.background = 'color-mix(in srgb, #dc2626 10%, var(--pd-surface, #ffffff))';
+          cell.title = draftError;
+        } else {
+          cell.style.boxShadow = 'inset 0 0 0 1.5px #d97706';
+          cell.style.background = 'color-mix(in srgb, #f59e0b 10%, var(--pd-surface, #ffffff))';
+          cell.title = `Unsaved draft (was: ${String(draft.originalValue ?? '')})`;
+        }
+      }
+
+      const raw = draft ? draft.draftValue : getTableCellValue(actionRow, col);
       const renderCtx: TableCellRenderContext = {
         value: raw,
         row: actionRow,
@@ -488,6 +534,7 @@ export function renderTableViewport(ctx: TableViewportContext): void {
           ...renderCtx,
           commit: (nextValue) => ctx.onEditorCommit(actionRowKey, col.key, nextValue),
           cancel: () => ctx.onEditorCancel(),
+          allowInvalidCommit: ctx.options.editMode === 'batch',
         });
         cell.appendChild(editorInstance.element);
         if (editorInstance.destroy) {
@@ -501,7 +548,13 @@ export function renderTableViewport(ctx: TableViewportContext): void {
           if (continuedAnchor) {
             ev.stopPropagation();
           }
-          ctx.onCellClick(actionRowKey, col.key, actionDisplayIndex, ev.shiftKey);
+          ctx.onCellClick(
+            actionRowKey,
+            col.key,
+            actionDisplayIndex,
+            ev.shiftKey,
+            ev.ctrlKey || ev.metaKey
+          );
         });
         if (canEdit) {
           cell.addEventListener('dblclick', (ev) => {
@@ -513,6 +566,42 @@ export function renderTableViewport(ctx: TableViewportContext): void {
           cell.addEventListener('contextmenu', (ev) => {
             ctx.onCellContextMenu?.(ev, actionRow, actionRowKey, col);
           });
+        }
+
+        if (isActiveCell && canEdit && ctx.onFillHandleDrop) {
+          if (!isPinnedCol && rowSpanCount <= 1) {
+            cell.style.position = 'relative';
+          }
+          const handle = document.createElement('div');
+          handle.setAttribute('data-pt-fill-handle', 'true');
+          handle.setAttribute('title', 'Drag to fill down or across (Ctrl+D / Ctrl+R)');
+          handle.style.position = 'absolute';
+          handle.style.right = '0';
+          handle.style.bottom = '0';
+          handle.style.width = '7px';
+          handle.style.height = '7px';
+          handle.style.background = 'var(--pd-accent, #2563eb)';
+          handle.style.border = '1px solid var(--pd-surface, #ffffff)';
+          handle.style.cursor = 'crosshair';
+          handle.style.zIndex = '5';
+          handle.addEventListener('click', (ev) => ev.stopPropagation());
+          handle.addEventListener('pointerdown', (ev) => {
+            ev.preventDefault();
+            ev.stopPropagation();
+            const onUp = (upEv: PointerEvent) => {
+              window.removeEventListener('pointerup', onUp);
+              const el = document.elementFromPoint(upEv.clientX, upEv.clientY) as HTMLElement | null;
+              const targetCell = el?.closest<HTMLElement>('[data-pt-col-key]');
+              const targetRowEl = targetCell?.closest<HTMLElement>('[data-pt-row-key]');
+              const targetColKey = targetCell?.dataset.ptColKey;
+              const targetRowKey = targetRowEl?.dataset.ptRowKey;
+              if (targetRowKey && targetColKey) {
+                ctx.onFillHandleDrop?.(actionRowKey, col.key, targetRowKey, targetColKey);
+              }
+            };
+            window.addEventListener('pointerup', onUp);
+          });
+          cell.appendChild(handle);
         }
 
         if (colIdx === 0 && entry.treeDepth !== undefined) {

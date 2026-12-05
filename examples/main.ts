@@ -20,7 +20,7 @@ import {
   type DeckThemeTokens,
 } from '@pallattu/deck';
 import { GridInteractionController, type LayoutItem } from '@pallattu/layout';
-import { PallattuTable, matchesColumnFilter, type TableColumn, type TableState } from '@pallattu/table';
+import { PallattuTable, mountTableAnalysisControls, matchesColumnFilter, type TableColumn, type TableState } from '@pallattu/table';
 import { DOC_PAGES } from './docs-content.js';
 import { DocsController, initQuickSearch, type SearchEntry } from './docs-ui.js';
 import { attachDemoCodeDrawers } from './demo-code.js';
@@ -1413,11 +1413,15 @@ function initStandaloneTable(): void {
       },
     };
 
+    let activeRemoteTable: PallattuTable | null = null;
+    const bulkActionBtn = document.getElementById('btn-remote-bulk-action');
     const mountRemoteTable = (grouped: boolean) => {
+      activeRemoteTable?.destroy();
       remoteHost.innerHTML = '';
-      new PallattuTable(remoteHost, {
+      activeRemoteTable = new PallattuTable(remoteHost, {
         rows: [],
         rowKey: 'id',
+        selectable: true,
         columnFilters: true,
         pinnedTotals: true,
         groupBy: grouped ? ['region'] : undefined,
@@ -1426,6 +1430,17 @@ function initStandaloneTable(): void {
         remoteRowSource: remoteSource,
       });
     };
+
+    bulkActionBtn?.addEventListener('click', () => {
+      if (!activeRemoteTable) return;
+      const desc = activeRemoteTable.getSelectionDescriptor();
+      if (reqPreview) {
+        reqPreview.textContent = `Bulk Action Descriptor: mode=${desc.mode} | selected=${desc.selectedCount.toLocaleString()} / ${desc.totalMatchingRows.toLocaleString()} | excluded=${JSON.stringify(desc.excludedRowKeys)} | query=${JSON.stringify(desc.query)}`;
+      }
+      showToast(
+        `Prepared bulk action for ${desc.selectedCount.toLocaleString()} matching records (${desc.excludedRowKeys.length} excluded)`
+      );
+    });
 
     mountRemoteTable(false);
     groupChk?.addEventListener('change', () => {
@@ -1441,12 +1456,13 @@ function initStandaloneTable(): void {
       'At Risk': ['#fef3c7', '#92400e'],
       Blocked: ['#fee2e2', '#991b1b'],
     };
+    const priorities = ['Critical', 'High', 'Medium', 'Low'];
     const projectRows = [
-      { id: 'p1', project: 'Billing Migration', status: 'Healthy', budget: 185000, owner: 'A. Patel' },
-      { id: 'p2', project: 'Realtime Sync', status: 'At Risk', budget: 142000, owner: 'J. Kim' },
-      { id: 'p3', project: 'EU Data Residency', status: 'Healthy', budget: 230000, owner: 'R. Alvarez' },
-      { id: 'p4', project: 'Legacy Sunset', status: 'Blocked', budget: 64000, owner: 'M. Chen' },
-      { id: 'p5', project: 'Mobile Analytics', status: 'Healthy', budget: 118000, owner: 'S. Nair' },
+      { id: 'p1', priority: 'Medium', project: 'Billing Migration', status: 'Healthy', budget: 185000, owner: 'A. Patel' },
+      { id: 'p2', priority: 'High', project: 'Realtime Sync', status: 'At Risk', budget: 142000, owner: 'J. Kim' },
+      { id: 'p3', priority: 'Critical', project: 'EU Data Residency', status: 'Healthy', budget: 230000, owner: 'R. Alvarez' },
+      { id: 'p4', priority: 'Low', project: 'Legacy Sunset', status: 'Blocked', budget: 64000, owner: 'M. Chen' },
+      { id: 'p5', priority: 'Medium', project: 'Mobile Analytics', status: 'Healthy', budget: 118000, owner: 'S. Nair' },
     ];
     const saveModeSelect = document.getElementById('select-edit-save-mode') as HTMLSelectElement | null;
     const statusEl = document.getElementById('custom-edit-status');
@@ -1455,6 +1471,7 @@ function initStandaloneTable(): void {
 
     const customTable = new PallattuTable(customHost, {
       rows: projectRows,
+      rowActions: true,
       rowKey: 'id',
       editable: true,
       selectable: true,
@@ -1489,6 +1506,10 @@ function initStandaloneTable(): void {
           validate: (next) => (Number(next) < 0 ? 'Budget must be >= 0' : null),
         },
         { key: 'owner', label: 'Owner', width: 105 },
+        {
+          key: 'priority', label: 'Priority', editor: 'select', editorOptions: priorities,
+          comparator: (a, b) => priorities.indexOf(String(a)) - priorities.indexOf(String(b)),
+        },
       ],
       async onBeforeEditCommit(changes) {
         const mode = saveModeSelect?.value ?? 'instant';
@@ -1519,6 +1540,15 @@ function initStandaloneTable(): void {
         },
       ],
     });
+
+    const analysisHost = document.getElementById('custom-analysis-controls');
+    if (analysisHost) {
+      const key = 'pallattu-project-named-views-v1';
+      mountTableAnalysisControls(analysisHost, customTable, {
+        load: () => JSON.parse(localStorage.getItem(key) ?? '[]'),
+        save: views => localStorage.setItem(key, JSON.stringify(views)),
+      });
+    }
 
     document.getElementById('btn-custom-undo')?.addEventListener('click', () => {
       const ok = customTable.undo();

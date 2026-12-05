@@ -1,0 +1,193 @@
+import { expect, test } from '@playwright/test';
+
+const DEV_BASE = 'http://127.0.0.1:4173';
+
+test.describe('Table Multi-Level Remote Grouping (region -> account -> invoice)', () => {
+  test('expands region -> account -> paged invoices, retries failed account keeping sibling expanded, collapses/re-expands, and drops stale responses on filter change', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(DEV_BASE);
+    await page.waitForSelector('.pd-root');
+
+    await page.evaluate(async () => {
+      const { PallattuTable } = await import('/packages/table/src/index.ts');
+      const host = document.createElement('div');
+      host.id = 'multilevel-remote-host';
+      host.style.cssText = 'position:fixed;inset:0;height:820px;background:#fff;z-index:10000;';
+      document.body.appendChild(host);
+
+      let failGlobexOnce = true;
+      const acmeInvoices = Array.from({ length: 14 }, (_, i) => ({
+        id: `INV-A-${i + 1}`,
+        region: 'North',
+        account: 'Acme',
+        amount: (i + 1) * 100,
+      }));
+      const globexInvoices = Array.from({ length: 4 }, (_, i) => ({
+        id: `INV-G-${i + 1}`,
+        region: 'North',
+        account: 'Globex',
+        amount: (i + 1) * 250,
+      }));
+
+      new PallattuTable(host, {
+        rows: [],
+        rowKey: 'id',
+        searchable: true,
+        exportable: false,
+        groupBy: ['region', 'account'],
+        columns: [
+          { key: 'id', label: 'Invoice', width: 140 },
+          { key: 'region', label: 'Region', width: 110 },
+          { key: 'account', label: 'Account', width: 120 },
+          { key: 'amount', label: 'Amount', width: 110, align: 'right' },
+        ],
+        remoteRowSource: {
+          blockSize: 10,
+          async getRows(req) {
+            const path = req.groupPath ?? [];
+            if (req.searchQuery === 'south') {
+              return {
+                rows: [],
+                totalRows: 2,
+                groups: [{ groupKey: 'region=South', path: ['South'], label: 'South', childCount: 2 }],
+              };
+            }
+            // Level 0: Regions
+            if (path.length === 0) {
+              return {
+                rows: [],
+                totalRows: 18,
+                groups: [{ groupKey: 'region=North', path: ['North'], label: 'North', childCount: 2 }],
+              };
+            }
+            // Level 1: Accounts under North
+            if (path.length === 1 && path[0] === 'North') {
+              const accounts = [
+                { groupKey: 'North/Acme', path: ['North', 'Acme'], label: 'Acme', childCount: 14 },
+                { groupKey: 'North/Globex', path: ['North', 'Globex'], label: 'Globex', childCount: 4 },
+              ];
+              return {
+                rows: [],
+                totalRows: accounts.length,
+                groups: accounts.slice(req.startRow, req.endRow),
+              };
+            }
+            // Level 2: Paged Invoices under North -> Acme
+            if (path.length === 2 && path[0] === 'North' && path[1] === 'Acme') {
+              return {
+                rows: acmeInvoices.slice(req.startRow, req.endRow),
+                totalRows: acmeInvoices.length,
+              };
+            }
+            // Level 2: Invoices under North -> Globex (fails once, then succeeds)
+            if (path.length === 2 && path[0] === 'North' && path[1] === 'Globex') {
+              if (failGlobexOnce) {
+                failGlobexOnce = false;
+                throw new Error('Globex invoices timeout');
+              }
+              return {
+                rows: globexInvoices.slice(req.startRow, req.endRow),
+                totalRows: globexInvoices.length,
+              };
+            }
+            return { rows: [], totalRows: 0 };
+          },
+        },
+      });
+    });
+
+    const host = page.locator('#multilevel-remote-host');
+    await expect(host).toContainText('North');
+
+    // 1. Expand Region -> North -> loads Accounts (Acme, Globex)
+    await host.locator('[role="row"][aria-expanded]', { hasText: 'North' }).click();
+    await expect(host).toContainText('Acme');
+    await expect(host).toContainText('Globex');
+
+    // 2. Expand Account -> Acme -> loads paged invoices across blocks (1..14)
+    await host.locator('[role="row"][aria-expanded]', { hasText: 'Acme' }).click();
+    await expect(host).toContainText('INV-A-1');
+    await expect(host).toContainText('INV-A-14');
+    await expect(host.locator('[data-pt-row-key="INV-A-14"]')).toBeVisible();
+
+    // 3. Expand Account -> Globex -> fails once, sibling Acme stays expanded!
+    await host.locator('[role="row"][aria-expanded]', { hasText: 'Globex' }).click();
+    const banner = host.locator('[data-pt-remote-banner="true"]');
+    await expect(banner).toBeVisible();
+    await expect(banner).toContainText('Globex invoices timeout');
+    await expect(host).toContainText('INV-A-1');
+
+    // 4. Retry reloads Globex invoices while keeping Acme expanded
+    await banner.getByRole('button', { name: 'Retry' }).click();
+    await expect(banner).toBeHidden();
+    await expect(host).toContainText('INV-G-1');
+    await expect(host).toContainText('INV-G-4');
+    await expect(host).toContainText('INV-A-14');
+
+    // 5. Collapse and re-expand Acme -> row identity stays intact
+    await host.locator('[role="row"][aria-expanded]', { hasText: 'Acme' }).click();
+    await expect(host).not.toContainText('INV-A-14');
+    await host.locator('[role="row"][aria-expanded]', { hasText: 'Acme' }).click();
+    await expect(host.locator('[data-pt-row-key="INV-A-14"]')).toBeVisible();
+
+    // 6. Filter change resets to filtered root groups cleanly
+    await host.locator('input[type="search"]').fill('south');
+    await expect(host).toContainText('South');
+    await expect(host).not.toContainText('INV-A-14');
+  });
+});
+
+test('fetches later account pages below expanded invoices and ignores a late reply after search', async ({ page }) => {
+  await page.goto(DEV_BASE);
+  await page.evaluate(async () => {
+    const { PallattuTable } = await import('/packages/table/src/index.ts');
+    const host = document.createElement('div');
+    host.id = 'paged-accounts';
+    host.style.cssText = 'position:fixed;inset:0;height:200px;background:white;z-index:10000';
+    document.body.append(host);
+    const accounts = Array.from({ length: 30 }, (_, i) => ({
+      groupKey: 'account-' + i, label: 'Account ' + i, path: ['North', String(i)], childCount: 40,
+    }));
+    const invoices = Array.from({ length: 40 }, (_, i) => ({ id: 'invoice-' + i }));
+    new PallattuTable(host, {
+      rows: [], columns: [{ key: 'id' }], rowKey: 'id', rowHeight: 30, overscan: 1,
+      groupBy: ['region', 'account'], searchable: true,
+      remoteRowSource: { blockSize: 10, async getRows(req) {
+        const path = req.groupPath ?? [];
+        if (req.searchQuery) return { rows: [], totalRows: 0, groups: [] };
+        if (!path.length) return { rows: [], totalRows: 1200,
+          groups: [{ groupKey: 'north', label: 'North', path: ['North'], childCount: accounts.length }] };
+        if (path.length === 1) return { rows: [], totalRows: accounts.length, groups: accounts.slice(req.startRow, req.endRow) };
+        if (path[1] === '29') {
+          await new Promise<void>(resolve => host.addEventListener('release-response', () => resolve(), { once: true }));
+          host.dataset.returned = 'yes';
+          return { rows: [{ id: 'obsolete-invoice' }], totalRows: 1 };
+        }
+        return { rows: invoices.slice(req.startRow, req.endRow), totalRows: invoices.length };
+      } },
+    });
+  });
+  const host = page.locator('#paged-accounts');
+  const grid = host.getByRole('grid');
+  await expect(host).toContainText('North');
+  await grid.press('Home');
+  await grid.press('Enter');
+  await expect(host).toContainText('Account 0');
+  await grid.press('ArrowDown');
+  await grid.press('Space');
+  await expect(host).toContainText('invoice-0');
+  await host.getByRole('grid').evaluate(el => { el.scrollTop = el.scrollHeight; });
+  const last = host.getByRole('row', { name: /Account 29 / });
+  await expect(last).toBeVisible();
+  await grid.press('End');
+  await expect(last).toHaveAttribute('id', /-group-/);
+  await expect(grid).toHaveAttribute('aria-activedescendant', (await last.getAttribute('id'))!);
+  await grid.press('Enter');
+  await host.getByRole('searchbox').fill('different region');
+  await expect(last).toHaveCount(0);
+  await host.dispatchEvent('release-response');
+  await expect(host).toHaveAttribute('data-returned', 'yes');
+  await expect(host).not.toContainText('obsolete-invoice');
+});

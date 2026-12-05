@@ -1,3 +1,4 @@
+import { trailingColumnFlex } from './column-sizing.js';
 import type { ColumnWindow } from './remote-row-model.js';
 import { clampColumnWidth } from './row-model.js';
 import type {
@@ -21,7 +22,10 @@ export interface TableHeaderContext {
   totalWidth: number;
   selectColWidth: number;
   processedRows: TableRow[];
+  totalMatchingRows?: number;
   selectedRowKeys: Set<string>;
+  selectionMode?: 'explicit' | 'allMatching';
+  excludedRowKeys?: Set<string>;
   sorts: TableSort[];
   columnFilterValues: Map<string, TableColumnFilter>;
   getColumnWidth: (col: TableColumn) => number;
@@ -58,6 +62,7 @@ function applyPinnedStyle(
 }
 
 function renderGroupedHeaderBand(ctx: TableHeaderContext): void {
+  const trailingFlex = trailingColumnFlex(ctx);
   ctx.groupHeaderEl.innerHTML = '';
   const hasGroups = ctx.visibleCols.some((col) => Boolean(col.group));
   if (!hasGroups) {
@@ -96,7 +101,8 @@ function renderGroupedHeaderBand(ctx: TableHeaderContext): void {
     cell.className = 'pt-table-group-cell';
     cell.style.width = `${width}px`;
     cell.style.minWidth = `${width}px`;
-    cell.style.flex = isLast ? '1 0 auto' : '0 0 auto';
+    cell.style.boxSizing = 'border-box';
+    cell.style.flex = isLast ? trailingFlex : '0 0 auto';
     cell.style.padding = '4px 10px';
     cell.style.fontSize = '11px';
     cell.style.fontWeight = '600';
@@ -112,6 +118,7 @@ function renderGroupedHeaderBand(ctx: TableHeaderContext): void {
 }
 
 export function renderTableHeader(ctx: TableHeaderContext): void {
+  const trailingFlex = trailingColumnFlex(ctx);
   const activeSortKey =
     typeof document !== 'undefined' && ctx.headerEl.contains(document.activeElement)
       ? (document.activeElement as HTMLElement).dataset.ptSortKey ?? null
@@ -141,10 +148,16 @@ export function renderTableHeader(ctx: TableHeaderContext): void {
     const allChk = document.createElement('input');
     allChk.type = 'checkbox';
     allChk.setAttribute('aria-label', 'Select all rows');
-    allChk.checked =
-      ctx.processedRows.length > 0 && ctx.selectedRowKeys.size >= ctx.processedRows.length;
-    allChk.indeterminate =
-      ctx.selectedRowKeys.size > 0 && ctx.selectedRowKeys.size < ctx.processedRows.length;
+    const totalCount = ctx.totalMatchingRows ?? ctx.processedRows.length;
+    if (ctx.selectionMode === 'allMatching') {
+      const excludedCount = ctx.excludedRowKeys?.size ?? 0;
+      allChk.checked = totalCount > 0 && excludedCount === 0;
+      allChk.indeterminate = totalCount > 0 && excludedCount > 0 && excludedCount < totalCount;
+    } else {
+      allChk.checked = totalCount > 0 && ctx.selectedRowKeys.size >= totalCount;
+      allChk.indeterminate =
+        ctx.selectedRowKeys.size > 0 && ctx.selectedRowKeys.size < totalCount;
+    }
     allChk.addEventListener('change', () => ctx.onToggleSelectAll(allChk.checked));
     selCell.appendChild(allChk);
     ctx.headerEl.appendChild(selCell);
@@ -206,7 +219,8 @@ export function renderTableHeader(ctx: TableHeaderContext): void {
     );
     cell.style.width = `${width}px`;
     cell.style.minWidth = `${width}px`;
-    cell.style.flex = isLast ? '1 0 auto' : '0 0 auto';
+    cell.style.boxSizing = 'border-box';
+    cell.style.flex = isLast ? trailingFlex : '0 0 auto';
     cell.style.padding = '8px 10px';
     cell.style.display = 'flex';
     cell.style.alignItems = 'center';
@@ -294,6 +308,7 @@ export function renderTableHeader(ctx: TableHeaderContext): void {
 }
 
 export function renderTableColumnFilters(ctx: TableHeaderContext): void {
+  const trailingFlex = trailingColumnFlex(ctx);
   ctx.filterRowEl.innerHTML = '';
   if (!ctx.options.columnFilters) {
     ctx.filterRowEl.style.display = 'none';
@@ -368,7 +383,8 @@ export function renderTableColumnFilters(ctx: TableHeaderContext): void {
     );
     cell.style.width = `${width}px`;
     cell.style.minWidth = `${width}px`;
-    cell.style.flex = isLast ? '1 0 auto' : '0 0 auto';
+    cell.style.boxSizing = 'border-box';
+    cell.style.flex = isLast ? trailingFlex : '0 0 auto';
     cell.style.padding = '4px 6px';
 
     const input = document.createElement('input');

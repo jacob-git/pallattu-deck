@@ -66,7 +66,7 @@ test.describe('P2 Accessibility semantics and keyboard validation', () => {
     await page.locator('[data-pd-focus-key="mode"]').click();
 
     const kpiCard = page.locator('section.pd-widget[data-widget-id="kpi-revenue"]');
-    const liveRegion = page.locator('.pd-root [role="status"][aria-live="polite"]');
+    const liveRegion = page.locator('.pd-root .pd-sr-only[role="status"][aria-live="polite"]');
 
     // Open inspector via Enter, then close via Escape and confirm focus restores to card
     await kpiCard.focus();

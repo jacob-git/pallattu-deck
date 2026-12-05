@@ -1,3 +1,4 @@
+export { mountTableAnalysisControls, type TableNamedView, type TableViewStore } from './analysis-controls.js';
 export { buildTablePrintHtml, toCsv, type ToCsvOptions } from './csv.js';
 export { toXlsx } from './xlsx.js';
 export {
@@ -22,6 +23,7 @@ export {
   type RowHeightLayout,
 } from './row-heights.js';
 export {
+  compileTableFilter,
   computeColumnAggregation,
   computeColumnTotals,
   getTableCellValue,
@@ -30,8 +32,10 @@ export {
 export { PallattuTable } from './table.js';
 export type {
   TableAggFunc,
+  TableBatchSaveResult,
   TableCellChange,
   TableCellCoords,
+  TableCellRange,
   TableCellEditor,
   TableCellEditorContext,
   TableCellEditorInstance,
@@ -46,7 +50,10 @@ export type {
   TableCustomAggFunc,
   TableDensity,
   TableDetailRenderer,
+  TableFilterExpression,
   TableDirection,
+  TableDraftCellChange,
+  TableEditMode,
   TableEditorType,
   TableMessages,
   TableOptions,
@@ -62,6 +69,9 @@ export type {
   TableRemoteRowSource,
   TableRow,
   TableRowTransaction,
+  TableSelectionDescriptor,
+  TableSelectionMode,
+  TableSelectionQuerySnapshot,
   TableSelectionSummary,
   TableSort,
   TableState,

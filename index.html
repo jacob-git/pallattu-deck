@@ -1987,6 +1987,7 @@ const chart = new PallattuChart(document.querySelector('#chart')!, {
                 <label style="font-size:12px;display:inline-flex;align-items:center;gap:4px;">
                   <input id="chk-remote-error" type="checkbox" /> Simulate error
                 </label>
+                <button id="btn-remote-bulk-action" type="button" class="demo-btn">Bulk Action Payload</button>
                 <button type="button" class="demo-btn" data-doc="table-rows-api">Rows API →</button>
               </div>
             </div>
@@ -2013,6 +2014,7 @@ const chart = new PallattuChart(document.querySelector('#chart')!, {
             </div>
             <p class="demo-card-subtitle">Double-click Budget or paste TSV cells. <code>onBeforeEditCommit</code> guards commits before <code>onCellEdit</code> fires; rejected saves roll back with retry. Save/Restore View persists column order, filters, and selection.</p>
             <div id="custom-edit-status" style="font-size:12px;color:var(--text-muted);margin-bottom:8px;">Ready. Edit any cell, test Reject &amp; Rollback, or save/restore table view state.</div>
+            <div id="custom-analysis-controls"></div>
             <div id="standalone-custom-table" class="demo-table-box-sm"></div>
           </div>
 

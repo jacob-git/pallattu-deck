@@ -21,6 +21,30 @@ export const TABLE_API_PAGES: DocPage[] = [
     ],
     sections: [
       {
+        id: 'table-row-actions',
+        heading: 'Pinned records and manual row order',
+        paragraphs: [
+          'In Renderers & Validation, choose a row with the pointer or grid navigation keys, then use Pin row or the Move row buttons. Pins remain visible as reference records while scrolling or filtering. Manual moves are available in an unsorted, ungrouped local grid.',
+          'Enable rowActions for the toolbar. Save pinnedRowKeys and rowOrder through TableState or a named view. Moves swap adjacent matching rows and keep filtered-out records in their slots.',
+        ],
+      },
+      {
+        id: 'table-sizing-and-comparison',
+        heading: 'Fit columns and sort by priority',
+        paragraphs: [
+          'Open Columns in Renderers & Validation to fit visible columns to their text or to the available viewport. Fit-to-content measures formatted values from filtered local rows or loaded remote rows. Fit-to-viewport holds pinned columns fixed and respects width limits. Both actions update saved column widths.',
+          'Activate the Priority header to sort Critical, High, Medium, and Low using a column comparator. Remote data sources implement the requested sort order in the host.',
+        ],
+      },
+      {
+        id: 'table-analysis-views',
+        heading: 'Cross-column filters and named views',
+        paragraphs: [
+          'Open Renderers & Validation to combine field conditions in All or Any groups, save a named exceptions view, and reopen it after reload. Reset restores the initial layout and filters.',
+          'Use setFilterExpression to update the query. Remote block requests carry filterExpression. Mount the optional controls with mountTableAnalysisControls and provide load and save functions for host-owned storage.',
+        ],
+      },
+      {
         id: 'table-quickstart',
         heading: 'Mounting a Table (TypeScript & React)',
         paragraphs: [
@@ -257,8 +281,9 @@ table.applyTransaction({
           { name: 'pagination', type: 'boolean | TablePaginationOptions', description: 'Client-side pagination ({ pageSize, pageSizeOptions, currentPage }).' },
           { name: 'remoteRowSource', type: 'TableRemoteRowSource', description: 'Block-based async loader with LRU block cache, remote groupKeys/groupPath child loading, requested measures, pivot metadata, server-computed grand aggregates over unloaded rows, AbortController cancellation, and retry.' },
           { name: 'TableRemoteBlockRequest', type: '{ startRow, endRow, sorts, searchQuery, columnFilters, groupKeys?, groupPath?, measures?, pivot?, signal? }', description: 'Client contract sent to getRows(). Root group requests pass groupPath: []; expanding a group passes its path (e.g. ["North"]). In-flight requests abort via signal on sort/filter/search/destroy.' },
-          { name: 'TableRemoteBlockResult', type: '{ rows, totalRows, groups?, aggregates?, pivot? }', description: 'Server response contract. Return groups[] for lazy remote grouping and aggregates{} for grand totals over all matching (including unloaded) rows.' },
-          { name: 'selectable', type: 'boolean', description: 'Enables row checkbox selection and fires onSelectionChange.' },
+          { name: 'TableRemoteBlockResult', type: '{ rows, totalRows, groups?, aggregates?, pivot? }', description: 'Return groups for intermediate levels and rows for leaves. Child pages use parent-relative offsets and totalRows counts the immediate children of the requested parent. Return aggregates for grand totals over all matching rows.' },
+          { name: 'selectable', type: 'boolean', description: 'Enables row checkbox selection and fires onSelectionChange and onSelectionDescriptorChange.' },
+          { name: 'selectAllMatching() / getSelectionDescriptor()', type: 'TableSelectionDescriptor', description: 'Query-based selection across remote or filtered records ({ mode, includedRowKeys, excludedRowKeys, query, totalMatchingRows, selectedCount }) without fetching unloaded rows. Sort changes preserve allMatching selections and exclusions; filter or search changes reset allMatching back to explicit empty selection.' },
         ],
       },
       {
@@ -335,12 +360,15 @@ table.applyTransaction({
         heading: 'Editing Options, Column Hooks & Callbacks',
         apiRows: [
           { name: 'editable', type: 'boolean (table) | boolean | ((row) => boolean) (column)', description: 'Enables inline editing, TSV copy/paste, fill-down, and Ctrl/Cmd+Z undo.' },
+          { name: 'editMode', type: "'immediate' | 'batch'", description: "Default 'immediate' commits each cell edit right away. Set 'batch' to stage edits across multiple rows in a review bar with validation counts, Save Changes, Retry Failed, and Discard All." },
+          { name: 'onSaveDrafts', type: '(drafts: TableDraftCellChange[]) => TableBatchSaveResult | void | Promise<...>', description: 'Batch save callback returning { acceptedRowKeys?, rejectedRows? }. Accepted rows persist and leave the draft map; rejected rows stay editable for correction and retry without resubmitting persisted rows.' },
           { name: 'mutateRows', type: 'boolean', description: 'Default false (copy-on-write replaces edited row objects). Set true to mutate row objects in place.' },
           { name: 'column.editor / column.editorOptions', type: 'TableEditorType | TableCellEditor', description: 'Built-in text, number, date, boolean, or select editors, or a custom editor factory.' },
           { name: 'column.validate', type: '(nextValue, ctx) => string | null | undefined', description: 'Synchronous validator returning an error message string to block invalid commits.' },
           { name: 'onBeforeEditCommit', type: '(changes) => boolean | void | Promise<boolean | void>', description: 'Async or sync guard before commit. Return false or reject to roll back cleanly.' },
           { name: 'onCellEdit / onEditError', type: 'callbacks', description: 'Notified after committed edits or when onBeforeEditCommit throws.' },
-          { name: 'onCellSelectionChange', type: '(summary, range) => void', description: 'Fires with live cellCount, numericCount, sum, avg, min, and max for selected cell ranges.' },
+          { name: 'onCellSelectionChange', type: '(summary, range) => void', description: 'Fires with live cellCount, numericCount, sum, avg, min, and max for single or disjoint multi-range selections (overlapping cells across ranges are deduplicated and counted once; TSV copy outputs in display-row then visible-column order).' },
+          { name: 'addCellRange / setCellRanges / fillRight', type: 'methods', description: 'Supports Ctrl/Cmd+Click disjoint cell ranges, drag fill handle on the active editable cell, and Ctrl/Cmd+D (fillDown) / Ctrl/Cmd+R (fillRight) respecting column validate() and read-only cells.' },
         ],
       },
       {

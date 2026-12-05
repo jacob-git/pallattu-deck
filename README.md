@@ -4,6 +4,8 @@ Pallattu is an open-source TypeScript product family for embedding interactive d
 
 All runtime features are built from scratch on native browser APIs (DOM, Pointer Events, ResizeObserver, SVG, CSS Grid) with zero third-party runtime dependencies. Every foundation package is independently installable and usable without studio CSS or globals.
 
+The standalone Table includes pinned records, manual row ordering, column fitting, custom sort order, nested cross-column filters, and host-persisted named views. See the [Table guide](packages/table/README.md#cross-column-filters-and-named-views).
+
 ## Packages
 
 | Package | Purpose | Runtime Dependencies |

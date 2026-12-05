@@ -2,6 +2,7 @@ import type {
   TableAggFunc,
   TableColumn,
   TableColumnFilter,
+  TableFilterExpression,
   TableOptions,
   TableRow,
   TableSort,
@@ -248,12 +249,33 @@ export function getTableCellValue(row: TableRow, col: TableColumn): unknown {
   return row[col.key];
 }
 
+/** Compile once per query so derived column lookups are shared across rows. */
+export function compileTableFilter(expression: TableFilterExpression, columns: TableColumn[]): (row: TableRow) => boolean {
+  const fields = new Map(columns.map(column => [column.key, column]));
+  function compile(node: TableFilterExpression): (row: TableRow) => boolean {
+    if ('join' in node) {
+      const children = node.conditions.map(compile);
+      return node.join === 'and'
+        ? row => children.every(test => test(row))
+        : row => children.some(test => test(row));
+    }
+    const column = fields.get(node.field);
+    if (!column) return () => false;
+    const filter: TableColumnFilter = typeof node.value === 'string'
+      ? { type: 'text', operator: node.operator === 'contains' ? 'contains' : 'eq', value: node.value }
+      : { type: 'number', operator: node.operator as 'eq' | 'gt' | 'lt', value: node.value };
+    return row => matchesColumnFilter(getTableCellValue(row, column), filter);
+  }
+  return compile(expression);
+}
+
 export function processTableRows(
   allRows: TableRow[],
   columns: TableColumn[],
   searchQuery: string,
   columnFilterValues: Map<string, TableColumnFilter>,
-  sorts: TableSort[]
+  sorts: TableSort[],
+  expression?: TableFilterExpression | null
 ): { processedRows: TableRow[]; columnMaxValues: Map<string, number> } {
   const colByKey = new Map(columns.map((c) => [c.key, c]));
   const getVal = (row: TableRow, key: string): unknown => {
@@ -261,7 +283,7 @@ export function processTableRows(
     return col ? getTableCellValue(row, col) : row[key];
   };
 
-  let rows = allRows;
+  let rows = expression ? allRows.filter(compileTableFilter(expression, columns)) : allRows;
 
   if (searchQuery !== '') {
     const q = searchQuery;
@@ -289,7 +311,8 @@ export function processTableRows(
         if (aNull && bNull) continue;
         if (aNull) return 1;
         if (bNull) return -1;
-        const cmp = compareCells(av, bv);
+        const comparator = colByKey.get(s.key)?.comparator;
+        const cmp = comparator ? comparator(av, bv, a, b) : compareCells(av, bv);
         if (cmp !== 0) {
           return s.direction === 'desc' ? -cmp : cmp;
         }

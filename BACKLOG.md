@@ -108,7 +108,7 @@ Use these tracks to scope separate milestones with tests, documentation, and mea
 
 ### Table: Application Data Grid
 
-Current base: fixed-height row virtualization, sorting, search, column filtering, left pinning, single-field grouping, row selection, formatting, and CSV export. The current public API does not yet provide editing, remote row models, or comprehensive state restoration.
+The standalone Table supports row and column virtualization, editable cells with validation and undo/redo, local grouping and totals, remote block loading, and public APIs for saving and restoring table state. It also supports CSV and XLSX export and exposes selected ranges for chart creation.
 
 - [x] **T1: Public state and column controls**
   - Added typed `TableState`, `TableColumnFilter` (`text`, `number`, `date`, `set`, composable `and`/`or`), `TablePinPosition` (`'left' | 'right' | false`), controlled (`state`) and uncontrolled (`initialState`) state APIs (`getState`, `setState`, `setSorts`, `setSearchQuery`, `setColumnFilter`, `setColumnOrder`, `moveColumn`, `setColumnWidth`, `setColumnVisibility`, `setColumnPin`, `setSelectedRowKeys`, `setFocusedRowKey`), and typed state/sort/filter/column callbacks.
@@ -127,6 +127,29 @@ Current base: fixed-height row virtualization, sorting, search, column filtering
   - Added multi-level grouping (`groupBy: string | string[]`), configurable column `aggFunc` (`sum`, `avg`, `min`, `max`, `count`) for subtotals and sticky pinned totals footers (`pinnedTotals`), tree-data parent/child hierarchies (`treeData`), and expandable master/detail rows (`detailRenderer` with `destroy()` cleanup).
   - Added right-click cell context menus (`getContextMenuItems` + built-in filter/copy/detail actions), extended CSV export policies (`scope: 'filtered' | 'selected' | 'all'` and spreadsheet formula-injection neutralization via `escapeFormulas`), and print-ready HTML export (`buildPrintHtml`).
   - Acceptance: verified in `packages/table/tests/t4-analysis.test.ts` and `tests/e2e/table-t4.spec.ts` (multi-level grouping, tree collapse/expand, detail row cleanup, pinned totals, context menu filtering, selected/all CSV formula escaping, and print HTML).
+
+#### Standalone analysis milestone
+
+- [ ] **Build a revenue analysis from a plain grid.** If the pivot pilot confirms demand, use the field panel tracked under [product extensions](#product-extensions-and-their-example-requirements) to group by region, pivot by quarter, and compare revenue and margin. Swap dimensions, apply a cross-column filter, save a named view, and reopen it after reload. Check subtotals and grand totals against hand-calculated values before and after filtering. Publish the demo in the Table gallery and run the journey in a table-only consumer. Complete it by keyboard and record a screen-reader check of field assignments, filter changes, totals, and view restoration.
+- [x] **Build filters across columns.** Added nested All/Any conditions to standalone Table, table state, selection descriptors, and remote block requests. The browser regression in `tests/e2e/table-analysis.spec.ts` compares matching IDs for local and remote exceptions queries.
+- [x] **Manage named table views.** The Renderers & Validation demo uses host-owned storage to create, rename, open, and reset independent table views. The keyboard regression in `tests/e2e/table-analysis.spec.ts` reopens two saved views after reload. Pivot configuration remains part of the open pivot milestone.
+
+#### Operational grid workflows
+
+Prioritize remote selection and draft editing for applications that use Table to manage records.
+
+- [x] **Select all matching remote records.** Added query-based `TableSelectionDescriptor` (`mode: 'explicit' | 'allMatching'`, `includedRowKeys`, `excludedRowKeys`, `query`, `totalMatchingRows`, `selectedCount`), `selectAllMatching()`, `clearSelection()`, `isRowSelected()`, `getSelectedCount()`, `getSelectionDescriptor()`, and `onSelectionDescriptorChange` in `@pallattu/table`. Header Select-All in remote mode selects all matching records without fetching unloaded rows, shows selected/excluded counts, preserves selection on sort changes, and resets `allMatching` to empty `explicit` on filter/search changes. Wired Bulk Action Payload demo in `#standalone-remote-table`, documented in `examples/docs-table-api.ts`, and verified over 48,000 filtered remote rows with 3 exclusions in `tests/e2e/table-remote-selection.spec.ts`.
+- [x] **Review and save edits across rows.** Added `editMode: 'batch'`, `TableDraftCellChange`, `TableBatchSaveResult`, `onSaveDrafts`, `onDraftsChange`, `getDraftChanges()`, `hasDraftChanges()`, `saveDrafts()`, `discardDrafts()`, per-cell draft/error indicators, and an accessible review bar (`data-pt-draft-bar`) with Save Changes, Retry Failed, and Discard All. Supports partial host acceptance (persisting accepted rows while keeping rejected rows editable for correction and retry without resubmitting successful rows), documented in `examples/docs-table-api.ts`, and verified in `tests/e2e/table-batch-drafts.spec.ts`.
+- [x] **Select separate cell ranges and fill across columns.** Added multi-range cell selection (`TableCellRange`, `addCellRange`, `setCellRanges`, `getCellRanges`, `Ctrl/Cmd+Click`) with set-union overlap deduplication (overlaps counted once), row-major display-order TSV copy, and chart range input. Added `fillRight()`, `Ctrl/Cmd+D` (fillDown), `Ctrl/Cmd+R` (fillRight), and an active-cell pointer fill handle (`data-pt-fill-handle`), respecting `validate()` and read-only cells. Documented in `examples/docs-table-api.ts` and verified in `tests/e2e/table-multirange-fill.spec.ts`.
+- [x] **Expand remote groups at multiple levels.** Region, account, and invoice browsing supports parent-relative paging, keyboard expansion, and retry with sibling state preserved. Browser coverage in `tests/e2e/table-multilevel-remote-groups.spec.ts` includes scrolling past expanded invoices to another account page and a late invoice response after the search changes.
+
+#### Additional grid capabilities
+
+- [x] **Fit columns and customize sort order.** The Columns menu fits formatted text or available viewport width. Viewport fitting reserves pinned widths and respects column limits. The Renderers & Validation demo sorts Priority in business order. The Table guide documents remote measurement and sorting, and `tests/e2e/table-column-sizing.spec.ts` exercises both menu actions and keyboard sorting.
+- [x] **Pin records and reorder rows.** The local grid shows pinned reference records above the scrolling rows. Pointer and keyboard controls move matching rows while preserving filtered-out slots. Active sorts suspend manual moves. Table state stores order and pins by row key. Verified scrolling, filtering, both input methods, and state restore in `tests/e2e/table-row-actions.spec.ts`.
+- [ ] **Find a cell within results.** Highlight an invoice number and move to the next or previous match by keyboard while preserving surrounding rows and active filters. Bring offscreen matches into view and announce the match position. Define the search scope for unloaded remote rows.
+- [ ] **Create calculated columns in the grid.** Let a user define margin as profit divided by revenue, correct an unknown field, and handle zero revenue. Restore the formula with a named view and verify that sorting, filtering, and export use the calculated values.
+- [ ] **Localize all built-in grid text.** Cover pagination, loading, retry, editing errors, menus, and screen-reader announcements in the public message options. Exercise those states in a second locale and check keyboard navigation in a right-to-left layout.
 
 ### Charts: Standalone Visualization Toolkit
 

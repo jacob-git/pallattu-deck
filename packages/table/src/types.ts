@@ -89,6 +89,8 @@ export type TableCellRenderer = (
 export interface TableCellEditorContext extends TableCellRenderContext {
   commit: (nextValue: unknown) => void;
   cancel: () => void;
+  /** When true (batch draft mode), editors forward invalid values to commit() so drafts can be reviewed together. */
+  allowInvalidCommit?: boolean;
 }
 
 export interface TableCellEditorInstance {
@@ -105,6 +107,22 @@ export type TableCellValidator = (
   ctx: TableCellRenderContext
 ) => string | null | undefined;
 
+export type TableEditMode = 'immediate' | 'batch';
+
+export interface TableDraftCellChange {
+  rowKey: string;
+  columnKey: string;
+  originalValue: unknown;
+  draftValue: unknown;
+  validationError: string | null;
+  saveError: string | null;
+}
+
+export interface TableBatchSaveResult {
+  acceptedRowKeys?: string[];
+  rejectedRows?: Record<string, string>;
+}
+
 export interface TableCellChange {
   rowKey: string;
   columnKey: string;
@@ -116,6 +134,11 @@ export interface TableCellChange {
 export interface TableCellCoords {
   rowKey: string;
   columnKey: string;
+}
+
+export interface TableCellRange {
+  start: TableCellCoords;
+  end: TableCellCoords;
 }
 
 export interface TableSelectionSummary {
@@ -173,6 +196,8 @@ export interface TableColumn {
   maxWidth?: number;
   align?: 'left' | 'right' | 'center';
   sortable?: boolean;
+  /** Ascending local comparison of resolved, non-null values. Return zero to use the next sort key. */
+  comparator?: (left: unknown, right: unknown, leftRow: TableRow, rightRow: TableRow) => number;
   pinned?: TablePinPosition;
   hidden?: boolean;
   filterType?: 'text' | 'number' | 'date' | 'set';
@@ -198,16 +223,45 @@ export interface TableSort {
   direction: 'asc' | 'desc';
 }
 
+export type TableSelectionMode = 'explicit' | 'allMatching';
+
+export type TableFilterExpression =
+  | { field: string; operator: 'contains' | 'equals'; value: string }
+  | { field: string; operator: 'lt' | 'gt' | 'eq'; value: number }
+  | { join: 'and' | 'or'; conditions: TableFilterExpression[] };
+
+export interface TableSelectionQuerySnapshot {
+  sorts: TableSort[];
+  searchQuery: string;
+  columnFilters: Record<string, TableColumnFilter>;
+  filterExpression?: TableFilterExpression | null;
+  groupKeys?: string[];
+}
+
+export interface TableSelectionDescriptor {
+  mode: TableSelectionMode;
+  includedRowKeys: string[];
+  excludedRowKeys: string[];
+  query: TableSelectionQuerySnapshot;
+  totalMatchingRows: number;
+  selectedCount: number;
+}
+
 export interface TableState {
   version: 1;
   sorts: TableSort[];
   searchQuery: string;
   columnFilters: Record<string, TableColumnFilter>;
+  filterExpression?: TableFilterExpression | null;
   columnOrder: string[];
   columnWidths: Record<string, number>;
   hiddenColumns: string[];
+  pinnedRowKeys?: string[];
+  rowOrder?: string[];
   pinnedColumns: Record<string, 'left' | 'right'>;
   selectedRowKeys: string[];
+  selectionMode?: TableSelectionMode;
+  excludedRowKeys?: string[];
   focusedRowKey: string | null;
   collapsedGroups: string[];
   groupBy?: string | string[];
@@ -259,6 +313,7 @@ export interface TableRemoteBlockRequest {
   sorts: TableSort[];
   searchQuery: string;
   columnFilters: Record<string, TableColumnFilter>;
+  filterExpression?: TableFilterExpression | null;
   /** Ordered group-by column keys when remote grouping is active. */
   groupKeys?: string[];
   /** Path of parent group values being expanded (empty array = root level). */
@@ -295,6 +350,8 @@ export interface TableMessages {
   searchPlaceholder?: string;
   exportCsv?: string;
   columns?: string;
+  fitToContent?: string;
+  fitToViewport?: string;
   noMatchingRows?: string;
 }
 
@@ -356,6 +413,8 @@ export interface TableOptions {
   columnFilters?: boolean;
   selectable?: boolean;
   editable?: boolean;
+  /** 'immediate' (default) commits each cell edit immediately; 'batch' stages edits across rows for review and atomic/partial save. */
+  editMode?: TableEditMode;
   /**
    * Controls row mutation ownership during edits.
    * Default `false`: copy-on-write replaces edited row objects without mutating caller objects in place.
@@ -366,8 +425,12 @@ export interface TableOptions {
   exportFilename?: string;
   initialState?: Partial<TableState>;
   state?: Partial<TableState>;
+  /** Show pin and move controls for local records with stable keys. */
+  rowActions?: boolean;
   onRowClick?: (row: TableRow, index: number) => void;
   onSelectionChange?: (selectedRows: TableRow[]) => void;
+  /** Fired whenever row selection changes, including query-based 'allMatching' selections and exclusions. */
+  onSelectionDescriptorChange?: (descriptor: TableSelectionDescriptor) => void;
   onStateChange?: (state: TableState) => void;
   onSortChange?: (sorts: TableSort[]) => void;
   onFilterChange?: (filters: Record<string, TableColumnFilter>, searchQuery: string) => void;
@@ -376,6 +439,11 @@ export interface TableOptions {
   onColumnVisibilityChange?: (hiddenColumns: string[]) => void;
   onColumnPinChange?: (pinnedColumns: Record<string, 'left' | 'right'>) => void;
   onBeforeEditCommit?: (changes: TableCellChange[]) => boolean | void | Promise<boolean | void>;
+  /** Batch draft save callback used when editMode === 'batch'. Return acceptedRowKeys / rejectedRows for partial host acceptance. */
+  onSaveDrafts?: (
+    drafts: TableDraftCellChange[]
+  ) => TableBatchSaveResult | void | Promise<TableBatchSaveResult | void>;
+  onDraftsChange?: (drafts: TableDraftCellChange[]) => void;
   onCellEdit?: (changes: TableCellChange[]) => void;
   onEditError?: (error: Error, changes: TableCellChange[]) => void;
   onCellSelectionChange?: (summary: TableSelectionSummary, range: TableCellCoords[]) => void;

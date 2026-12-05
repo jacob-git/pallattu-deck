@@ -2,6 +2,7 @@ import { getTableRowKey } from './row-model.js';
 import type {
   TableColumn,
   TableColumnFilter,
+  TableFilterExpression,
   TableOptions,
   TableRemoteBlockRequest,
   TableRemoteGroupRow,
@@ -170,6 +171,7 @@ export interface RemoteQueryParams {
   sorts: TableSort[];
   searchQuery: string;
   columnFilters: Record<string, TableColumnFilter>;
+  filterExpression?: TableFilterExpression | null;
   groupKeys?: string[];
   measures?: TableRemoteMeasureSpec[];
   pivot?: TableRemotePivotMetadata;
@@ -182,7 +184,7 @@ interface FailedGroupBlock {
 }
 
 function encodeGroupPath(path: string[]): string {
-  return path.join('\u001f');
+  return JSON.stringify(path);
 }
 
 function encodeGroupBlockKey(pathKey: string, blockIndex: number): string {
@@ -202,6 +204,8 @@ export class RemoteRowModel {
   private inFlight = new Map<number, AbortController>();
   private failedBlocks = new Map<number, string>();
   private rootGroups: TableRemoteGroupRow[] | null = null;
+  private groupSubgroups = new Map<string, Map<number, TableRemoteGroupRow[]>>();
+  private groupSubgroupTotals = new Map<string, number>();
   private groupChildBlocks = new Map<string, Map<number, CachedBlock>>();
   private groupTotalRows = new Map<string, number>();
   private groupInFlight = new Map<string, AbortController>();
@@ -253,6 +257,39 @@ export class RemoteRowModel {
 
   getRootGroups(): TableRemoteGroupRow[] {
     return this.rootGroups ?? [];
+  }
+
+  findGroupByKey(groupKey: string): TableRemoteGroupRow | null {
+    for (const g of this.rootGroups ?? []) {
+      if (g.groupKey === groupKey) return g;
+    }
+    for (const blockMap of this.groupSubgroups.values()) {
+      for (const groups of blockMap.values()) {
+        for (const g of groups) {
+          if (g.groupKey === groupKey) return g;
+        }
+      }
+    }
+    return null;
+  }
+
+  isGroupSubgrouped(groupPath: string[]): boolean {
+    return this.groupSubgroups.has(encodeGroupPath(groupPath));
+  }
+
+  getGroupSubgroupCount(groupPath: string[]): number {
+    return this.groupSubgroupTotals.get(encodeGroupPath(groupPath)) ?? 0;
+  }
+
+  getGroupSubgroupAt(groupPath: string[], index: number): TableRemoteGroupRow | null {
+    const pathKey = encodeGroupPath(groupPath);
+    const blocks = this.groupSubgroups.get(pathKey);
+    if (!blocks) return null;
+    const blockIndex = Math.floor(index / this.blockSize);
+    const block = blocks.get(blockIndex);
+    if (!block) return null;
+    const offset = index - blockIndex * this.blockSize;
+    return block[offset] ?? null;
   }
 
   getGrandAggregates(): Record<string, number> | null {
@@ -327,11 +364,13 @@ export class RemoteRowModel {
     const startBlock = Math.max(0, Math.floor(startRow / this.blockSize));
     const endBlock = Math.max(startBlock, Math.floor(Math.max(0, endRow) / this.blockSize));
     const cachedBlocks = this.groupChildBlocks.get(pathKey);
+    const cachedSubBlocks = this.groupSubgroups.get(pathKey);
 
     for (let b = startBlock; b <= endBlock; b++) {
       const blockKey = encodeGroupBlockKey(pathKey, b);
       if (
         cachedBlocks?.has(b) ||
+        cachedSubBlocks?.has(b) ||
         this.groupInFlight.has(blockKey) ||
         this.failedGroupBlocks.has(blockKey)
       ) {
@@ -362,6 +401,7 @@ export class RemoteRowModel {
       sorts: params.sorts.map((s) => ({ ...s })),
       searchQuery: params.searchQuery,
       columnFilters: { ...params.columnFilters },
+      filterExpression: structuredClone(params.filterExpression),
       groupKeys: params.groupKeys ? [...params.groupKeys] : undefined,
       groupPath: [...groupPath],
       measures: params.measures ? params.measures.map((m) => ({ ...m })) : undefined,
@@ -375,20 +415,35 @@ export class RemoteRowModel {
         if (this.destroyed || epoch !== this.queryEpoch) return;
         this.groupInFlight.delete(blockKey);
         this.failedGroupBlocks.delete(blockKey);
-        let blocks = this.groupChildBlocks.get(pathKey);
-        if (!blocks) {
-          blocks = new Map<number, CachedBlock>();
-          this.groupChildBlocks.set(pathKey, blocks);
+        if (Array.isArray(result.groups) && (result.groups.length > 0 || result.rows.length === 0)) {
+          let subBlocks = this.groupSubgroups.get(pathKey);
+          if (!subBlocks) {
+            subBlocks = new Map<number, TableRemoteGroupRow[]>();
+            this.groupSubgroups.set(pathKey, subBlocks);
+          }
+          subBlocks.set(blockIndex, result.groups);
+          const subTotal = Math.max(
+            result.totalRows,
+            blockIndex * this.blockSize + result.groups.length
+          );
+          this.groupSubgroupTotals.set(pathKey, subTotal);
+          this.groupTotalRows.set(pathKey, subTotal);
+        } else {
+          let blocks = this.groupChildBlocks.get(pathKey);
+          if (!blocks) {
+            blocks = new Map<number, CachedBlock>();
+            this.groupChildBlocks.set(pathKey, blocks);
+          }
+          blocks.set(blockIndex, {
+            blockIndex,
+            rows: result.rows,
+            lastUsed: ++this.lruClock,
+          });
+          this.groupTotalRows.set(
+            pathKey,
+            Math.max(result.totalRows, blockIndex * this.blockSize + result.rows.length)
+          );
         }
-        blocks.set(blockIndex, {
-          blockIndex,
-          rows: result.rows,
-          lastUsed: ++this.lruClock,
-        });
-        this.groupTotalRows.set(
-          pathKey,
-          Math.max(result.totalRows, blockIndex * this.blockSize + result.rows.length)
-        );
         this.onUpdate();
       })
       .catch((err) => {
@@ -442,6 +497,8 @@ export class RemoteRowModel {
     this.cache.clear();
     this.failedBlocks.clear();
     this.rootGroups = null;
+    this.groupSubgroups.clear();
+    this.groupSubgroupTotals.clear();
     this.groupChildBlocks.clear();
     this.groupTotalRows.clear();
     this.failedGroupBlocks.clear();
@@ -478,6 +535,8 @@ export class RemoteRowModel {
     this.cache.clear();
     this.failedBlocks.clear();
     this.rootGroups = null;
+    this.groupSubgroups.clear();
+    this.groupSubgroupTotals.clear();
     this.groupChildBlocks.clear();
     this.groupTotalRows.clear();
     this.failedGroupBlocks.clear();
@@ -508,6 +567,7 @@ export class RemoteRowModel {
       sorts: params.sorts.map((s) => ({ ...s })),
       searchQuery: params.searchQuery,
       columnFilters: { ...params.columnFilters },
+      filterExpression: structuredClone(params.filterExpression),
       groupKeys: params.groupKeys ? [...params.groupKeys] : undefined,
       groupPath: params.groupKeys && params.groupKeys.length > 0 ? [] : undefined,
       measures: params.measures ? params.measures.map((m) => ({ ...m })) : undefined,

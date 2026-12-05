@@ -114,7 +114,7 @@ export function createBuiltinCellEditor(ctx: TableCellEditorContext): TableCellE
       return;
     }
     const validationErr = ctx.column.validate?.(parsed.value, ctx);
-    if (validationErr) {
+    if (validationErr && !ctx.allowInvalidCommit) {
       input.style.borderColor = '#dc2626';
       input.title = validationErr;
       return;
