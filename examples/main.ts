@@ -1613,6 +1613,7 @@ function initStandaloneTable(): void {
       pinnedTotals: true,
       searchable: false,
       exportable: false,
+      editableCalculatedColumns: true,
       columns: [
         { key: 'account', label: 'Account (Distinct)', width: 145, aggFunc: 'countDistinct' },
         { key: 'closeDate', label: 'Close Date', width: 105, filterType: 'date' },
@@ -1640,8 +1641,17 @@ function initStandaloneTable(): void {
           valueFormat: { type: 'percent', decimals: 1 },
           aggFunc: weightedMarginAgg,
         },
+        { key: 'profit', label: 'Profit', valueFormat: 'currency', hidden: true, valueGetter: row => Number(row.revenue) - Number(row.cost) },
       ],
     });
+    const analysisHost = document.getElementById('derived-analysis-controls');
+    if (analysisHost) {
+      const key = 'pallattu-derived-named-views-v1';
+      mountTableAnalysisControls(analysisHost, derivedTable, {
+        load: () => JSON.parse(localStorage.getItem(key) ?? '[]'),
+        save: views => localStorage.setItem(key, JSON.stringify(views)),
+      });
+    }
     document.getElementById('btn-derived-export-xlsx')?.addEventListener('click', () => {
       const bytes = derivedTable.downloadXlsx('pallattu-derived-margin.xlsx', {
         sheetName: 'Derived Margin',

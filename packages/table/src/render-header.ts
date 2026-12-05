@@ -1,4 +1,5 @@
 import { trailingColumnFlex } from './column-sizing.js';
+import type { ResolvedTableMessages } from './messages.js';
 import type { ColumnWindow } from './remote-row-model.js';
 import { clampColumnWidth } from './row-model.js';
 import type {
@@ -11,6 +12,7 @@ import type {
 
 export interface TableHeaderContext {
   options: TableOptions;
+  messages: ResolvedTableMessages;
   headerWrapEl: HTMLElement;
   groupHeaderEl: HTMLElement;
   headerEl: HTMLElement;
@@ -48,16 +50,16 @@ function applyPinnedStyle(
   const pinnedRight = rightOffsets.get(colKey);
   if (pinnedLeft !== undefined) {
     cell.style.position = 'sticky';
-    cell.style.left = `${pinnedLeft}px`;
+    cell.style.insetInlineStart = `${pinnedLeft}px`;
     cell.style.zIndex = zIndex;
     cell.style.background = bg;
-    cell.style.borderRight = `1px solid ${borderColor}`;
+    cell.style.borderInlineEnd = `1px solid ${borderColor}`;
   } else if (pinnedRight !== undefined) {
     cell.style.position = 'sticky';
-    cell.style.right = `${pinnedRight}px`;
+    cell.style.insetInlineEnd = `${pinnedRight}px`;
     cell.style.zIndex = zIndex;
     cell.style.background = bg;
-    cell.style.borderLeft = `1px solid ${borderColor}`;
+    cell.style.borderInlineStart = `1px solid ${borderColor}`;
   }
 }
 
@@ -76,7 +78,7 @@ function renderGroupedHeaderBand(ctx: TableHeaderContext): void {
   if (ctx.options.selectable) {
     const spacer = document.createElement('div');
     spacer.style.position = 'sticky';
-    spacer.style.left = '0px';
+    spacer.style.insetInlineStart = '0px';
     spacer.style.zIndex = '4';
     spacer.style.width = `${ctx.selectColWidth}px`;
     spacer.style.minWidth = `${ctx.selectColWidth}px`;
@@ -135,7 +137,7 @@ export function renderTableHeader(ctx: TableHeaderContext): void {
     selCell.setAttribute('role', 'columnheader');
     selCell.setAttribute('aria-colindex', '1');
     selCell.style.position = 'sticky';
-    selCell.style.left = '0px';
+    selCell.style.insetInlineStart = '0px';
     selCell.style.zIndex = '4';
     selCell.style.width = `${ctx.selectColWidth}px`;
     selCell.style.minWidth = `${ctx.selectColWidth}px`;
@@ -147,7 +149,7 @@ export function renderTableHeader(ctx: TableHeaderContext): void {
 
     const allChk = document.createElement('input');
     allChk.type = 'checkbox';
-    allChk.setAttribute('aria-label', 'Select all rows');
+    allChk.setAttribute('aria-label', ctx.messages.selectAllRows);
     const totalCount = ctx.totalMatchingRows ?? ctx.processedRows.length;
     if (ctx.selectionMode === 'allMatching') {
       const excludedCount = ctx.excludedRowKeys?.size ?? 0;
@@ -229,7 +231,7 @@ export function renderTableHeader(ctx: TableHeaderContext): void {
     cell.style.userSelect = 'none';
     cell.style.cursor = col.sortable ? 'pointer' : 'default';
     if (col.sortable) {
-      cell.title = 'Click to sort, Shift+click to add secondary sort';
+      cell.title = ctx.messages.sortHelp;
     }
 
     const labelSpan = document.createElement('span');
@@ -257,7 +259,7 @@ export function renderTableHeader(ctx: TableHeaderContext): void {
       cell.tabIndex = 0;
       cell.dataset.ptSortKey = col.key;
       cell.setAttribute('aria-sort', sortState);
-      cell.setAttribute('aria-label', `Sort by ${col.label ?? col.key}, currently ${sortState}`);
+      cell.setAttribute('aria-label', ctx.messages.sortLabel(col.label ?? col.key, sortState));
 
       cell.addEventListener('click', (ev) => {
         if ((ev.target as HTMLElement).dataset.ptColResize === 'true') return;
@@ -275,7 +277,7 @@ export function renderTableHeader(ctx: TableHeaderContext): void {
     resizer.dataset.ptColResize = 'true';
     resizer.style.position = 'absolute';
     resizer.style.top = '0';
-    resizer.style.right = '0';
+    resizer.style.insetInlineEnd = '0';
     resizer.style.width = '6px';
     resizer.style.height = '100%';
     resizer.style.cursor = 'col-resize';
@@ -286,7 +288,8 @@ export function renderTableHeader(ctx: TableHeaderContext): void {
       const startWidth = ctx.getColumnWidth(col);
 
       const onMove = (moveEv: PointerEvent) => {
-        ctx.onColumnResize(col.key, clampColumnWidth(col, startWidth + (moveEv.clientX - startX)));
+        const direction = ctx.options.dir === 'rtl' ? -1 : 1;
+        ctx.onColumnResize(col.key, clampColumnWidth(col, startWidth + direction * (moveEv.clientX - startX)));
       };
       const onUp = () => {
         window.removeEventListener('pointermove', onMove);
@@ -321,7 +324,7 @@ export function renderTableColumnFilters(ctx: TableHeaderContext): void {
   if (ctx.options.selectable) {
     const spacer = document.createElement('div');
     spacer.style.position = 'sticky';
-    spacer.style.left = '0px';
+    spacer.style.insetInlineStart = '0px';
     spacer.style.zIndex = '3';
     spacer.style.width = `${ctx.selectColWidth}px`;
     spacer.style.minWidth = `${ctx.selectColWidth}px`;
@@ -389,7 +392,8 @@ export function renderTableColumnFilters(ctx: TableHeaderContext): void {
 
     const input = document.createElement('input');
     input.type = 'text';
-    input.placeholder = `Filter ${col.label ?? col.key}...`;
+    input.placeholder = ctx.messages.columnFilter(col.label ?? col.key);
+    input.setAttribute('aria-label', input.placeholder);
     const currentFilter = ctx.columnFilterValues.get(col.key);
     input.value = typeof currentFilter === 'string' ? currentFilter : '';
     input.style.width = '100%';

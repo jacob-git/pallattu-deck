@@ -8,12 +8,41 @@ Embeddable, user-editable TypeScript dashboard builder composing `@pallattu/data
 npm install @pallattu/deck
 ```
 
-Import the studio stylesheet once in your application entry point:
+## Mount and save a report
+
+Add a container for Studio.
+
+```html
+<div id="studio" style="min-height: 480px"></div>
+```
+
+Import the stylesheet once in your application entry point. Supply datasets and a save callback from the host.
 
 ```ts
-import { PallattuDeck, createDefaultConfig } from '@pallattu/deck';
+import { PallattuDeck, createDefaultConfig, serializeDeckConfig } from '@pallattu/deck';
 import '@pallattu/deck/style.css';
+
+const datasets = [
+  {
+    id: 'orders',
+    name: 'Orders',
+    rows: [
+      { orderId: 'O-1', orderDate: '2026-01-05', amount: 120 },
+      { orderId: 'O-2', orderDate: '2026-02-03', amount: 185 },
+    ],
+  },
+];
+
+const storageKey = 'orders.report';
+const deck = new PallattuDeck({
+  config: localStorage.getItem(storageKey) ?? createDefaultConfig({ title: 'Orders' }),
+  datasets,
+  mode: 'edit',
+  onSave: config => localStorage.setItem(storageKey, serializeDeckConfig(config)),
+}).mount(document.querySelector<HTMLElement>('#studio')!);
 ```
+
+Add widgets in Edit mode and use **Save** in the toolbar. Reload the page to reopen the saved configuration. The host supplies the datasets again on every mount. This example stores configuration in the current browser. Replace the save callback and config loader with the host's storage for reports shared across sessions or users.
 
 ## Features
 
@@ -40,7 +69,7 @@ Subscribe to dashboard events with `deck.on(event, handler)` (returns an unsubsc
 | `save` | `{ config: DeckConfig }` | Fired after `onSave` resolves |
 
 - **Data updates:** Register datasets via `new PallattuDeck({ datasets })` or `deck.registerDataset(def)`, and push live updates with `deck.updateDatasetRows(id, rows)`.
-- **Save failures:** `deck.save()` awaits your `onSave(config)` callback. If `onSave` rejects, `deck.save()` rejects without emitting `save` so the host app can surface an error and retry.
+- **Save failures:** `deck.save()` awaits your `onSave(config)` callback. If `onSave` rejects, `deck.save()` rejects without emitting `save` so the host app can surface an error and retry. Studio announces successful saves and errors. A failed toolbar save keeps focus on **Save** so the user can retry.
 - **Cleanup:** Call `deck.destroy()` when unmounting to disconnect `ResizeObserver`, remove pointer/DOM listeners, and destroy mounted widget instances.
 
 ## Custom Widget Plugins

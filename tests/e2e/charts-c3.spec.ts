@@ -88,3 +88,112 @@ test('C3: 10K-point min-max downsampling disclosure, self-contained SVG/PNG expo
   expect(result.pngLength).toBeGreaterThan(1000);
   expect(errors).toEqual([]);
 });
+
+test('narrow chart exports keep long legend labels and all swatches inside the image', async ({ page }) => {
+  await page.goto(`${PACKED_BASE}/charts-only.html`);
+  const results = await page.evaluate(async () => {
+    const { PallattuChart } = await import('@pallattu/charts');
+    const host = document.createElement('div');
+    host.style.cssText = 'width:320px;height:320px;font-family:system-ui';
+    document.body.append(host);
+    const options = {
+      type: 'bar',
+      data: [{ month: 'Jan', enterprise: 2650000, services: 830000, refunds: 20000 }],
+      xField: 'month',
+      valueFormat: 'currency',
+      showLegend: true,
+      series: [
+        { key: 'enterprise', label: 'Enterprise subscription revenue', color: '#2563eb' },
+        { key: 'services', label: 'Implementation services revenue', color: '#d97706' },
+        { key: 'refunds', label: 'SubscriptionRefundsAndImplementationFeeAdjustmentsAcrossRegions', color: '#0d9488' },
+      ],
+    } as const;
+    const chart = new PallattuChart(host, { ...options, data: [...options.data], series: [...options.series] });
+    const result = [];
+    for (const background of ['#ffffff', '#0f172a']) {
+      const markup = chart.exportSvg({ background })!;
+      const svg = new DOMParser().parseFromString(markup, 'image/svg+xml').documentElement;
+      const image = document.importNode(svg, true) as unknown as SVGSVGElement;
+      const width = Number(image.getAttribute('width'));
+      const height = Number(image.getAttribute('height'));
+      image.style.width = `${width}px`;
+      image.style.height = `${height}px`;
+      host.append(image);
+      const bounds = image.getBoundingClientRect();
+      const legend = image.querySelector('[data-pc-export-legend]')!;
+      const contained = [...legend.querySelectorAll('text, rect')].every(element => {
+        const entry = element.getBoundingClientRect();
+        return entry.left >= bounds.left && entry.right <= bounds.right
+          && entry.top >= bounds.top && entry.bottom <= bounds.bottom;
+      });
+      const png = new Image();
+      png.src = (await chart.exportPngDataUrl(1, { background }))!;
+      await png.decode();
+      result.push({
+        contained,
+        size: [width, height],
+        pngSize: [png.naturalWidth, png.naturalHeight],
+        colors: Array.from(legend.querySelectorAll('rect'), element => element.getAttribute('fill')),
+        labels: legend.textContent?.replace(/\s/g, ''),
+        background: image.querySelector('[data-pc-export-bg]')?.getAttribute('fill'),
+      });
+      image.remove();
+    }
+    chart.destroy();
+    host.remove();
+    return result;
+  });
+  expect(results.map(result => result.background)).toEqual(['#ffffff', '#0f172a']);
+  for (const result of results) {
+    expect(result.contained).toBe(true);
+    expect(result.size[0]).toBe(320);
+    expect(result.pngSize).toEqual(result.size);
+    expect(result.colors).toEqual(['#2563eb', '#d97706', '#0d9488']);
+    expect(result.labels).toBe(
+      'EnterprisesubscriptionrevenueImplementationservicesrevenueSubscriptionRefundsAndImplementationFeeAdjustmentsAcrossRegions'
+    );
+  }
+});
+
+test('a keyboard user can read chart values and export the chart without using the pointer', async ({ page }) => {
+  await page.goto(`${PACKED_BASE}/charts-only.html`);
+  await page.evaluate(async () => {
+    const { PallattuChart } = await import('@pallattu/charts');
+    const host = document.createElement('div');
+    host.id = 'keyboard-export-chart';
+    host.style.cssText = 'width:320px;height:260px';
+    const status = document.createElement('output');
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = 'Download sales chart';
+    document.body.append(host, button, status);
+
+    const chart = new PallattuChart(host, {
+      type: 'bar',
+      xField: 'month',
+      series: [{ key: 'sales', label: 'Platform revenue' }],
+      valueFormat: 'currency',
+      data: [{ month: 'January', sales: 42000 }, { month: 'February', sales: 50000 }],
+      interactiveZoom: true,
+      initialState: { viewport: { start: 0, end: 0.5 } },
+      onSelect: event => { status.textContent = String(event.value); },
+    });
+    button.addEventListener('click', () => chart.downloadSvg('sales.svg'));
+  });
+  const chart = page.locator('#keyboard-export-chart');
+  const mark = chart.getByRole('button', { name: 'January, Platform revenue: $42,000' });
+  const tooltip = chart.locator('.pc-chart-tooltip');
+  await expect(mark).toHaveAttribute('aria-label', /January, Platform revenue: \$42,000/);
+  await mark.focus();
+  await expect(tooltip).toBeVisible();
+  await expect(tooltip).toHaveText('January, Platform revenue: $42,000');
+  await page.keyboard.press('Escape');
+  await expect(tooltip).toBeHidden();
+  await expect(mark).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('status')).toHaveText('January');
+
+  const downloadReady = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download sales chart' }).press('Enter');
+  expect((await downloadReady).suggestedFilename()).toBe('sales.svg');
+});

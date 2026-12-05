@@ -29,8 +29,6 @@ export function makeBlankReturnsReportConfig(): DeckConfig {
   return createDefaultConfig({
     id: 'returns-report-blank',
     title: 'Monthly Returns Report (Blank Starting Point)',
-    description:
-      'Add a chart on the orders dataset, join returns (one-to-many), count distinct returned orders, and plot returnRate.',
   });
 }
 
@@ -38,8 +36,6 @@ export function makeFinishedReturnsReportConfig(): DeckConfig {
   return createDefaultConfig({
     id: 'returns-report-finished',
     title: 'Monthly Distinct-Order Returns Report',
-    description:
-      'Orders left-joined to Returns (one-to-many), counting distinct returned orders so duplicate return rows never inflate monthly rates.',
     relationships: [
       {
         id: 'orders-returns',
@@ -47,7 +43,6 @@ export function makeFinishedReturnsReportConfig(): DeckConfig {
         fromField: 'orderId',
         toDataset: 'returns',
         toField: 'orderId',
-        joinType: 'left',
         cardinality: 'one-to-many',
       },
     ],
@@ -56,10 +51,10 @@ export function makeFinishedReturnsReportConfig(): DeckConfig {
         id: 'returns-rate-chart',
         type: 'chart',
         title: 'Monthly Distinct-Order Return Rate',
-        position: { x: 0, y: 0, w: 8, h: 5 },
+        position: { x: 0, y: 0, w: 7, h: 5 },
         query: {
           datasetId: 'orders',
-          joins: [{ relationshipId: 'orders-returns' }],
+          joinRelationshipIds: ['orders-returns'],
           groupBy: ['orderDate'],
           dateGrains: { orderDate: 'month' },
           aggregations: [
@@ -83,7 +78,7 @@ export function makeFinishedReturnsReportConfig(): DeckConfig {
               value: '2026-03',
               yValue: 0.75,
               label: 'March spike',
-              color: '#dc2626',
+              color: 'var(--pd-text, #0f172a)',
             },
           ],
         },
@@ -92,10 +87,10 @@ export function makeFinishedReturnsReportConfig(): DeckConfig {
         id: 'returns-monthly-table',
         type: 'table',
         title: 'Monthly Audit Totals',
-        position: { x: 8, y: 0, w: 4, h: 5 },
+        position: { x: 7, y: 0, w: 5, h: 5 },
         query: {
           datasetId: 'orders',
-          joins: [{ relationshipId: 'orders-returns' }],
+          joinRelationshipIds: ['orders-returns'],
           groupBy: ['orderDate'],
           dateGrains: { orderDate: 'month' },
           aggregations: [
@@ -112,7 +107,7 @@ export function makeFinishedReturnsReportConfig(): DeckConfig {
             { key: 'orderDate', label: 'Month', width: 95 },
             { key: 'totalOrders', label: 'Orders', align: 'right', width: 70 },
             { key: 'returnedOrders', label: 'Returned', align: 'right', width: 80 },
-            { key: 'returnRate', label: 'Rate', align: 'right', valueFormat: 'percent' },
+            { key: 'returnRate', label: 'Rate', align: 'right', width: 70, valueFormat: 'percent' },
           ],
         },
       },

@@ -62,6 +62,17 @@ interface MountedWidget {
   type: string;
 }
 
+function saveStatusText(status: DeckSaveStatus): string {
+  switch (status.status) {
+    case 'dirty': return `Unsaved (rev ${status.revision})`;
+    case 'saving': return 'Saving...';
+    case 'saved': return `Saved (rev ${status.revision})`;
+    case 'conflict': return `Conflict (rev ${status.revision})`;
+    case 'error': return `Save failed: ${status.error ?? 'error'}`;
+    default: return '';
+  }
+}
+
 export class PallattuDeck {
   private store: DeckStore;
   private events = new EventEmitter<DeckEventMap>();
@@ -120,9 +131,12 @@ export class PallattuDeck {
       autosaveDelayMs: Math.max(0, options.autosaveDelayMs ?? 0),
       getConfig: () => this.store.getConfig(),
       onSave: options.onSave,
-      onStatusChange: () => {
+      onStatusChange: (status) => {
         if (this.toolbarEl) {
           this.renderToolbar(this.store.getConfig(), this.store.getMode());
+        }
+        if (status.status === 'saved' || status.status === 'error' || status.status === 'conflict') {
+          this.announce(saveStatusText(status));
         }
       },
       onSaved: (savedConfig) => {
@@ -1262,18 +1276,9 @@ export class PallattuDeck {
       statusBadge.style.borderRadius = '999px';
       statusBadge.style.color =
         saveStatus.status === 'error' || saveStatus.status === 'conflict'
-          ? '#b91c1c'
+          ? 'var(--pd-text)'
           : 'var(--pd-text-muted)';
-      statusBadge.textContent =
-        saveStatus.status === 'dirty'
-          ? `Unsaved (rev ${saveStatus.revision})`
-          : saveStatus.status === 'saving'
-            ? 'Saving...'
-            : saveStatus.status === 'saved'
-              ? `Saved (rev ${saveStatus.revision})`
-              : saveStatus.status === 'conflict'
-                ? `Conflict (rev ${saveStatus.revision})`
-                : `Save failed: ${saveStatus.error ?? 'error'}`;
+      statusBadge.textContent = saveStatusText(saveStatus);
       actionsEl.appendChild(statusBadge);
     }
 
@@ -1292,7 +1297,9 @@ export class PallattuDeck {
 
     if (this.onSave) {
       const saveBtn = this.createButton(this.messages.save ?? 'Save', () => {
-        void this.save();
+        void this.save().catch(() => {
+          // The save coordinator has already reported the failure.
+        });
       });
       saveBtn.dataset.pdFocusKey = 'save';
       actionsEl.appendChild(saveBtn);

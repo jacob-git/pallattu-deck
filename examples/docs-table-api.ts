@@ -45,6 +45,21 @@ export const TABLE_API_PAGES: DocPage[] = [
         ],
       },
       {
+        id: 'table-calculated-columns',
+        heading: 'Calculated columns',
+        paragraphs: [
+          'In Derived Margin & Aggregates, open Calculated columns and enter profit / revenue with Percent format. The zero-revenue row shows a blank margin. Save a named view to restore the formula, sort, and filters together.',
+          'Set editableCalculatedColumns to show the editor for local rows. Define formulas with calculatedColumns or replace them with setCalculatedColumns, which returns validation errors by column key. Results are read-only and are included in CSV and XLSX exports.',
+        ],
+      },
+      {
+        id: 'table-localization',
+        heading: 'Localization and right-to-left layouts',
+        paragraphs: [
+          'Pass messages to override built-in controls, status text, and accessible names. The defaultTableMessages export lists every entry. Use locale for counts and numeric formatting, dir for layout and horizontal keyboard navigation, and lang on the host element for the language of the interface.',
+        ],
+      },
+      {
         id: 'table-quickstart',
         heading: 'Mounting a Table (TypeScript & React)',
         paragraphs: [

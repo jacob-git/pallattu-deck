@@ -2,6 +2,7 @@ import { trailingColumnFlex } from './column-sizing.js';
 import { createBuiltinCellEditor } from './cell-editors.js';
 import { isColumnEditable } from './edit-engine.js';
 import { formatTableCellValue } from './format.js';
+import type { ResolvedTableMessages } from './messages.js';
 import type { ColumnWindow } from './remote-row-model.js';
 import type { RowHeightLayout } from './row-heights.js';
 import { getTableCellValue, type DisplayRow } from './row-model.js';
@@ -16,6 +17,9 @@ import type {
 
 export interface TableViewportContext {
   options: TableOptions;
+  messages: ResolvedTableMessages;
+  loading: boolean;
+  loadFailed: boolean;
   scrollerEl: HTMLElement;
   viewportEl: HTMLElement;
   displayRows: DisplayRow[];
@@ -74,16 +78,16 @@ function applyPinnedCellStyle(
   const pinnedRight = rightOffsets.get(colKey);
   if (pinnedLeft !== undefined) {
     cell.style.position = 'sticky';
-    cell.style.left = `${pinnedLeft}px`;
+    cell.style.insetInlineStart = `${pinnedLeft}px`;
     cell.style.zIndex = '1';
     cell.style.background = bg;
-    cell.style.borderRight = `1px solid ${borderColor}`;
+    cell.style.borderInlineEnd = `1px solid ${borderColor}`;
   } else if (pinnedRight !== undefined) {
     cell.style.position = 'sticky';
-    cell.style.right = `${pinnedRight}px`;
+    cell.style.insetInlineEnd = `${pinnedRight}px`;
     cell.style.zIndex = '1';
     cell.style.background = bg;
-    cell.style.borderLeft = `1px solid ${borderColor}`;
+    cell.style.borderInlineStart = `1px solid ${borderColor}`;
   }
 }
 
@@ -112,11 +116,13 @@ export function renderTableViewport(ctx: TableViewportContext): void {
   ctx.scrollerEl.removeAttribute('aria-activedescendant');
 
   if (total === 0) {
+    if (ctx.loadFailed) return;
     const empty = document.createElement('div');
     empty.style.padding = '24px';
     empty.style.textAlign = 'center';
     empty.style.color = 'var(--pd-text-muted, #64748b)';
-    empty.textContent = ctx.options.messages?.noMatchingRows ?? 'No matching rows';
+    empty.textContent = ctx.loading ? ctx.messages.loadingRows : ctx.messages.noMatchingRows;
+    empty.setAttribute('role', 'status');
     ctx.viewportEl.appendChild(empty);
     return;
   }
@@ -199,7 +205,7 @@ export function renderTableViewport(ctx: TableViewportContext): void {
       if (ctx.options.selectable) {
         const spacer = document.createElement('div');
         spacer.style.position = 'sticky';
-        spacer.style.left = '0px';
+        spacer.style.insetInlineStart = '0px';
         spacer.style.zIndex = '1';
         spacer.style.width = `${ctx.selectColWidth}px`;
         spacer.style.minWidth = `${ctx.selectColWidth}px`;
@@ -231,22 +237,22 @@ export function renderTableViewport(ctx: TableViewportContext): void {
         cell.style.overflow = 'hidden';
         cell.style.textOverflow = 'ellipsis';
         cell.style.whiteSpace = 'nowrap';
-        cell.style.textAlign = col.align ?? 'left';
+        cell.style.textAlign = col.align ?? 'start';
 
         if (colIdx === 0) {
           const arrow = entry.collapsed ? '▸' : '▾';
-          cell.style.paddingLeft = `${10 + entry.depth * 16}px`;
-          cell.textContent = `${arrow} ${entry.label} (${entry.count.toLocaleString()})`;
+          cell.style.paddingInlineStart = `${10 + entry.depth * 16}px`;
+          cell.textContent = `${arrow} ${ctx.messages.groupSummary(entry.label, entry.count.toLocaleString(ctx.options.locale))}`;
         } else if (col.key in entry.subtotals) {
           const subtotal = entry.subtotals[col.key]!;
           const isCountAgg = col.aggFunc === 'count' || col.aggFunc === 'countDistinct';
           cell.textContent = isCountAgg
-            ? subtotal.toLocaleString()
+            ? subtotal.toLocaleString(ctx.options.locale)
             : col.format
               ? col.format(subtotal, {})
               : col.valueFormat
                 ? formatTableCellValue(subtotal, col.valueFormat)
-                : subtotal.toLocaleString();
+                : subtotal.toLocaleString(ctx.options.locale);
         }
         rowEl.appendChild(cell);
       }
@@ -278,7 +284,7 @@ export function renderTableViewport(ctx: TableViewportContext): void {
       rowEl.style.padding = '0 12px';
       rowEl.style.color = 'var(--pd-text-muted, #94a3b8)';
       rowEl.style.fontSize = '12px';
-      rowEl.textContent = `Loading row ${entry.dataIndex + 1}...`;
+      rowEl.textContent = ctx.messages.loadingRow((entry.dataIndex + 1).toLocaleString(ctx.options.locale));
       fragment.appendChild(rowEl);
       continue;
     }
@@ -311,7 +317,7 @@ export function renderTableViewport(ctx: TableViewportContext): void {
       selCell.setAttribute('role', 'gridcell');
       selCell.setAttribute('aria-colindex', '1');
       selCell.style.position = 'sticky';
-      selCell.style.left = '0px';
+      selCell.style.insetInlineStart = '0px';
       selCell.style.zIndex = '1';
       selCell.style.width = `${ctx.selectColWidth}px`;
       selCell.style.minWidth = `${ctx.selectColWidth}px`;
@@ -324,7 +330,7 @@ export function renderTableViewport(ctx: TableViewportContext): void {
       const chk = document.createElement('input');
       chk.type = 'checkbox';
       chk.checked = isSelected;
-      chk.setAttribute('aria-label', `Select row ${rowKey}`);
+      chk.setAttribute('aria-label', ctx.messages.selectRow(rowKey));
       chk.addEventListener('click', (ev) => ev.stopPropagation());
       chk.addEventListener('change', () => ctx.onToggleRowSelect(rowKey, chk.checked));
       selCell.appendChild(chk);
@@ -509,7 +515,7 @@ export function renderTableViewport(ctx: TableViewportContext): void {
         cell.style.zIndex = isPinnedCol ? '3' : '2';
         cell.style.borderBottom = '1px solid var(--pd-border, #e2e8f0)';
       }
-      cell.style.textAlign = col.align ?? 'left';
+      cell.style.textAlign = col.align ?? 'start';
       if (canEdit && !isEditing) {
         cell.style.cursor = 'cell';
       }
@@ -530,7 +536,7 @@ export function renderTableViewport(ctx: TableViewportContext): void {
         } else {
           cell.style.boxShadow = 'inset 0 0 0 1.5px #d97706';
           cell.style.background = 'color-mix(in srgb, #f59e0b 10%, var(--pd-surface, #ffffff))';
-          cell.title = `Unsaved draft (was: ${String(draft.originalValue ?? '')})`;
+          cell.title = ctx.messages.draftCell(String(draft.originalValue ?? ''));
         }
       }
 
@@ -549,7 +555,7 @@ export function renderTableViewport(ctx: TableViewportContext): void {
           commit: (nextValue) => ctx.onEditorCommit(actionRowKey, col.key, nextValue),
           cancel: () => ctx.onEditorCancel(),
           allowInvalidCommit: ctx.options.editMode === 'batch',
-        });
+        }, ctx.messages);
         cell.appendChild(editorInstance.element);
         if (editorInstance.destroy) {
           ctx.registerCleanup(editorInstance.destroy);
@@ -588,9 +594,9 @@ export function renderTableViewport(ctx: TableViewportContext): void {
           }
           const handle = document.createElement('div');
           handle.setAttribute('data-pt-fill-handle', 'true');
-          handle.setAttribute('title', 'Drag to fill down or across (Ctrl+D / Ctrl+R)');
+          handle.setAttribute('title', ctx.messages.fillHandleHelp);
           handle.style.position = 'absolute';
-          handle.style.right = '0';
+          handle.style.insetInlineEnd = '0';
           handle.style.bottom = '0';
           handle.style.width = '7px';
           handle.style.height = '7px';
@@ -619,14 +625,14 @@ export function renderTableViewport(ctx: TableViewportContext): void {
         }
 
         if (colIdx === 0 && entry.treeDepth !== undefined) {
-          cell.style.paddingLeft = `${10 + entry.treeDepth * 18}px`;
+          cell.style.paddingInlineStart = `${10 + entry.treeDepth * 18}px`;
           if (entry.hasChildren) {
             const treeIdField = ctx.options.treeData?.idField ?? 'id';
             const treeKey = `tree::${String(row[treeIdField] ?? entry.dataIndex)}`;
             const toggle = document.createElement('button');
             toggle.type = 'button';
             toggle.textContent = entry.treeExpanded ? '▾' : '▸';
-            toggle.setAttribute('aria-label', entry.treeExpanded ? 'Collapse branch' : 'Expand branch');
+            toggle.setAttribute('aria-label', entry.treeExpanded ? ctx.messages.collapseBranch : ctx.messages.expandBranch);
             toggle.setAttribute('data-pt-tree-toggle', treeKey);
             toggle.style.border = 'none';
             toggle.style.background = 'transparent';

@@ -1,7 +1,10 @@
+import { buildCalculatedColumns } from './calc-columns.js';
+import { openCalculatedColumnEditor } from './calc-column-editor.js';
 import { fitViewportWidths, measureColumnWidths } from './column-sizing.js';
 import { buildTablePrintHtml, toCsv } from './csv.js';
 import { toXlsx } from './xlsx.js';
-import { formatTableCellValue } from './format.js';
+import { formatTableCellValue, withTableLocale } from './format.js';
+import { resolveTableMessages, type ResolvedTableMessages } from './messages.js';
 import {
   EditHistoryStack,
   applyChangesToRows,
@@ -34,6 +37,7 @@ import {
   type DisplayRow,
 } from './row-model.js';
 import type {
+  TableCalculatedColumn,
   TableCellChange,
   TableCellCoords,
   TableCellRange,
@@ -63,7 +67,11 @@ let nextViewportId = 0;
 export class PallattuTable {
   private container: HTMLElement;
   private options: TableOptions;
+  private messages: ResolvedTableMessages;
   private columns: TableColumn[] = [];
+  private baseColumns: TableColumn[] = [];
+  private calculatedColumns: TableCalculatedColumn[] = [];
+  private calculatedColumnErrors = new Map<string, string>();
   private columnOrder: string[] = [];
   private columnWidths = new Map<string, number>();
   private columnMaxValues = new Map<string, number>();
@@ -153,8 +161,10 @@ export class PallattuTable {
   constructor(container: HTMLElement, options: TableOptions) {
     this.container = container;
     this.options = options;
+    this.messages = resolveTableMessages(options.messages);
     this.groupBy = options.groupBy;
-    this.columns = resolveTableColumns(options);
+    this.calculatedColumns = structuredClone(options.calculatedColumns ?? []);
+    this.resolveColumns();
     this.columnOrder = this.columns.map((c) => c.key);
     for (const col of this.columns) {
       if (col.hidden) this.hiddenColumns.add(col.key);
@@ -185,6 +195,7 @@ export class PallattuTable {
     this.controlsEl.style.display = 'flex';
     this.controlsEl.style.alignItems = 'center';
     this.controlsEl.style.justifyContent = 'space-between';
+    this.controlsEl.style.flexWrap = 'wrap';
     this.controlsEl.style.gap = '8px';
     this.controlsEl.style.paddingBottom = '8px';
 
@@ -204,12 +215,13 @@ export class PallattuTable {
     this.editBannerEl.style.display = 'none';
     this.editBannerEl.style.alignItems = 'center';
     this.editBannerEl.style.justifyContent = 'space-between';
+    this.editBannerEl.style.flexWrap = 'wrap';
     this.editBannerEl.style.gap = '8px';
     this.editBannerEl.style.padding = '6px 10px';
     this.editBannerEl.style.marginBottom = '6px';
     this.editBannerEl.style.borderRadius = '6px';
     this.editBannerEl.style.fontSize = '12px';
-    this.editBannerEl.style.color = '#dc2626';
+    this.editBannerEl.style.color = 'var(--pd-text, #0f172a)';
     this.editBannerEl.style.border = '1px solid rgba(220, 38, 38, 0.35)';
     this.editBannerEl.style.background = 'rgba(220, 38, 38, 0.08)';
 
@@ -235,7 +247,7 @@ export class PallattuTable {
     this.scrollerEl.className = 'pt-table-scroller';
     this.scrollerEl.tabIndex = 0;
     this.scrollerEl.setAttribute('role', 'grid');
-    this.scrollerEl.setAttribute('aria-label', 'Data table');
+    this.scrollerEl.setAttribute('aria-label', this.messages.gridLabel);
     this.scrollerEl.style.flex = '1';
     this.scrollerEl.style.minHeight = '0';
     this.scrollerEl.style.overflow = 'auto';
@@ -345,7 +357,7 @@ export class PallattuTable {
 
     this.pinnedRecordsEl.style.cssText = 'overflow:auto;max-height:30%;flex-shrink:0';
     this.pinnedRecordsEl.setAttribute('role', 'region');
-    this.pinnedRecordsEl.setAttribute('aria-label', 'Pinned records');
+    this.pinnedRecordsEl.setAttribute('aria-label', this.messages.pinnedRecords);
     this.pinnedRecordsEl.tabIndex = 0;
     this.pinnedRecordsEl.hidden = true;
     this.rowActionStatus.setAttribute('role', 'status');
@@ -387,13 +399,19 @@ export class PallattuTable {
   update(nextOptions: TableOptions): void {
     const rowsChanged = nextOptions.rows !== this.options.rows;
     if (nextOptions.groupBy !== this.options.groupBy) this.groupBy = nextOptions.groupBy;
+    if (nextOptions.calculatedColumns !== this.options.calculatedColumns) {
+      this.calculatedColumns = structuredClone(nextOptions.calculatedColumns ?? []);
+    }
     this.options = nextOptions;
+    this.messages = resolveTableMessages(nextOptions.messages);
+    this.scrollerEl.setAttribute('aria-label', this.messages.gridLabel);
+    this.pinnedRecordsEl.setAttribute('aria-label', this.messages.pinnedRecords);
     if (rowsChanged) {
       this.dataEpoch += 1;
       this.cellCommitTracks.clear();
       this.editingCell = null;
     }
-    this.columns = resolveTableColumns(nextOptions);
+    this.resolveColumns();
     this.syncColumnOrderWithColumns();
     if (nextOptions.columns && !nextOptions.state?.hiddenColumns) {
       for (const col of this.columns) {
@@ -419,7 +437,7 @@ export class PallattuTable {
     this.lastDraftStatusText = null;
     this.editingCell = null;
     this.options = { ...this.options, rows };
-    this.columns = resolveTableColumns(this.options);
+    this.resolveColumns();
     this.syncColumnOrderWithColumns();
     this.recomputeRows();
     this.renderDraftBar();
@@ -438,7 +456,7 @@ export class PallattuTable {
     this.cellCommitTracks.clear();
     this.editingCell = null;
     this.options = { ...this.options, rows: result.rows };
-    this.columns = resolveTableColumns(this.options);
+    this.resolveColumns();
     this.syncColumnOrderWithColumns();
     this.recomputeRows();
     this.renderHeader();
@@ -536,6 +554,9 @@ export class PallattuTable {
       pinnedRowKeys: [...this.pinnedRowKeys],
       rowOrder: [...this.rowOrder],
       selectedRowKeys: [...this.selectedRowKeys],
+      ...(this.calculatedColumns.length || this.options.editableCalculatedColumns || this.options.calculatedColumns
+        ? { calculatedColumns: this.getCalculatedColumns() }
+        : {}),
       ...(this.selectionMode === 'allMatching'
         ? {
             selectionMode: 'allMatching' as const,
@@ -555,6 +576,28 @@ export class PallattuTable {
     this.renderHeader();
     this.renderVisibleRows();
     this.renderTotalsRow();
+  }
+
+  getCalculatedColumns(): TableCalculatedColumn[] {
+    return structuredClone(this.calculatedColumns);
+  }
+
+  getMessages(): Readonly<ResolvedTableMessages> {
+    return { ...this.messages };
+  }
+
+  getCalculatedColumnErrors(): ReadonlyMap<string, string> {
+    return new Map(this.calculatedColumnErrors);
+  }
+
+  /** Replace formulas atomically. An entry in the returned map indicates a rejected change. */
+  setCalculatedColumns(definitions: TableCalculatedColumn[]): ReadonlyMap<string, string> {
+    if (this.options.remoteRowSource && definitions.length) {
+      return new Map([['', this.messages.calculationsRequireLocalRows]]);
+    }
+    const { errors } = buildCalculatedColumns(definitions, this.baseColumns, this.messages);
+    if (errors.size === 0) this.setState({ calculatedColumns: definitions });
+    return errors;
   }
 
   setSorts(sorts: TableSort[]): void {
@@ -717,7 +760,7 @@ export class PallattuTable {
   private renderPinnedRecords(): void {
     const records = document.createElement('table');
     const caption = records.createCaption();
-    caption.textContent = 'Pinned records';
+    caption.textContent = this.messages.pinnedRecords;
     records.style.cssText = 'border-collapse:collapse;width:100%;text-align:start;background:var(--pd-surface-subtle, #f1f5f9)';
     const columns = this.getVisibleColumns();
     const header = records.createTHead().insertRow();
@@ -757,7 +800,9 @@ export class PallattuTable {
     const key = this.focusedRowKey;
     const moved = key !== null && this.moveRow(key, direction);
     if (moved && this.focusedDisplayIndex >= 0) this.ensureRowVisible(this.focusedDisplayIndex);
-    this.rowActionStatus.textContent = moved ? `Row moved ${direction}.` : 'Row cannot move further.';
+    this.rowActionStatus.textContent = moved
+      ? direction === 'up' ? this.messages.rowMovedUp : this.messages.rowMovedDown
+      : this.messages.rowCannotMove;
   }
 
   private updateRowActionButtons(): void {
@@ -765,7 +810,7 @@ export class PallattuTable {
     if (!pin || !up || !down || !clear) return;
     const key = this.focusedRowKey;
     const pinned = key !== null && this.pinnedRowKeys.has(key);
-    pin.textContent = pinned ? 'Unpin row' : 'Pin row';
+    pin.textContent = pinned ? this.messages.unpinRow : this.messages.pinRow;
     pin.disabled = key === null || this.focusedDisplayIndex < 0;
     clear.disabled = !this.pinnedRowKeys.size;
     up.disabled = down.disabled = pin.disabled || !this.canMoveRows();
@@ -929,7 +974,7 @@ export class PallattuTable {
           ? this.options.rows
           : this.processedRows;
     return toXlsx(rows, this.getVisibleColumns(), {
-      sheetName: options?.sheetName ?? 'Table Export',
+      sheetName: options?.sheetName ?? this.messages.exportTitle,
       includeTotals: options?.includeTotals ?? Boolean(this.options.pinnedTotals),
       escapeFormulas: options?.escapeFormulas ?? true,
     });
@@ -953,7 +998,7 @@ export class PallattuTable {
     return bytes;
   }
 
-  buildPrintHtml(title = 'Table Export', scope: 'filtered' | 'selected' | 'all' = 'filtered'): string {
+  buildPrintHtml(title = this.messages.exportTitle, scope: 'filtered' | 'selected' | 'all' = 'filtered'): string {
     const rows =
       scope === 'selected'
         ? this.getSelectedRows()
@@ -1060,13 +1105,13 @@ export class PallattuTable {
     }
     const validationErrors = allDrafts.filter((d) => d.validationError !== null).length;
     if (validationErrors > 0) {
-      this.lastDraftStatusText = `Fix ${validationErrors} validation error${validationErrors === 1 ? '' : 's'} before saving.`;
+      this.lastDraftStatusText = this.messages.fixValidationErrors(validationErrors);
       this.renderDraftBar();
       return { savedRowKeys: [], rejectedRows: {}, validationErrors };
     }
 
     this.savingDrafts = true;
-    this.lastDraftStatusText = 'Saving draft changes...';
+    this.lastDraftStatusText = this.messages.draftSaving;
     this.renderDraftBar();
 
     const epoch = this.dataEpoch;
@@ -1102,7 +1147,7 @@ export class PallattuTable {
           }
           this.draftChanges.delete(cellKey);
         } else {
-          const reason = rejectedRows[draft.rowKey] ?? 'Save rejected by host';
+          const reason = rejectedRows[draft.rowKey] ?? this.messages.saveRejected;
           rejectedRows[draft.rowKey] = reason;
           const liveDraft = this.draftChanges.get(cellKey);
           if (liveDraft) {
@@ -1129,13 +1174,13 @@ export class PallattuTable {
       const savedRowKeys = Array.from(acceptedSet);
       const rejectedEntries = Object.entries(rejectedRows);
       if (rejectedEntries.length > 0) {
-        const summary = rejectedEntries.map(([rk, msg]) => `${rk}: ${msg}`).join('; ');
+        const summary = rejectedEntries.map(([rk, msg]) => this.messages.draftRowError(rk, msg)).join('; ');
         this.lastDraftStatusText =
           savedRowKeys.length > 0
-            ? `Saved ${savedRowKeys.length} row${savedRowKeys.length === 1 ? '' : 's'} · ${rejectedEntries.length} failed (${summary})`
-            : `Save failed for ${rejectedEntries.length} row${rejectedEntries.length === 1 ? '' : 's'} (${summary})`;
+            ? this.messages.draftsPartiallySaved(savedRowKeys.length, rejectedEntries.length, summary)
+            : this.messages.draftRowsFailed(rejectedEntries.length, summary);
       } else {
-        this.lastDraftStatusText = `Saved ${savedRowKeys.length} row${savedRowKeys.length === 1 ? '' : 's'}.`;
+        this.lastDraftStatusText = this.messages.draftsSaved(savedRowKeys.length);
       }
 
       this.renderDraftBar();
@@ -1149,7 +1194,7 @@ export class PallattuTable {
         draft.saveError = msg;
         rejectedRows[draft.rowKey] = msg;
       }
-      this.lastDraftStatusText = `Save failed: ${msg}`;
+      this.lastDraftStatusText = this.messages.draftSaveError(msg);
       this.renderDraftBar();
       this.renderVisibleRows();
       this.options.onDraftsChange?.(this.getDraftChanges());
@@ -1190,13 +1235,7 @@ export class PallattuTable {
     if (this.lastDraftStatusText) {
       msg.textContent = this.lastDraftStatusText;
     } else {
-      const parts = [
-        `${drafts.length} unsaved change${drafts.length === 1 ? '' : 's'} across ${rowKeys.size} row${rowKeys.size === 1 ? '' : 's'}`,
-      ];
-      if (valErrCount > 0) {
-        parts.push(`${valErrCount} validation error${valErrCount === 1 ? '' : 's'}`);
-      }
-      msg.textContent = parts.join(' · ');
+      msg.textContent = this.messages.draftCount(drafts.length, rowKeys.size, valErrCount);
     }
 
     const actions = document.createElement('div');
@@ -1208,7 +1247,7 @@ export class PallattuTable {
       saveBtn.type = 'button';
       saveBtn.className = 'pd-btn';
       saveBtn.setAttribute('data-pt-draft-save', 'true');
-      saveBtn.textContent = saveErrCount > 0 ? 'Retry Failed' : 'Save Changes';
+      saveBtn.textContent = saveErrCount > 0 ? this.messages.retryFailed : this.messages.saveChanges;
       saveBtn.disabled = this.savingDrafts || valErrCount > 0;
       saveBtn.addEventListener('click', () => {
         void this.saveDrafts();
@@ -1218,7 +1257,7 @@ export class PallattuTable {
       discardBtn.type = 'button';
       discardBtn.className = 'pd-btn';
       discardBtn.setAttribute('data-pt-draft-discard', 'true');
-      discardBtn.textContent = 'Discard All';
+      discardBtn.textContent = this.messages.discardAll;
       discardBtn.disabled = this.savingDrafts;
       discardBtn.addEventListener('click', () => {
         this.discardDrafts();
@@ -1228,7 +1267,7 @@ export class PallattuTable {
       const dismissBtn = document.createElement('button');
       dismissBtn.type = 'button';
       dismissBtn.className = 'pd-btn';
-      dismissBtn.textContent = 'Dismiss';
+      dismissBtn.textContent = this.messages.dismiss;
       dismissBtn.addEventListener('click', () => {
         this.lastDraftStatusText = null;
         this.renderDraftBar();
@@ -1312,7 +1351,7 @@ export class PallattuTable {
           return false;
         }
         if (allowed === false) {
-          throw new Error('Save rejected by host.');
+          throw new Error(this.messages.editRejected);
         }
       } catch (err) {
         if (this.destroyed || epoch !== this.dataEpoch) {
@@ -1690,7 +1729,7 @@ export class PallattuTable {
         }
         const raw = line[cOffset]!;
         const editorType = resolveEditorType(col, entry.row[col.key]);
-        const parsed = parseValueForEditor(raw, editorType, col.editorOptions);
+        const parsed = parseValueForEditor(raw, editorType, col.editorOptions, this.messages);
         if (!parsed.ok) {
           rejected.push(`Row ${rk} (${col.key}): ${parsed.error}`);
           continue;
@@ -1921,16 +1960,24 @@ export class PallattuTable {
 
   private updateFindStatus(): void {
     if (!this.findStatusEl) return;
-    const msg = this.options.messages;
     const n = this.findMatches.length;
     this.findStatusEl.textContent = !this.findQuery
       ? ''
       : n === 0
-        ? (msg?.findNoMatches ?? 'No matches')
-        : `${this.findIndex + 1} of ${n}`;
+        ? this.messages.findNoMatches
+        : this.messages.findPosition(this.formatCount(this.findIndex + 1), this.formatCount(n));
+  }
+
+  private formatCount(count: number): string {
+    return count.toLocaleString(this.options.locale);
   }
 
   private applyStatePatch(patch: Partial<TableState>, notify: boolean): void {
+    if (Array.isArray(patch.calculatedColumns)) {
+      this.calculatedColumns = structuredClone(patch.calculatedColumns);
+      this.resolveColumns();
+      this.syncColumnOrderWithColumns();
+    }
     if (patch.pinnedRowKeys) this.pinnedRowKeys = new Set(patch.pinnedRowKeys);
     if (patch.rowOrder) this.rowOrder = [...new Set(patch.rowOrder)];
     if ('filterExpression' in patch) this.filterExpression = structuredClone(patch.filterExpression ?? null);
@@ -1977,6 +2024,42 @@ export class PallattuTable {
     if (notify) {
       this.emitStateChange();
     }
+  }
+
+  private resolveColumns(): void {
+    const previousKeys = this.columns.map((column) => column.key);
+    const previousBaseKeys = new Set(this.baseColumns.map((column) => column.key));
+    this.baseColumns = resolveTableColumns(this.options);
+    const definitions = this.options.remoteRowSource ? [] : this.calculatedColumns;
+    const { columns, errors } = buildCalculatedColumns(definitions, this.baseColumns, this.messages);
+    this.columns = [...this.baseColumns, ...columns.map(column => ({
+      ...column,
+      valueFormat: withTableLocale(column.valueFormat, this.options.locale),
+    }))];
+    this.calculatedColumnErrors = errors;
+    if (this.options.remoteRowSource && this.calculatedColumns.length) {
+      this.calculatedColumnErrors.set('', this.messages.calculationsRequireLocalRows);
+    }
+    const keys = new Set(this.columns.map((column) => column.key));
+    const removed = new Set(previousKeys.filter((key) => !keys.has(key) && !previousBaseKeys.has(key)));
+    if (!removed.size) return;
+
+    this.sorts = this.sorts.filter((sort) => !removed.has(sort.key));
+    for (const key of removed) {
+      this.columnFilterValues.delete(key);
+      this.columnWidths.delete(key);
+      this.hiddenColumns.delete(key);
+      this.pinnedColumns.delete(key);
+    }
+    const prune = (expression: TableFilterExpression): TableFilterExpression | null => {
+      if (!('join' in expression)) return removed.has(expression.field) ? null : expression;
+      const conditions = expression.conditions.map(prune).filter((condition) => condition !== null);
+      return conditions.length ? { ...expression, conditions } : null;
+    };
+    if (this.filterExpression) this.filterExpression = prune(this.filterExpression);
+    if (this.activeCell && removed.has(this.activeCell.columnKey)) this.activeCell = null;
+    if (this.rangeAnchor && removed.has(this.rangeAnchor.columnKey)) this.rangeAnchor = null;
+    this.cellRanges = this.cellRanges.filter((range) => !removed.has(range.start.columnKey) && !removed.has(range.end.columnKey));
   }
 
   private syncColumnOrderWithColumns(): void {
@@ -2100,7 +2183,14 @@ export class PallattuTable {
     const left = ordered.filter((c) => this.pinnedColumns.get(c.key) === 'left');
     const center = ordered.filter((c) => !this.pinnedColumns.has(c.key));
     const right = ordered.filter((c) => this.pinnedColumns.get(c.key) === 'right');
-    return [...left, ...center, ...right];
+    return this.options.dir === 'rtl'
+      ? [...right.reverse(), ...center, ...left.reverse()]
+      : [...left, ...center, ...right];
+  }
+
+  private getLayoutPins(): ReadonlyMap<string, 'left' | 'right'> {
+    if (this.options.dir !== 'rtl') return this.pinnedColumns;
+    return new Map([...this.pinnedColumns].map(([key, pin]) => [key, pin === 'left' ? 'right' : 'left']));
   }
 
   private getColumnWidth(col: TableColumn): number {
@@ -2125,11 +2215,13 @@ export class PallattuTable {
     left.style.display = 'flex';
     left.style.alignItems = 'center';
     left.style.gap = '8px';
+    left.style.flexWrap = 'wrap';
 
     if (showSearch) {
       const input = document.createElement('input');
       input.type = 'search';
-      input.placeholder = this.options.messages?.searchPlaceholder ?? 'Search rows...';
+      input.placeholder = this.messages.searchPlaceholder;
+      input.setAttribute('aria-label', this.messages.searchPlaceholder);
       input.value = this.searchQuery;
       input.style.padding = '4px 8px';
       input.style.borderRadius = '5px';
@@ -2153,12 +2245,11 @@ export class PallattuTable {
 
     this.findStatusEl = null;
     if (this.options.findable) {
-      const msg = this.options.messages;
       const input = document.createElement('input');
       input.type = 'search';
       input.setAttribute('data-pt-find-input', 'true');
-      input.setAttribute('aria-label', msg?.findLabel ?? 'Find in results');
-      input.placeholder = msg?.findPlaceholder ?? 'Find in results...';
+      input.setAttribute('aria-label', this.messages.findLabel);
+      input.placeholder = this.messages.findPlaceholder;
       input.value = this.findQuery;
       input.style.padding = '4px 8px';
       input.style.borderRadius = '5px';
@@ -2202,25 +2293,25 @@ export class PallattuTable {
     right.style.display = 'flex';
     right.style.alignItems = 'center';
     right.style.gap = '6px';
+    right.style.flexWrap = 'wrap';
 
     if (this.options.rowActions && !this.remoteModel) {
-      right.style.flexWrap = 'wrap';
       const actions: Array<[string, () => void]> = [
-        ['Pin row', () => {
+        [this.messages.pinRow, () => {
           const key = this.focusedRowKey;
           if (key === null) return;
           const keys = new Set(this.pinnedRowKeys);
           const pinned = keys.delete(key);
           if (!pinned) keys.add(key);
           this.setPinnedRowKeys([...keys]);
-          this.rowActionStatus.textContent = pinned ? 'Row unpinned.' : 'Row pinned.';
+          this.rowActionStatus.textContent = pinned ? this.messages.rowUnpinned : this.messages.rowPinned;
         }],
-        ['Move row up', () => this.moveFocusedRow('up')],
-        ['Move row down', () => this.moveFocusedRow('down')],
-        ['Clear pins', () => {
+        [this.messages.moveRowUp, () => this.moveFocusedRow('up')],
+        [this.messages.moveRowDown, () => this.moveFocusedRow('down')],
+        [this.messages.clearPins, () => {
           this.setPinnedRowKeys([]);
           this.scrollerEl.focus();
-          this.rowActionStatus.textContent = 'Pinned records cleared.';
+          this.rowActionStatus.textContent = this.messages.pinsCleared;
         }],
       ];
       for (const [label, action] of actions) {
@@ -2240,14 +2331,14 @@ export class PallattuTable {
 
       const summary = document.createElement('summary');
       summary.className = 'pd-btn';
-      summary.textContent = this.options.messages?.columns ?? 'Columns';
+      summary.textContent = this.messages.columns;
       summary.style.listStyle = 'none';
       summary.style.padding = '4px 10px';
       summary.style.fontSize = '12px';
 
       const menu = document.createElement('div');
       menu.style.position = 'absolute';
-      menu.style.right = '0';
+      menu.style.insetInlineEnd = '0';
       menu.style.top = 'calc(100% + 4px)';
       menu.style.zIndex = '25';
       menu.style.minWidth = '210px';
@@ -2262,11 +2353,11 @@ export class PallattuTable {
 
       const content = document.createElement('button');
       content.type = 'button';
-      content.textContent = this.options.messages?.fitToContent ?? 'Fit columns to content';
+      content.textContent = this.messages.fitToContent;
       content.addEventListener('click', () => this.fitColumnsToContent());
       const viewport = document.createElement('button');
       viewport.type = 'button';
-      viewport.textContent = this.options.messages?.fitToViewport ?? 'Fit columns to viewport';
+      viewport.textContent = this.messages.fitToViewport;
       viewport.addEventListener('click', () => this.fitColumnsToViewport());
       menu.append(content, viewport);
 
@@ -2307,7 +2398,10 @@ export class PallattuTable {
         const upBtn = document.createElement('button');
         upBtn.type = 'button';
         upBtn.textContent = '↑';
-        upBtn.title = `Move ${col.label ?? col.key} left`;
+        upBtn.title = this.options.dir === 'rtl'
+          ? this.messages.moveColumnRight(col.label ?? col.key)
+          : this.messages.moveColumnLeft(col.label ?? col.key);
+        upBtn.setAttribute('aria-label', upBtn.title);
         upBtn.disabled = idx === 0;
         upBtn.style.fontSize = '11px';
         upBtn.addEventListener('click', () => this.moveColumn(col.key, idx - 1));
@@ -2315,7 +2409,10 @@ export class PallattuTable {
         const downBtn = document.createElement('button');
         downBtn.type = 'button';
         downBtn.textContent = '↓';
-        downBtn.title = `Move ${col.label ?? col.key} right`;
+        downBtn.title = this.options.dir === 'rtl'
+          ? this.messages.moveColumnLeft(col.label ?? col.key)
+          : this.messages.moveColumnRight(col.label ?? col.key);
+        downBtn.setAttribute('aria-label', downBtn.title);
         downBtn.disabled = idx === this.columnOrder.length - 1;
         downBtn.style.fontSize = '11px';
         downBtn.addEventListener('click', () => this.moveColumn(col.key, idx + 1));
@@ -2323,8 +2420,9 @@ export class PallattuTable {
         const pinBtn = document.createElement('button');
         pinBtn.type = 'button';
         const curPin = this.pinnedColumns.get(col.key);
-        pinBtn.textContent = curPin === 'left' ? 'L' : curPin === 'right' ? 'R' : '·';
-        pinBtn.title = 'Cycle pin: none -> left -> right';
+        pinBtn.textContent = curPin === 'left' ? this.messages.pinLeft : curPin === 'right' ? this.messages.pinRight : '·';
+        pinBtn.title = this.messages.cycleColumnPin;
+        pinBtn.setAttribute('aria-label', pinBtn.title);
         pinBtn.style.fontSize = '11px';
         pinBtn.addEventListener('click', () => {
           const nextPin: TablePinPosition =
@@ -2341,11 +2439,23 @@ export class PallattuTable {
       right.appendChild(details);
     }
 
+    if (this.options.editableCalculatedColumns && !this.options.remoteRowSource) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'pd-btn';
+      button.dataset.ptCalculatedColumns = 'true';
+      button.textContent = this.messages.calculatedColumns;
+      button.addEventListener('click', () => openCalculatedColumnEditor(
+        this.rootEl, this, this.baseColumns.map((column) => column.key)
+      ));
+      right.append(button);
+    }
+
     if (showExport) {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'pd-btn';
-      btn.textContent = this.options.messages?.exportCsv ?? 'Export CSV';
+      btn.textContent = this.messages.exportCsv;
       btn.style.padding = '4px 10px';
       btn.style.fontSize = '12px';
       btn.addEventListener('click', () => {
@@ -2394,12 +2504,15 @@ export class PallattuTable {
     };
   }
 
-  private computeActiveColumnWindow(visibleCols: TableColumn[]): ColumnWindow {
+  private computeActiveColumnWindow(
+    visibleCols: TableColumn[],
+    pins = this.getLayoutPins()
+  ): ColumnWindow {
     return computeColumnWindow(
       visibleCols,
-      this.pinnedColumns,
+      pins,
       (col) => this.getColumnWidth(col),
-      this.scrollerEl.scrollLeft,
+      this.rootEl.dir === 'rtl' ? -this.scrollerEl.scrollLeft : this.scrollerEl.scrollLeft,
       this.scrollerEl.clientWidth || 600,
       {
         virtualizeColumns: this.options.virtualizeColumns,
@@ -2507,12 +2620,15 @@ export class PallattuTable {
       this.remoteBannerEl.style.display = 'flex';
       this.remoteBannerEl.innerHTML = '';
       const msg = document.createElement('span');
-      msg.textContent = `Remote load failed: ${err}`;
+      msg.textContent = this.messages.remoteError(err);
       const retryBtn = document.createElement('button');
       retryBtn.type = 'button';
       retryBtn.className = 'pd-btn';
-      retryBtn.textContent = 'Retry';
-      retryBtn.addEventListener('click', () => this.retryRemote());
+      retryBtn.textContent = this.messages.retry;
+      retryBtn.addEventListener('click', () => {
+        this.retryRemote();
+        this.scrollerEl.focus();
+      });
       this.remoteBannerEl.append(msg, retryBtn);
     } else {
       this.remoteBannerEl.style.display = 'none';
@@ -2538,12 +2654,18 @@ export class PallattuTable {
     }
 
     this.paginationEl.style.display = 'flex';
+    const focusedControl = this.paginationEl.contains(document.activeElement)
+      ? (document.activeElement as HTMLElement).dataset.ptPageControl
+      : undefined;
     this.paginationEl.innerHTML = '';
 
     const left = document.createElement('span');
     const startRow = info.totalRows === 0 ? 0 : info.page * info.pageSize + 1;
     const endRow = Math.min(info.totalRows, (info.page + 1) * info.pageSize);
-    left.textContent = `Showing ${startRow.toLocaleString()}-${endRow.toLocaleString()} of ${info.totalRows.toLocaleString()} (Page ${info.page + 1} of ${info.totalPages})`;
+    left.textContent = this.messages.paginationSummary(
+      this.formatCount(startRow), this.formatCount(endRow), this.formatCount(info.totalRows),
+      this.formatCount(info.page + 1), this.formatCount(info.totalPages)
+    );
 
     const right = document.createElement('div');
     right.style.display = 'flex';
@@ -2556,7 +2678,8 @@ export class PallattuTable {
         ? this.options.pagination.pageSizeOptions
         : [25, 50, 100, 250];
     const sizeSelect = document.createElement('select');
-    sizeSelect.setAttribute('aria-label', 'Rows per page');
+    sizeSelect.dataset.ptPageControl = 'size';
+    sizeSelect.setAttribute('aria-label', this.messages.rowsPerPage);
     sizeSelect.style.padding = '3px 6px';
     sizeSelect.style.fontSize = '12px';
     sizeSelect.style.borderRadius = '4px';
@@ -2566,7 +2689,7 @@ export class PallattuTable {
     for (const sz of sizeOpts) {
       const opt = document.createElement('option');
       opt.value = String(sz);
-      opt.textContent = `${sz} / page`;
+      opt.textContent = this.messages.pageSize(this.formatCount(sz));
       if (sz === info.pageSize) opt.selected = true;
       sizeSelect.appendChild(opt);
     }
@@ -2574,20 +2697,30 @@ export class PallattuTable {
 
     const prevBtn = document.createElement('button');
     prevBtn.type = 'button';
+    prevBtn.dataset.ptPageControl = 'prev';
     prevBtn.className = 'pd-btn';
-    prevBtn.textContent = 'Prev';
+    prevBtn.textContent = this.messages.previousPage;
     prevBtn.disabled = info.page <= 0;
     prevBtn.addEventListener('click', () => this.setPage(info.page - 1));
 
     const nextBtn = document.createElement('button');
     nextBtn.type = 'button';
+    nextBtn.dataset.ptPageControl = 'next';
     nextBtn.className = 'pd-btn';
-    nextBtn.textContent = 'Next';
+    nextBtn.textContent = this.messages.nextPage;
     nextBtn.disabled = info.page >= info.totalPages - 1;
     nextBtn.addEventListener('click', () => this.setPage(info.page + 1));
 
     right.append(sizeSelect, prevBtn, nextBtn);
     this.paginationEl.append(left, right);
+    if (focusedControl === 'size') sizeSelect.focus();
+    else if (focusedControl === 'prev' || focusedControl === 'next') {
+      const requested = focusedControl === 'prev' ? prevBtn : nextBtn;
+      const other = focusedControl === 'prev' ? nextBtn : prevBtn;
+      if (!requested.disabled) requested.focus();
+      else if (!other.disabled) other.focus();
+      else sizeSelect.focus();
+    }
   }
 
   private recomputeRows(): void {
@@ -2638,16 +2771,18 @@ export class PallattuTable {
 
   private updateCountText(): void {
     const baseText = this.remoteModel
-      ? `${this.remoteModel.getTotalRows().toLocaleString()} rows`
+      ? this.messages.rowCount(this.formatCount(this.remoteModel.getTotalRows()))
       : this.processedRows.length === this.options.rows.length
-        ? `${this.processedRows.length.toLocaleString()} rows`
-        : `${this.processedRows.length.toLocaleString()} of ${this.options.rows.length.toLocaleString()} rows`;
+        ? this.messages.rowCount(this.formatCount(this.processedRows.length))
+        : this.messages.filteredRowCount(this.formatCount(this.processedRows.length), this.formatCount(this.options.rows.length));
     const selectedCount = this.getSelectedCount();
     if (this.options.selectable && selectedCount > 0) {
       if (this.selectionMode === 'allMatching' && this.excludedRowKeys.size > 0) {
-        this.countEl.textContent = `${baseText} (${selectedCount.toLocaleString()} selected, ${this.excludedRowKeys.size.toLocaleString()} excluded)`;
+        this.countEl.textContent = this.messages.selectedAndExcludedRows(
+          baseText, this.formatCount(selectedCount), this.formatCount(this.excludedRowKeys.size)
+        );
       } else {
-        this.countEl.textContent = `${baseText} (${selectedCount.toLocaleString()} selected)`;
+        this.countEl.textContent = this.messages.selectedRows(baseText, this.formatCount(selectedCount));
       }
     } else {
       this.countEl.textContent = baseText;
@@ -2678,6 +2813,7 @@ export class PallattuTable {
         treeData: this.options.treeData,
         expandedDetailKeys: this.expandedDetailKeys,
         getRowKey: (row, idx) => getTableRowKey(this.options, row, idx),
+        emptyGroupLabel: this.messages.emptyGroup,
       }
     );
     this.rebuildRowLayout();
@@ -2738,20 +2874,20 @@ export class PallattuTable {
       cell.style.overflow = 'hidden';
       cell.style.textOverflow = 'ellipsis';
       cell.style.whiteSpace = 'nowrap';
-      cell.style.textAlign = col.align ?? 'left';
+      cell.style.textAlign = col.align ?? 'start';
 
       if (idx === 0 && !(col.key in totals)) {
-        cell.textContent = `Total (${totalCount.toLocaleString()})`;
+        cell.textContent = this.messages.totals(this.formatCount(totalCount));
       } else if (col.key in totals) {
         const val = totals[col.key]!;
         const isCountAgg = col.aggFunc === 'count' || col.aggFunc === 'countDistinct';
         cell.textContent = isCountAgg
-          ? val.toLocaleString()
+          ? this.formatCount(val)
           : col.format
             ? col.format(val, {})
             : col.valueFormat
               ? formatTableCellValue(val, col.valueFormat)
-              : val.toLocaleString();
+              : this.formatCount(val);
       }
       this.totalsEl.appendChild(cell);
     });
@@ -2873,10 +3009,11 @@ export class PallattuTable {
 
   private renderHeader(): void {
     const visibleCols = this.getVisibleColumns();
-    const columnWindow = this.computeActiveColumnWindow(visibleCols);
+    const pins = this.getLayoutPins();
+    const columnWindow = this.computeActiveColumnWindow(visibleCols, pins);
     const { leftOffsets, rightOffsets } = computePinnedOffsets(
       visibleCols,
-      this.pinnedColumns,
+      pins,
       this.selectColWidth,
       (col) => this.getColumnWidth(col)
     );
@@ -2884,6 +3021,7 @@ export class PallattuTable {
 
     renderTableHeader({
       options: this.options,
+      messages: this.messages,
       headerWrapEl: this.headerWrapEl,
       groupHeaderEl: this.groupHeaderEl,
       headerEl: this.headerEl,
@@ -3098,14 +3236,13 @@ export class PallattuTable {
       if (visibleCols.length > 0 && this.activeCell) {
         event.preventDefault();
         const curIdx = visibleCols.findIndex((c) => c.key === this.activeCell!.columnKey);
-        const nextIdx =
-          event.key === 'ArrowRight'
-            ? Math.min(visibleCols.length - 1, curIdx + 1)
-            : Math.max(0, curIdx - 1);
+        const forward = (event.key === 'ArrowRight') !== (this.rootEl.dir === 'rtl');
+        const nextIdx = Math.max(0, Math.min(visibleCols.length - 1, curIdx + (forward ? 1 : -1)));
         const nextCell: TableCellCoords = {
           rowKey: this.activeCell.rowKey,
           columnKey: visibleCols[nextIdx]!.key,
         };
+        this.ensureColumnVisible(nextCell.columnKey, visibleCols);
         if (event.shiftKey && this.rangeAnchor) {
           this.setCellRange(this.rangeAnchor, nextCell);
         } else {
@@ -3188,6 +3325,34 @@ export class PallattuTable {
     }
   }
 
+  private ensureColumnVisible(key: string, columns: TableColumn[]): void {
+    if (this.pinnedColumns.has(key)) return;
+    let offset = 0;
+    let columnStart = 0;
+    let columnWidth = 0;
+    let pinnedWidth = this.selectColWidth;
+    for (const column of columns) {
+      const width = this.getColumnWidth(column);
+      if (this.pinnedColumns.has(column.key)) {
+        pinnedWidth += width;
+      } else {
+        if (column.key === key) {
+          columnStart = offset;
+          columnWidth = width;
+        }
+        offset += width;
+      }
+    }
+    const direction = this.options.dir === 'rtl' ? -1 : 1;
+    const start = Math.max(0, this.scrollerEl.scrollLeft * direction);
+    const available = Math.max(0, this.scrollerEl.clientWidth - pinnedWidth);
+    if (columnStart < start || columnWidth > available) {
+      this.scrollerEl.scrollLeft = columnStart * direction;
+    } else if (columnStart + columnWidth > start + available) {
+      this.scrollerEl.scrollLeft = (columnStart + columnWidth - available) * direction;
+    }
+  }
+
   private findDataRowByKey(rowKey: string): { row: TableRow; index: number } | null {
     for (let i = 0; i < this.options.rows.length; i++) {
       const row = this.options.rows[i]!;
@@ -3221,8 +3386,11 @@ export class PallattuTable {
       this.summaryEl.style.display = 'inline';
       this.summaryEl.textContent =
         summary.numericCount > 0
-          ? `Cells: ${summary.cellCount} · Sum: ${summary.sum.toLocaleString()} · Avg: ${summary.avg.toFixed(1)}`
-          : `Cells: ${summary.cellCount}`;
+          ? this.messages.numericCellSelection(
+              this.formatCount(summary.cellCount), this.formatCount(summary.sum),
+              summary.avg.toLocaleString(this.options.locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+            )
+          : this.messages.cellSelection(this.formatCount(summary.cellCount));
     } else {
       this.summaryEl.style.display = 'none';
       this.summaryEl.textContent = '';
@@ -3243,7 +3411,7 @@ export class PallattuTable {
     this.editBannerEl.innerHTML = '';
     this.editBannerEl.style.display = 'flex';
     const msg = document.createElement('span');
-    msg.textContent = `Edit failed: ${this.lastEditError}`;
+    msg.textContent = this.messages.editFailed(this.lastEditError);
     const actions = document.createElement('div');
     actions.style.display = 'flex';
     actions.style.gap = '6px';
@@ -3251,8 +3419,9 @@ export class PallattuTable {
       const retryBtn = document.createElement('button');
       retryBtn.type = 'button';
       retryBtn.className = 'pd-btn';
-      retryBtn.textContent = 'Retry';
+      retryBtn.textContent = this.messages.retry;
       retryBtn.addEventListener('click', () => {
+        this.scrollerEl.focus();
         void this.retryLastFailedEdit();
       });
       actions.appendChild(retryBtn);
@@ -3260,11 +3429,12 @@ export class PallattuTable {
     const dismissBtn = document.createElement('button');
     dismissBtn.type = 'button';
     dismissBtn.className = 'pd-btn';
-    dismissBtn.textContent = 'Dismiss';
+    dismissBtn.textContent = this.messages.dismiss;
     dismissBtn.addEventListener('click', () => {
       this.lastFailedBatch = null;
       this.lastEditError = null;
       this.clearEditBanner();
+      this.scrollerEl.focus();
     });
     actions.appendChild(dismissBtn);
     this.editBannerEl.append(msg, actions);
@@ -3275,10 +3445,11 @@ export class PallattuTable {
     this.updateRowActionButtons();
     this.runCellCleanups();
     const visibleCols = this.getVisibleColumns();
-    const columnWindow = this.computeActiveColumnWindow(visibleCols);
+    const pins = this.getLayoutPins();
+    const columnWindow = this.computeActiveColumnWindow(visibleCols, pins);
     const { leftOffsets, rightOffsets } = computePinnedOffsets(
       visibleCols,
-      this.pinnedColumns,
+      pins,
       this.selectColWidth,
       (col) => this.getColumnWidth(col)
     );
@@ -3294,6 +3465,9 @@ export class PallattuTable {
 
     renderTableViewport({
       options: this.options,
+      messages: this.messages,
+      loading: this.remoteModel?.isLoading() ?? false,
+      loadFailed: Boolean(this.remoteModel?.getLastError()),
       scrollerEl: this.scrollerEl,
       viewportEl: this.viewportEl,
       displayRows: this.displayRows,

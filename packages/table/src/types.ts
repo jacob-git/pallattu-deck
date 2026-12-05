@@ -1,3 +1,7 @@
+import type { TableMessages } from './messages.js';
+
+export type { TableMessages } from './messages.js';
+
 export type TableRow = Record<string, unknown>;
 
 export type TablePinPosition = 'left' | 'right' | false;
@@ -247,6 +251,16 @@ export interface TableSelectionDescriptor {
   selectedCount: number;
 }
 
+export interface TableCalculatedColumn {
+  key: string;
+  label?: string;
+  /** Arithmetic over column keys, e.g. `profit / revenue`. Supports + - * /, parentheses, abs, round, min, max, coalesce. */
+  formula: string;
+  valueFormat?: TableColumn['valueFormat'];
+  width?: number;
+  align?: 'left' | 'right' | 'center';
+}
+
 export interface TableState {
   version: 1;
   sorts: TableSort[];
@@ -260,6 +274,7 @@ export interface TableState {
   rowOrder?: string[];
   pinnedColumns: Record<string, 'left' | 'right'>;
   selectedRowKeys: string[];
+  calculatedColumns?: TableCalculatedColumn[];
   selectionMode?: TableSelectionMode;
   excludedRowKeys?: string[];
   focusedRowKey: string | null;
@@ -346,18 +361,6 @@ export type TableDensity = 'compact' | 'comfortable' | 'spacious';
 
 export type TableDirection = 'ltr' | 'rtl';
 
-export interface TableMessages {
-  searchPlaceholder?: string;
-  exportCsv?: string;
-  columns?: string;
-  fitToContent?: string;
-  fitToViewport?: string;
-  noMatchingRows?: string;
-  findLabel?: string;
-  findPlaceholder?: string;
-  findNoMatches?: string;
-}
-
 export interface TableThemeTokens {
   fontFamily?: string;
   bg?: string;
@@ -413,6 +416,10 @@ export interface TableOptions {
   /** Independent remote row-source contract for block loading, server sort/filter, cache eviction, and retry. */
   remoteRowSource?: TableRemoteRowSource;
   searchable?: boolean;
+  /** Formula-driven columns appended after the base columns; also persisted through TableState. */
+  calculatedColumns?: TableCalculatedColumn[];
+  /** Show a formula editor in the toolbar of a local table. */
+  editableCalculatedColumns?: boolean;
   /**
    * Shows a find-in-results bar. Matches highlight within the current filtered rows and visible columns.
    * For remote sources only loaded rows are searched.

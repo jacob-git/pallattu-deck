@@ -1,3 +1,5 @@
+import { withTableLocale } from './format.js';
+import { defaultTableMessages } from './messages.js';
 import type {
   TableAggFunc,
   TableColumn,
@@ -63,6 +65,7 @@ export function resolveTableColumns(options: TableOptions): TableColumn[] {
       label: col.label ?? formatColumnLabel(col.key),
       width: col.width ?? 140,
       sortable: col.sortable ?? true,
+      valueFormat: withTableLocale(col.valueFormat, options.locale),
     }));
   }
   const first = options.rows[0];
@@ -408,6 +411,7 @@ export function computeColumnTotals(
 }
 
 export interface BuildDisplayRowsExtra {
+  emptyGroupLabel?: string;
   treeData?: TableTreeDataOptions;
   expandedDetailKeys?: ReadonlySet<string>;
   getRowKey?: (row: TableRow, fallbackIndex: number) => string;
@@ -510,7 +514,9 @@ export function buildDisplayRows(
     const buckets = new Map<string, { label: string; rows: TableRow[] }>();
     for (const row of rows) {
       const raw = row[field];
-      const label = raw === null || raw === undefined || raw === '' ? '(Empty)' : String(raw);
+      const label = raw === null || raw === undefined || raw === ''
+        ? extra?.emptyGroupLabel ?? defaultTableMessages.emptyGroup
+        : String(raw);
       let bucket = buckets.get(label);
       if (!bucket) {
         bucket = { label, rows: [] };

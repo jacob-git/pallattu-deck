@@ -74,6 +74,9 @@ test.describe('T1 Table public state and column controls acceptance', () => {
       const focusedKeyAfterUpdate = focusedRowEl?.getAttribute('data-pt-row-key') ?? null;
       const selectedKeysAfterUpdate = t2.getSelectedRowKeys();
       const rightPinnedCol = host.querySelector('[role="columnheader"][data-pt-sort-key="revenue"]') as HTMLElement | null;
+      const rightPinnedStyle = rightPinnedCol ? getComputedStyle(rightPinnedCol) : null;
+      const rightPinnedPosition = rightPinnedStyle?.position ?? '';
+      const rightPinnedOffset = rightPinnedStyle?.right ?? '';
 
       t2.destroy();
       host.remove();
@@ -84,8 +87,8 @@ test.describe('T1 Table public state and column controls acceptance', () => {
         restoredSelectedBefore,
         focusedKeyAfterUpdate,
         selectedKeysAfterUpdate,
-        rightPinnedPosition: rightPinnedCol?.style.position ?? '',
-        rightPinnedOffset: rightPinnedCol?.style.right ?? '',
+        rightPinnedPosition,
+        rightPinnedOffset,
       };
     });
 

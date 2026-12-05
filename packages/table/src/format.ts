@@ -1,5 +1,11 @@
 import type { TableValueFormat } from './types.js';
 
+export function withTableLocale(spec?: TableValueFormat, locale?: string): TableValueFormat | undefined {
+  if (!spec || !locale) return spec;
+  const normalized = typeof spec === 'string' ? { type: spec } : spec;
+  return normalized.locale ? spec : { ...normalized, locale };
+}
+
 export function formatTableCellValue(value: unknown, spec?: TableValueFormat): string {
   if (value === null || value === undefined) return '';
   if (!spec) return String(value);

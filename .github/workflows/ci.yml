@@ -42,6 +42,7 @@ jobs:
           npx playwright test
           --project=firefox --project=webkit
           tests/e2e/table-t2.spec.ts
+          tests/e2e/table-localization.spec.ts
           tests/e2e/charts-c3.spec.ts
           tests/e2e/studio-returns-report.spec.ts
           tests/e2e/react-consumer.spec.ts

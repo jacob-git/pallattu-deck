@@ -1,3 +1,4 @@
+import { defaultTableMessages, type TableMessages } from './messages.js';
 import { getTableRowKey } from './row-model.js';
 import type {
   TableCellChange,
@@ -30,7 +31,8 @@ export function resolveEditorType(column: TableColumn, currentValue: unknown): T
 export function parseValueForEditor(
   raw: string,
   editorType: TableEditorType,
-  editorOptions?: TableColumn['editorOptions']
+  editorOptions?: TableColumn['editorOptions'],
+  messages: TableMessages = defaultTableMessages
 ): { ok: true; value: unknown } | { ok: false; error: string } {
   const trimmed = raw.trim();
 
@@ -39,7 +41,7 @@ export function parseValueForEditor(
     const cleaned = trimmed.replace(/[$,%\s,]/g, '');
     const num = Number(cleaned);
     if (!Number.isFinite(num)) {
-      return { ok: false, error: `"${raw}" is not a valid number.` };
+      return { ok: false, error: (messages.invalidNumber ?? defaultTableMessages.invalidNumber)(raw) };
     }
     return { ok: true, value: num };
   }
@@ -50,13 +52,13 @@ export function parseValueForEditor(
     if (lower === 'false' || lower === '0' || lower === 'no' || lower === '') {
       return { ok: true, value: false };
     }
-    return { ok: false, error: `"${raw}" is not a valid boolean.` };
+    return { ok: false, error: (messages.invalidBoolean ?? defaultTableMessages.invalidBoolean)(raw) };
   }
 
   if (editorType === 'date') {
     if (trimmed === '') return { ok: true, value: '' };
     if (!Number.isFinite(Date.parse(trimmed))) {
-      return { ok: false, error: `"${raw}" is not a valid date.` };
+      return { ok: false, error: (messages.invalidDate ?? defaultTableMessages.invalidDate)(raw) };
     }
     return { ok: true, value: trimmed };
   }
@@ -64,7 +66,7 @@ export function parseValueForEditor(
   if (editorType === 'select' && editorOptions && editorOptions.length > 0) {
     const allowed = editorOptions.map((opt) => (typeof opt === 'string' ? opt : opt.value));
     if (!allowed.includes(trimmed)) {
-      return { ok: false, error: `"${raw}" is not an allowed option.` };
+      return { ok: false, error: (messages.invalidOption ?? defaultTableMessages.invalidOption)(raw) };
     }
     return { ok: true, value: trimmed };
   }

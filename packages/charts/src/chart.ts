@@ -135,7 +135,9 @@ export class PallattuChart {
     this.tooltipEl.style.color = '#f8fafc';
     this.tooltipEl.style.fontSize = '12px';
     this.tooltipEl.style.lineHeight = '1.4';
-    this.tooltipEl.style.whiteSpace = 'nowrap';
+    this.tooltipEl.style.maxWidth = 'calc(100% - 16px)';
+    this.tooltipEl.style.boxSizing = 'border-box';
+    this.tooltipEl.style.overflowWrap = 'anywhere';
     this.tooltipEl.style.boxShadow = '0 4px 12px rgba(0,0,0,0.2)';
 
     this.resetZoomBtn = document.createElement('button');
@@ -158,7 +160,23 @@ export class PallattuChart {
     this.resetZoomBtn.style.cursor = 'pointer';
     this.resetZoomBtn.addEventListener('click', () => this.resetZoom());
 
+    this.canvasEl.addEventListener('focusin', (event) => {
+      const mark = event.target;
+      if (!(mark instanceof SVGElement) || mark.getAttribute('role') !== 'button') return;
+      const label = mark.getAttribute('aria-label');
+      if (!label) return;
+      const bounds = mark.getBoundingClientRect();
+      this.showTextTooltip(bounds.left + bounds.width / 2, bounds.top, label);
+    });
+    this.canvasEl.addEventListener('focusout', (event) => {
+      if (event.target instanceof SVGElement) this.hideTooltip();
+    });
     this.canvasEl.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape' && this.tooltipEl.style.display !== 'none') {
+        ev.preventDefault();
+        this.hideTooltip();
+        return;
+      }
       if (!this.options.interactiveZoom && !this.options.showNavigator) return;
       if (ev.key === '+' || ev.key === '=') {
         ev.preventDefault();
@@ -447,11 +465,15 @@ export class PallattuChart {
   }
 
   private showTooltip(event: MouseEvent, text: string): void {
+    this.showTextTooltip(event.clientX, event.clientY, text);
+  }
+
+  private showTextTooltip(clientX: number, clientY: number, text: string): void {
     const rect = this.rootEl.getBoundingClientRect();
     this.tooltipEl.textContent = text;
     this.tooltipEl.style.display = 'block';
-    const x = Math.min(rect.width - 140, Math.max(8, event.clientX - rect.left + 10));
-    const y = Math.max(8, event.clientY - rect.top - 32);
+    const x = Math.max(8, Math.min(rect.width - this.tooltipEl.offsetWidth - 8, clientX - rect.left + 10));
+    const y = Math.max(8, clientY - rect.top - this.tooltipEl.offsetHeight - 8);
     this.tooltipEl.style.left = `${x}px`;
     this.tooltipEl.style.top = `${y}px`;
   }

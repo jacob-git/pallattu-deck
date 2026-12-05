@@ -10,6 +10,7 @@ export {
   serializeGridToTsv,
 } from './edit-engine.js';
 export { formatTableCellValue } from './format.js';
+export { defaultTableMessages } from './messages.js';
 export {
   RemoteRowModel,
   applyRowTransaction,
@@ -33,6 +34,7 @@ export { PallattuTable } from './table.js';
 export type {
   TableAggFunc,
   TableBatchSaveResult,
+  TableCalculatedColumn,
   TableCellChange,
   TableCellCoords,
   TableCellRange,

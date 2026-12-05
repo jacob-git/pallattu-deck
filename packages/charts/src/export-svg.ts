@@ -1,9 +1,15 @@
 import { SVG_NS, createSvgEl } from './svg-helpers.js';
 
+interface ExportLegendItem {
+  label: string;
+  color: string;
+  hidden?: boolean;
+}
+
 export interface ResolvedSvgExportOptions {
   rootEl: HTMLElement;
   svg: SVGSVGElement;
-  legendItems?: Array<{ label: string; color: string; hidden?: boolean }>;
+  legendItems?: ExportLegendItem[];
   includeLegend?: boolean;
   background?: string;
 }
@@ -15,6 +21,99 @@ function resolveCssVarsInString(raw: string, computed: CSSStyleDeclaration): str
     const val = computed.getPropertyValue(varName).trim();
     return val || (fallback ? fallback.trim() : '#0f172a');
   });
+}
+
+function wrapLegendLabel(label: string, maxWidth: number, measure: (text: string) => number): string[] {
+  if (measure(label) <= maxWidth) return [label];
+
+  const lines: string[] = [];
+  let line = '';
+  for (const word of label.trim().split(/\s+/)) {
+    const next = line ? `${line} ${word}` : word;
+    if (measure(next) <= maxWidth) {
+      line = next;
+      continue;
+    }
+    if (line) lines.push(line);
+    line = '';
+    for (const character of word) {
+      if (line && measure(line + character) > maxWidth) {
+        lines.push(line);
+        line = '';
+      }
+      line += character;
+    }
+  }
+  lines.push(line);
+  return lines;
+}
+
+function buildExportLegend(
+  items: ExportLegendItem[],
+  chartWidth: number,
+  chartHeight: number,
+  fontFamily: string,
+  textColor: string
+): { element: SVGGElement; height: number } {
+  const fontSize = 11;
+  const lineHeight = 14;
+  const swatchWidth = 10;
+  const labelOffset = swatchWidth + 5;
+  const padding = 12;
+  const itemGap = 12;
+  const rowGap = 6;
+  const availableWidth = chartWidth - padding * 2;
+  const context = document.createElement('canvas').getContext('2d');
+  if (context) context.font = `${fontSize}px ${fontFamily}`;
+  const measure = (text: string) => context?.measureText(text).width ?? text.length * fontSize;
+
+  const element = createSvgEl('g', {
+    'data-pc-export-legend': 'true',
+    transform: `translate(0, ${chartHeight})`,
+  });
+  const entries = items.map(item => {
+    const lines = wrapLegendLabel(item.label, availableWidth - labelOffset - 2, measure);
+    const width = labelOffset + Math.ceil(Math.max(...lines.map(measure))) + 2;
+    return { item, lines, width };
+  });
+
+  let row: typeof entries = [];
+  let rowWidth = 0;
+  let y = rowGap;
+  function appendRow(): void {
+    let x = (chartWidth - rowWidth) / 2;
+    let lineCount = 1;
+    for (const { item, lines, width } of row) {
+      element.append(createSvgEl('rect', {
+        x, y: y + 3, width: swatchWidth, height: swatchWidth, rx: 2,
+        fill: item.color, opacity: item.hidden ? 0.4 : 1,
+      }));
+      const text = createSvgEl('text', {
+        fill: textColor, 'font-size': fontSize, opacity: item.hidden ? 0.5 : 1, 'aria-label': item.label,
+      });
+      lines.forEach((line, index) => {
+        const span = createSvgEl('tspan', { x: x + labelOffset, y: y + 12 + index * lineHeight });
+        span.textContent = line;
+        text.append(span);
+      });
+      element.append(text);
+      x += width + itemGap;
+      lineCount = Math.max(lineCount, lines.length);
+    }
+    y += lineCount * lineHeight + rowGap;
+  }
+
+  for (const entry of entries) {
+    if (row.length && rowWidth + itemGap + entry.width > availableWidth) {
+      appendRow();
+      row = [];
+      rowWidth = 0;
+    }
+    rowWidth += (row.length ? itemGap : 0) + entry.width;
+    row.push(entry);
+  }
+  appendRow();
+  return { element, height: y + 2 };
 }
 
 /**
@@ -42,8 +141,10 @@ export function buildSelfContainedSvg(opts: ResolvedSvgExportOptions): string {
     opts.includeLegend !== false && opts.legendItems && opts.legendItems.length > 0
       ? opts.legendItems
       : [];
-  const legendH = visibleLegend.length > 0 ? 28 : 0;
-  const totalH = origH + legendH;
+  const legend = visibleLegend.length > 0
+    ? buildExportLegend(visibleLegend, origW, origH, fontFamily, textColor)
+    : null;
+  const totalH = origH + (legend?.height ?? 0);
 
   clone.setAttribute('width', String(origW));
   clone.setAttribute('height', String(totalH));
@@ -78,39 +179,7 @@ export function buildSelfContainedSvg(opts: ResolvedSvgExportOptions): string {
   }
 
   // Embed legend directly in exported SVG so standalone SVG/PNG exports retain legends
-  if (visibleLegend.length > 0) {
-    const legendGroup = createSvgEl('g', {
-      'data-pc-export-legend': 'true',
-      transform: `translate(0, ${origH + 6})`,
-    });
-    const itemWidths = visibleLegend.map((item) => Math.max(54, item.label.length * 6.8 + 24));
-    const totalLegendW = itemWidths.reduce((a, b) => a + b, 0);
-    let cursorX = Math.max(12, (origW - totalLegendW) / 2);
-
-    visibleLegend.forEach((item, idx) => {
-      const swatch = createSvgEl('rect', {
-        x: cursorX,
-        y: 3,
-        width: 10,
-        height: 10,
-        rx: 2,
-        fill: item.color,
-        opacity: item.hidden ? 0.4 : 1,
-      });
-      const label = createSvgEl('text', {
-        x: cursorX + 15,
-        y: 12,
-        fill: textColor,
-        'font-size': 11,
-        opacity: item.hidden ? 0.5 : 1,
-      });
-      label.textContent = item.label;
-      legendGroup.append(swatch, label);
-      cursorX += itemWidths[idx]!;
-    });
-
-    clone.appendChild(legendGroup);
-  }
+  if (legend) clone.appendChild(legend.element);
 
   return new XMLSerializer().serializeToString(clone);
 }

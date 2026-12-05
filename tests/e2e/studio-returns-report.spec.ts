@@ -5,6 +5,8 @@ const DEV_BASE = 'http://127.0.0.1:4173';
 test('analyst builds monthly distinct-order returns report from blank Studio UI, labels spike, saves, and reopens without editing JSON', async ({
   page,
 }) => {
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
   await page.goto(DEV_BASE);
   await page.waitForSelector('.pd-root');
 
@@ -46,6 +48,7 @@ test('analyst builds monthly distinct-order returns report from blank Studio UI,
     document.body.appendChild(host);
 
     let savedJson = '';
+    let rejectNextSave = true;
     const deck = new PallattuDeck({
       config: createDefaultConfig({ id: 'blank-returns', title: 'Monthly Returns Report' }),
       mode: 'edit',
@@ -54,6 +57,10 @@ test('analyst builds monthly distinct-order returns report from blank Studio UI,
         { id: 'returns', name: 'Returns', rows: returns },
       ],
       onSave: (cfg) => {
+        if (rejectNextSave) {
+          rejectNextSave = false;
+          throw new Error('The report store is unavailable.');
+        }
         savedJson = serializeDeckConfig(cfg);
       },
     }).mount(host);
@@ -146,9 +153,16 @@ test('analyst builds monthly distinct-order returns report from blank Studio UI,
   await studio.locator('[data-pd-ann-label]').fill('March spike');
   await studio.locator('[data-pd-ann-add]').click();
 
-  // 8. Save via toolbar Save button
-  await studio.getByRole('button', { name: 'Save' }).click();
+  // 8. Reject and retry a keyboard-initiated save without losing focus.
+  const save = studio.getByRole('button', { name: 'Save', exact: true });
+  const status = studio.locator('.pd-sr-only[role="status"]');
+  await save.press('Enter');
+  await expect(status).toHaveText('Save failed: The report store is unavailable.');
+  await expect(save).toBeFocused();
+  await save.press('Enter');
   await expect(studio.locator('[data-pd-save-status="saved"]')).toBeVisible();
+  await expect(status).toContainText('Saved');
+  await expect(save).toBeFocused();
 
   // 9. Destroy and reopen purely from saved JSON + host datasets (no JSON editing)
   const restoredResult = await page.evaluate(async () => {
@@ -166,4 +180,23 @@ test('analyst builds monthly distinct-order returns report from blank Studio UI,
   // Verify restored chart SVG renders the spike annotation and Y-axis title
   await expect(studio.locator('svg')).toContainText('March spike');
   await expect(studio.locator('svg')).toContainText('Return Rate');
+  expect(errors).toEqual([]);
+});
+
+test('finished returns template joins both widgets and reopens with correct totals', async ({ page }) => {
+  await page.goto(`${DEV_BASE}/#studio/returns-finished`);
+  const chart = page.locator('[data-widget-id="returns-rate-chart"]');
+  const auditTable = page.locator('[data-widget-id="returns-monthly-table"]');
+  const rates = auditTable.locator('[data-pt-col-key="returnRate"]');
+  await expect(rates).toHaveText(['50%', '0%', '75%']);
+  await expect.poll(() => rates.first().evaluate(cell => {
+    const grid = cell.closest('[role="grid"]')!;
+    return cell.getBoundingClientRect().right <= grid.getBoundingClientRect().right + 1;
+  })).toBe(true);
+  await expect(chart.locator('svg [aria-label*="2026-03"][aria-label*="75%"]')).toHaveCount(1);
+  await expect(chart.locator('svg')).toContainText('March spike');
+
+  await page.getByRole('button', { name: 'Save & Reopen JSON' }).click();
+  await expect(rates).toHaveText(['50%', '0%', '75%']);
+  await expect(chart.locator('svg [aria-label*="2026-03"][aria-label*="75%"]')).toHaveCount(1);
 });
