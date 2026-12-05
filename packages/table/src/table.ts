@@ -106,6 +106,11 @@ export class PallattuTable {
   private rootEl: HTMLElement;
   private controlsEl: HTMLElement;
   private searchInputEl: HTMLInputElement | null = null;
+  private findQuery = '';
+  private findMatches: Array<{ rowKey: string; columnKey: string; displayIndex: number }> = [];
+  private findIndex = -1;
+  private findDirty = false;
+  private findStatusEl: HTMLElement | null = null;
   private countEl: HTMLElement;
   private summaryEl: HTMLElement;
   private editBannerEl: HTMLElement;
@@ -1834,6 +1839,97 @@ export class PallattuTable {
     return this.searchInputEl?.value ?? this.searchQuery;
   }
 
+  /** Sets the find-in-results query (case-insensitive, matches formatted cell text) and jumps to the first match. */
+  setFindQuery(query: string): number {
+    this.findQuery = query.trim().toLowerCase();
+    this.recomputeFindMatches(true);
+    if (this.findMatches.length > 0) this.goToFindMatch(0);
+    else this.renderVisibleRows();
+    return this.findMatches.length;
+  }
+
+  findNext(): boolean {
+    return this.stepFind(1);
+  }
+
+  findPrevious(): boolean {
+    return this.stepFind(-1);
+  }
+
+  getFindState(): { query: string; matchCount: number; activeIndex: number } {
+    if (this.findQuery && this.findDirty) this.recomputeFindMatches(false);
+    return { query: this.findQuery, matchCount: this.findMatches.length, activeIndex: this.findIndex };
+  }
+
+  private stepFind(delta: 1 | -1): boolean {
+    if (!this.findQuery) return false;
+    if (this.findDirty) this.recomputeFindMatches(false);
+    const n = this.findMatches.length;
+    if (n === 0) return false;
+    const next = this.findIndex < 0 ? (delta === 1 ? 0 : n - 1) : (this.findIndex + delta + n) % n;
+    this.goToFindMatch(next);
+    return true;
+  }
+
+  private recomputeFindMatches(announce: boolean): void {
+    this.findDirty = false;
+    const prev = this.findMatches[this.findIndex];
+    this.findMatches = [];
+    this.findIndex = -1;
+    if (this.findQuery) {
+      const cols = this.getVisibleColumns();
+      this.displayRows.forEach((entry, displayIndex) => {
+        if (entry.kind !== 'data') return;
+        const rowKey = getTableRowKey(this.options, entry.row, entry.dataIndex);
+        for (const col of cols) {
+          const raw = getTableCellValue(entry.row, col);
+          const text = col.format
+            ? col.format(raw, entry.row)
+            : col.valueFormat
+              ? formatTableCellValue(raw, col.valueFormat)
+              : raw === null || raw === undefined
+                ? ''
+                : String(raw);
+          if (text.toLowerCase().includes(this.findQuery)) {
+            this.findMatches.push({ rowKey, columnKey: col.key, displayIndex });
+          }
+        }
+      });
+      if (prev) {
+        this.findIndex = this.findMatches.findIndex(
+          (m) => m.rowKey === prev.rowKey && m.columnKey === prev.columnKey
+        );
+      }
+    }
+    if (announce) this.updateFindStatus();
+  }
+
+  private goToFindMatch(index: number): void {
+    const m = this.findMatches[index];
+    if (!m) return;
+    this.findIndex = index;
+    this.focusedDisplayIndex = m.displayIndex;
+    this.focusedRowKey = m.rowKey;
+    const cell = { rowKey: m.rowKey, columnKey: m.columnKey };
+    this.rangeAnchor = cell;
+    this.activeCell = cell;
+    this.cellRanges = [{ start: cell, end: cell }];
+    this.ensureRowVisible(m.displayIndex);
+    this.updateFindStatus();
+    this.renderVisibleRows();
+  }
+
+  private updateFindStatus(): void {
+    if (!this.findStatusEl) return;
+    const msg = this.options.messages;
+    const n = this.findMatches.length;
+    this.findStatusEl.textContent = !this.findQuery
+      ? ''
+      : n === 0
+        ? (msg?.findNoMatches ?? 'No matches')
+        : `${this.findIndex + 1} of ${n}`;
+  }
+
   private applyStatePatch(patch: Partial<TableState>, notify: boolean): void {
     if (patch.pinnedRowKeys) this.pinnedRowKeys = new Set(patch.pinnedRowKeys);
     if (patch.rowOrder) this.rowOrder = [...new Set(patch.rowOrder)];
@@ -2055,6 +2151,50 @@ export class PallattuTable {
       left.appendChild(input);
     }
 
+    this.findStatusEl = null;
+    if (this.options.findable) {
+      const msg = this.options.messages;
+      const input = document.createElement('input');
+      input.type = 'search';
+      input.setAttribute('data-pt-find-input', 'true');
+      input.setAttribute('aria-label', msg?.findLabel ?? 'Find in results');
+      input.placeholder = msg?.findPlaceholder ?? 'Find in results...';
+      input.value = this.findQuery;
+      input.style.padding = '4px 8px';
+      input.style.borderRadius = '5px';
+      input.style.border = '1px solid var(--pd-border, #cbd5e1)';
+      input.style.background = 'var(--pd-surface, #ffffff)';
+      input.style.color = 'var(--pd-text, #0f172a)';
+      input.style.fontSize = '12px';
+      input.style.width = '150px';
+      const status = document.createElement('span');
+      status.setAttribute('data-pt-find-status', 'true');
+      status.setAttribute('role', 'status');
+      status.setAttribute('aria-live', 'polite');
+      status.style.fontSize = '12px';
+      status.style.color = 'var(--pd-text-muted, #64748b)';
+      status.style.minWidth = '56px';
+      this.findStatusEl = status;
+      input.addEventListener('input', () => {
+        this.setFindQuery(input.value);
+      });
+      input.addEventListener('keydown', (ev) => {
+        ev.stopPropagation();
+        if (ev.key === 'Enter') {
+          ev.preventDefault();
+          if (ev.shiftKey) this.findPrevious();
+          else if (this.findIndex < 0) this.setFindQuery(input.value);
+          else this.findNext();
+        } else if (ev.key === 'Escape') {
+          input.value = '';
+          this.setFindQuery('');
+          this.scrollerEl.focus();
+        }
+      });
+      left.append(input, status);
+      this.updateFindStatus();
+    }
+
     left.append(this.countEl, this.summaryEl);
     this.controlsEl.appendChild(left);
 
@@ -2269,6 +2409,7 @@ export class PallattuTable {
   }
 
   private syncRemoteView(): void {
+    this.findDirty = true;
     if (!this.remoteModel) return;
     const total = this.remoteModel.getTotalRows();
     let display: DisplayRow[];
@@ -2514,6 +2655,7 @@ export class PallattuTable {
   }
 
   private rebuildDisplayRows(): void {
+    this.findDirty = true;
     const sourceIndexMap = new Map<TableRow, number>();
     for (let i = 0; i < this.options.rows.length; i++) {
       sourceIndexMap.set(this.options.rows[i]!, i);
@@ -3143,6 +3285,12 @@ export class PallattuTable {
     const selectedCellKeys = new Set(
       this.getSelectedCellRange().map((c) => `${c.rowKey}::${c.columnKey}`)
     );
+    if (this.findQuery && this.findDirty) this.recomputeFindMatches(false);
+    const findMatchKeys = this.findMatches.length
+      ? new Set(this.findMatches.map((m) => `${m.rowKey}::${m.columnKey}`))
+      : undefined;
+    const activeFind = this.findMatches[this.findIndex];
+    const activeFindKey = activeFind ? `${activeFind.rowKey}::${activeFind.columnKey}` : null;
 
     renderTableViewport({
       options: this.options,
@@ -3160,6 +3308,8 @@ export class PallattuTable {
       activeCell: this.activeCell,
       editingCell: this.editingCell,
       selectedCellKeys,
+      findMatchKeys,
+      activeFindKey,
       draftChanges: this.draftChanges.size > 0 ? this.draftChanges : undefined,
       rowHeight: this.rowHeight,
       rowLayout: this.rowLayout ?? undefined,

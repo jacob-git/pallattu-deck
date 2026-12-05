@@ -353,6 +353,9 @@ export interface TableMessages {
   fitToContent?: string;
   fitToViewport?: string;
   noMatchingRows?: string;
+  findLabel?: string;
+  findPlaceholder?: string;
+  findNoMatches?: string;
 }
 
 export interface TableThemeTokens {
@@ -410,6 +413,11 @@ export interface TableOptions {
   /** Independent remote row-source contract for block loading, server sort/filter, cache eviction, and retry. */
   remoteRowSource?: TableRemoteRowSource;
   searchable?: boolean;
+  /**
+   * Shows a find-in-results bar. Matches highlight within the current filtered rows and visible columns.
+   * For remote sources only loaded rows are searched.
+   */
+  findable?: boolean;
   columnFilters?: boolean;
   selectable?: boolean;
   editable?: boolean;

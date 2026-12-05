@@ -30,6 +30,8 @@ export interface TableViewportContext {
   activeCell: TableCellCoords | null;
   editingCell: TableCellCoords | null;
   selectedCellKeys: Set<string>;
+  findMatchKeys?: Set<string>;
+  activeFindKey?: string | null;
   draftChanges?: Map<string, TableDraftCellChange>;
   rowHeight: number;
   rowLayout?: RowHeightLayout;
@@ -444,6 +446,8 @@ export function renderTableViewport(ctx: TableViewportContext): void {
       const isActiveCell =
         ctx.activeCell?.rowKey === actionRowKey && ctx.activeCell?.columnKey === col.key;
       const isInRange = ctx.selectedCellKeys.has(cellId);
+      const isFindMatch = ctx.findMatchKeys?.has(cellId) ?? false;
+      const isFindActive = ctx.activeFindKey === cellId;
       const isEditing =
         ctx.editingCell?.rowKey === actionRowKey && ctx.editingCell?.columnKey === col.key;
       const canEdit = isColumnEditable(ctx.options, col, actionRow);
@@ -462,6 +466,16 @@ export function renderTableViewport(ctx: TableViewportContext): void {
       if (isInRange) {
         cell.dataset.ptCellInRange = 'true';
         cell.style.background = cellBg;
+      }
+      if (isFindMatch) {
+        cell.dataset.ptFindMatch = 'true';
+        cell.style.background = isFindActive
+          ? 'color-mix(in srgb, #f59e0b 45%, var(--pd-surface, #ffffff))'
+          : 'color-mix(in srgb, #fde047 35%, var(--pd-surface, #ffffff))';
+        if (isFindActive) {
+          cell.dataset.ptFindActive = 'true';
+          cell.style.boxShadow = 'inset 0 0 0 2px #d97706';
+        }
       }
       if (isActiveCell) {
         cell.dataset.ptCellActive = 'true';
