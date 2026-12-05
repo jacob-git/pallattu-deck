@@ -329,6 +329,7 @@ GitHub Issues hold detailed reproductions, discussion, and acceptance criteria. 
 
 ### Completed Fixes
 
+- [x] **Development tooling:** Upgrade Vitest and `@vitest/mocker` to 4.1.12 and remove `tinypool` from the npm lockfile. The full `npm audit` reported zero vulnerabilities. [Dependabot alerts](https://github.com/jacob-git/pallattu-deck/security/dependabot)
 - [x] **Charts:** Show the focused mark's category, series, and value in a tooltip. Escape dismisses the tooltip and leaves focus on the mark. Covered in `tests/e2e/charts-c3.spec.ts`.
 - [x] **Studio:** Announce save outcomes and keep the toolbar usable after a rejected save. The keyboard regression in `tests/e2e/studio-returns-report.spec.ts` rejects a save, retries, and reopens the report. Studio save errors and Table rollback messages use the theme text color.
 - [x] **Charts:** Keep long legend labels in narrow SVG and PNG exports. Reproduced at 320 px with two long series labels in both themes. Exported legends wrap into additional rows and expand the exported image height. Covered in `tests/e2e/charts-c3.spec.ts`.
