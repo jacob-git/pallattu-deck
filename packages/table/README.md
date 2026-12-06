@@ -8,6 +8,59 @@ Zero-dependency virtualized interactive data table built on native browser APIs.
 npm install @pallattu/table
 ```
 
+## React Quick Start
+
+In an existing React app, install both packages.
+
+```bash
+npm install @pallattu/table @pallattu/react
+```
+
+Render `OrdersGrid` in your app. This grid has a fixed height and uses order IDs as row keys so an edit keeps targeting the same order when rows are sorted or filtered.
+
+```tsx
+import { useState } from 'react';
+import { PallattuTableView } from '@pallattu/react/table';
+import type { TableCellChange, TableColumn, TableRow } from '@pallattu/table';
+
+const initialRows: TableRow[] = [
+  { id: 'O-1', region: 'North', revenue: 120 },
+  { id: 'O-2', region: 'South', revenue: 90 },
+];
+
+const columns: TableColumn[] = [
+  { key: 'id', label: 'Order' },
+  { key: 'region', label: 'Region' },
+  { key: 'revenue', label: 'Revenue', valueFormat: 'currency', editor: 'number', editable: true },
+];
+
+export function OrdersGrid() {
+  const [rows, setRows] = useState(initialRows);
+
+  function applyEdits(changes: TableCellChange[]) {
+    setRows(current => current.map(row => {
+      const updates = changes
+        .filter(change => change.rowKey === row.id)
+        .map(change => [change.columnKey, change.nextValue]);
+      return updates.length ? { ...row, ...Object.fromEntries(updates) } : row;
+    }));
+  }
+
+  return (
+    <PallattuTableView
+      rows={rows}
+      columns={columns}
+      rowKey="id"
+      style={{ height: 320 }}
+      searchable
+      onCellEdit={applyEdits}
+    />
+  );
+}
+```
+
+Pass fresh rows as props when the data changes. `onCellEdit` writes accepted edits back to React state so they survive subsequent renders. Add `onBeforeEditCommit` to save via the host and let the grid handle rejected edits. The wrapper handles cleanup and accepts a ref for methods such as `getState()` and `exportCsv()`. See the [React adapter guide](https://github.com/jacob-git/pallattu-deck/blob/main/packages/react/README.md#props-and-lifecycle).
+
 ## Quick Start
 
 Add a table container with a height so the grid can calculate its visible rows.

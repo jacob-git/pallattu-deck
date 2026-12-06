@@ -8,6 +8,53 @@ Zero-dependency interactive native SVG charting library. Works standalone with n
 npm install @pallattu/charts
 ```
 
+## React Quick Start
+
+In an existing React app, install both packages.
+
+```bash
+npm install @pallattu/charts @pallattu/react
+```
+
+Render `RevenueChart` in your app. The chart gets its data and options from props and exposes export methods through its ref.
+
+```tsx
+import { useRef, useState } from 'react';
+import { PallattuChartView } from '@pallattu/react/charts';
+import type { PallattuChart } from '@pallattu/charts';
+
+const data = [
+  { quarter: 'Q1', revenue: 42000 },
+  { quarter: 'Q2', revenue: 51000 },
+];
+
+export function RevenueChart() {
+  const chartRef = useRef<PallattuChart | null>(null);
+  const [selectedQuarter, setSelectedQuarter] = useState('');
+
+  return (
+    <section>
+      <PallattuChartView
+        ref={chartRef}
+        style={{ height: 320 }}
+        type="bar"
+        xField="quarter"
+        yField="revenue"
+        valueFormat="currency"
+        data={data}
+        onSelect={({ value }) => setSelectedQuarter(String(value))}
+      />
+      <button type="button" onClick={() => chartRef.current?.downloadSvg('revenue.svg')}>
+        Download SVG
+      </button>
+      <p role="status">{selectedQuarter ? `Selected quarter ${selectedQuarter}` : ''}</p>
+    </section>
+  );
+}
+```
+
+Pass new `data` when your React state changes. The wrapper updates and cleans up the chart. The `onSelect` prop also makes supported marks selectable by keyboard. Use a ref for actions such as `downloadSvg()` and `downloadPng()`. See the [React adapter guide](https://github.com/jacob-git/pallattu-deck/blob/main/packages/react/README.md#props-and-lifecycle).
+
 ## Supported Chart Types
 
 `bar`, `stackedBar`, `normalizedStackedBar`, `horizontalBar`, `line`, `area`, `combo`, `pie`, `donut`, `scatter`, `histogram`, `bubble`, `heatmap`, `waterfall`, `boxPlot`, and `kpi`.

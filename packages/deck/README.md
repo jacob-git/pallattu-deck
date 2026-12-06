@@ -8,6 +8,77 @@ Embeddable, user-editable TypeScript dashboard builder composing `@pallattu/data
 npm install @pallattu/deck
 ```
 
+## React Quick Start
+
+In an existing React app, install both packages and import the Studio stylesheet once.
+
+```bash
+npm install @pallattu/deck @pallattu/react
+```
+
+Render `OrdersStudio` in your app. It starts with a revenue KPI in Edit mode and saves the report configuration in the current browser.
+
+```tsx
+import { useEffect, useRef, useState } from 'react';
+import { PallattuDeckView } from '@pallattu/react/deck';
+import { createDefaultConfig, parseDeckConfig, serializeDeckConfig } from '@pallattu/deck';
+import type { DeckConfig, PallattuDeck } from '@pallattu/deck';
+import '@pallattu/deck/style.css';
+
+const datasets = [{
+  id: 'orders',
+  name: 'Orders',
+  rows: [{ amount: 120 }, { amount: 185 }],
+}];
+
+const starterConfig = createDefaultConfig({
+  id: 'orders-react',
+  title: 'Orders',
+  widgets: [{
+    id: 'order-revenue',
+    type: 'kpi',
+    title: 'Order Revenue',
+    position: { x: 0, y: 0, w: 4, h: 2 },
+    query: {
+      datasetId: 'orders',
+      aggregations: [{ field: 'amount', op: 'sum', as: 'revenue' }],
+    },
+    options: { yField: 'revenue', valueFormat: 'currency' },
+  }],
+});
+
+const storageKey = 'pallattu.react.orders';
+
+export function OrdersStudio() {
+  const deckRef = useRef<PallattuDeck | null>(null);
+  const [config, setConfig] = useState<DeckConfig | null>(null);
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(storageKey);
+      setConfig(saved ? parseDeckConfig(saved) : starterConfig);
+    } catch {
+      setConfig(starterConfig);
+    }
+  }, []);
+
+  if (!config) return <p>Loading report…</p>;
+
+  return (
+    <PallattuDeckView
+      ref={deckRef}
+      config={config}
+      datasets={datasets}
+      mode="edit"
+      style={{ minHeight: 480 }}
+      onSave={report => localStorage.setItem(storageKey, serializeDeckConfig(report))}
+    />
+  );
+}
+```
+
+Add or edit a widget, click **Save**, then reload to reopen the report. The host supplies the rows again on mount. The wrapper reads `config`, `datasets`, and `onSave` when it mounts. Use `deckRef.current?.updateDatasetRows('orders', nextRows)` to refresh the data or `deckRef.current?.loadConfig(nextConfig)` to open another report in the mounted Studio. See the [React adapter guide](https://github.com/jacob-git/pallattu-deck/blob/main/packages/react/README.md#props-and-lifecycle) for live props and server rendering.
+
 ## Mount and save a report
 
 Add a container for Studio.

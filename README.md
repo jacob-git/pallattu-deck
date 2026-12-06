@@ -19,11 +19,25 @@ The standalone Table includes pinned records, manual row ordering, column fittin
 
 Live Docs, Interactive Theme Builder, and Playground: https://jacob-git.github.io/pallattu-deck/
 
+## React Quick Start
+
+In an existing React 18 or newer app, install `@pallattu/react` and the product you want to embed. Each product has its own React import.
+
+| Product | Install | Import | Working example |
+| --- | --- | --- | --- |
+| Table | `npm install @pallattu/table @pallattu/react` | `PallattuTableView` from `@pallattu/react/table` | [Editable orders table](packages/table/README.md#react-quick-start) |
+| Charts | `npm install @pallattu/charts @pallattu/react` | `PallattuChartView` from `@pallattu/react/charts` | [Revenue chart with SVG export](packages/charts/README.md#react-quick-start) |
+| Studio | `npm install @pallattu/deck @pallattu/react` | `PallattuDeckView` from `@pallattu/react/deck` | [Dashboard with save and reopen](packages/deck/README.md#react-quick-start) |
+
+Render the wrapper as JSX. Give Table and Charts a container height, and import `@pallattu/deck/style.css` once when using Studio. The wrappers create and clean up the product instances. See the [React adapter guide](packages/react/README.md) for props, refs, and server rendering.
+
 ## Quick Start: Studio (`@pallattu/deck`)
 
 ```bash
 npm install @pallattu/deck
 ```
+
+Add `<div id="app"></div>` to the page before mounting Studio.
 
 ```ts
 import {
@@ -92,10 +106,9 @@ const saved = localStorage.getItem('my-dashboard');
 if (saved) {
   deck.loadConfig(parseDeckConfig(saved));
 }
-
-// Clean teardown
-deck.destroy();
 ```
+
+Call `deck.destroy()` when removing the dashboard from the page.
 
 ## Standalone Usage
 
@@ -104,6 +117,8 @@ deck.destroy();
 ```bash
 npm install @pallattu/table
 ```
+
+Add `<div id="table" style="height: 320px"></div>` to the page.
 
 ```ts
 import { PallattuTable } from '@pallattu/table';
@@ -122,16 +137,17 @@ const table = new PallattuTable(document.querySelector('#table')!, {
     { key: 'revenue', label: 'Revenue', width: 130, align: 'right', valueFormat: 'currency', dataBar: true },
   ],
 });
-
-// Clean teardown
-table.destroy();
 ```
+
+Call `table.destroy()` when removing the table from the page.
 
 ### Charts Only (`@pallattu/charts`)
 
 ```bash
 npm install @pallattu/charts
 ```
+
+Add `<div id="chart" style="height: 320px"></div>` to the page.
 
 ```ts
 import { PallattuChart } from '@pallattu/charts';
@@ -149,10 +165,9 @@ const chart = new PallattuChart(document.querySelector('#chart')!, {
     console.log('Selected:', event.field, event.value);
   },
 });
-
-// Clean teardown
-chart.destroy();
 ```
+
+Call `chart.destroy()` when removing the chart from the page.
 
 ### Web Component (`<pallattu-deck>`)
 
@@ -207,7 +222,7 @@ npm install
 npm run dev             # Start the local Vite interactive playground
 npm run build           # Build ESM/UMD bundles and .d.ts declarations in dependency order
 npm run build:demo      # Build static demo bundle into dist-demo/
-npm run typecheck       # Run strict TypeScript checks across all 5 packages
+npm run typecheck       # Run strict TypeScript checks across all packages
 npm test                # Run Vitest unit tests across packages/*/tests
 npm run verify:packages # Pack tarballs and verify isolated table, charts, and studio consumers
 ```
