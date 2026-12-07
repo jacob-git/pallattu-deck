@@ -384,4 +384,70 @@ describe('DeckConfig persistence contract', () => {
       ])
     );
   });
+
+  it('validates series interval and errorBar options on chart widgets', () => {
+    const valid = makeRichSupportedConfig();
+    valid.widgets[0]!.options = {
+      ...valid.widgets[0]!.options,
+      chartType: 'combo',
+      series: [
+        {
+          key: 'measured',
+          type: 'bar',
+          interval: {
+            lowerField: 'measuredLow',
+            upperField: 'measuredHigh',
+            style: 'errorBar',
+            strokeWidth: 2,
+            capWidth: 10,
+            label: '+/- 1 SD',
+          },
+        },
+        {
+          key: 'forecast',
+          type: 'line',
+          interval: {
+            lowerField: 'forecastLow',
+            upperField: 'forecastHigh',
+            style: 'band',
+            opacity: 0.2,
+            connectNulls: false,
+            label: '90% CI',
+          },
+        },
+      ],
+    };
+    expect(validateDeckConfig(valid)).toEqual({ valid: true, errors: [] });
+
+    const invalid = makeRichSupportedConfig();
+    invalid.widgets[0]!.options = {
+      ...invalid.widgets[0]!.options,
+      chartType: 'line',
+      series: [
+        {
+          key: 'forecast',
+          interval: {
+            lowerField: '',
+            upperField: 123,
+            style: 'ribbon',
+            opacity: 1.5,
+            strokeWidth: 0,
+            capWidth: -3,
+          },
+        },
+      ],
+    };
+    const res = validateDeckConfig(invalid);
+    expect(res.valid).toBe(false);
+    expect(res.errors).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('widgets[0].options.series[0].interval.lowerField'),
+        expect.stringContaining('widgets[0].options.series[0].interval.upperField'),
+        expect.stringContaining('widgets[0].options.series[0].interval.style'),
+        expect.stringContaining('widgets[0].options.series[0].interval.opacity'),
+        expect.stringContaining('widgets[0].options.series[0].interval.strokeWidth'),
+        expect.stringContaining('widgets[0].options.series[0].interval.capWidth'),
+      ])
+    );
+  });
 });

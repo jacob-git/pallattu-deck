@@ -33,6 +33,29 @@ export interface AxisConfig {
 
 export type SeriesLineStyle = 'solid' | 'dashed' | 'dotted';
 
+export type SeriesIntervalStyle = 'band' | 'errorBar' | 'both';
+
+export interface SeriesIntervalConfig {
+  /** Datum field containing the lower bound value for each point. */
+  lowerField: string;
+  /** Datum field containing the upper bound value for each point. */
+  upperField: string;
+  /** Visual style: shaded 'band' (default for line/area), 'errorBar' whiskers (default for bar/scatter), or 'both'. */
+  style?: SeriesIntervalStyle;
+  /** Optional fill/stroke color override (defaults to parent series color). */
+  color?: string;
+  /** Fill opacity for 'band' style (0 to 1, default 0.18). */
+  opacity?: number;
+  /** Stroke width for 'errorBar' stems/caps (default 1.5). */
+  strokeWidth?: number;
+  /** Cap width in pixels for 'errorBar' whiskers (default 8). */
+  capWidth?: number;
+  /** Bridge shaded bands across rows with missing bounds (defaults to series.connectNulls ?? false). */
+  connectNulls?: boolean;
+  /** Optional label shown in tooltips and accessible text (e.g. '90% CI' or '+/- 1 SD'). */
+  label?: string;
+}
+
 export type SeriesMarkerShape =
   | 'circle'
   | 'square'
@@ -93,6 +116,7 @@ export interface ChartSeries {
   opacity?: number;
   marker?: SeriesMarkerShape | SeriesMarkerConfig;
   dataLabels?: DataLabelMode | DataLabelConfig;
+  interval?: SeriesIntervalConfig;
 }
 
 export type FacetScaleMode = 'shared' | 'independent';
@@ -218,6 +242,8 @@ export interface ChartTooltipContext {
   series: ChartSeries;
   value: number | null;
   datum: ChartDatum;
+  lower?: number | null;
+  upper?: number | null;
 }
 
 export type ChartDownsampleStrategy = 'minmax' | 'lttb';

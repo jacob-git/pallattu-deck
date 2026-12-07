@@ -1,5 +1,12 @@
 import { computeLinearRegression, computeLinearScale } from './scales.js';
 import {
+  appendErrorBarSvg,
+  expandRangeWithIntervals,
+  extractRowInterval,
+  formatIntervalBoundsText,
+  resolveIntervalStyle,
+} from './intervals.js';
+import {
   appendPlacedDataLabels,
   createMarkerSvgElement,
   formatDataLabelText,
@@ -39,6 +46,8 @@ export function renderScatterChart(
   let yMin = Infinity;
   let yMax = -Infinity;
 
+  const primarySeries = ctx.options.series?.[0] ?? { key: yField, label: yField };
+
   for (const row of data) {
     const xv = toNumber(row[xField]);
     const yv = toNumber(row[yField]);
@@ -46,6 +55,12 @@ export function renderScatterChart(
     if (xv > xMax) xMax = xv;
     if (yv < yMin) yMin = yv;
     if (yv > yMax) yMax = yv;
+  }
+
+  if (primarySeries.interval) {
+    const expanded = expandRangeWithIntervals(data, [primarySeries], { min: yMin, max: yMax });
+    yMin = expanded.min;
+    yMax = expanded.max;
   }
 
   const xScale = computeLinearScale(xMin, xMax, 4);
@@ -133,7 +148,6 @@ export function renderScatterChart(
   }
 
   const color = ctx.options.series?.[0]?.color ?? palette[0]!;
-  const primarySeries = ctx.options.series?.[0] ?? { key: yField, label: yField };
   const style = resolveSeriesStyle(primarySeries);
   const scatterMarkerSize =
     typeof primarySeries.marker === 'object' &&
@@ -158,6 +172,31 @@ export function renderScatterChart(
     const cx = xScale.map(xv, 0, plotW);
     const cy = yScale.map(yv, plotH, 0);
     validPoints.push({ index, category: row[xField], value: yv, row, cx, cy });
+    const iv = extractRowInterval(row, primarySeries.interval);
+    const ivSuffix = iv
+      ? ` (${formatIntervalBoundsText(iv.lower, iv.upper, ctx.formatVal, primarySeries.interval?.label)})`
+      : '';
+
+    if (iv) {
+      const ivStyle = resolveIntervalStyle(primarySeries, ctx.options.type);
+      if (ivStyle.style === 'errorBar' || ivStyle.style === 'both') {
+        appendErrorBarSvg(
+          g,
+          {
+            x: cx,
+            yLower: yScale.map(iv.lower, plotH, 0),
+            yUpper: yScale.map(iv.upper, plotH, 0),
+          },
+          {
+            seriesKey: primarySeries.key,
+            color: ivStyle.color ?? color,
+            strokeWidth: ivStyle.strokeWidth,
+            capWidth: ivStyle.capWidth,
+            opacity: 0.9,
+          }
+        );
+      }
+    }
 
     if (style.marker.visible) {
       const dot = createMarkerSvgElement({
@@ -175,7 +214,7 @@ export function renderScatterChart(
       dot.addEventListener('mousemove', (ev) => {
         resizeMarkerSvgElement(dot, style.marker.shape, cx, cy, scatterMarkerSize + 2);
         dot.setAttribute('opacity', '1');
-        ctx.showTooltip(ev, `${xField}: ${xv}, ${yField}: ${ctx.formatVal(yv)}`);
+        ctx.showTooltip(ev, `${xField}: ${xv}, ${yField}: ${ctx.formatVal(yv)}${ivSuffix}`);
       });
       dot.addEventListener('mouseleave', () => {
         resizeMarkerSvgElement(dot, style.marker.shape, cx, cy, scatterMarkerSize);
@@ -185,7 +224,7 @@ export function renderScatterChart(
       if (ctx.options.onSelect || ctx.options.onDrillThrough) {
         bindSelectableSvg(
           dot,
-          `${xField}: ${xv}, ${yField}: ${ctx.formatVal(yv)}`,
+          `${xField}: ${xv}, ${yField}: ${ctx.formatVal(yv)}${ivSuffix}`,
           () => {
             ctx.emitSelect({
               field: xField,

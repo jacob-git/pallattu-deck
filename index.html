@@ -1487,6 +1487,7 @@
           </div>
           <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-series-styling">Series Styling &amp; Labels</button>
           <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-small-multiples">Small Multiples</button>
+          <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-intervals">Intervals &amp; Error Bars</button>
 
           <div class="sidebar-heading" style="margin-top:12px;"><span>Data Grid</span><code>@pallattu/table</code></div>
           <button type="button" class="sidebar-item" data-tab="table">All Data Grid Demos</button>
@@ -1849,6 +1850,38 @@
             </div>
           </div>
           <div id="standalone-small-multiples" class="demo-chart-box" style="height:440px;"></div>
+        </div>
+
+        <div class="demo-card">
+          <div class="demo-card-header">
+            <div>
+              <h2>Forecast Uncertainty &amp; Measured Error Bars</h2>
+              <p class="demo-card-subtitle">Time-varying monthly 90% forecast confidence band paired with measured values showing +/- 1 SD error bars, missing-bound handling, and an optional fixed annotation band for comparison.</p>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              <label style="font-size:12px;color:var(--text-muted);display:inline-flex;align-items:center;gap:4px;">
+                Forecast Style
+                <select id="intervals-forecast-style" aria-label="Forecast interval style">
+                  <option value="band" selected>Shaded Band</option>
+                  <option value="both">Band + Error Bars</option>
+                  <option value="errorBar">Error Bars Only</option>
+                </select>
+              </label>
+              <label style="font-size:12px;color:var(--text-muted);display:inline-flex;align-items:center;gap:4px;cursor:pointer;">
+                <input id="intervals-missing-bounds" type="checkbox" checked />
+                Omit missing bounds (Apr / Oct)
+              </label>
+              <label style="font-size:12px;color:var(--text-muted);display:inline-flex;align-items:center;gap:4px;cursor:pointer;">
+                <input id="intervals-fixed-annotation" type="checkbox" checked />
+                Show fixed annotation band
+              </label>
+              <span id="intervals-status" class="badge">90% CI + +/- 1 SD</span>
+              <button id="btn-export-intervals-svg" class="demo-btn" type="button">Export SVG</button>
+              <button id="btn-export-intervals-png" class="demo-btn" type="button">Export PNG</button>
+              <button type="button" class="demo-btn" data-doc="charts-series-api">Intervals API →</button>
+            </div>
+          </div>
+          <div id="standalone-intervals" class="demo-chart-box" style="height:340px;"></div>
         </div>
 
         <div class="standalone-grid">

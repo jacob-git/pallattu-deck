@@ -532,6 +532,69 @@ export function RegionalSmallMultiples({ data }: { data: Record<string, unknown>
   );
 }`,
   },
+  'standalone-intervals': {
+    ts: `// npm install @pallattu/charts
+import { PallattuChart } from '@pallattu/charts';
+
+new PallattuChart(document.getElementById('standalone-intervals')!, {
+  type: 'combo',
+  xField: 'month',
+  valueFormat: 'currency',
+  yAxis: { title: 'Revenue ($)', valueFormat: 'compact' },
+  showLegend: true,
+  crosshair: true,
+  sharedTooltip: true,
+  series: [
+    {
+      key: 'measured',
+      label: 'Measured (+/- 1 SD)',
+      type: 'bar',
+      interval: { lowerField: 'measuredLow', upperField: 'measuredHigh', style: 'errorBar', label: '+/- 1 SD' },
+    },
+    {
+      key: 'forecast',
+      label: 'Forecast (90% CI)',
+      type: 'line',
+      lineStyle: 'dashed',
+      interval: { lowerField: 'forecastLow', upperField: 'forecastHigh', style: 'band', opacity: 0.2, label: '90% CI' },
+    },
+  ],
+  data: uncertaintyRows,
+});`,
+    react: `// npm install @pallattu/charts @pallattu/react react react-dom
+import { PallattuChartView } from '@pallattu/react/charts';
+
+export function ForecastUncertainty({ data }: { data: Record<string, unknown>[] }) {
+  return (
+    <div style={{ height: 340 }}>
+      <PallattuChartView
+        type="combo"
+        xField="month"
+        valueFormat="currency"
+        showLegend
+        crosshair
+        sharedTooltip
+        series={[
+          {
+            key: 'measured',
+            label: 'Measured (+/- 1 SD)',
+            type: 'bar',
+            interval: { lowerField: 'measuredLow', upperField: 'measuredHigh', style: 'errorBar', label: '+/- 1 SD' },
+          },
+          {
+            key: 'forecast',
+            label: 'Forecast (90% CI)',
+            type: 'line',
+            lineStyle: 'dashed',
+            interval: { lowerField: 'forecastLow', upperField: 'forecastHigh', style: 'band', label: '90% CI' },
+          },
+        ]}
+        data={data}
+      />
+    </div>
+  );
+}`,
+  },
   'standalone-area': {
     ts: `// npm install @pallattu/charts
 import { PallattuChart } from '@pallattu/charts';

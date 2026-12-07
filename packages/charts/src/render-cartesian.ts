@@ -1,6 +1,16 @@
 import { clampViewport, isFullViewport, sliceDataByViewport } from './exploration.js';
 import { formatChartValue } from './format.js';
 import {
+  appendErrorBarSvg,
+  appendIntervalBandSvg,
+  expandRangeWithIntervals,
+  extractRowInterval,
+  formatIntervalBoundsText,
+  resolveIntervalStyle,
+  segmentIntervalPoints,
+  type RowInterval,
+} from './intervals.js';
+import {
   computeLinearRegression,
   computeLinearScale,
   computeLogScale,
@@ -144,6 +154,9 @@ export function renderCartesianChart(
           if (v > maxVal) maxVal = v;
         }
       }
+      const expanded = expandRangeWithIntervals(data, targetSeries, { min: minVal, max: maxVal });
+      minVal = expanded.min;
+      maxVal = expanded.max;
       if (!Number.isFinite(minVal)) minVal = 0;
       if (!Number.isFinite(maxVal)) maxVal = 10;
     }
@@ -248,10 +261,11 @@ export function renderCartesianChart(
     style: 'display:block;width:100%;height:100%;',
   });
   const chartTitle = ctx.options.caption ?? `${ctx.options.type} chart`;
+  const hasIntervals = seriesList.some((s) => Boolean(s.interval));
   annotateAccessibleSvg(
     svg,
     chartTitle,
-    `${data.length} categories across ${seriesList.length} visible series (${seriesList.map((s) => s.label ?? s.key).join(', ')}). Range ${formatLeft(leftRange.min)} to ${formatLeft(leftRange.max)}.`
+    `${data.length} categories across ${seriesList.length} visible series (${seriesList.map((s) => s.label ?? s.key).join(', ')})${hasIntervals ? ' with uncertainty intervals' : ''}. Range ${formatLeft(leftRange.min)} to ${formatLeft(leftRange.max)}.`
   );
 
   const g = createSvgEl('g', {
@@ -440,12 +454,24 @@ export function renderCartesianChart(
     row: ChartDatum,
     formatter: (v: number) => string
   ): string => {
+    const iv = extractRowInterval(row, series.interval);
     if (ctx.options.formatTooltip) {
-      return ctx.options.formatTooltip({ category, series, value: val, datum: row });
+      return ctx.options.formatTooltip({
+        category,
+        series,
+        value: val,
+        datum: row,
+        lower: iv?.lower ?? null,
+        upper: iv?.upper ?? null,
+      });
     }
-    return seriesList.length > 1
-      ? `${String(category)} (${series.label ?? series.key}): ${formatter(val)}`
-      : `${String(category)}: ${formatter(val)}`;
+    const base =
+      seriesList.length > 1
+        ? `${String(category)} (${series.label ?? series.key}): ${formatter(val)}`
+        : `${String(category)}: ${formatter(val)}`;
+    return iv
+      ? `${base} (${formatIntervalBoundsText(iv.lower, iv.upper, formatter, series.interval?.label)})`
+      : base;
   };
 
   const renderXAxisLabels = (forBar: boolean) => {
@@ -482,7 +508,82 @@ export function renderCartesianChart(
     });
   };
 
+  const renderIntervalLayer = (
+    targetSeries: ChartSeries[],
+    mode: 'band' | 'errorBar',
+    getPointX: (row: ChartDatum, index: number, seriesIndex: number) => number
+  ) => {
+    targetSeries.forEach((series, sIdx) => {
+      if (!series.interval) return;
+      const ivStyle = resolveIntervalStyle(series, ctx.options.type);
+      const wantsBand = ivStyle.style === 'band' || ivStyle.style === 'both';
+      const wantsErrorBar = ivStyle.style === 'errorBar' || ivStyle.style === 'both';
+      if (mode === 'band' && !wantsBand) return;
+      if (mode === 'errorBar' && !wantsErrorBar) return;
+
+      const color = ivStyle.color ?? seriesColorMap.get(series.key)!;
+      const axisScale = series.yAxis === 'right' && y2Scale ? y2Scale : yScale;
+      const points: Array<{
+        x: number;
+        yLower: number;
+        yUpper: number;
+        interval: RowInterval | null;
+        category: unknown;
+      }> = [];
+
+      data.forEach((row, i) => {
+        const iv = extractRowInterval(row, series.interval);
+        const category = xField ? row[xField] : i;
+        if (!iv) {
+          points.push({ x: 0, yLower: 0, yUpper: 0, interval: null, category });
+          return;
+        }
+        const x = getPointX(row, i, sIdx);
+        points.push({
+          x,
+          yLower: axisScale.map(iv.lower, plotH, 0),
+          yUpper: axisScale.map(iv.upper, plotH, 0),
+          interval: iv,
+          category,
+        });
+      });
+
+      if (mode === 'band') {
+        const segs = segmentIntervalPoints(points, ivStyle.connectNulls);
+        for (const seg of segs) {
+          appendIntervalBandSvg(g, seg, {
+            seriesKey: series.key,
+            color,
+            opacity: ivStyle.opacity,
+            strokeWidth: ivStyle.strokeWidth,
+          });
+        }
+      } else {
+        for (const pt of points) {
+          if (!pt.interval) continue;
+          if (xScale && (pt.x < 0 || pt.x > plotW)) continue;
+          const isSelected =
+            activeSelectedCategory !== undefined &&
+            activeSelectedCategory !== null &&
+            activeSelectedCategory === pt.category;
+          const isDimmed =
+            activeSelectedCategory !== undefined &&
+            activeSelectedCategory !== null &&
+            !isSelected;
+          appendErrorBarSvg(g, pt, {
+            seriesKey: series.key,
+            color,
+            strokeWidth: ivStyle.strokeWidth,
+            capWidth: ivStyle.capWidth,
+            opacity: isDimmed ? 0.32 : 0.92,
+          });
+        }
+      }
+    });
+  };
+
   const renderLineOrAreaSeries = (targetSeries: ChartSeries[], forceArea: boolean) => {
+    renderIntervalLayer(targetSeries, 'band', (row, i) => getRowX(row, i, isCombo));
     targetSeries.forEach((series) => {
       const color = seriesColorMap.get(series.key)!;
       const axisScale = series.yAxis === 'right' && y2Scale ? y2Scale : yScale;
@@ -592,9 +693,13 @@ export function renderCartesianChart(
                 ctx.hideTooltip();
               });
               if (ctx.options.onSelect || ctx.options.onDrillThrough) {
+                const iv = extractRowInterval(row, series.interval);
+                const ivSuffix = iv
+                  ? `, ${formatIntervalBoundsText(iv.lower, iv.upper, axisFormatter, series.interval?.label)}`
+                  : '';
                 bindSelectableSvg(
                   markerEl,
-                  `${String(category)}, ${series.label ?? series.key}: ${axisFormatter(val)}`,
+                  `${String(category)}, ${series.label ?? series.key}: ${axisFormatter(val)}${ivSuffix}`,
                   () => {
                     ctx.emitSelect({
                       field: xField,
@@ -635,9 +740,13 @@ export function renderCartesianChart(
               hit.addEventListener('mouseleave', () => {
                 ctx.hideTooltip();
               });
+              const iv = extractRowInterval(row, series.interval);
+              const ivSuffix = iv
+                ? `, ${formatIntervalBoundsText(iv.lower, iv.upper, axisFormatter, series.interval?.label)}`
+                : '';
               bindSelectableSvg(
                 hit,
-                `${String(category)}, ${series.label ?? series.key}: ${axisFormatter(val)}`,
+                `${String(category)}, ${series.label ?? series.key}: ${axisFormatter(val)}${ivSuffix}`,
                 () => {
                   ctx.emitSelect({
                     field: xField,
@@ -695,6 +804,7 @@ export function renderCartesianChart(
         }
       }
     });
+    renderIntervalLayer(targetSeries, 'errorBar', (row, i) => getRowX(row, i, isCombo));
   };
 
   const buildBarLabelMap = (targetSeries: ChartSeries[]) => {
@@ -905,6 +1015,13 @@ export function renderCartesianChart(
           );
       const totalGroupW = barSeries.length * barW + barGap * (barSeries.length - 1);
       const barLabelMap = buildBarLabelMap(barSeries);
+      const getBarCenterX = (row: ChartDatum, i: number, sIdx: number) => {
+        const rectX = xScale
+          ? getRowX(row, i, true) - totalGroupW / 2 + sIdx * (barW + barGap)
+          : i * slotW + groupPad / 2 + sIdx * (barW + barGap);
+        return rectX + barW / 2;
+      };
+      renderIntervalLayer(barSeries, 'band', getBarCenterX);
 
       data.forEach((row, i) => {
         const category = xField ? row[xField] : i;
@@ -961,9 +1078,13 @@ export function renderCartesianChart(
             ctx.hideTooltip();
           });
           if (ctx.options.onSelect || ctx.options.onDrillThrough) {
+            const iv = extractRowInterval(row, series.interval);
+            const ivSuffix = iv
+              ? `, ${formatIntervalBoundsText(iv.lower, iv.upper, axisFormatter, series.interval?.label)}`
+              : '';
             bindSelectableSvg(
               bar,
-              `${String(category)}, ${series.label ?? series.key}: ${axisFormatter(val)}`,
+              `${String(category)}, ${series.label ?? series.key}: ${axisFormatter(val)}${ivSuffix}`,
               () => {
                 ctx.emitSelect({
                   field: xField,
@@ -1002,6 +1123,7 @@ export function renderCartesianChart(
           );
         });
       });
+      renderIntervalLayer(barSeries, 'errorBar', getBarCenterX);
     }
 
     if (overlaySeries.length > 0) {
@@ -1170,11 +1292,20 @@ export function renderCartesianChart(
           for (const series of seriesList) {
             const val = parseNumericOrNull(row[series.key]);
             const axisFmt = series.yAxis === 'right' && y2Scale ? formatRight : formatLeft;
-            lines.push({
-              label: series.label ?? series.key,
-              value: val === null ? '-' : axisFmt(val),
-              color: seriesColorMap.get(series.key),
-            });
+            const iv = extractRowInterval(row, series.interval);
+            if (val !== null || iv) {
+              lines.push({
+                label: series.label ?? series.key,
+                value: val === null ? '-' : axisFmt(val),
+                color: seriesColorMap.get(series.key),
+              });
+            }
+            if (iv) {
+              lines.push({
+                label: series.interval?.label ?? `${series.label ?? series.key} range`,
+                value: `${axisFmt(iv.lower)} to ${axisFmt(iv.upper)}`,
+              });
+            }
           }
           ctx.showHtmlTooltip(ev.clientX, ev.clientY, lines);
         }

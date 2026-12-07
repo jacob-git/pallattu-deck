@@ -6,6 +6,15 @@ import {
 } from './facets.js';
 import { formatChartValue } from './format.js';
 import {
+  appendErrorBarSvg,
+  appendIntervalBandSvg,
+  extractRowInterval,
+  formatIntervalBoundsText,
+  resolveIntervalStyle,
+  segmentIntervalPoints,
+  type RowInterval,
+} from './intervals.js';
+import {
   computeLinearRegression,
   computeLinearScale,
   computeLogScale,
@@ -400,12 +409,26 @@ export function renderFacetPanel(
     val: number,
     row: ChartDatum,
     fmt: (v: number) => string
-  ) =>
-    ctx.options.formatTooltip
-      ? ctx.options.formatTooltip({ category: cat, series, value: val, datum: row })
-      : seriesList.length > 1
+  ) => {
+    const iv = extractRowInterval(row, series.interval);
+    if (ctx.options.formatTooltip) {
+      return ctx.options.formatTooltip({
+        category: cat,
+        series,
+        value: val,
+        datum: row,
+        lower: iv?.lower ?? null,
+        upper: iv?.upper ?? null,
+      });
+    }
+    const base =
+      seriesList.length > 1
         ? `${panel.title} - ${String(cat)} (${series.label ?? series.key}): ${fmt(val)}`
         : `${panel.title} - ${String(cat)}: ${fmt(val)}`;
+    return iv
+      ? `${base} (${formatIntervalBoundsText(iv.lower, iv.upper, fmt, series.interval?.label)})`
+      : base;
+  };
 
   const bindMarkInteraction = (
     el: SVGElement,
@@ -416,9 +439,13 @@ export function renderFacetPanel(
     formatter: (v: number) => string
   ) => {
     if (!ctx.options.onSelect && !ctx.options.onDrillThrough) return;
+    const iv = extractRowInterval(row, series.interval);
+    const ivSuffix = iv
+      ? `, ${formatIntervalBoundsText(iv.lower, iv.upper, formatter, series.interval?.label)}`
+      : '';
     bindSelectableSvg(
       el,
-      `${panel.title}, ${String(category)}, ${series.label ?? series.key}: ${formatter(val)}`,
+      `${panel.title}, ${String(category)}, ${series.label ?? series.key}: ${formatter(val)}${ivSuffix}`,
       () => {
         ctx.emitSelect({
           field: xField,
@@ -457,7 +484,96 @@ export function renderFacetPanel(
   const labelCandidates: DataLabelCandidate[] = [];
   const avoidOverlapFlags: boolean[] = [];
 
+  const renderPanelIntervalLayer = (
+    targetSeries: ChartSeries[],
+    mode: 'band' | 'errorBar',
+    getBarX?: (row: ChartDatum, sIdx: number, bIdx: number) => number
+  ) => {
+    targetSeries.forEach((series, bIdx) => {
+      if (!series.interval) return;
+      const ivStyle = resolveIntervalStyle(series, ctx.options.type);
+      if (mode === 'band' && ivStyle.style !== 'band' && ivStyle.style !== 'both') return;
+      if (mode === 'errorBar' && ivStyle.style !== 'errorBar' && ivStyle.style !== 'both') return;
+
+      const color = ivStyle.color ?? seriesColorMap.get(series.key)!;
+      const axisScale = series.yAxis === 'right' && panelY2Scale ? panelY2Scale : panelYScale;
+      const pts: Array<{
+        x: number;
+        yLower: number;
+        yUpper: number;
+        interval: RowInterval | null;
+        cat: unknown;
+      }> = [];
+
+      if (xAxisType === 'category' && !isScatter) {
+        panelCategories.forEach((cat, cIdx) => {
+          const row = rowByCategory.get(cat);
+          const iv = row ? extractRowInterval(row, series.interval) : null;
+          if (!row || !iv) {
+            pts.push({ x: 0, yLower: 0, yUpper: 0, interval: null, cat });
+            return;
+          }
+          const x = getBarX ? getBarX(row, cIdx, bIdx) : getXForCategory(cat)!;
+          pts.push({
+            x,
+            yLower: axisScale.map(iv.lower, plotH, 0),
+            yUpper: axisScale.map(iv.upper, plotH, 0),
+            interval: iv,
+            cat,
+          });
+        });
+      } else {
+        panel.rows.forEach((row, rIdx) => {
+          const rawX = xField ? row[xField] : rIdx;
+          const numX = xAxisType === 'time' ? parseTimestampOrNull(rawX) : parseNumericOrNull(rawX);
+          const iv = extractRowInterval(row, series.interval);
+          if (
+            !iv ||
+            (panelXScale &&
+              numX !== null &&
+              (numX < panelXScale.domain[0] || numX > panelXScale.domain[1]))
+          ) {
+            pts.push({ x: 0, yLower: 0, yUpper: 0, interval: null, cat: rawX });
+            return;
+          }
+          const x = getBarX ? getBarX(row, rIdx, bIdx) : getXForRow(row, rIdx);
+          pts.push({
+            x,
+            yLower: axisScale.map(iv.lower, plotH, 0),
+            yUpper: axisScale.map(iv.upper, plotH, 0),
+            interval: iv,
+            cat: rawX,
+          });
+        });
+      }
+
+      if (mode === 'band') {
+        for (const seg of segmentIntervalPoints(pts, ivStyle.connectNulls)) {
+          appendIntervalBandSvg(g, seg, {
+            seriesKey: series.key,
+            color,
+            opacity: ivStyle.opacity,
+            strokeWidth: ivStyle.strokeWidth,
+          });
+        }
+      } else {
+        for (const pt of pts) {
+          if (!pt.interval) continue;
+          if (panelXScale && (pt.x < 0 || pt.x > plotW)) continue;
+          appendErrorBarSvg(g, pt, {
+            seriesKey: series.key,
+            color,
+            strokeWidth: ivStyle.strokeWidth,
+            capWidth: ivStyle.capWidth,
+            opacity: isDimmedCat(pt.cat) ? 0.32 : 0.92,
+          });
+        }
+      }
+    });
+  };
+
   const renderLinesOrAreas = (targetSeries: ChartSeries[], forceArea: boolean) => {
+    renderPanelIntervalLayer(targetSeries, 'band');
     targetSeries.forEach((series) => {
       const color = seriesColorMap.get(series.key)!;
       const axisScale = series.yAxis === 'right' && panelY2Scale ? panelY2Scale : panelYScale;
@@ -625,6 +741,7 @@ export function renderFacetPanel(
         }
       }
     });
+    renderPanelIntervalLayer(targetSeries, 'errorBar');
   };
 
   const renderBarSlot = (
@@ -677,9 +794,31 @@ export function renderFacetPanel(
       const yv = parseNumericOrNull(row[primarySeries.key]);
       if (xv === null || yv === null || !panelXScale) return;
       if (xv < panelXScale.domain[0] || xv > panelXScale.domain[1]) return;
+      const cx = panelXScale.map(xv, 0, plotW);
+      const iv = extractRowInterval(row, primarySeries.interval);
+      if (iv) {
+        const ivStyle = resolveIntervalStyle(primarySeries, ctx.options.type);
+        if (ivStyle.style === 'errorBar' || ivStyle.style === 'both') {
+          appendErrorBarSvg(
+            g,
+            {
+              x: cx,
+              yLower: panelYScale.map(iv.lower, plotH, 0),
+              yUpper: panelYScale.map(iv.upper, plotH, 0),
+            },
+            {
+              seriesKey: primarySeries.key,
+              color: ivStyle.color ?? color,
+              strokeWidth: ivStyle.strokeWidth,
+              capWidth: ivStyle.capWidth,
+              opacity: isDimmedCat(row[xField]) ? 0.32 : 0.9,
+            }
+          );
+        }
+      }
       const marker = createMarkerSvgElement({
         shape: style.marker.visible ? style.marker.shape : 'circle',
-        cx: panelXScale.map(xv, 0, plotW),
+        cx,
         cy: panelYScale.map(yv, plotH, 0),
         size: isSelectedCat(row[xField]) ? mSize + 1.5 : mSize,
         color,
@@ -778,6 +917,13 @@ export function renderFacetPanel(
           ? Math.max(3, (continuousGroupW - barGap * (barSeries.length - 1)) / barSeries.length)
           : Math.max(3, (slotW - groupPad - barGap * (barSeries.length - 1)) / barSeries.length);
         const totalGroupW = barSeries.length * barW + barGap * (barSeries.length - 1);
+        const getBarCenterX = (row: ChartDatum, sIdx: number, bIdx: number) => {
+          const rectX = panelXScale
+            ? getXForRow(row, sIdx) - totalGroupW / 2 + bIdx * (barW + barGap)
+            : sIdx * slotW + groupPad / 2 + bIdx * (barW + barGap);
+          return rectX + barW / 2;
+        };
+        renderPanelIntervalLayer(barSeries, 'band', getBarCenterX);
         slots.forEach(({ cat, row }, sIdx) => {
           if (!row) return;
           const centerX = panelXScale ? getXForRow(row, sIdx) : 0;
@@ -811,6 +957,7 @@ export function renderFacetPanel(
             );
           });
         });
+        renderPanelIntervalLayer(barSeries, 'errorBar', getBarCenterX);
       }
       if (overlaySeries.length > 0) renderLinesOrAreas(overlaySeries, false);
     }

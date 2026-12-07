@@ -1161,6 +1161,132 @@ function initStandaloneCharts(): void {
     });
   }
 
+  const intervalsHost = document.getElementById('standalone-intervals');
+  if (intervalsHost) {
+    const styleSel = document.getElementById('intervals-forecast-style') as HTMLSelectElement | null;
+    const missingCheck = document.getElementById('intervals-missing-bounds') as HTMLInputElement | null;
+    const fixedBandCheck = document.getElementById('intervals-fixed-annotation') as HTMLInputElement | null;
+    const intervalsStatus = document.getElementById('intervals-status');
+
+    const baseIntervalRows = [
+      { month: 'Jan', measured: 185000, measuredLow: 173000, measuredHigh: 197000, forecast: null, forecastLow: null, forecastHigh: null },
+      { month: 'Feb', measured: 198000, measuredLow: 185000, measuredHigh: 211000, forecast: null, forecastLow: null, forecastHigh: null },
+      { month: 'Mar', measured: 212000, measuredLow: 199000, measuredHigh: 225000, forecast: null, forecastLow: null, forecastHigh: null },
+      { month: 'Apr', measured: 221000, measuredLow: 207000, measuredHigh: 235000, forecast: null, forecastLow: null, forecastHigh: null },
+      { month: 'May', measured: 236000, measuredLow: 222000, measuredHigh: 250000, forecast: null, forecastLow: null, forecastHigh: null },
+      { month: 'Jun', measured: 248000, measuredLow: 233000, measuredHigh: 263000, forecast: null, forecastLow: null, forecastHigh: null },
+      { month: 'Jul', measured: 256000, measuredLow: 241000, measuredHigh: 271000, forecast: 256000, forecastLow: 247000, forecastHigh: 265000 },
+      { month: 'Aug', measured: null, measuredLow: null, measuredHigh: null, forecast: 268000, forecastLow: 252000, forecastHigh: 284000 },
+      { month: 'Sep', measured: null, measuredLow: null, measuredHigh: null, forecast: 281000, forecastLow: 258000, forecastHigh: 304000 },
+      { month: 'Oct', measured: null, measuredLow: null, measuredHigh: null, forecast: 294000, forecastLow: 264000, forecastHigh: 324000 },
+      { month: 'Nov', measured: null, measuredLow: null, measuredHigh: null, forecast: 308000, forecastLow: 270000, forecastHigh: 346000 },
+      { month: 'Dec', measured: null, measuredLow: null, measuredHigh: null, forecast: 322000, forecastLow: 276000, forecastHigh: 368000 },
+    ];
+
+    const buildIntervalsOptions = (): ChartOptions => {
+      const forecastStyle = (styleSel?.value as 'band' | 'both' | 'errorBar' | undefined) ?? 'band';
+      const omitMissing = missingCheck?.checked ?? true;
+      const showFixedBand = fixedBandCheck?.checked ?? true;
+      const rows = baseIntervalRows.map((row) => {
+        if (!omitMissing) return row;
+        if (row.month === 'Apr') {
+          return { ...row, measuredLow: null, measuredHigh: null };
+        }
+        if (row.month === 'Oct') {
+          return { ...row, forecastLow: null, forecastHigh: null };
+        }
+        return row;
+      });
+      return {
+        type: 'combo',
+        xField: 'month',
+        valueFormat: 'currency',
+        yAxis: { title: 'Revenue ($)', valueFormat: 'compact' },
+        showLegend: true,
+        crosshair: true,
+        sharedTooltip: true,
+        annotations: showFixedBand
+          ? [
+              {
+                id: 'target-zone',
+                type: 'band',
+                axis: 'y',
+                from: 210000,
+                to: 260000,
+                label: 'Fixed Target Zone (Annotation)',
+                color: '#10b981',
+                opacity: 0.1,
+              },
+            ]
+          : undefined,
+        series: [
+          {
+            key: 'measured',
+            label: 'Measured (+/- 1 SD)',
+            type: 'bar',
+            color: '#2563eb',
+            interval: {
+              lowerField: 'measuredLow',
+              upperField: 'measuredHigh',
+              style: 'errorBar',
+              color: 'var(--pd-text, #0f172a)',
+              strokeWidth: 1.75,
+              capWidth: 10,
+              label: '+/- 1 SD',
+            },
+          },
+          {
+            key: 'forecast',
+            label: 'Forecast (90% CI)',
+            type: 'line',
+            color: '#0ea5e9',
+            lineStyle: 'dashed',
+            strokeWidth: 2.25,
+            marker: { shape: 'diamond', size: 4, hollow: true },
+            interval: {
+              lowerField: 'forecastLow',
+              upperField: 'forecastHigh',
+              style: forecastStyle,
+              opacity: 0.2,
+              connectNulls: false,
+              label: '90% CI',
+            },
+          },
+        ],
+        data: rows,
+        onSelect: (ev) => {
+          if (intervalsStatus) {
+            intervalsStatus.textContent = `Selected ${String(ev.value)}`;
+          }
+        },
+      };
+    };
+
+    const intervalsChart = new PallattuChart(intervalsHost, buildIntervalsOptions());
+    mountedDemoCharts.push(intervalsChart);
+
+    const refreshIntervals = () => {
+      intervalsChart.update(buildIntervalsOptions());
+      if (intervalsStatus) {
+        const omitMissing = missingCheck?.checked ?? true;
+        intervalsStatus.textContent = omitMissing ? 'Missing bounds omitted' : 'Complete bounds';
+      }
+    };
+
+    styleSel?.addEventListener('change', refreshIntervals);
+    missingCheck?.addEventListener('change', refreshIntervals);
+    fixedBandCheck?.addEventListener('change', refreshIntervals);
+
+    document.getElementById('btn-export-intervals-svg')?.addEventListener('click', () => {
+      const ok = intervalsChart.downloadSvg('forecast-intervals.svg');
+      if (intervalsStatus && ok) intervalsStatus.textContent = 'Exported SVG';
+    });
+    document.getElementById('btn-export-intervals-png')?.addEventListener('click', async () => {
+      const ok = await intervalsChart.downloadPng('forecast-intervals.png', 2);
+      if (intervalsStatus && ok) intervalsStatus.textContent = 'Exported PNG';
+    });
+  }
+
   const barHost = document.getElementById('standalone-bar');
   if (barHost) {
     mountedDemoCharts.push(

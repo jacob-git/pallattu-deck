@@ -26,6 +26,16 @@ export {
 } from './exploration.js';
 export { formatChartValue } from './format.js';
 export {
+  buildIntervalBandPath,
+  expandRangeWithIntervals,
+  extractRowInterval,
+  formatIntervalBoundsText,
+  resolveIntervalStyle,
+  segmentIntervalPoints,
+  type ResolvedIntervalStyle,
+  type RowInterval,
+} from './intervals.js';
+export {
   computeFacetGridLayout,
   computeFacetSharedDomains,
   computePanelYRange,
@@ -105,6 +115,8 @@ export type {
   DataLabelPosition,
   FacetScaleMode,
   ReferenceLineSpec,
+  SeriesIntervalConfig,
+  SeriesIntervalStyle,
   SeriesLineStyle,
   SeriesMarkerConfig,
   SeriesMarkerShape,

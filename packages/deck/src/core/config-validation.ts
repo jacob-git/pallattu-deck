@@ -284,6 +284,50 @@ const DATA_LABEL_MODES = new Set([
 ]);
 const DATA_LABEL_POSITIONS = new Set(['auto', 'top', 'bottom', 'right', 'center']);
 const FACET_SCALE_MODES = new Set(['shared', 'independent']);
+const INTERVAL_STYLES = new Set(['band', 'errorBar', 'both']);
+
+function validateSeriesIntervalOption(raw: unknown, path: string, errors: string[]): void {
+  if (!isPlainObject(raw)) {
+    errors.push(`${path}: must be an object.`);
+    return;
+  }
+  if (!isNonEmptyString(raw.lowerField)) {
+    errors.push(`${path}.lowerField: must be a non-empty string.`);
+  }
+  if (!isNonEmptyString(raw.upperField)) {
+    errors.push(`${path}.upperField: must be a non-empty string.`);
+  }
+  if (
+    raw.style !== undefined &&
+    (typeof raw.style !== 'string' || !INTERVAL_STYLES.has(raw.style))
+  ) {
+    errors.push(`${path}.style: must be "band", "errorBar", or "both".`);
+  }
+  if (raw.color !== undefined && typeof raw.color !== 'string') {
+    errors.push(`${path}.color: must be a string.`);
+  }
+  if (
+    raw.opacity !== undefined &&
+    (!isFiniteNumber(raw.opacity) || raw.opacity < 0 || raw.opacity > 1)
+  ) {
+    errors.push(`${path}.opacity: must be between 0 and 1.`);
+  }
+  if (
+    raw.strokeWidth !== undefined &&
+    (!isFiniteNumber(raw.strokeWidth) || raw.strokeWidth <= 0)
+  ) {
+    errors.push(`${path}.strokeWidth: must be a positive finite number.`);
+  }
+  if (raw.capWidth !== undefined && (!isFiniteNumber(raw.capWidth) || raw.capWidth <= 0)) {
+    errors.push(`${path}.capWidth: must be a positive finite number.`);
+  }
+  if (raw.connectNulls !== undefined && typeof raw.connectNulls !== 'boolean') {
+    errors.push(`${path}.connectNulls: must be a boolean.`);
+  }
+  if (raw.label !== undefined && typeof raw.label !== 'string') {
+    errors.push(`${path}.label: must be a string.`);
+  }
+}
 
 function validateFacetOption(raw: unknown, path: string, errors: string[]): void {
   if (!isPlainObject(raw)) {
@@ -490,6 +534,9 @@ function validateBuiltinWidgetOptions(
           }
           if (entry.dataLabels !== undefined) {
             validateDataLabelsOption(entry.dataLabels, `${entryPath}.dataLabels`, errors);
+          }
+          if (entry.interval !== undefined) {
+            validateSeriesIntervalOption(entry.interval, `${entryPath}.interval`, errors);
           }
         });
       }

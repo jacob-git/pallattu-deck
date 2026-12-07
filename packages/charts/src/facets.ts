@@ -1,4 +1,5 @@
 import { isFullViewport } from './exploration.js';
+import { expandRangeWithIntervals } from './intervals.js';
 import { parseNumericOrNull, parseTimestampOrNull } from './scales.js';
 import type {
   ChartDatum,
@@ -310,6 +311,9 @@ export function computePanelYRange(
         if (v > maxVal) maxVal = v;
       }
     }
+    const expanded = expandRangeWithIntervals(rows, targetSeries, { min: minVal, max: maxVal });
+    minVal = expanded.min;
+    maxVal = expanded.max;
     if (!Number.isFinite(minVal)) minVal = 0;
     if (!Number.isFinite(maxVal)) maxVal = 10;
   }
