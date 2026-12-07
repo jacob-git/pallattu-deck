@@ -1,6 +1,7 @@
 import type {
   ChartDatum,
   ChartOptions,
+  ChartPointSelectionEvent,
   ChartRangeSelection,
   ChartSelectEvent,
   ChartState,
@@ -121,12 +122,17 @@ export function normalizeChartState(
     input?.selectedRange && typeof input.selectedRange === 'object'
       ? { start: input.selectedRange.start, end: input.selectedRange.end }
       : null;
+  const hasPointKeys = Array.isArray(input?.selectedPointKeys);
+  const selectedPointKeys = hasPointKeys
+    ? Array.from(new Set(input!.selectedPointKeys!.filter((k): k is string => typeof k === 'string')))
+    : undefined;
 
   return {
     version: 1,
     viewport,
     selectedCategory,
     selectedRange,
+    ...(selectedPointKeys !== undefined ? { selectedPointKeys } : {}),
     hiddenSeries,
   };
 }
@@ -143,6 +149,7 @@ export interface ChartTableSyncTarget {
 export interface ChartTableSyncAdapter {
   handleChartSelect: (event: ChartSelectEvent) => void;
   handleChartRangeSelect: (field: string, range: ChartRangeSelection | null) => void;
+  handleChartPointSelection?: (field: string, selection: ChartPointSelectionEvent) => void;
   handleTableRowSelect: (rows: Record<string, unknown>[], field: string) => void;
   clear: (field: string) => void;
   getActiveCategory: () => unknown;
@@ -170,6 +177,17 @@ export function createChartTableSyncAdapter(
         return;
       }
       const values = range.data
+        .map((row) => row[field])
+        .filter((v) => v !== null && v !== undefined);
+      target.applyTableRange?.(field, values);
+    },
+    handleChartPointSelection(field: string, selection: ChartPointSelectionEvent) {
+      if (selection.data.length === 0) {
+        activeCategory = undefined;
+        target.applyTableRange?.(field, []);
+        return;
+      }
+      const values = selection.data
         .map((row) => row[field])
         .filter((v) => v !== null && v !== undefined);
       target.applyTableRange?.(field, values);

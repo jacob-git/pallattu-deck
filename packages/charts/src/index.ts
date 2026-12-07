@@ -24,6 +24,17 @@ export {
   type RangeChartSourceData,
   type SlicedViewportData,
 } from './exploration.js';
+export {
+  applyPointSelectionChange,
+  buildPointSelectionEvent,
+  isPointInPolygon,
+  resolveDatumPointKey,
+  resolvePointSelectionConfig,
+  selectPointsInLasso,
+  simplifyLassoPath,
+  type Point2D,
+  type ResolvedPointSelectionConfig,
+} from './point-selection.js';
 export { formatChartValue } from './format.js';
 export {
   buildIntervalBandPath,
@@ -100,6 +111,10 @@ export type {
   ChartFacetConfig,
   ChartMessages,
   ChartOptions,
+  ChartPointSelectionEvent,
+  ChartPointSelectionMode,
+  ChartPointSelectionOptions,
+  ChartPointSelectionSource,
   ChartRangeSelection,
   ChartRenderMeta,
   ChartSelectEvent,

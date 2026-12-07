@@ -450,4 +450,38 @@ describe('DeckConfig persistence contract', () => {
       ])
     );
   });
+
+  it('validates pointSelection options on chart widgets', () => {
+    const validBool = makeRichSupportedConfig();
+    validBool.widgets[0]!.options = {
+      ...validBool.widgets[0]!.options,
+      chartType: 'scatter',
+      pointSelection: true,
+    };
+    expect(validateDeckConfig(validBool)).toEqual({ valid: true, errors: [] });
+
+    const validObj = makeRichSupportedConfig();
+    validObj.widgets[0]!.options = {
+      ...validObj.widgets[0]!.options,
+      chartType: 'scatter',
+      pointSelection: { enabled: true, mode: 'both', keyField: 'id' },
+    };
+    expect(validateDeckConfig(validObj)).toEqual({ valid: true, errors: [] });
+
+    const invalid = makeRichSupportedConfig();
+    invalid.widgets[0]!.options = {
+      ...invalid.widgets[0]!.options,
+      chartType: 'scatter',
+      pointSelection: { enabled: 'yes', mode: 'marquee', keyField: '' },
+    };
+    const res = validateDeckConfig(invalid);
+    expect(res.valid).toBe(false);
+    expect(res.errors).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('widgets[0].options.pointSelection.enabled'),
+        expect.stringContaining('widgets[0].options.pointSelection.mode'),
+        expect.stringContaining('widgets[0].options.pointSelection.keyField'),
+      ])
+    );
+  });
 });

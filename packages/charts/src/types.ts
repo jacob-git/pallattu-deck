@@ -185,11 +185,33 @@ export interface ChartRangeSelection {
   data: ChartDatum[];
 }
 
+export type ChartPointSelectionMode = 'click' | 'lasso' | 'both';
+
+export interface ChartPointSelectionOptions {
+  /** Enable noncontiguous multi-point selection (defaults to true when object is passed). */
+  enabled?: boolean;
+  /** Interaction mode: 'click' (toggle separate points), 'lasso' (freehand polygon), or 'both' (default). */
+  mode?: ChartPointSelectionMode;
+  /** Optional stable datum key field (e.g. 'id'). Falls back to datum index string when omitted. */
+  keyField?: string;
+}
+
+export type ChartPointSelectionSource = 'click' | 'lasso' | 'keyboard' | 'api' | 'clear';
+
+export interface ChartPointSelectionEvent {
+  keys: string[];
+  indices: number[];
+  data: ChartDatum[];
+  count: number;
+  source: ChartPointSelectionSource;
+}
+
 export interface ChartState {
   version: 1;
   viewport: ChartViewport;
   selectedCategory?: unknown;
   selectedRange?: { start: unknown; end: unknown } | null;
+  selectedPointKeys?: string[];
   hiddenSeries: string[];
 }
 
@@ -218,6 +240,7 @@ export interface ChartMessages {
   noData?: string;
   resetZoom?: string;
   emptyPanel?: string;
+  clearSelection?: string;
 }
 
 export interface ChartThemeOverrides {
@@ -311,6 +334,8 @@ export interface ChartOptions {
   showNavigator?: boolean;
   /** Enable drag-to-brush range selection on cartesian plots. */
   brushSelection?: boolean;
+  /** Enable noncontiguous multi-point selection and scatter/bubble lasso. */
+  pointSelection?: boolean | ChartPointSelectionOptions;
   /** Render vertical crosshair line on hover. */
   crosshair?: boolean;
   /** Show multi-series shared tooltip on hover. */
@@ -327,5 +352,6 @@ export interface ChartOptions {
   onDrillThrough?: (event: ChartDrillThroughEvent) => void;
   onViewportChange?: (viewport: ChartViewport) => void;
   onRangeSelect?: (selection: ChartRangeSelection | null) => void;
+  onPointSelectionChange?: (selection: ChartPointSelectionEvent) => void;
   onStateChange?: (state: ChartState) => void;
 }

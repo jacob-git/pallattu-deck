@@ -595,6 +595,40 @@ export function ForecastUncertainty({ data }: { data: Record<string, unknown>[] 
   );
 }`,
   },
+  'standalone-point-selection': {
+    ts: `// npm install @pallattu/charts
+import { PallattuChart } from '@pallattu/charts';
+
+const chart = new PallattuChart(document.getElementById('standalone-point-selection')!, {
+  type: 'scatter',
+  xField: 'cycleDays',
+  yField: 'dealValue',
+  valueFormat: 'currency',
+  pointSelection: { enabled: true, mode: 'both', keyField: 'id' },
+  data: dealPoints,
+  onPointSelectionChange: (selection) => {
+    console.log(selection.keys, selection.data, selection.source);
+  },
+});`,
+    react: `// npm install @pallattu/charts @pallattu/react react react-dom
+import { PallattuChartView } from '@pallattu/react/charts';
+
+export function DealClusterExplorer({ data }: { data: Record<string, unknown>[] }) {
+  return (
+    <div style={{ height: 340 }}>
+      <PallattuChartView
+        type="scatter"
+        xField="cycleDays"
+        yField="dealValue"
+        valueFormat="currency"
+        pointSelection={{ enabled: true, mode: 'both', keyField: 'id' }}
+        data={data}
+        onPointSelectionChange={(selection) => console.log(selection.keys)}
+      />
+    </div>
+  );
+}`,
+  },
   'standalone-area': {
     ts: `// npm install @pallattu/charts
 import { PallattuChart } from '@pallattu/charts';

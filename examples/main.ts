@@ -1287,6 +1287,116 @@ function initStandaloneCharts(): void {
     });
   }
 
+  const pointSelHost = document.getElementById('standalone-point-selection');
+  if (pointSelHost) {
+    const modeSel = document.getElementById('point-selection-mode') as HTMLSelectElement | null;
+    const sampleBtn = document.getElementById('btn-point-selection-sample');
+    const clearBtn = document.getElementById('btn-point-selection-clear');
+    const statusBadge = document.getElementById('point-selection-status');
+    const recordsPanel = document.getElementById('point-selection-records');
+
+    const dealPoints = [
+      // Cluster A: Fast velocity small-mid deals
+      { id: 'DL-101', account: 'Northstar Ops', cycleDays: 14, dealValue: 28000, segment: 'SMB' },
+      { id: 'DL-102', account: 'Harbor Health', cycleDays: 18, dealValue: 34000, segment: 'SMB' },
+      { id: 'DL-103', account: 'Civic Labs', cycleDays: 21, dealValue: 31000, segment: 'SMB' },
+      { id: 'DL-104', account: 'Kestrel Retail', cycleDays: 16, dealValue: 41000, segment: 'SMB' },
+      { id: 'DL-105', account: 'Ridgeway Freight', cycleDays: 24, dealValue: 38000, segment: 'SMB' },
+      { id: 'DL-106', account: 'Clearwater Media', cycleDays: 19, dealValue: 46000, segment: 'SMB' },
+      // Cluster B: Mid-market core
+      { id: 'DL-201', account: 'Summit Financial', cycleDays: 42, dealValue: 84000, segment: 'Mid-Market' },
+      { id: 'DL-202', account: 'Beacon Cloud', cycleDays: 48, dealValue: 96000, segment: 'Mid-Market' },
+      { id: 'DL-203', account: 'Redwood Bio', cycleDays: 51, dealValue: 88000, segment: 'Mid-Market' },
+      { id: 'DL-204', account: 'Solstice Energy', cycleDays: 45, dealValue: 105000, segment: 'Mid-Market' },
+      { id: 'DL-205', account: 'Veridian Transit', cycleDays: 54, dealValue: 112000, segment: 'Mid-Market' },
+      { id: 'DL-206', account: 'Meridian Foods', cycleDays: 39, dealValue: 92000, segment: 'Mid-Market' },
+      // Cluster C: Enterprise
+      { id: 'DL-301', account: 'Apex Aerospace', cycleDays: 78, dealValue: 168000, segment: 'Enterprise' },
+      { id: 'DL-302', account: 'Pacific Telecom', cycleDays: 84, dealValue: 182000, segment: 'Enterprise' },
+      { id: 'DL-303', account: 'Vanguard Logistics', cycleDays: 89, dealValue: 174000, segment: 'Enterprise' },
+      { id: 'DL-304', account: 'Helios Bank', cycleDays: 92, dealValue: 195000, segment: 'Enterprise' },
+      { id: 'DL-305', account: 'Aurora Grid', cycleDays: 81, dealValue: 160000, segment: 'Enterprise' },
+      // Outliers (fast high-value & slow low-value)
+      { id: 'DL-901', account: 'Orion Defense (Outlier)', cycleDays: 22, dealValue: 188000, segment: 'Strategic' },
+      { id: 'DL-902', account: 'Atlas Mining (Outlier)', cycleDays: 95, dealValue: 48000, segment: 'Enterprise' },
+    ];
+
+    const renderSelectedRecords = (
+      records: Array<Record<string, unknown>>,
+      source: string
+    ) => {
+      if (statusBadge) {
+        statusBadge.textContent = `${records.length} ${records.length === 1 ? 'point' : 'points'} selected${source && records.length > 0 ? ` (${source})` : ''}`;
+      }
+      if (!recordsPanel) return;
+      recordsPanel.innerHTML = '';
+      if (records.length === 0) {
+        const empty = document.createElement('span');
+        empty.style.color = 'var(--text-muted)';
+        empty.textContent =
+          'No points selected. Drag a lasso around a cluster, Ctrl/Cmd+Click separate points, or press ArrowRight + Space on focused points.';
+        recordsPanel.appendChild(empty);
+        return;
+      }
+      const totalValue = records.reduce((sum, r) => sum + Number(r.dealValue || 0), 0);
+      const avgCycle = Math.round(
+        records.reduce((sum, r) => sum + Number(r.cycleDays || 0), 0) / records.length
+      );
+      const summary = document.createElement('div');
+      summary.style.fontWeight = '600';
+      summary.style.marginBottom = '6px';
+      summary.textContent = `Inspected ${records.length} record${records.length === 1 ? '' : 's'} | Total Value: $${totalValue.toLocaleString()} | Avg Cycle: ${avgCycle} days`;
+      recordsPanel.appendChild(summary);
+
+      const chips = document.createElement('div');
+      chips.style.display = 'flex';
+      chips.style.flexWrap = 'wrap';
+      chips.style.gap = '6px';
+      for (const r of records) {
+        const chip = document.createElement('span');
+        chip.setAttribute('data-selected-record-id', String(r.id));
+        chip.style.padding = '3px 8px';
+        chip.style.borderRadius = '999px';
+        chip.style.border = '1px solid var(--pd-border, #cbd5e1)';
+        chip.style.fontSize = '11px';
+        chip.textContent = `${String(r.id)}: ${String(r.account)} ($${Number(r.dealValue).toLocaleString()}, ${String(r.cycleDays)}d)`;
+        chips.appendChild(chip);
+      }
+      recordsPanel.appendChild(chips);
+    };
+
+    const buildPointSelOptions = (): ChartOptions => {
+      const mode = (modeSel?.value as 'both' | 'lasso' | 'click' | undefined) ?? 'both';
+      return {
+        type: 'scatter',
+        xField: 'cycleDays',
+        yField: 'dealValue',
+        valueFormat: 'currency',
+        showTrendline: true,
+        pointSelection: { enabled: true, mode, keyField: 'id' },
+        series: [{ key: 'dealValue', label: 'Deal Value', marker: { shape: 'circle', size: 6 } }],
+        data: dealPoints,
+        onPointSelectionChange: (selection) => {
+          renderSelectedRecords(selection.data, selection.source);
+        },
+      };
+    };
+
+    const pointSelChart = new PallattuChart(pointSelHost, buildPointSelOptions());
+    mountedDemoCharts.push(pointSelChart);
+    renderSelectedRecords([], 'clear');
+
+    modeSel?.addEventListener('change', () => {
+      pointSelChart.update(buildPointSelOptions());
+    });
+    sampleBtn?.addEventListener('click', () => {
+      pointSelChart.setSelectedPointKeys(['DL-901', 'DL-902']);
+    });
+    clearBtn?.addEventListener('click', () => {
+      pointSelChart.clearSelection();
+    });
+  }
+
   const barHost = document.getElementById('standalone-bar');
   if (barHost) {
     mountedDemoCharts.push(

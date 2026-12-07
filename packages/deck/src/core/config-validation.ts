@@ -285,6 +285,27 @@ const DATA_LABEL_MODES = new Set([
 const DATA_LABEL_POSITIONS = new Set(['auto', 'top', 'bottom', 'right', 'center']);
 const FACET_SCALE_MODES = new Set(['shared', 'independent']);
 const INTERVAL_STYLES = new Set(['band', 'errorBar', 'both']);
+const POINT_SELECTION_MODES = new Set(['click', 'lasso', 'both']);
+
+function validatePointSelectionOption(raw: unknown, path: string, errors: string[]): void {
+  if (typeof raw === 'boolean') return;
+  if (!isPlainObject(raw)) {
+    errors.push(`${path}: must be a boolean or configuration object.`);
+    return;
+  }
+  if (raw.enabled !== undefined && typeof raw.enabled !== 'boolean') {
+    errors.push(`${path}.enabled: must be a boolean.`);
+  }
+  if (
+    raw.mode !== undefined &&
+    (typeof raw.mode !== 'string' || !POINT_SELECTION_MODES.has(raw.mode))
+  ) {
+    errors.push(`${path}.mode: must be "click", "lasso", or "both".`);
+  }
+  if (raw.keyField !== undefined && !isNonEmptyString(raw.keyField)) {
+    errors.push(`${path}.keyField: must be a non-empty string if provided.`);
+  }
+}
 
 function validateSeriesIntervalOption(raw: unknown, path: string, errors: string[]): void {
   if (!isPlainObject(raw)) {
@@ -548,6 +569,10 @@ function validateBuiltinWidgetOptions(
 
     if (type === 'chart' && options.facet !== undefined) {
       validateFacetOption(options.facet, `${path}.facet`, errors);
+    }
+
+    if (type === 'chart' && options.pointSelection !== undefined) {
+      validatePointSelectionOption(options.pointSelection, `${path}.pointSelection`, errors);
     }
 
     if (options.referenceLine !== undefined) {

@@ -127,6 +127,11 @@ function buildChartOptions(
     interactiveZoom: typeof opts.interactiveZoom === 'boolean' ? opts.interactiveZoom : undefined,
     showNavigator: typeof opts.showNavigator === 'boolean' ? opts.showNavigator : undefined,
     brushSelection: typeof opts.brushSelection === 'boolean' ? opts.brushSelection : undefined,
+    pointSelection:
+      typeof opts.pointSelection === 'boolean' ||
+      (opts.pointSelection && typeof opts.pointSelection === 'object')
+        ? (opts.pointSelection as ChartOptions['pointSelection'])
+        : undefined,
     crosshair: typeof opts.crosshair === 'boolean' ? opts.crosshair : undefined,
     sharedTooltip: typeof opts.sharedTooltip === 'boolean' ? opts.sharedTooltip : undefined,
     downsample:

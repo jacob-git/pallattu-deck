@@ -10,6 +10,8 @@ import {
   segmentIntervalPoints,
   type RowInterval,
 } from './intervals.js';
+import { resolveDatumPointKey, resolvePointSelectionConfig } from './point-selection.js';
+import { bindPointSelectionMark } from './point-selection-ui.js';
 import {
   computeLinearRegression,
   computeLinearScale,
@@ -86,6 +88,10 @@ export function renderCartesianChart(
   const sliced = sliceDataByViewport(fullData, viewport);
   const data = sliced.data;
   const activeSelectedCategory = ctx.getSelectedCategory();
+  const psCfg = resolvePointSelectionConfig(ctx.options.pointSelection);
+  const selectedPointKeys = ctx.getSelectedPointKeys();
+  const hasPointSelection = psCfg.enabled && selectedPointKeys.size > 0;
+  const markList: SVGElement[] = [];
 
   const hiddenSeries = reconcileHiddenSeries(allSeries, ctx.getHiddenSeries());
   const seriesList = getVisibleSeries(allSeries, hiddenSeries);
@@ -665,18 +671,66 @@ export function renderCartesianChart(
         }
 
         if (data.length <= 120) {
-          for (const [x, y, row, category, val] of seg) {
+          for (const [x, y, row, category, val, ptIdx] of seg) {
+            const globalIdx = sliced.startIndex + ptIdx;
+            const pointKey = resolveDatumPointKey(row, globalIdx, psCfg.keyField);
+            const isPtSelected = psCfg.enabled && selectedPointKeys.has(pointKey);
+            const ptOpacity = hasPointSelection
+              ? isPtSelected
+                ? 1
+                : 0.28
+              : series.opacity;
+            const iv = extractRowInterval(row, series.interval);
+            const ivSuffix = iv
+              ? `, ${formatIntervalBoundsText(iv.lower, iv.upper, axisFormatter, series.interval?.label)}`
+              : '';
+            const markLabel = `${String(category)}, ${series.label ?? series.key}: ${axisFormatter(val)}${ivSuffix}`;
+            const onSingle = ctx.options.onSelect
+              ? () =>
+                  ctx.emitSelect({
+                    field: xField,
+                    value: category,
+                    seriesKey: series.key,
+                    datum: row,
+                  })
+              : undefined;
+            const onDrill = ctx.options.onDrillThrough
+              ? () =>
+                  ctx.emitDrillThrough({
+                    field: xField,
+                    value: category,
+                    seriesKey: series.key,
+                    datum: row,
+                    chartType: ctx.options.type,
+                  })
+              : undefined;
+
             if (style.marker.visible) {
+              const markerSize = isPtSelected ? style.marker.size + 2 : style.marker.size;
+              if (isPtSelected) {
+                g.appendChild(
+                  createSvgEl('circle', {
+                    cx: x,
+                    cy: y,
+                    r: markerSize + 3,
+                    fill: 'none',
+                    stroke: 'var(--pd-text, #0f172a)',
+                    'stroke-width': 2,
+                    'pointer-events': 'none',
+                    'data-pc-selection-ring': 'true',
+                  })
+                );
+              }
               const markerEl = createMarkerSvgElement({
                 shape: style.marker.shape,
                 cx: x,
                 cy: y,
-                size: style.marker.size,
+                size: markerSize,
                 color,
                 hollow: style.marker.hollow,
                 seriesKey: series.key,
-                opacity: series.opacity,
-                interactive: Boolean(ctx.options.onSelect),
+                opacity: ptOpacity,
+                interactive: Boolean(ctx.options.onSelect || psCfg.enabled),
               });
               markerEl.addEventListener('mousemove', (ev) => {
                 resizeMarkerSvgElement(
@@ -684,45 +738,36 @@ export function renderCartesianChart(
                   style.marker.shape,
                   x,
                   y,
-                  style.marker.size + 1.5
+                  markerSize + 1.5
                 );
                 ctx.showTooltip(ev, makeTooltipText(category, series, val, row, axisFormatter));
               });
               markerEl.addEventListener('mouseleave', () => {
-                resizeMarkerSvgElement(markerEl, style.marker.shape, x, y, style.marker.size);
+                resizeMarkerSvgElement(markerEl, style.marker.shape, x, y, markerSize);
                 ctx.hideTooltip();
               });
-              if (ctx.options.onSelect || ctx.options.onDrillThrough) {
-                const iv = extractRowInterval(row, series.interval);
-                const ivSuffix = iv
-                  ? `, ${formatIntervalBoundsText(iv.lower, iv.upper, axisFormatter, series.interval?.label)}`
-                  : '';
+              if (psCfg.enabled) {
+                bindPointSelectionMark({
+                  el: markerEl,
+                  key: pointKey,
+                  isSelected: isPtSelected,
+                  ariaLabel: markLabel,
+                  ctx,
+                  markList,
+                  onSingleSelect: onSingle,
+                  onDrillThrough: onDrill,
+                });
+                markList.push(markerEl);
+              } else if (ctx.options.onSelect || ctx.options.onDrillThrough) {
                 bindSelectableSvg(
                   markerEl,
-                  `${String(category)}, ${series.label ?? series.key}: ${axisFormatter(val)}${ivSuffix}`,
-                  () => {
-                    ctx.emitSelect({
-                      field: xField,
-                      value: category,
-                      seriesKey: series.key,
-                      datum: row,
-                    });
-                  },
-                  ctx.options.onDrillThrough
-                    ? () => {
-                        ctx.emitDrillThrough({
-                          field: xField,
-                          value: category,
-                          seriesKey: series.key,
-                          datum: row,
-                          chartType: ctx.options.type,
-                        });
-                      }
-                    : undefined
+                  markLabel,
+                  () => onSingle?.(),
+                  onDrill
                 );
               }
               g.appendChild(markerEl);
-            } else if (ctx.options.onSelect || ctx.options.onDrillThrough) {
+            } else if (ctx.options.onSelect || ctx.options.onDrillThrough || psCfg.enabled) {
               const hit = createSvgEl('circle', {
                 cx: x,
                 cy: y,
@@ -740,33 +785,26 @@ export function renderCartesianChart(
               hit.addEventListener('mouseleave', () => {
                 ctx.hideTooltip();
               });
-              const iv = extractRowInterval(row, series.interval);
-              const ivSuffix = iv
-                ? `, ${formatIntervalBoundsText(iv.lower, iv.upper, axisFormatter, series.interval?.label)}`
-                : '';
-              bindSelectableSvg(
-                hit,
-                `${String(category)}, ${series.label ?? series.key}: ${axisFormatter(val)}${ivSuffix}`,
-                () => {
-                  ctx.emitSelect({
-                    field: xField,
-                    value: category,
-                    seriesKey: series.key,
-                    datum: row,
-                  });
-                },
-                ctx.options.onDrillThrough
-                  ? () => {
-                      ctx.emitDrillThrough({
-                        field: xField,
-                        value: category,
-                        seriesKey: series.key,
-                        datum: row,
-                        chartType: ctx.options.type,
-                      });
-                    }
-                  : undefined
-              );
+              if (psCfg.enabled) {
+                bindPointSelectionMark({
+                  el: hit,
+                  key: pointKey,
+                  isSelected: isPtSelected,
+                  ariaLabel: markLabel,
+                  ctx,
+                  markList,
+                  onSingleSelect: onSingle,
+                  onDrillThrough: onDrill,
+                });
+                markList.push(hit);
+              } else {
+                bindSelectableSvg(
+                  hit,
+                  markLabel,
+                  () => onSingle?.(),
+                  onDrill
+                );
+              }
               g.appendChild(hit);
             }
           }
@@ -1056,7 +1094,15 @@ export function renderCartesianChart(
             : i * slotW + groupPad / 2 + sIdx * (barW + barGap);
           const color = seriesColorMap.get(series.key)!;
           const seriesStyle = resolveSeriesStyle(series);
-          const baseOpacity = isDimmed ? 0.35 : seriesStyle.opacity;
+          const pointKey = resolveDatumPointKey(row, sliced.startIndex + i, psCfg.keyField);
+          const isPtSelected = psCfg.enabled && selectedPointKeys.has(pointKey);
+          const baseOpacity = hasPointSelection
+            ? isPtSelected
+              ? 1
+              : 0.28
+            : isDimmed
+              ? 0.35
+              : seriesStyle.opacity;
 
           const bar = createSvgEl('rect', {
             x: rectX,
@@ -1066,7 +1112,9 @@ export function renderCartesianChart(
             rx: 3,
             fill: color,
             opacity: baseOpacity,
-            style: ctx.options.onSelect ? 'cursor:pointer;transition:opacity 0.15s ease;' : '',
+            stroke: isPtSelected ? 'var(--pd-text, #0f172a)' : 'none',
+            'stroke-width': isPtSelected ? 2 : 0,
+            style: ctx.options.onSelect || psCfg.enabled ? 'cursor:pointer;transition:opacity 0.15s ease;' : '',
           });
 
           bar.addEventListener('mousemove', (ev) => {
@@ -1077,34 +1125,44 @@ export function renderCartesianChart(
             bar.setAttribute('opacity', String(baseOpacity));
             ctx.hideTooltip();
           });
-          if (ctx.options.onSelect || ctx.options.onDrillThrough) {
-            const iv = extractRowInterval(row, series.interval);
-            const ivSuffix = iv
-              ? `, ${formatIntervalBoundsText(iv.lower, iv.upper, axisFormatter, series.interval?.label)}`
-              : '';
-            bindSelectableSvg(
-              bar,
-              `${String(category)}, ${series.label ?? series.key}: ${axisFormatter(val)}${ivSuffix}`,
-              () => {
+          const iv = extractRowInterval(row, series.interval);
+          const ivSuffix = iv
+            ? `, ${formatIntervalBoundsText(iv.lower, iv.upper, axisFormatter, series.interval?.label)}`
+            : '';
+          const barLabel = `${String(category)}, ${series.label ?? series.key}: ${axisFormatter(val)}${ivSuffix}`;
+          const onSingle = ctx.options.onSelect
+            ? () =>
                 ctx.emitSelect({
                   field: xField,
                   value: category,
                   seriesKey: series.key,
                   datum: row,
-                });
-              },
-              ctx.options.onDrillThrough
-                ? () => {
-                    ctx.emitDrillThrough({
-                      field: xField,
-                      value: category,
-                      seriesKey: series.key,
-                      datum: row,
-                      chartType: ctx.options.type,
-                    });
-                  }
-                : undefined
-            );
+                })
+            : undefined;
+          const onDrill = ctx.options.onDrillThrough
+            ? () =>
+                ctx.emitDrillThrough({
+                  field: xField,
+                  value: category,
+                  seriesKey: series.key,
+                  datum: row,
+                  chartType: ctx.options.type,
+                })
+            : undefined;
+          if (psCfg.enabled) {
+            bindPointSelectionMark({
+              el: bar,
+              key: pointKey,
+              isSelected: isPtSelected,
+              ariaLabel: barLabel,
+              ctx,
+              markList,
+              onSingleSelect: onSingle,
+              onDrillThrough: onDrill,
+            });
+            markList.push(bar);
+          } else if (ctx.options.onSelect || ctx.options.onDrillThrough) {
+            bindSelectableSvg(bar, barLabel, () => onSingle?.(), onDrill);
           }
 
           g.appendChild(bar);

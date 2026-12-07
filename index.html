@@ -1488,6 +1488,7 @@
           <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-series-styling">Series Styling &amp; Labels</button>
           <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-small-multiples">Small Multiples</button>
           <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-intervals">Intervals &amp; Error Bars</button>
+          <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-point-selection">Point Selection &amp; Lasso</button>
 
           <div class="sidebar-heading" style="margin-top:12px;"><span>Data Grid</span><code>@pallattu/table</code></div>
           <button type="button" class="sidebar-item" data-tab="table">All Data Grid Demos</button>
@@ -1882,6 +1883,31 @@
             </div>
           </div>
           <div id="standalone-intervals" class="demo-chart-box" style="height:340px;"></div>
+        </div>
+
+        <div class="demo-card">
+          <div class="demo-card-header">
+            <div>
+              <h2>Deal Cluster Explorer: Noncontiguous Point Selection &amp; Lasso</h2>
+              <p class="demo-card-subtitle">Drag a freehand lasso around a cluster (Shift+Lasso to add), Ctrl/Cmd/Shift+Click separate points, or navigate by Arrow keys and press Space to toggle points without a pointer.</p>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              <label style="font-size:12px;color:var(--text-muted);display:inline-flex;align-items:center;gap:4px;">
+                Mode
+                <select id="point-selection-mode" aria-label="Point selection mode">
+                  <option value="both" selected>Click + Lasso</option>
+                  <option value="lasso">Lasso Only</option>
+                  <option value="click">Click Only</option>
+                </select>
+              </label>
+              <button id="btn-point-selection-sample" class="demo-btn" type="button">Select Outliers</button>
+              <button id="btn-point-selection-clear" class="demo-btn" type="button">Clear Selection</button>
+              <span id="point-selection-status" class="badge">0 points selected</span>
+              <button type="button" class="demo-btn" data-doc="charts-interactivity-api">Selection API →</button>
+            </div>
+          </div>
+          <div id="standalone-point-selection" class="demo-chart-box" style="height:340px;"></div>
+          <div id="point-selection-records" style="margin-top:10px;padding:10px 12px;border-radius:8px;border:1px solid var(--pd-border, #e2e8f0);background:var(--pd-surface-subtle, rgba(148,163,184,0.08));font-size:12px;"></div>
         </div>
 
         <div class="standalone-grid">

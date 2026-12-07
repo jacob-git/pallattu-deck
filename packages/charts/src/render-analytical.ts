@@ -1,4 +1,6 @@
 import { computeLinearScale, parseNumericOrNull } from './scales.js';
+import { resolveDatumPointKey, resolvePointSelectionConfig } from './point-selection.js';
+import { bindPointSelectionMark, bindScatterLassoOverlay } from './point-selection-ui.js';
 import {
   computeBoxPlotStats,
   computeHistogramBins,
@@ -179,6 +181,12 @@ export function renderBubbleChart(
   }
 
   const palette = ctx.getPalette();
+  const psCfg = resolvePointSelectionConfig(ctx.options.pointSelection);
+  const selectedKeys = ctx.getSelectedPointKeys();
+  const hasPointSelection = psCfg.enabled && selectedKeys.size > 0;
+  const plottedPoints: Array<{ key: string; x: number; y: number }> = [];
+  const markList: SVGElement[] = [];
+
   data.forEach((row, idx) => {
     const xv = xs[idx]!;
     const yv = ys[idx]!;
@@ -187,13 +195,34 @@ export function renderBubbleChart(
     const cy = yScale.map(yv, plotH, 0);
     const r = 5 + Math.sqrt(sv / maxSize) * 18;
     const color = palette[idx % palette.length]!;
+    const pointKey = resolveDatumPointKey(row, idx, psCfg.keyField);
+    const isPointSelected = psCfg.enabled && selectedKeys.has(pointKey);
+    if (psCfg.enabled) {
+      plottedPoints.push({ key: pointKey, x: cx, y: cy });
+    }
+    const baseOpacity = hasPointSelection ? (isPointSelected ? 0.96 : 0.22) : 0.72;
+
+    if (isPointSelected) {
+      g.appendChild(
+        createSvgEl('circle', {
+          cx,
+          cy,
+          r: r + 3,
+          fill: 'none',
+          stroke: 'var(--pd-text, #0f172a)',
+          'stroke-width': 2,
+          'pointer-events': 'none',
+          'data-pc-selection-ring': 'true',
+        })
+      );
+    }
 
     const bubble = createSvgEl('circle', {
       cx,
       cy,
       r,
       fill: color,
-      opacity: 0.72,
+      opacity: baseOpacity,
       stroke: 'var(--pd-surface, #ffffff)',
       'stroke-width': 1.5,
       'data-pc-bubble': String(idx),
@@ -204,28 +233,61 @@ export function renderBubbleChart(
       ctx.showTooltip(ev, tip);
     });
     bubble.addEventListener('mouseleave', () => {
-      bubble.setAttribute('opacity', '0.72');
+      bubble.setAttribute('opacity', String(baseOpacity));
       ctx.hideTooltip();
     });
-    if (ctx.options.onSelect || ctx.options.onDrillThrough) {
+    const onSingleSelect = ctx.options.onSelect
+      ? () => ctx.emitSelect({ field: xField, value: row[xField], seriesKey: yField, datum: row })
+      : undefined;
+    const onDrillThrough = ctx.options.onDrillThrough
+      ? () =>
+          ctx.emitDrillThrough({
+            field: xField,
+            value: row[xField],
+            seriesKey: yField,
+            datum: row,
+            chartType: 'bubble',
+          })
+      : undefined;
+    if (psCfg.enabled) {
+      bindPointSelectionMark({
+        el: bubble,
+        key: pointKey,
+        isSelected: isPointSelected,
+        ariaLabel: tip,
+        ctx,
+        markList,
+        onSingleSelect,
+        onDrillThrough,
+      });
+      markList.push(bubble);
+    } else if (ctx.options.onSelect || ctx.options.onDrillThrough) {
       bindSelectableSvg(
         bubble,
         tip,
-        () => ctx.emitSelect({ field: xField, value: row[xField], seriesKey: yField, datum: row }),
-        ctx.options.onDrillThrough
-          ? () =>
-              ctx.emitDrillThrough({
-                field: xField,
-                value: row[xField],
-                seriesKey: yField,
-                datum: row,
-                chartType: 'bubble',
-              })
-          : undefined
+        () => {
+          onSingleSelect?.();
+        },
+        onDrillThrough
       );
     }
     g.appendChild(bubble);
   });
+
+  if (psCfg.enabled) {
+    bindScatterLassoOverlay({
+      svg,
+      plotGroup: g,
+      marginLeft: margin.left,
+      marginTop: margin.top,
+      plotW,
+      plotH,
+      mode: psCfg.mode,
+      points: plottedPoints,
+      hasSelection: selectedKeys.size > 0,
+      ctx,
+    });
+  }
 
   ctx.canvasEl.appendChild(svg);
 }

@@ -7,6 +7,11 @@ import {
   resolveIntervalStyle,
 } from './intervals.js';
 import {
+  resolveDatumPointKey,
+  resolvePointSelectionConfig,
+} from './point-selection.js';
+import { bindPointSelectionMark, bindScatterLassoOverlay } from './point-selection-ui.js';
+import {
   appendPlacedDataLabels,
   createMarkerSvgElement,
   formatDataLabelText,
@@ -157,6 +162,11 @@ export function renderScatterChart(
       : 5;
   const scatterOpacity = primarySeries.opacity !== undefined ? style.opacity : 0.82;
   const labelCfg = resolveDataLabelConfig(primarySeries.dataLabels, ctx.options.dataLabels);
+  const psCfg = resolvePointSelectionConfig(ctx.options.pointSelection);
+  const selectedKeys = ctx.getSelectedPointKeys();
+  const hasPointSelection = psCfg.enabled && selectedKeys.size > 0;
+  const plottedPoints: Array<{ key: string; x: number; y: number }> = [];
+  const markList: SVGElement[] = [];
   const validPoints: Array<{
     index: number;
     category: unknown;
@@ -172,6 +182,17 @@ export function renderScatterChart(
     const cx = xScale.map(xv, 0, plotW);
     const cy = yScale.map(yv, plotH, 0);
     validPoints.push({ index, category: row[xField], value: yv, row, cx, cy });
+    const pointKey = resolveDatumPointKey(row, index, psCfg.keyField);
+    const isPointSelected = psCfg.enabled && selectedKeys.has(pointKey);
+    if (psCfg.enabled) {
+      plottedPoints.push({ key: pointKey, x: cx, y: cy });
+    }
+    const pointMarkerSize = isPointSelected ? scatterMarkerSize + 2 : scatterMarkerSize;
+    const pointOpacity = hasPointSelection
+      ? isPointSelected
+        ? 1
+        : 0.25
+      : scatterOpacity;
     const iv = extractRowInterval(row, primarySeries.interval);
     const ivSuffix = iv
       ? ` (${formatIntervalBoundsText(iv.lower, iv.upper, ctx.formatVal, primarySeries.interval?.label)})`
@@ -192,10 +213,25 @@ export function renderScatterChart(
             color: ivStyle.color ?? color,
             strokeWidth: ivStyle.strokeWidth,
             capWidth: ivStyle.capWidth,
-            opacity: 0.9,
+            opacity: hasPointSelection && !isPointSelected ? 0.25 : 0.9,
           }
         );
       }
+    }
+
+    if (isPointSelected) {
+      g.appendChild(
+        createSvgEl('circle', {
+          cx,
+          cy,
+          r: pointMarkerSize + 3.5,
+          fill: 'none',
+          stroke: 'var(--pd-text, #0f172a)',
+          'stroke-width': 2,
+          'pointer-events': 'none',
+          'data-pc-selection-ring': 'true',
+        })
+      );
     }
 
     if (style.marker.visible) {
@@ -203,47 +239,67 @@ export function renderScatterChart(
         shape: style.marker.shape,
         cx,
         cy,
-        size: scatterMarkerSize,
+        size: pointMarkerSize,
         color,
         hollow: style.marker.hollow,
         seriesKey: primarySeries.key,
-        opacity: scatterOpacity,
-        interactive: Boolean(ctx.options.onSelect),
+        opacity: pointOpacity,
+        interactive: Boolean(ctx.options.onSelect || psCfg.enabled),
       });
 
       dot.addEventListener('mousemove', (ev) => {
-        resizeMarkerSvgElement(dot, style.marker.shape, cx, cy, scatterMarkerSize + 2);
+        resizeMarkerSvgElement(dot, style.marker.shape, cx, cy, pointMarkerSize + 2);
         dot.setAttribute('opacity', '1');
         ctx.showTooltip(ev, `${xField}: ${xv}, ${yField}: ${ctx.formatVal(yv)}${ivSuffix}`);
       });
       dot.addEventListener('mouseleave', () => {
-        resizeMarkerSvgElement(dot, style.marker.shape, cx, cy, scatterMarkerSize);
-        dot.setAttribute('opacity', String(scatterOpacity));
+        resizeMarkerSvgElement(dot, style.marker.shape, cx, cy, pointMarkerSize);
+        dot.setAttribute('opacity', String(pointOpacity));
         ctx.hideTooltip();
       });
-      if (ctx.options.onSelect || ctx.options.onDrillThrough) {
-        bindSelectableSvg(
-          dot,
-          `${xField}: ${xv}, ${yField}: ${ctx.formatVal(yv)}${ivSuffix}`,
-          () => {
+      const ariaLabel = `${xField}: ${xv}, ${yField}: ${ctx.formatVal(yv)}${ivSuffix}`;
+      const onSingleSelect = ctx.options.onSelect
+        ? () => {
             ctx.emitSelect({
               field: xField,
               value: row[xField],
               seriesKey: yField,
               datum: row,
             });
+          }
+        : undefined;
+      const onDrillThrough = ctx.options.onDrillThrough
+        ? () => {
+            ctx.emitDrillThrough({
+              field: xField,
+              value: row[xField],
+              seriesKey: yField,
+              datum: row,
+              chartType: ctx.options.type,
+            });
+          }
+        : undefined;
+
+      if (psCfg.enabled) {
+        bindPointSelectionMark({
+          el: dot,
+          key: pointKey,
+          isSelected: isPointSelected,
+          ariaLabel,
+          ctx,
+          markList,
+          onSingleSelect,
+          onDrillThrough,
+        });
+        markList.push(dot);
+      } else if (ctx.options.onSelect || ctx.options.onDrillThrough) {
+        bindSelectableSvg(
+          dot,
+          ariaLabel,
+          () => {
+            onSingleSelect?.();
           },
-          ctx.options.onDrillThrough
-            ? () => {
-                ctx.emitDrillThrough({
-                  field: xField,
-                  value: row[xField],
-                  seriesKey: yField,
-                  datum: row,
-                  chartType: ctx.options.type,
-                });
-              }
-            : undefined
+          onDrillThrough
         );
       }
 
@@ -326,6 +382,21 @@ export function renderScatterChart(
       plotW,
       ctx.formatVal
     );
+  }
+
+  if (psCfg.enabled) {
+    bindScatterLassoOverlay({
+      svg,
+      plotGroup: g,
+      marginLeft: margin.left,
+      marginTop: margin.top,
+      plotW,
+      plotH,
+      mode: psCfg.mode,
+      points: plottedPoints,
+      hasSelection: selectedKeys.size > 0,
+      ctx,
+    });
   }
 
   ctx.canvasEl.appendChild(svg);

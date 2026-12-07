@@ -11,6 +11,12 @@ import { buildSelfContainedSvg } from './export-svg.js';
 import { formatChartValue } from './format.js';
 import { renderNavigatorStrip } from './navigator.js';
 import {
+  applyPointSelectionChange,
+  buildPointSelectionEvent,
+  resolveDatumPointKey,
+  resolvePointSelectionConfig,
+} from './point-selection.js';
+import {
   renderBoxPlotChart,
   renderBubbleChart,
   renderHeatmapChart,
@@ -28,6 +34,8 @@ import type {
   ChartDrillThroughEvent,
   ChartExportOptions,
   ChartOptions,
+  ChartPointSelectionEvent,
+  ChartPointSelectionSource,
   ChartRangeSelection,
   ChartRenderMeta,
   ChartSelectEvent,
@@ -64,12 +72,18 @@ export class PallattuChart {
   private legendEl: HTMLElement;
   private tooltipEl: HTMLElement;
   private resetZoomBtn: HTMLButtonElement;
+  private clearSelectionBtn: HTMLButtonElement;
+  private selectionLiveEl: HTMLElement;
   private downsampleBadgeEl: HTMLElement;
   private resizeObserver: ResizeObserver | null = null;
+  private lastCanvasWidth = 0;
+  private lastCanvasHeight = 0;
   private hiddenSeries = new Set<string>();
   private viewport: ChartViewport = { ...DEFAULT_VIEWPORT };
   private selectedCategory: unknown = undefined;
   private selectedRange: { start: unknown; end: unknown } | null = null;
+  private selectedPointKeys = new Set<string>();
+  private pendingFocusPointKey: string | null = null;
   private renderMeta: ChartRenderMeta = {
     originalCount: 0,
     renderedCount: 0,
@@ -91,6 +105,7 @@ export class PallattuChart {
     this.viewport = initial.viewport;
     this.selectedCategory = initial.selectedCategory;
     this.selectedRange = initial.selectedRange ?? null;
+    this.selectedPointKeys = new Set(initial.selectedPointKeys ?? []);
     this.hiddenSeries = new Set(initial.hiddenSeries);
 
     this.rootEl = document.createElement('div');
@@ -161,6 +176,35 @@ export class PallattuChart {
     this.resetZoomBtn.style.cursor = 'pointer';
     this.resetZoomBtn.addEventListener('click', () => this.resetZoom());
 
+    this.clearSelectionBtn = document.createElement('button');
+    this.clearSelectionBtn.type = 'button';
+    this.clearSelectionBtn.textContent = 'Clear selection';
+    this.clearSelectionBtn.setAttribute('data-pc-clear-selection', 'true');
+    this.clearSelectionBtn.setAttribute('aria-label', 'Clear point selection');
+    this.clearSelectionBtn.style.position = 'absolute';
+    this.clearSelectionBtn.style.top = '6px';
+    this.clearSelectionBtn.style.right = '8px';
+    this.clearSelectionBtn.style.zIndex = '25';
+    this.clearSelectionBtn.style.display = 'none';
+    this.clearSelectionBtn.style.padding = '2px 8px';
+    this.clearSelectionBtn.style.fontSize = '11px';
+    this.clearSelectionBtn.style.fontWeight = '600';
+    this.clearSelectionBtn.style.borderRadius = '4px';
+    this.clearSelectionBtn.style.border = '1px solid var(--pd-border, #cbd5e1)';
+    this.clearSelectionBtn.style.background = 'var(--pd-surface, #ffffff)';
+    this.clearSelectionBtn.style.color = 'var(--pd-text, #0f172a)';
+    this.clearSelectionBtn.style.cursor = 'pointer';
+    this.clearSelectionBtn.addEventListener('click', () => this.clearSelection());
+
+    this.selectionLiveEl = document.createElement('div');
+    this.selectionLiveEl.setAttribute('data-pc-selection-status', 'true');
+    this.selectionLiveEl.style.position = 'absolute';
+    this.selectionLiveEl.style.width = '1px';
+    this.selectionLiveEl.style.height = '1px';
+    this.selectionLiveEl.style.overflow = 'hidden';
+    this.selectionLiveEl.style.clip = 'rect(0 0 0 0)';
+    this.selectionLiveEl.style.whiteSpace = 'nowrap';
+
     this.canvasEl.addEventListener('focusin', (event) => {
       const mark = event.target;
       if (!(mark instanceof SVGElement) || mark.getAttribute('role') !== 'button') return;
@@ -176,6 +220,11 @@ export class PallattuChart {
       if (ev.key === 'Escape' && this.tooltipEl.style.display !== 'none') {
         ev.preventDefault();
         this.hideTooltip();
+        return;
+      }
+      if (ev.key === 'Escape' && this.selectedPointKeys.size > 0) {
+        ev.preventDefault();
+        this.clearSelection();
         return;
       }
       if (!this.options.interactiveZoom && !this.options.showNavigator) return;
@@ -220,7 +269,9 @@ export class PallattuChart {
       this.navigatorEl,
       this.legendEl,
       this.downsampleBadgeEl,
+      this.clearSelectionBtn,
       this.resetZoomBtn,
+      this.selectionLiveEl,
       this.tooltipEl
     );
     this.container.appendChild(this.rootEl);
@@ -228,6 +279,12 @@ export class PallattuChart {
 
     if (typeof ResizeObserver !== 'undefined') {
       this.resizeObserver = new ResizeObserver(() => {
+        if (
+          this.canvasEl.clientWidth === this.lastCanvasWidth &&
+          this.canvasEl.clientHeight === this.lastCanvasHeight
+        ) {
+          return;
+        }
         this.render();
       });
       this.resizeObserver.observe(this.canvasEl);
@@ -249,6 +306,7 @@ export class PallattuChart {
       this.viewport = normalized.viewport;
       this.selectedCategory = normalized.selectedCategory;
       this.selectedRange = normalized.selectedRange ?? null;
+      this.selectedPointKeys = new Set(normalized.selectedPointKeys ?? []);
       this.hiddenSeries = new Set(normalized.hiddenSeries);
     } else if ('selectedCategory' in nextOptions) {
       this.selectedCategory = nextOptions.selectedCategory;
@@ -259,11 +317,15 @@ export class PallattuChart {
   }
 
   getState(): ChartState {
+    const psCfg = resolvePointSelectionConfig(this.options.pointSelection);
     return {
       version: 1,
       viewport: { ...this.viewport },
       selectedCategory: this.selectedCategory,
       selectedRange: this.selectedRange ? { ...this.selectedRange } : null,
+      ...(psCfg.enabled || this.selectedPointKeys.size > 0
+        ? { selectedPointKeys: Array.from(this.selectedPointKeys) }
+        : {}),
       hiddenSeries: Array.from(this.hiddenSeries),
     };
   }
@@ -279,6 +341,7 @@ export class PallattuChart {
     this.viewport = merged.viewport;
     this.selectedCategory = merged.selectedCategory;
     this.selectedRange = merged.selectedRange ?? null;
+    this.selectedPointKeys = new Set(merged.selectedPointKeys ?? []);
     this.hiddenSeries = reconcileHiddenSeries(this.resolveSeries(), new Set(merged.hiddenSeries));
     this.emitStateChange();
     this.render();
@@ -320,10 +383,73 @@ export class PallattuChart {
     this.render();
   }
 
+  getSelectedPoints(): ChartPointSelectionEvent {
+    const psCfg = resolvePointSelectionConfig(this.options.pointSelection);
+    return buildPointSelectionEvent(
+      this.options.data ?? [],
+      this.selectedPointKeys,
+      psCfg.keyField,
+      'api'
+    );
+  }
+
+  setSelectedPointKeys(keys: string[]): void {
+    this.applyPointSelection({ type: 'replace', keys: Array.from(new Set(keys)) }, 'api');
+  }
+
+  toggleSelectedPoint(keyOrIndex: string | number): void {
+    const psCfg = resolvePointSelectionConfig(this.options.pointSelection);
+    const data = this.options.data ?? [];
+    const key =
+      typeof keyOrIndex === 'number' && data[keyOrIndex]
+        ? resolveDatumPointKey(data[keyOrIndex]!, keyOrIndex, psCfg.keyField)
+        : String(keyOrIndex);
+    this.applyPointSelection({ type: 'toggle', keys: [key] }, 'api');
+  }
+
+  private applyPointSelection(
+    action: { type: 'replace' | 'toggle' | 'add' | 'clear'; keys?: string[] },
+    source: ChartPointSelectionSource,
+    focusPointKey?: string
+  ): void {
+    const psCfg = resolvePointSelectionConfig(this.options.pointSelection);
+    const next = applyPointSelectionChange(this.selectedPointKeys, action);
+    this.selectedPointKeys = next;
+    if (focusPointKey) {
+      this.pendingFocusPointKey = focusPointKey;
+    }
+    const event = buildPointSelectionEvent(
+      this.options.data ?? [],
+      next,
+      psCfg.keyField,
+      source
+    );
+    this.selectionLiveEl.textContent =
+      event.count === 0
+        ? 'Selection cleared'
+        : `${event.count} ${event.count === 1 ? 'point' : 'points'} selected`;
+    this.options.onPointSelectionChange?.(event);
+    this.emitStateChange();
+    this.render();
+  }
+
   clearSelection(): void {
+    const psCfg = resolvePointSelectionConfig(this.options.pointSelection);
+    const hadPointSel = this.selectedPointKeys.size > 0;
     this.selectedCategory = undefined;
     this.selectedRange = null;
+    this.selectedPointKeys = new Set();
     this.options.onRangeSelect?.(null);
+    if (psCfg.enabled || hadPointSel) {
+      const event = buildPointSelectionEvent(
+        this.options.data ?? [],
+        this.selectedPointKeys,
+        psCfg.keyField,
+        'clear'
+      );
+      this.selectionLiveEl.textContent = 'Selection cleared';
+      this.options.onPointSelectionChange?.(event);
+    }
     this.emitStateChange();
     this.render();
   }
@@ -622,6 +748,9 @@ export class PallattuChart {
       pan: (delta) => this.pan(delta),
       resetZoom: () => this.resetZoom(),
       getSelectedCategory: () => this.selectedCategory,
+      getSelectedPointKeys: () => this.selectedPointKeys,
+      applyPointSelection: (action, source, focusPointKey) =>
+        this.applyPointSelection(action, source, focusPointKey),
       emitSelect: (ev: ChartSelectEvent) => {
         this.selectedCategory = ev.value;
         this.options.onSelect?.(ev);
@@ -641,9 +770,58 @@ export class PallattuChart {
     };
   }
 
-  private render(): void {
+  private finalizeRenderUi(): void {
+    const psCfg = resolvePointSelectionConfig(this.options.pointSelection);
+    const isZoomed =
+      (this.options.interactiveZoom || this.options.showNavigator) &&
+      !isFullViewport(this.viewport);
+    if (psCfg.enabled) {
+      this.selectionLiveEl.setAttribute('role', 'status');
+      this.selectionLiveEl.setAttribute('aria-live', 'polite');
+    } else {
+      this.selectionLiveEl.removeAttribute('role');
+      this.selectionLiveEl.removeAttribute('aria-live');
+    }
+
+    if (psCfg.enabled && this.selectedPointKeys.size > 0) {
+      const baseLabel = this.options.messages?.clearSelection ?? 'Clear selection';
+      this.clearSelectionBtn.textContent = `${baseLabel} (${this.selectedPointKeys.size})`;
+      this.clearSelectionBtn.style.right = isZoomed ? '96px' : '8px';
+      this.clearSelectionBtn.style.display = 'inline-block';
+    } else {
+      this.clearSelectionBtn.style.display = 'none';
+    }
+
+    if (this.pendingFocusPointKey) {
+      const targetKey = this.pendingFocusPointKey;
+      this.pendingFocusPointKey = null;
+      const marks = Array.from(this.canvasEl.querySelectorAll('[data-pc-point-key]'));
+      const match = marks.find((el) => el.getAttribute('data-pc-point-key') === targetKey);
+      if (match instanceof SVGElement && typeof match.focus === 'function') {
+        match.focus();
+      }
+    }
+  }
+
+  private render(settleLayout = true): void {
+    this.renderBody();
+    if (
+      settleLayout &&
+      (this.canvasEl.clientWidth !== this.lastCanvasWidth ||
+        this.canvasEl.clientHeight !== this.lastCanvasHeight)
+    ) {
+      this.renderBody();
+      this.lastCanvasWidth = this.canvasEl.clientWidth;
+      this.lastCanvasHeight = this.canvasEl.clientHeight;
+    }
+    this.finalizeRenderUi();
+  }
+
+  private renderBody(): void {
     const prevLegendH = this.legendEl.offsetHeight;
     const prevNavH = this.navigatorEl.offsetHeight;
+    this.lastCanvasWidth = this.canvasEl.clientWidth;
+    this.lastCanvasHeight = this.canvasEl.clientHeight;
     this.canvasEl.innerHTML = '';
     this.canvasEl.style.overflow = '';
     this.legendEl.innerHTML = '';

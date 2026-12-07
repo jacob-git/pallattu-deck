@@ -370,6 +370,9 @@ export function RevenueChart({ data }: { data: Record<string, unknown>[] }) {
       'interactiveZoom',
       'showNavigator',
       'brushSelection',
+      'pointSelection',
+      'lasso',
+      'onPointSelectionChange',
       'crosshair',
       'sharedTooltip',
       'downsample',
@@ -418,15 +421,39 @@ chart = new PallattuChart(container, {
         },
       },
       {
+        id: 'noncontiguous-point-selection',
+        heading: 'Noncontiguous Point Selection & Scatter Lasso',
+        paragraphs: [
+          'Enable pointSelection on scatter, bubble, or cartesian charts to lasso a cluster of points, Shift+Lasso to add another cluster, or Ctrl/Cmd/Shift+Click separate marks to inspect their underlying records. onPointSelectionChange receives { keys, indices, data, count, source } where source is "click", "lasso", "keyboard", "api", or "clear". Live demo: [Point Selection & Lasso](#example/standalone-point-selection).',
+          'Keyboard alternative: Tab to any point mark, move between marks with Arrow keys (or Home/End), and press Space (or Ctrl/Cmd+Enter) to toggle individual points in or out of the noncontiguous selection while preserving focus. Clear selection anytime by clicking empty plot space, clicking the Clear selection button, pressing Escape (once any open tooltip is dismissed), or calling chart.clearSelection().',
+        ],
+        code: {
+          label: 'TypeScript',
+          language: 'ts',
+          content: `const scatter = new PallattuChart(container, {
+  type: 'scatter',
+  xField: 'cycleDays',
+  yField: 'dealValue',
+  valueFormat: 'currency',
+  pointSelection: { enabled: true, mode: 'both', keyField: 'id' },
+  data: dealRecords,
+  onPointSelectionChange: (selection) => {
+    inspectRecords(selection.data);
+  },
+});`,
+        },
+      },
+      {
         id: 'interactivity-options',
         heading: 'Exploration, Tooltip, State & Downsampling Options',
         apiRows: [
           { name: 'interactiveZoom / showNavigator', type: 'boolean', description: 'Enables wheel/keyboard zoom, pan, reset button, and overview range navigator strip.' },
           { name: 'brushSelection', type: 'boolean', description: 'Enables drag-to-brush range selection on cartesian plots and fires onRangeSelect.' },
+          { name: 'pointSelection', type: 'boolean | { enabled?, mode?: "click" | "lasso" | "both", keyField? }', description: 'Enables noncontiguous multi-point click/keyboard selection and freehand lasso polygon selection.' },
           { name: 'crosshair / sharedTooltip / formatTooltip', type: 'boolean / callback', description: 'Vertical hover crosshair, multi-series tooltip, and custom tooltip text formatter.' },
           { name: 'downsample', type: 'boolean | { enabled?, maxPoints?, strategy?: "minmax" | "lttb" }', description: 'Extrema-preserving minmax or LTTB data reduction (auto-enabled above 2,000 points).' },
-          { name: 'state / initialState / selectedCategory', type: 'Partial<ChartState> / unknown', description: 'Controlled or initial viewport, selected category/range, and hidden series list.' },
-          { name: 'onSelect / onDrillThrough / onViewportChange / onRangeSelect / onStateChange', type: 'callbacks', description: 'Event hooks for clicks, drill-through, zoom/pan viewport changes, and brush selections.' },
+          { name: 'state / initialState / selectedCategory', type: 'Partial<ChartState> / unknown', description: 'Controlled or initial viewport, selected category/range/points, and hidden series list.' },
+          { name: 'onSelect / onDrillThrough / onViewportChange / onRangeSelect / onPointSelectionChange / onStateChange', type: 'callbacks', description: 'Event hooks for clicks, drill-through, zoom/pan viewport changes, brush ranges, and multi-point selection.' },
         ],
       },
       {
@@ -436,6 +463,7 @@ chart = new PallattuChart(container, {
           { name: 'getState() / setState(next)', type: 'ChartState / void', description: 'Reads or restores normalized viewport, selection, and hidden series.' },
           { name: 'setViewport(vp) / zoomIn(factor?, anchor?) / zoomOut(factor?, anchor?) / pan(delta) / resetZoom()', type: 'void', description: 'Programmatic viewport zoom and pan controls.' },
           { name: 'setSelectedCategory(value) / clearSelection()', type: 'void', description: 'Highlights a category or clears active point/range selection.' },
+          { name: 'getSelectedPoints() / setSelectedPointKeys(keys) / toggleSelectedPoint(keyOrIndex)', type: 'ChartPointSelectionEvent / void', description: 'Reads or programmatically updates noncontiguous selected points.' },
           { name: 'getRenderMeta()', type: 'ChartRenderMeta', description: 'Returns originalCount, renderedCount, downsampled flag, and strategy used.' },
           { name: 'createChartTableSyncAdapter(target)', type: 'ChartTableSyncAdapter', description: 'Bridges standalone chart clicks and brush ranges directly to @pallattu/table filters without cross-package imports.' },
           { name: 'buildChartOptionsFromTableRange(rangeData, chartType, overrides?) / createRangeChartAdapter(opts)', type: 'ChartOptions / RangeChartAdapter', description: 'Creates a chart from @pallattu/table getSelectedRangeData() in snapshot (frozen copy) or linked (updates on grid edit/filter) mode using structural typing with zero cross-package imports.' },

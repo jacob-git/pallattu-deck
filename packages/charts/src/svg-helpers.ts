@@ -7,6 +7,7 @@ import type {
   ChartAnnotation,
   ChartDrillThroughEvent,
   ChartOptions,
+  ChartPointSelectionSource,
   ChartRangeSelection,
   ChartSelectEvent,
   ChartSeries,
@@ -39,6 +40,12 @@ export interface ChartRenderContext {
   pan: (deltaFraction: number) => void;
   resetZoom: () => void;
   getSelectedCategory: () => unknown;
+  getSelectedPointKeys: () => ReadonlySet<string>;
+  applyPointSelection: (
+    action: { type: 'replace' | 'toggle' | 'add' | 'clear'; keys?: string[] },
+    source: ChartPointSelectionSource,
+    focusPointKey?: string
+  ) => void;
   emitSelect: (event: ChartSelectEvent) => void;
   emitDrillThrough: (event: ChartDrillThroughEvent) => void;
   emitRangeSelect: (selection: ChartRangeSelection | null) => void;
