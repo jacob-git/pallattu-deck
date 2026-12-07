@@ -26,6 +26,17 @@ export {
 } from './exploration.js';
 export { formatChartValue } from './format.js';
 export {
+  computeFacetGridLayout,
+  computeFacetSharedDomains,
+  computePanelYRange,
+  partitionFacetPanels,
+  sliceFacetCategoriesByViewport,
+  type FacetDomainSummary,
+  type FacetGridLayout,
+  type FacetPanelData,
+  type FacetPanelPlacement,
+} from './facets.js';
+export {
   computeLinearRegression,
   computeLinearScale,
   computeLogScale,
@@ -76,6 +87,7 @@ export type {
   ChartDownsampleStrategy,
   ChartDrillThroughEvent,
   ChartExportOptions,
+  ChartFacetConfig,
   ChartMessages,
   ChartOptions,
   ChartRangeSelection,
@@ -91,6 +103,7 @@ export type {
   DataLabelContext,
   DataLabelMode,
   DataLabelPosition,
+  FacetScaleMode,
   ReferenceLineSpec,
   SeriesLineStyle,
   SeriesMarkerConfig,

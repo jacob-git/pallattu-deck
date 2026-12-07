@@ -283,6 +283,49 @@ const DATA_LABEL_MODES = new Set([
   'selected',
 ]);
 const DATA_LABEL_POSITIONS = new Set(['auto', 'top', 'bottom', 'right', 'center']);
+const FACET_SCALE_MODES = new Set(['shared', 'independent']);
+
+function validateFacetOption(raw: unknown, path: string, errors: string[]): void {
+  if (!isPlainObject(raw)) {
+    errors.push(`${path}: must be an object.`);
+    return;
+  }
+  if (!isNonEmptyString(raw.field)) {
+    errors.push(`${path}.field: must be a non-empty string.`);
+  }
+  if (raw.values !== undefined) {
+    if (!Array.isArray(raw.values) || raw.values.some((v) => typeof v !== 'string')) {
+      errors.push(`${path}.values: must be an array of strings.`);
+    }
+  }
+  if (
+    raw.columns !== undefined &&
+    (!isFiniteNumber(raw.columns) || !Number.isInteger(raw.columns) || raw.columns < 1)
+  ) {
+    errors.push(`${path}.columns: must be a positive integer.`);
+  }
+  if (
+    raw.yScale !== undefined &&
+    (typeof raw.yScale !== 'string' || !FACET_SCALE_MODES.has(raw.yScale))
+  ) {
+    errors.push(`${path}.yScale: must be "shared" or "independent".`);
+  }
+  if (
+    raw.xScale !== undefined &&
+    (typeof raw.xScale !== 'string' || !FACET_SCALE_MODES.has(raw.xScale))
+  ) {
+    errors.push(`${path}.xScale: must be "shared" or "independent".`);
+  }
+  if (raw.gap !== undefined && (!isFiniteNumber(raw.gap) || raw.gap < 0)) {
+    errors.push(`${path}.gap: must be a non-negative finite number.`);
+  }
+  if (raw.emptyMessage !== undefined && typeof raw.emptyMessage !== 'string') {
+    errors.push(`${path}.emptyMessage: must be a string.`);
+  }
+  if (raw.formatTitle !== undefined && typeof raw.formatTitle !== 'function') {
+    errors.push(`${path}.formatTitle: must be a function.`);
+  }
+}
 
 function validateDataLabelsOption(raw: unknown, path: string, errors: string[]): void {
   if (typeof raw === 'string') {
@@ -454,6 +497,10 @@ function validateBuiltinWidgetOptions(
 
     if (options.dataLabels !== undefined) {
       validateDataLabelsOption(options.dataLabels, `${path}.dataLabels`, errors);
+    }
+
+    if (type === 'chart' && options.facet !== undefined) {
+      validateFacetOption(options.facet, `${path}.facet`, errors);
     }
 
     if (options.referenceLine !== undefined) {

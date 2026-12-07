@@ -25,20 +25,59 @@ function buildChartOptions(
       ? opts.yField
       : widget.query?.aggregations?.[0]?.as ?? widget.query?.aggregations?.[0]?.field;
   const seriesField = typeof opts.seriesField === 'string' ? opts.seriesField : undefined;
+  const facet =
+    opts.facet && typeof opts.facet === 'object'
+      ? (opts.facet as ChartOptions['facet'])
+      : undefined;
   let data = rows;
   let series = Array.isArray(opts.series) ? (opts.series as ChartSeries[]) : undefined;
 
   if (seriesField && xField && yField && data.length > 0) {
-    const pivoted = pivotRows(data, xField, seriesField, yField);
-    data = pivoted.rows;
     const overrideMap = new Map<string, ChartSeries>();
     if (series) {
       for (const s of series) overrideMap.set(s.key, s);
     }
-    series = pivoted.seriesKeys.map((key) => {
-      const override = overrideMap.get(key);
-      return override ? { ...override, key, label: override.label ?? key } : { key, label: key };
-    });
+    if (facet?.field) {
+      const grouped = new Map<string, DatasetRow[]>();
+      for (const row of data) {
+        const rawFacet = row[facet.field];
+        if (rawFacet === null || rawFacet === undefined || rawFacet === '') continue;
+        const fKey = String(rawFacet);
+        let list = grouped.get(fKey);
+        if (!list) {
+          list = [];
+          grouped.set(fKey, list);
+        }
+        list.push(row);
+      }
+      const combinedRows: DatasetRow[] = [];
+      const unionKeys: string[] = [];
+      const seenKeys = new Set<string>();
+      for (const [facetVal, groupRows] of grouped.entries()) {
+        const pivoted = pivotRows(groupRows, xField, seriesField, yField);
+        for (const key of pivoted.seriesKeys) {
+          if (!seenKeys.has(key)) {
+            seenKeys.add(key);
+            unionKeys.push(key);
+          }
+        }
+        for (const pRow of pivoted.rows) {
+          combinedRows.push({ ...pRow, [facet.field]: facetVal });
+        }
+      }
+      data = combinedRows;
+      series = unionKeys.map((key) => {
+        const override = overrideMap.get(key);
+        return override ? { ...override, key, label: override.label ?? key } : { key, label: key };
+      });
+    } else {
+      const pivoted = pivotRows(data, xField, seriesField, yField);
+      data = pivoted.rows;
+      series = pivoted.seriesKeys.map((key) => {
+        const override = overrideMap.get(key);
+        return override ? { ...override, key, label: override.label ?? key } : { key, label: key };
+      });
+    }
   }
 
   const paletteName = typeof opts.palette === 'string' ? opts.palette : undefined;
@@ -81,6 +120,7 @@ function buildChartOptions(
       opts.y2Axis && typeof opts.y2Axis === 'object'
         ? (opts.y2Axis as ChartOptions['y2Axis'])
         : undefined,
+    facet,
     showLegend: typeof opts.showLegend === 'boolean' ? opts.showLegend : undefined,
     showGrid: typeof opts.showGrid === 'boolean' ? opts.showGrid : undefined,
     showTrendline: typeof opts.showTrendline === 'boolean' ? opts.showTrendline : undefined,

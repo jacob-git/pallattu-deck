@@ -1046,6 +1046,121 @@ function initStandaloneCharts(): void {
     });
   }
 
+  const multiplesHost = document.getElementById('standalone-small-multiples');
+  if (multiplesHost) {
+    const yScaleSel = document.getElementById('small-multiples-yscale') as HTMLSelectElement | null;
+    const xScaleSel = document.getElementById('small-multiples-xscale') as HTMLSelectElement | null;
+    const typeSel = document.getElementById('small-multiples-type') as HTMLSelectElement | null;
+    const emptyCheck = document.getElementById('small-multiples-empty-panel') as HTMLInputElement | null;
+    const multiplesStatus = document.getElementById('small-multiples-status');
+
+    const regionalData = [
+      { region: 'North America', month: 'Jan', revenue: 342000, target: 330000 },
+      { region: 'North America', month: 'Feb', revenue: 378000, target: 355000 },
+      { region: 'North America', month: 'Mar', revenue: 418000, target: 385000 },
+      { region: 'North America', month: 'Apr', revenue: 446000, target: 415000 },
+      { region: 'North America', month: 'May', revenue: 482000, target: 445000 },
+      { region: 'North America', month: 'Jun', revenue: 518000, target: 475000 },
+      { region: 'EMEA', month: 'Jan', revenue: 192000, target: 205000 },
+      { region: 'EMEA', month: 'Feb', revenue: 214000, target: 220000 },
+      { region: 'EMEA', month: 'Mar', revenue: 241000, target: 235000 },
+      { region: 'EMEA', month: 'Apr', revenue: 258000, target: 250000 },
+      { region: 'EMEA', month: 'May', revenue: 274000, target: 265000 },
+      { region: 'EMEA', month: 'Jun', revenue: 295000, target: 280000 },
+      { region: 'APAC', month: 'Jan', revenue: 86000, target: 92000 },
+      { region: 'APAC', month: 'Feb', revenue: 102000, target: 105000 },
+      { region: 'APAC', month: 'Mar', revenue: 121000, target: 118000 },
+      { region: 'APAC', month: 'Apr', revenue: 138000, target: 130000 },
+      { region: 'APAC', month: 'May', revenue: 151000, target: 145000 },
+      { region: 'APAC', month: 'Jun', revenue: 164000, target: 158000 },
+    ];
+
+    let activeMonth: unknown = undefined;
+
+    const buildMultiplesOptions = (): ChartOptions => {
+      const yScale = (yScaleSel?.value as 'shared' | 'independent' | undefined) ?? 'shared';
+      const xScale = (xScaleSel?.value as 'shared' | 'independent' | undefined) ?? 'shared';
+      const chartType = (typeSel?.value as 'line' | 'area' | 'bar' | undefined) ?? 'line';
+      const includeEmpty = emptyCheck?.checked ?? true;
+      return {
+        type: chartType,
+        xField: 'month',
+        valueFormat: 'currency',
+        yAxis: { valueFormat: 'compact' },
+        showLegend: true,
+        crosshair: true,
+        sharedTooltip: true,
+        interactiveZoom: true,
+        selectedCategory: activeMonth,
+        facet: {
+          field: 'region',
+          values: includeEmpty
+            ? ['North America', 'EMEA', 'APAC', 'LATAM']
+            : ['North America', 'EMEA', 'APAC'],
+          columns: 2,
+          yScale,
+          xScale,
+          emptyMessage: 'No regional bookings yet',
+        },
+        series: [
+          {
+            key: 'revenue',
+            label: 'Actual Revenue',
+            color: '#2563eb',
+            lineStyle: 'solid',
+            strokeWidth: 2.25,
+            marker: { shape: 'circle', size: 3.5 },
+          },
+          {
+            key: 'target',
+            label: 'Target Plan',
+            color: '#0ea5e9',
+            lineStyle: 'dashed',
+            strokeWidth: 2,
+            marker: { shape: 'diamond', size: 3.5, hollow: true },
+          },
+        ],
+        data: regionalData,
+        onSelect: (ev) => {
+          activeMonth = activeMonth === ev.value ? undefined : ev.value;
+          multiplesChart.update(buildMultiplesOptions());
+          if (multiplesStatus) {
+            multiplesStatus.textContent =
+              activeMonth !== undefined
+                ? `Selected ${String(activeMonth)} (${ev.facetValue ?? 'panel'})`
+                : `${includeEmpty ? 4 : 3} panels (${yScale} Y)`;
+          }
+        },
+      };
+    };
+
+    const multiplesChart = new PallattuChart(multiplesHost, buildMultiplesOptions());
+    mountedDemoCharts.push(multiplesChart);
+
+    const refreshMultiples = () => {
+      const yScale = yScaleSel?.value ?? 'shared';
+      const includeEmpty = emptyCheck?.checked ?? true;
+      multiplesChart.update(buildMultiplesOptions());
+      if (multiplesStatus) {
+        multiplesStatus.textContent = `${includeEmpty ? 4 : 3} panels (${yScale} Y)`;
+      }
+    };
+
+    yScaleSel?.addEventListener('change', refreshMultiples);
+    xScaleSel?.addEventListener('change', refreshMultiples);
+    typeSel?.addEventListener('change', refreshMultiples);
+    emptyCheck?.addEventListener('change', refreshMultiples);
+
+    document.getElementById('btn-export-multiples-svg')?.addEventListener('click', () => {
+      const ok = multiplesChart.downloadSvg('regional-small-multiples.svg');
+      if (multiplesStatus && ok) multiplesStatus.textContent = 'Exported SVG';
+    });
+    document.getElementById('btn-export-multiples-png')?.addEventListener('click', async () => {
+      const ok = await multiplesChart.downloadPng('regional-small-multiples.png', 2);
+      if (multiplesStatus && ok) multiplesStatus.textContent = 'Exported PNG';
+    });
+  }
+
   const barHost = document.getElementById('standalone-bar');
   if (barHost) {
     mountedDemoCharts.push(

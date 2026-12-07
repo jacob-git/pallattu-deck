@@ -137,6 +137,8 @@ export function RevenueChart({ data }: { data: Record<string, unknown>[] }) {
       'strokeDasharray',
       'marker',
       'dataLabels',
+      'facet',
+      'small multiples',
       'sizeField',
       'valueField',
       'totalField',
@@ -189,6 +191,40 @@ export function RevenueChart({ data }: { data: Record<string, unknown>[] }) {
         },
       },
       {
+        id: 'small-multiples-facets',
+        heading: 'Small Multiples (Faceted Layout)',
+        paragraphs: [
+          'Split line, area, bar, stackedBar, normalizedStackedBar, combo, or scatter charts into a grid of comparable panels using facet. By default, yScale and xScale are shared so every panel uses the same magnitude and aligned X domain, with one shared legend, synchronized hover crosshairs, zoom, selection highlighting, and a single unified SVG/PNG export.',
+          'Switch yScale or xScale to independent when panels span very different magnitudes or distinct categories. Provide facet.values to lock panel order and preserve empty panels with a custom emptyMessage when a facet bucket has no matching rows yet. Live demo: [Small Multiples](#example/standalone-small-multiples).',
+        ],
+        code: {
+            label: 'TypeScript',
+            language: 'ts',
+            content: `const chart = new PallattuChart(container, {
+  type: 'line',
+  xField: 'month',
+  valueFormat: 'currency',
+  showLegend: true,
+  crosshair: true,
+  sharedTooltip: true,
+  interactiveZoom: true,
+  facet: {
+    field: 'region',
+    values: ['North America', 'EMEA', 'APAC', 'LATAM'],
+    columns: 2,
+    yScale: 'shared',
+    xScale: 'shared',
+    emptyMessage: 'No regional bookings yet',
+  },
+  series: [
+    { key: 'revenue', label: 'Actual Revenue', lineStyle: 'solid', marker: 'circle' },
+    { key: 'target', label: 'Target Plan', lineStyle: 'dashed', marker: { shape: 'diamond', hollow: true } },
+  ],
+  data: regionalMonthlyRows,
+});`,
+          },
+        },
+      {
         id: 'series-mapping-options',
         heading: 'Field Mapping & ChartSeries Properties',
         apiRows: [
@@ -201,6 +237,7 @@ export function RevenueChart({ data }: { data: Record<string, unknown>[] }) {
           { name: 'series[].strokeWidth / opacity / areaOpacity', type: 'number', description: 'Per-series line stroke width, mark opacity, and area fill opacity (0 to 1).' },
           { name: 'series[].marker', type: "SeriesMarkerShape | SeriesMarkerConfig", description: 'Marker shape (circle, square, diamond, triangle, cross, none), size, visibility, and hollow fill.' },
           { name: 'dataLabels / series[].dataLabels', type: 'DataLabelMode | DataLabelConfig', description: 'Selective data labels (none, all, last, first, firstAndLast, minMax, selected, or index/category array) with placement and collision avoidance.' },
+          { name: 'facet', type: 'ChartFacetConfig', description: 'Splits cartesian/scatter charts into small multiples ({ field, values?, columns?, yScale?, xScale?, gap?, formatTitle?, emptyMessage? }) with shared legend, synchronized exploration, and one export.' },
           { name: 'sizeField', type: 'string', description: 'Numeric field mapped to bubble radius when type is bubble.' },
           { name: 'valueField', type: 'string', description: 'Numeric intensity field mapped to cell color when type is heatmap.' },
           { name: 'totalField', type: 'string', description: 'Optional boolean field marking subtotal/total bars in waterfall charts.' },

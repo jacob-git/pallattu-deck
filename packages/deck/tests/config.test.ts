@@ -340,4 +340,48 @@ describe('DeckConfig persistence contract', () => {
       ])
     );
   });
+
+  it('validates small multiples facet options on chart widgets', () => {
+    const valid = makeRichSupportedConfig();
+    valid.widgets[0]!.options = {
+      ...valid.widgets[0]!.options,
+      chartType: 'line',
+      facet: {
+        field: 'region',
+        values: ['North', 'South', 'East', 'West'],
+        columns: 2,
+        yScale: 'shared',
+        xScale: 'shared',
+        gap: 16,
+        emptyMessage: 'No records',
+      },
+    };
+    expect(validateDeckConfig(valid)).toEqual({ valid: true, errors: [] });
+
+    const invalid = makeRichSupportedConfig();
+    invalid.widgets[0]!.options = {
+      ...invalid.widgets[0]!.options,
+      chartType: 'line',
+      facet: {
+        field: '',
+        values: ['North', 42],
+        columns: 0,
+        yScale: 'relative',
+        xScale: 'fixed',
+        gap: -4,
+      },
+    };
+    const res = validateDeckConfig(invalid);
+    expect(res.valid).toBe(false);
+    expect(res.errors).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('widgets[0].options.facet.field'),
+        expect.stringContaining('widgets[0].options.facet.values'),
+        expect.stringContaining('widgets[0].options.facet.columns'),
+        expect.stringContaining('widgets[0].options.facet.yScale'),
+        expect.stringContaining('widgets[0].options.facet.xScale'),
+        expect.stringContaining('widgets[0].options.facet.gap'),
+      ])
+    );
+  });
 });

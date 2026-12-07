@@ -18,6 +18,7 @@ import {
   renderWaterfallChart,
 } from './render-analytical.js';
 import { renderCartesianChart } from './render-cartesian.js';
+import { renderFacetedChart } from './render-facets.js';
 import { renderHorizontalBarChart } from './render-horizontal-bar.js';
 import { renderKpiCard, renderPieOrDonutChart } from './render-pie.js';
 import { renderScatterChart } from './render-scatter.js';
@@ -641,7 +642,10 @@ export class PallattuChart {
   }
 
   private render(): void {
+    const prevLegendH = this.legendEl.offsetHeight;
+    const prevNavH = this.navigatorEl.offsetHeight;
     this.canvasEl.innerHTML = '';
+    this.canvasEl.style.overflow = '';
     this.legendEl.innerHTML = '';
     this.navigatorEl.innerHTML = '';
     this.navigatorEl.style.display = 'none';
@@ -688,6 +692,63 @@ export class PallattuChart {
 
     const width = Math.max(180, this.canvasEl.clientWidth || 360);
     const height = Math.max(120, this.canvasEl.clientHeight || 200);
+
+    const facetableTypes = new Set([
+      'line',
+      'area',
+      'bar',
+      'stackedBar',
+      'normalizedStackedBar',
+      'combo',
+      'scatter',
+    ]);
+    if (this.options.facet?.field && facetableTypes.has(this.options.type)) {
+      const willShowLegend = this.options.showLegend ?? this.resolveSeries().length > 1;
+      const legendReserve = willShowLegend ? (prevLegendH > 0 ? prevLegendH : 26) : 0;
+      const navReserve = this.options.showNavigator ? (prevNavH > 0 ? prevNavH : 44) : 0;
+      const facetHeight = Math.max(120, height - legendReserve - navReserve);
+      this.canvasEl.style.overflowY = 'auto';
+      this.canvasEl.style.overflowX = 'hidden';
+      renderFacetedChart(ctx, data, width, facetHeight);
+      this.renderMeta = {
+        originalCount: data.length,
+        renderedCount: data.length,
+        downsampled: false,
+      };
+      if ((this.options.interactiveZoom || this.options.showNavigator) && !isFullViewport(this.viewport)) {
+        this.resetZoomBtn.style.display = 'inline-block';
+      }
+      if (this.options.showNavigator && data.length >= 2) {
+        const allSeries = this.resolveSeries();
+        const primaryKey = allSeries[0]?.key ?? this.options.yField ?? '';
+        const xKey = this.options.xField ?? '';
+        const navBuckets = new Map<string, Record<string, unknown>>();
+        for (const row of data) {
+          const cat = xKey ? String(row[xKey] ?? '') : String(navBuckets.size);
+          let entry = navBuckets.get(cat);
+          if (!entry) {
+            entry = { [xKey || 'x']: row[xKey], [primaryKey]: 0 };
+            navBuckets.set(cat, entry);
+          }
+          if (primaryKey && typeof row[primaryKey] === 'number') {
+            entry[primaryKey] = (entry[primaryKey] as number) + (row[primaryKey] as number);
+          }
+        }
+        const navData = Array.from(navBuckets.values());
+        if (navData.length >= 2) {
+          this.navigatorEl.style.display = 'block';
+          renderNavigatorStrip(this.navigatorEl, {
+            data: navData,
+            series: allSeries,
+            viewport: this.viewport,
+            width,
+            color: allSeries[0] ? this.getSeriesColor(allSeries[0], 0) : '#2563eb',
+            onChange: (next) => this.setViewport(next),
+          });
+        }
+      }
+      return;
+    }
 
     if (this.options.type === 'pie' || this.options.type === 'donut') {
       renderPieOrDonutChart(ctx, data, width, height, this.options.type === 'donut');

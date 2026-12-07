@@ -95,6 +95,27 @@ export interface ChartSeries {
   dataLabels?: DataLabelMode | DataLabelConfig;
 }
 
+export type FacetScaleMode = 'shared' | 'independent';
+
+export interface ChartFacetConfig {
+  /** Datum field used to split rows into panels (e.g. 'region'). */
+  field: string;
+  /** Optional explicit panel values in display order (enables deterministic ordering and empty panels). */
+  values?: string[];
+  /** Explicit column count (>= 1). When omitted, responsive columns (1 to 4) are chosen from width. */
+  columns?: number;
+  /** Shared vs. independent Y-axis domain across panels (default 'shared'). */
+  yScale?: FacetScaleMode;
+  /** Shared vs. independent X-axis domain across panels (default 'shared'). */
+  xScale?: FacetScaleMode;
+  /** Pixel gap between panels (default 14). */
+  gap?: number;
+  /** Optional custom formatter for panel headers. */
+  formatTitle?: (value: string) => string;
+  /** Optional empty-panel message (default 'No data'). */
+  emptyMessage?: string;
+}
+
 export type ValueFormatName = 'compact' | 'number' | 'currency' | 'percent';
 
 export interface ValueFormatObject {
@@ -111,6 +132,8 @@ export interface ChartSelectEvent {
   value: unknown;
   seriesKey?: string;
   datum: ChartDatum;
+  facetField?: string;
+  facetValue?: string;
 }
 
 export interface ChartDrillThroughEvent {
@@ -119,6 +142,8 @@ export interface ChartDrillThroughEvent {
   seriesKey?: string;
   datum: ChartDatum;
   chartType: ChartType;
+  facetField?: string;
+  facetValue?: string;
 }
 
 export interface ChartViewport {
@@ -168,6 +193,7 @@ export type ChartDirection = 'ltr' | 'rtl';
 export interface ChartMessages {
   noData?: string;
   resetZoom?: string;
+  emptyPanel?: string;
 }
 
 export interface ChartThemeOverrides {
@@ -232,6 +258,7 @@ export interface ChartOptions {
   xAxis?: AxisConfig;
   yAxis?: AxisConfig;
   y2Axis?: AxisConfig;
+  facet?: ChartFacetConfig;
   caption?: string;
   theme?: ChartThemeOverrides;
   /** Optional text direction ('ltr' or 'rtl'). Inherits from document when omitted. */

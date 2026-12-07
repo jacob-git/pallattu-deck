@@ -473,6 +473,65 @@ export function ActualsVsForecast({ data }: { data: Record<string, unknown>[] })
   );
 }`,
   },
+  'standalone-small-multiples': {
+    ts: `// npm install @pallattu/charts
+import { PallattuChart } from '@pallattu/charts';
+
+new PallattuChart(document.getElementById('standalone-small-multiples')!, {
+  type: 'line',
+  xField: 'month',
+  valueFormat: 'currency',
+  yAxis: { valueFormat: 'compact' },
+  showLegend: true,
+  crosshair: true,
+  sharedTooltip: true,
+  interactiveZoom: true,
+  facet: {
+    field: 'region',
+    values: ['North America', 'EMEA', 'APAC', 'LATAM'],
+    columns: 2,
+    yScale: 'shared',
+    xScale: 'shared',
+    emptyMessage: 'No regional bookings yet',
+  },
+  series: [
+    { key: 'revenue', label: 'Actual Revenue', lineStyle: 'solid', marker: 'circle' },
+    { key: 'target', label: 'Target Plan', lineStyle: 'dashed', marker: { shape: 'diamond', hollow: true } },
+  ],
+  data: regionalMonthlyRows,
+});`,
+    react: `// npm install @pallattu/charts @pallattu/react react react-dom
+import { PallattuChartView } from '@pallattu/react/charts';
+
+export function RegionalSmallMultiples({ data }: { data: Record<string, unknown>[] }) {
+  return (
+    <div style={{ height: 440 }}>
+      <PallattuChartView
+        type="line"
+        xField="month"
+        valueFormat="currency"
+        showLegend
+        crosshair
+        sharedTooltip
+        interactiveZoom
+        facet={{
+          field: 'region',
+          values: ['North America', 'EMEA', 'APAC', 'LATAM'],
+          columns: 2,
+          yScale: 'shared',
+          xScale: 'shared',
+          emptyMessage: 'No regional bookings yet',
+        }}
+        series={[
+          { key: 'revenue', label: 'Actual Revenue', lineStyle: 'solid', marker: 'circle' },
+          { key: 'target', label: 'Target Plan', lineStyle: 'dashed', marker: { shape: 'diamond', hollow: true } },
+        ]}
+        data={data}
+      />
+    </div>
+  );
+}`,
+  },
   'standalone-area': {
     ts: `// npm install @pallattu/charts
 import { PallattuChart } from '@pallattu/charts';

@@ -1486,6 +1486,7 @@
             </div>
           </div>
           <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-series-styling">Series Styling &amp; Labels</button>
+          <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-small-multiples">Small Multiples</button>
 
           <div class="sidebar-heading" style="margin-top:12px;"><span>Data Grid</span><code>@pallattu/table</code></div>
           <button type="button" class="sidebar-item" data-tab="table">All Data Grid Demos</button>
@@ -1806,6 +1807,48 @@
             </div>
           </div>
           <div id="standalone-series-styling" class="demo-chart-box"></div>
+        </div>
+
+        <div class="demo-card">
+          <div class="demo-card-header">
+            <div>
+              <h2>Regional Performance: Small Multiples with Shared Scales</h2>
+              <p class="demo-card-subtitle">Faceted panels with shared or independent axes, an empty LATAM panel, one shared legend, synchronized hover crosshairs, zoom, and unified SVG/PNG export.</p>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              <label style="font-size:12px;color:var(--text-muted);display:inline-flex;align-items:center;gap:4px;">
+                Y Scale
+                <select id="small-multiples-yscale" aria-label="Facet Y scale">
+                  <option value="shared" selected>Shared</option>
+                  <option value="independent">Independent</option>
+                </select>
+              </label>
+              <label style="font-size:12px;color:var(--text-muted);display:inline-flex;align-items:center;gap:4px;">
+                X Scale
+                <select id="small-multiples-xscale" aria-label="Facet X scale">
+                  <option value="shared" selected>Shared</option>
+                  <option value="independent">Independent</option>
+                </select>
+              </label>
+              <label style="font-size:12px;color:var(--text-muted);display:inline-flex;align-items:center;gap:4px;">
+                Type
+                <select id="small-multiples-type" aria-label="Facet chart type">
+                  <option value="line" selected>Line</option>
+                  <option value="area">Area</option>
+                  <option value="bar">Bar</option>
+                </select>
+              </label>
+              <label style="font-size:12px;color:var(--text-muted);display:inline-flex;align-items:center;gap:4px;cursor:pointer;">
+                <input id="small-multiples-empty-panel" type="checkbox" checked />
+                Include empty LATAM
+              </label>
+              <span id="small-multiples-status" class="badge">4 panels (shared Y)</span>
+              <button id="btn-export-multiples-svg" class="demo-btn" type="button">Export SVG</button>
+              <button id="btn-export-multiples-png" class="demo-btn" type="button">Export PNG</button>
+              <button type="button" class="demo-btn" data-doc="charts-series-api">Small Multiples API →</button>
+            </div>
+          </div>
+          <div id="standalone-small-multiples" class="demo-chart-box" style="height:440px;"></div>
         </div>
 
         <div class="standalone-grid">

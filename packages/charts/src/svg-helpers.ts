@@ -8,6 +8,7 @@ import type {
   ChartDrillThroughEvent,
   ChartOptions,
   ChartRangeSelection,
+  ChartSelectEvent,
   ChartSeries,
   ChartViewport,
   ReferenceLineSpec,
@@ -38,7 +39,7 @@ export interface ChartRenderContext {
   pan: (deltaFraction: number) => void;
   resetZoom: () => void;
   getSelectedCategory: () => unknown;
-  emitSelect: (event: { field: string; value: unknown; seriesKey?: string; datum: Record<string, unknown> }) => void;
+  emitSelect: (event: ChartSelectEvent) => void;
   emitDrillThrough: (event: ChartDrillThroughEvent) => void;
   emitRangeSelect: (selection: ChartRangeSelection | null) => void;
   rerender: () => void;
