@@ -282,4 +282,62 @@ describe('DeckConfig persistence contract', () => {
     // Active top-level filter restricts region to ['North', 'West'].
     expect(result.rows.map((r) => r.region)).toEqual(['North', 'West']);
   });
+
+  it('validates per-series styling, marker config, and selective dataLabels options', () => {
+    const valid = makeRichSupportedConfig();
+    valid.widgets[0]!.options = {
+      ...valid.widgets[0]!.options,
+      chartType: 'line',
+      dataLabels: { show: 'last', position: 'right', avoidOverlap: true, showSeriesName: true },
+      series: [
+        {
+          key: 'actual',
+          label: 'Actuals',
+          lineStyle: 'solid',
+          strokeWidth: 2.5,
+          marker: { shape: 'circle', size: 4, hollow: false },
+          dataLabels: 'last',
+        },
+        {
+          key: 'forecast',
+          label: 'Forecast',
+          lineStyle: 'dashed',
+          strokeDasharray: '7 4',
+          opacity: 0.9,
+          areaOpacity: 0.2,
+          marker: { shape: 'diamond', size: 5, hollow: true },
+        },
+      ],
+    };
+    expect(validateDeckConfig(valid)).toEqual({ valid: true, errors: [] });
+
+    const invalid = makeRichSupportedConfig();
+    invalid.widgets[0]!.options = {
+      ...invalid.widgets[0]!.options,
+      dataLabels: { show: 'bogusMode', position: 'diagonal', offset: -5 },
+      series: [
+        {
+          key: 'forecast',
+          lineStyle: 'zig-zag',
+          strokeWidth: 0,
+          opacity: 1.5,
+          marker: { shape: 'star', size: -2 },
+        },
+      ],
+    };
+    const res = validateDeckConfig(invalid);
+    expect(res.valid).toBe(false);
+    expect(res.errors).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('widgets[0].options.dataLabels.show'),
+        expect.stringContaining('widgets[0].options.dataLabels.position'),
+        expect.stringContaining('widgets[0].options.dataLabels.offset'),
+        expect.stringContaining('widgets[0].options.series[0].lineStyle'),
+        expect.stringContaining('widgets[0].options.series[0].strokeWidth'),
+        expect.stringContaining('widgets[0].options.series[0].opacity'),
+        expect.stringContaining('widgets[0].options.series[0].marker.shape'),
+        expect.stringContaining('widgets[0].options.series[0].marker.size'),
+      ])
+    );
+  });
 });

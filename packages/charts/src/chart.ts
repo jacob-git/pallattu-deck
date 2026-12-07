@@ -349,6 +349,9 @@ export class PallattuChart {
           label: s.label ?? s.key,
           color: this.getSeriesColor(s, idx),
           hidden: this.hiddenSeries.has(s.key),
+          lineStyle: s.lineStyle,
+          strokeDasharray: s.strokeDasharray,
+          marker: s.marker,
         }))
       : [];
     return buildSelfContainedSvg({

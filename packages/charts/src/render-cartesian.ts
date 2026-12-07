@@ -16,6 +16,18 @@ import {
   toggleHiddenSeries,
 } from './series-state.js';
 import {
+  appendPlacedDataLabels,
+  createMarkerSvgElement,
+  estimateLabelSize,
+  formatDataLabelText,
+  layoutDataLabels,
+  resolveDataLabelConfig,
+  resolveSeriesStyle,
+  resizeMarkerSvgElement,
+  selectLabeledPointIndices,
+  type DataLabelCandidate,
+} from './series-style.js';
+import {
   annotateAccessibleSvg,
   appendChartAnnotations,
   appendLegendItem,
@@ -169,16 +181,65 @@ export function renderCartesianChart(
   const hasYTitle = Boolean(ctx.options.yAxis?.title);
   const hasY2Title = Boolean(hasRightAxis && ctx.options.y2Axis?.title);
 
+  let hasAnyDataLabels = false;
+  let needsTopLabelRoom = false;
+  let maxRightLabelWidth = 0;
+  let maxRightLabelOffset = 8;
+  for (const s of seriesList) {
+    const lblCfg = resolveDataLabelConfig(s.dataLabels, ctx.options.dataLabels);
+    if (!lblCfg) continue;
+    hasAnyDataLabels = true;
+    if (lblCfg.position === 'top' || lblCfg.position === 'auto' || lblCfg.position === 'right') {
+      needsTopLabelRoom = true;
+    }
+    if (lblCfg.position === 'right') {
+      const axisFmt = s.yAxis === 'right' && y2Scale ? formatRight : formatLeft;
+      const pts: Array<{ index: number; category: unknown; value: number; row: ChartDatum }> = [];
+      data.forEach((row, idx) => {
+        const val = parseNumericOrNull(row[s.key]);
+        if (val !== null) {
+          pts.push({ index: idx, category: xField ? row[xField] : idx, value: val, row });
+        }
+      });
+      const chosen = selectLabeledPointIndices(pts, lblCfg.show, activeSelectedCategory);
+      for (const pt of pts) {
+        if (!chosen.has(pt.index)) continue;
+        const text = formatDataLabelText(lblCfg, {
+          category: pt.category,
+          series: s,
+          value: pt.value,
+          index: pt.index,
+          pointCount: data.length,
+          datum: pt.row,
+          formattedValue: axisFmt(pt.value),
+        });
+        const w = estimateLabelSize(text, 11).width;
+        if (w > maxRightLabelWidth) {
+          maxRightLabelWidth = w;
+          maxRightLabelOffset = lblCfg.offset;
+        }
+      }
+    }
+  }
+
+  const baseRightMargin = hasRightAxis
+    ? Math.max(48, Math.ceil(maxRightTickLen * 7.2) + 16) + (hasY2Title ? 16 : 0)
+    : 16;
+  const rightLabelMargin =
+    maxRightLabelWidth > 0 && !hasRightAxis
+      ? Math.min(Math.floor(width * 0.42), Math.max(16, maxRightLabelWidth + maxRightLabelOffset + 12))
+      : 16;
+
   const margin = {
-    top: 12,
-    right: hasRightAxis
-      ? Math.max(48, Math.ceil(maxRightTickLen * 7.2) + 16) + (hasY2Title ? 16 : 0)
-      : 16,
+    top: hasAnyDataLabels && needsTopLabelRoom ? 22 : 12,
+    right: Math.max(baseRightMargin, rightLabelMargin),
     bottom: 28 + (hasXTitle ? 16 : 0),
     left: Math.max(48, Math.ceil(maxLeftTickLen * 7.2) + 16) + (hasYTitle ? 16 : 0),
   };
   const plotW = Math.max(40, width - margin.left - margin.right);
   const plotH = Math.max(40, height - margin.top - margin.bottom);
+  const labelCandidates: DataLabelCandidate[] = [];
+  const avoidOverlapFlags: boolean[] = [];
 
   const svg = createSvgEl('svg', {
     width,
@@ -432,10 +493,23 @@ export function renderCartesianChart(
         0
       );
       const isArea = forceArea || series.type === 'area';
+      const style = resolveSeriesStyle(series);
+      const labelCfg = resolveDataLabelConfig(series.dataLabels, ctx.options.dataLabels);
+      if (labelCfg) {
+        avoidOverlapFlags.push(labelCfg.avoidOverlap);
+      }
 
       // Split into contiguous non-null segments unless connectNulls is true
-      const segments: Array<Array<[number, number, ChartDatum, unknown, number]>> = [];
-      let currentSeg: Array<[number, number, ChartDatum, unknown, number]> = [];
+      const segments: Array<Array<[number, number, ChartDatum, unknown, number, number]>> = [];
+      let currentSeg: Array<[number, number, ChartDatum, unknown, number, number]> = [];
+      const validPoints: Array<{
+        index: number;
+        category: unknown;
+        value: number;
+        row: ChartDatum;
+        x: number;
+        y: number;
+      }> = [];
 
       data.forEach((row, i) => {
         const val = parseNumericOrNull(row[series.key]);
@@ -449,7 +523,8 @@ export function renderCartesianChart(
         const x = getRowX(row, i, isCombo);
         const y = axisScale.map(val, plotH, 0);
         const category = xField ? row[xField] : i;
-        currentSeg.push([x, y, row, category, val]);
+        currentSeg.push([x, y, row, category, val, i]);
+        validPoints.push({ index: i, category, value: val, row, x, y });
       });
       if (currentSeg.length > 0) segments.push(currentSeg);
 
@@ -458,44 +533,110 @@ export function renderCartesianChart(
           const firstX = seg[0]![0];
           const lastX = seg[seg.length - 1]![0];
           const areaPath = `M ${firstX} ${axisZeroY} L ${seg.map(([x, y]) => `${x} ${y}`).join(' L ')} L ${lastX} ${axisZeroY} Z`;
-          g.appendChild(createSvgEl('path', { d: areaPath, fill: color, opacity: 0.16 }));
-        }
-
-        if (seg.length > 1) {
           g.appendChild(
-            createSvgEl('polyline', {
-              points: seg.map(([x, y]) => `${x},${y}`).join(' '),
-              fill: 'none',
-              stroke: color,
-              'stroke-width': 2.25,
-              'stroke-linejoin': 'round',
-              'stroke-linecap': 'round',
+            createSvgEl('path', {
+              d: areaPath,
+              fill: color,
+              opacity: style.areaOpacity,
+              'data-series-key': series.key,
             })
           );
         }
 
+        if (seg.length > 1) {
+          const polyAttrs: Record<string, string | number> = {
+            points: seg.map(([x, y]) => `${x},${y}`).join(' '),
+            fill: 'none',
+            stroke: color,
+            'stroke-width': style.strokeWidth,
+            'stroke-linejoin': 'round',
+            'stroke-linecap': 'round',
+            'data-line-style': style.lineStyle,
+            'data-series-key': series.key,
+          };
+          if (style.dasharray) {
+            polyAttrs['stroke-dasharray'] = style.dasharray;
+          }
+          if (series.opacity !== undefined) {
+            polyAttrs.opacity = style.opacity;
+          }
+          g.appendChild(createSvgEl('polyline', polyAttrs));
+        }
+
         if (data.length <= 120) {
           for (const [x, y, row, category, val] of seg) {
-            const dot = createSvgEl('circle', {
-              cx: x,
-              cy: y,
-              r: 4,
-              fill: color,
-              stroke: 'var(--pd-surface, #ffffff)',
-              'stroke-width': 1.5,
-              style: ctx.options.onSelect ? 'cursor:pointer;' : '',
-            });
-            dot.addEventListener('mousemove', (ev) => {
-              dot.setAttribute('r', '5.5');
-              ctx.showTooltip(ev, makeTooltipText(category, series, val, row, axisFormatter));
-            });
-            dot.addEventListener('mouseleave', () => {
-              dot.setAttribute('r', '4');
-              ctx.hideTooltip();
-            });
-            if (ctx.options.onSelect || ctx.options.onDrillThrough) {
+            if (style.marker.visible) {
+              const markerEl = createMarkerSvgElement({
+                shape: style.marker.shape,
+                cx: x,
+                cy: y,
+                size: style.marker.size,
+                color,
+                hollow: style.marker.hollow,
+                seriesKey: series.key,
+                opacity: series.opacity,
+                interactive: Boolean(ctx.options.onSelect),
+              });
+              markerEl.addEventListener('mousemove', (ev) => {
+                resizeMarkerSvgElement(
+                  markerEl,
+                  style.marker.shape,
+                  x,
+                  y,
+                  style.marker.size + 1.5
+                );
+                ctx.showTooltip(ev, makeTooltipText(category, series, val, row, axisFormatter));
+              });
+              markerEl.addEventListener('mouseleave', () => {
+                resizeMarkerSvgElement(markerEl, style.marker.shape, x, y, style.marker.size);
+                ctx.hideTooltip();
+              });
+              if (ctx.options.onSelect || ctx.options.onDrillThrough) {
+                bindSelectableSvg(
+                  markerEl,
+                  `${String(category)}, ${series.label ?? series.key}: ${axisFormatter(val)}`,
+                  () => {
+                    ctx.emitSelect({
+                      field: xField,
+                      value: category,
+                      seriesKey: series.key,
+                      datum: row,
+                    });
+                  },
+                  ctx.options.onDrillThrough
+                    ? () => {
+                        ctx.emitDrillThrough({
+                          field: xField,
+                          value: category,
+                          seriesKey: series.key,
+                          datum: row,
+                          chartType: ctx.options.type,
+                        });
+                      }
+                    : undefined
+                );
+              }
+              g.appendChild(markerEl);
+            } else if (ctx.options.onSelect || ctx.options.onDrillThrough) {
+              const hit = createSvgEl('circle', {
+                cx: x,
+                cy: y,
+                r: 6,
+                fill: 'transparent',
+                stroke: 'none',
+                'data-pc-marker': 'none',
+                'data-pc-hit-target': 'true',
+                'data-series-key': series.key,
+                style: 'cursor:pointer;',
+              });
+              hit.addEventListener('mousemove', (ev) => {
+                ctx.showTooltip(ev, makeTooltipText(category, series, val, row, axisFormatter));
+              });
+              hit.addEventListener('mouseleave', () => {
+                ctx.hideTooltip();
+              });
               bindSelectableSvg(
-                dot,
+                hit,
                 `${String(category)}, ${series.label ?? series.key}: ${axisFormatter(val)}`,
                 () => {
                   ctx.emitSelect({
@@ -517,17 +658,124 @@ export function renderCartesianChart(
                     }
                   : undefined
               );
+              g.appendChild(hit);
             }
-            g.appendChild(dot);
           }
         }
       }
+
+      if (labelCfg && validPoints.length > 0) {
+        const labeledSet = selectLabeledPointIndices(
+          validPoints,
+          labelCfg.show,
+          activeSelectedCategory
+        );
+        for (const pt of validPoints) {
+          if (!labeledSet.has(pt.index)) continue;
+          const text = formatDataLabelText(labelCfg, {
+            category: pt.category,
+            series,
+            value: pt.value,
+            index: pt.index,
+            pointCount: data.length,
+            datum: pt.row,
+            formattedValue: axisFormatter(pt.value),
+          });
+          labelCandidates.push({
+            id: `${series.key}:${pt.index}`,
+            seriesKey: series.key,
+            text,
+            anchorX: pt.x,
+            anchorY: pt.y,
+            position: labelCfg.position,
+            offset: labelCfg.offset,
+            color: labelCfg.color ?? 'var(--pd-text, #0f172a)',
+            priority: labelCfg.show === 'all' ? 5 : 10,
+          });
+        }
+      }
+    });
+  };
+
+  const buildBarLabelMap = (targetSeries: ChartSeries[]) => {
+    const map = new Map<
+      string,
+      { cfg: NonNullable<ReturnType<typeof resolveDataLabelConfig>>; indices: Set<number> }
+    >();
+    for (const s of targetSeries) {
+      const cfg = resolveDataLabelConfig(s.dataLabels, ctx.options.dataLabels);
+      if (!cfg) continue;
+      avoidOverlapFlags.push(cfg.avoidOverlap);
+      const pts: Array<{ index: number; category: unknown; value: number }> = [];
+      data.forEach((row, idx) => {
+        const val = parseNumericOrNull(row[s.key]);
+        if (val !== null) {
+          pts.push({ index: idx, category: xField ? row[xField] : idx, value: val });
+        }
+      });
+      map.set(s.key, {
+        cfg,
+        indices: selectLabeledPointIndices(pts, cfg.show, activeSelectedCategory),
+      });
+    }
+    return map;
+  };
+
+  const pushBarLabelCandidate = (
+    entry: { cfg: NonNullable<ReturnType<typeof resolveDataLabelConfig>>; indices: Set<number> } | undefined,
+    series: ChartSeries,
+    row: ChartDatum,
+    index: number,
+    category: unknown,
+    val: number,
+    rectX: number,
+    rectY: number,
+    barW: number,
+    rectH: number,
+    formatter: (v: number) => string
+  ) => {
+    if (!entry || !entry.indices.has(index)) return;
+    const { cfg } = entry;
+    const text = formatDataLabelText(cfg, {
+      category,
+      series,
+      value: val,
+      index,
+      pointCount: data.length,
+      datum: row,
+      formattedValue: formatter(val),
+    });
+    let anchorX = rectX + barW / 2;
+    let anchorY = val < 0 ? rectY + rectH : rectY;
+    let position = cfg.position;
+    if (position === 'center') {
+      anchorY = rectY + rectH / 2;
+    } else if (position === 'bottom') {
+      anchorY = rectY + rectH;
+    } else if (position === 'right') {
+      anchorX = rectX + barW;
+      anchorY = rectY + rectH / 2;
+    } else if (val < 0) {
+      position = 'bottom';
+      anchorY = rectY + rectH;
+    }
+    labelCandidates.push({
+      id: `${series.key}:${index}`,
+      seriesKey: series.key,
+      text,
+      anchorX,
+      anchorY,
+      position,
+      offset: cfg.offset,
+      color: cfg.color ?? 'var(--pd-text, #0f172a)',
+      priority: cfg.show === 'all' ? 5 : 10,
     });
   };
 
   if (isStacked) {
     const groupPad = Math.min(20, slotW * 0.28);
     const barW = xScale ? continuousGroupW : Math.max(6, slotW - groupPad);
+    const stackedLabelMap = buildBarLabelMap(seriesList);
 
     data.forEach((row, i) => {
       const category = xField ? row[xField] : i;
@@ -569,6 +817,8 @@ export function renderCartesianChart(
         const rectY = Math.min(yBase, yTop);
         const rectH = Math.max(1, Math.abs(yBase - yTop));
         const color = seriesColorMap.get(series.key)!;
+        const seriesStyle = resolveSeriesStyle(series);
+        const baseOpacity = isDimmed ? 0.35 : seriesStyle.opacity;
 
         const bar = createSvgEl('rect', {
           x: rectX,
@@ -577,7 +827,7 @@ export function renderCartesianChart(
           height: rectH,
           rx: 2,
           fill: color,
-          opacity: isDimmed ? 0.35 : 0.92,
+          opacity: baseOpacity,
           style: ctx.options.onSelect ? 'cursor:pointer;transition:opacity 0.15s ease;' : '',
         });
 
@@ -586,7 +836,7 @@ export function renderCartesianChart(
           ctx.showTooltip(ev, makeTooltipText(category, series, val, row, formatLeft));
         });
         bar.addEventListener('mouseleave', () => {
-          bar.setAttribute('opacity', isDimmed ? '0.35' : '0.92');
+          bar.setAttribute('opacity', String(baseOpacity));
           ctx.hideTooltip();
         });
         if (ctx.options.onSelect || ctx.options.onDrillThrough) {
@@ -616,6 +866,19 @@ export function renderCartesianChart(
         }
 
         g.appendChild(bar);
+        pushBarLabelCandidate(
+          stackedLabelMap.get(series.key),
+          series,
+          row,
+          i,
+          category,
+          val,
+          rectX,
+          rectY,
+          barW,
+          rectH,
+          formatLeft
+        );
       });
     });
 
@@ -641,6 +904,7 @@ export function renderCartesianChart(
             (slotW - groupPad - barGap * (barSeries.length - 1)) / barSeries.length
           );
       const totalGroupW = barSeries.length * barW + barGap * (barSeries.length - 1);
+      const barLabelMap = buildBarLabelMap(barSeries);
 
       data.forEach((row, i) => {
         const category = xField ? row[xField] : i;
@@ -674,6 +938,8 @@ export function renderCartesianChart(
             ? centerX - totalGroupW / 2 + sIdx * (barW + barGap)
             : i * slotW + groupPad / 2 + sIdx * (barW + barGap);
           const color = seriesColorMap.get(series.key)!;
+          const seriesStyle = resolveSeriesStyle(series);
+          const baseOpacity = isDimmed ? 0.35 : seriesStyle.opacity;
 
           const bar = createSvgEl('rect', {
             x: rectX,
@@ -682,7 +948,7 @@ export function renderCartesianChart(
             height: rectH,
             rx: 3,
             fill: color,
-            opacity: isDimmed ? 0.35 : 0.92,
+            opacity: baseOpacity,
             style: ctx.options.onSelect ? 'cursor:pointer;transition:opacity 0.15s ease;' : '',
           });
 
@@ -691,7 +957,7 @@ export function renderCartesianChart(
             ctx.showTooltip(ev, makeTooltipText(category, series, val, row, axisFormatter));
           });
           bar.addEventListener('mouseleave', () => {
-            bar.setAttribute('opacity', isDimmed ? '0.35' : '0.92');
+            bar.setAttribute('opacity', String(baseOpacity));
             ctx.hideTooltip();
           });
           if (ctx.options.onSelect || ctx.options.onDrillThrough) {
@@ -721,6 +987,19 @@ export function renderCartesianChart(
           }
 
           g.appendChild(bar);
+          pushBarLabelCandidate(
+            barLabelMap.get(series.key),
+            series,
+            row,
+            i,
+            category,
+            val,
+            rectX,
+            rectY,
+            barW,
+            rectH,
+            axisFormatter
+          );
         });
       });
     }
@@ -790,6 +1069,22 @@ export function renderCartesianChart(
       mapY: (v) => yScale.map(v, plotH, 0),
       mapY2: y2Scale ? (v) => y2Scale.map(v, plotH, 0) : undefined,
     });
+  }
+
+  // Selective data labels with collision avoidance
+  if (labelCandidates.length > 0) {
+    const avoidOverlap = !avoidOverlapFlags.every((flag) => !flag);
+    const { placed } = layoutDataLabels(
+      labelCandidates,
+      {
+        minX: -margin.left + 4,
+        maxX: plotW + margin.right - 4,
+        minY: -margin.top + 4,
+        maxY: plotH + 4,
+      },
+      avoidOverlap
+    );
+    appendPlacedDataLabels(g, placed);
   }
 
   // Crosshair, shared tooltip, wheel zoom, drag pan, and brush range selection
@@ -995,6 +1290,10 @@ export function renderCartesianChart(
     allSeries.forEach((series) => {
       const isHidden = hiddenSeries.has(series.key);
       const color = seriesColorMap.get(series.key)!;
+      const hasSwatchStyle =
+        series.lineStyle !== undefined ||
+        series.strokeDasharray !== undefined ||
+        series.marker !== undefined;
       appendLegendItem(
         ctx.legendEl,
         series.label ?? series.key,
@@ -1006,6 +1305,13 @@ export function renderCartesianChart(
                 ctx.setHiddenSeries(toggleHiddenSeries(allSeries, ctx.getHiddenSeries(), series.key));
                 ctx.rerender();
               },
+            }
+          : undefined,
+        hasSwatchStyle
+          ? {
+              lineStyle: series.lineStyle,
+              strokeDasharray: series.strokeDasharray,
+              marker: series.marker,
             }
           : undefined
       );

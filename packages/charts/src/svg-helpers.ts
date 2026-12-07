@@ -1,3 +1,8 @@
+import {
+  createMarkerSvgElement,
+  resolveLineDasharray,
+  resolveMarkerConfig,
+} from './series-style.js';
 import type {
   ChartAnnotation,
   ChartDrillThroughEvent,
@@ -6,6 +11,9 @@ import type {
   ChartSeries,
   ChartViewport,
   ReferenceLineSpec,
+  SeriesLineStyle,
+  SeriesMarkerConfig,
+  SeriesMarkerShape,
 } from './types.js';
 
 export const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -393,11 +401,18 @@ export function appendReferenceLine(
   group.appendChild(text);
 }
 
+export interface LegendSwatchStyle {
+  lineStyle?: SeriesLineStyle;
+  strokeDasharray?: string;
+  marker?: SeriesMarkerShape | SeriesMarkerConfig;
+}
+
 export function appendLegendItem(
   legendEl: HTMLElement,
   label: string,
   color: string,
-  interactive?: { hidden: boolean; onToggle: () => void }
+  interactive?: { hidden: boolean; onToggle: () => void },
+  swatchStyle?: LegendSwatchStyle
 ): void {
   const item = document.createElement(interactive ? 'button' : 'span');
   if (interactive) {
@@ -426,16 +441,61 @@ export function appendLegendItem(
   item.style.gap = '6px';
   item.style.color = 'var(--pd-text-muted, #64748b)';
 
-  const swatch = document.createElement('span');
-  swatch.style.width = '10px';
-  swatch.style.height = '10px';
-  swatch.style.borderRadius = '2px';
-  swatch.style.background = color;
-  swatch.style.flexShrink = '0';
+  const hasLineStyle =
+    swatchStyle?.lineStyle !== undefined || swatchStyle?.strokeDasharray !== undefined;
+  const hasMarkerStyle = swatchStyle?.marker !== undefined;
+  const markerCfg = hasMarkerStyle ? resolveMarkerConfig(swatchStyle?.marker) : null;
+
+  if (hasLineStyle || (markerCfg && markerCfg.visible)) {
+    const swatchW = hasLineStyle ? 22 : 12;
+    const swatchSvg = createSvgEl('svg', {
+      width: swatchW,
+      height: 12,
+      viewBox: `0 0 ${swatchW} 12`,
+      'aria-hidden': 'true',
+      style: 'flex-shrink:0;display:block;',
+    });
+    if (hasLineStyle) {
+      const dash = resolveLineDasharray(swatchStyle?.lineStyle, swatchStyle?.strokeDasharray);
+      const lineAttrs: Record<string, string | number> = {
+        x1: 1,
+        x2: swatchW - 1,
+        y1: 6,
+        y2: 6,
+        stroke: color,
+        'stroke-width': 2.25,
+        'stroke-linecap': 'round',
+      };
+      if (dash) lineAttrs['stroke-dasharray'] = dash;
+      swatchSvg.appendChild(createSvgEl('line', lineAttrs));
+    }
+    if (markerCfg && markerCfg.visible) {
+      swatchSvg.appendChild(
+        createMarkerSvgElement({
+          shape: markerCfg.shape,
+          cx: swatchW / 2,
+          cy: 6,
+          size: 3.5,
+          color,
+          hollow: markerCfg.hollow,
+          seriesKey: label,
+        })
+      );
+    }
+    item.append(swatchSvg);
+  } else {
+    const swatch = document.createElement('span');
+    swatch.style.width = '10px';
+    swatch.style.height = '10px';
+    swatch.style.borderRadius = '2px';
+    swatch.style.background = color;
+    swatch.style.flexShrink = '0';
+    item.append(swatch);
+  }
 
   const text = document.createElement('span');
   text.textContent = label;
 
-  item.append(swatch, text);
+  item.append(text);
   legendEl.appendChild(item);
 }

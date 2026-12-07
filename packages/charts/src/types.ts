@@ -31,6 +31,54 @@ export interface AxisConfig {
   format?: (value: number | string) => string;
 }
 
+export type SeriesLineStyle = 'solid' | 'dashed' | 'dotted';
+
+export type SeriesMarkerShape =
+  | 'circle'
+  | 'square'
+  | 'diamond'
+  | 'triangle'
+  | 'cross'
+  | 'none';
+
+export interface SeriesMarkerConfig {
+  shape?: SeriesMarkerShape;
+  size?: number;
+  visible?: boolean;
+  hollow?: boolean;
+}
+
+export type DataLabelMode =
+  | 'none'
+  | 'all'
+  | 'last'
+  | 'first'
+  | 'firstAndLast'
+  | 'minMax'
+  | 'selected';
+
+export type DataLabelPosition = 'auto' | 'top' | 'bottom' | 'right' | 'center';
+
+export interface DataLabelContext {
+  category: unknown;
+  series: ChartSeries;
+  value: number;
+  index: number;
+  pointCount: number;
+  datum: ChartDatum;
+  formattedValue: string;
+}
+
+export interface DataLabelConfig {
+  show?: DataLabelMode | Array<number | string>;
+  position?: DataLabelPosition;
+  avoidOverlap?: boolean;
+  offset?: number;
+  showSeriesName?: boolean;
+  format?: (ctx: DataLabelContext) => string;
+  color?: string;
+}
+
 export interface ChartSeries {
   key: string;
   label?: string;
@@ -38,6 +86,13 @@ export interface ChartSeries {
   type?: 'bar' | 'line' | 'area';
   yAxis?: 'left' | 'right';
   connectNulls?: boolean;
+  lineStyle?: SeriesLineStyle;
+  strokeDasharray?: string;
+  strokeWidth?: number;
+  areaOpacity?: number;
+  opacity?: number;
+  marker?: SeriesMarkerShape | SeriesMarkerConfig;
+  dataLabels?: DataLabelMode | DataLabelConfig;
 }
 
 export type ValueFormatName = 'compact' | 'number' | 'currency' | 'percent';
@@ -191,6 +246,7 @@ export interface ChartOptions {
   referenceLine?: ReferenceLineSpec;
   annotations?: ChartAnnotation[];
   selectedCategory?: unknown;
+  dataLabels?: DataLabelMode | DataLabelConfig;
   valueFormat?: ValueFormatSpec;
   formatValue?: (value: number) => string;
   formatTooltip?: (ctx: ChartTooltipContext) => string;

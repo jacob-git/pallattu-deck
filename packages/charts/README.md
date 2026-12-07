@@ -105,7 +105,7 @@ chart.destroy();
 
 ## Exploration, State & Coordination
 
-- **Axes & Series**: `category`, `linear`, `time`, and `log` axes (`xAxis`, `yAxis`, `y2Axis`), dual-axis `combo` charts, null-gap segmentation (`connectNulls`), and persistent series color identity across `update()` calls.
+- **Axes & Series**: `category`, `linear`, `time`, and `log` axes (`xAxis`, `yAxis`, `y2Axis`), dual-axis `combo` charts, null-gap segmentation (`connectNulls`), per-series `lineStyle` (`solid`, `dashed`, `dotted`, or `strokeDasharray`), `marker` shapes (`circle`, `square`, `diamond`, `triangle`, `cross`, `none`, plus `hollow`), selective `dataLabels` (`last`, `first`, `firstAndLast`, `minMax`, `selected`, `all`, or explicit indices) with collision avoidance, and persistent series color identity across `update()` calls.
 - **Zoom, Pan & Navigator**: Enable `interactiveZoom`, `showNavigator`, and `brushSelection` for wheel/drag/touch/keyboard (`+`, `-`, `ArrowLeft`, `ArrowRight`, `0`/`Escape`) zoom and pan with a built-in `Reset zoom` control.
 - **Crosshairs, Tooltips, Annotations & Drill-Through**: Enable `crosshair`, `sharedTooltip`, `annotations` (`line`, `band`, `point`), and `onDrillThrough` (double-click or `Shift+Enter`).
 - **State & Adapters**: Use `getState()`, `setState()`, `initialState`, `state`, and `onStateChange` to save/restore viewport, selection, and hidden series. Use `createChartTableSyncAdapter()` to coordinate standalone charts and tables without cross-package runtime imports.

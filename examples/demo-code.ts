@@ -432,6 +432,47 @@ export function QuarterlyBar({ data }: { data: Record<string, unknown>[] }) {
   );
 }`,
   },
+  'standalone-series-styling': {
+    ts: `// npm install @pallattu/charts
+import { PallattuChart } from '@pallattu/charts';
+
+new PallattuChart(document.getElementById('standalone-series-styling')!, {
+  type: 'line',
+  xField: 'month',
+  valueFormat: 'currency',
+  yAxis: { title: 'ARR ($)', valueFormat: 'compact' },
+  showLegend: true,
+  dataLabels: { show: 'last', position: 'right', showSeriesName: true },
+  series: [
+    { key: 'actual', label: 'Actuals', lineStyle: 'solid', marker: { shape: 'circle', size: 4 } },
+    { key: 'forecast', label: 'Forecast', lineStyle: 'dashed', marker: { shape: 'diamond', size: 4.5, hollow: true } },
+    { key: 'target', label: 'Target Plan', lineStyle: 'dotted', marker: { shape: 'triangle', size: 3.5 } },
+  ],
+  data: actualsVsForecastRows,
+});`,
+    react: `// npm install @pallattu/charts @pallattu/react react react-dom
+import { PallattuChartView } from '@pallattu/react/charts';
+
+export function ActualsVsForecast({ data }: { data: Record<string, unknown>[] }) {
+  return (
+    <div style={{ height: 280 }}>
+      <PallattuChartView
+        type="line"
+        xField="month"
+        valueFormat="currency"
+        showLegend
+        dataLabels={{ show: 'last', position: 'right', showSeriesName: true }}
+        series={[
+          { key: 'actual', label: 'Actuals', lineStyle: 'solid', marker: 'circle' },
+          { key: 'forecast', label: 'Forecast', lineStyle: 'dashed', marker: { shape: 'diamond', hollow: true } },
+          { key: 'target', label: 'Target Plan', lineStyle: 'dotted', marker: 'triangle' },
+        ]}
+        data={data}
+      />
+    </div>
+  );
+}`,
+  },
   'standalone-area': {
     ts: `// npm install @pallattu/charts
 import { PallattuChart } from '@pallattu/charts';

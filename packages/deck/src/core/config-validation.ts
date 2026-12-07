@@ -271,6 +271,66 @@ function validateQuerySpec(input: unknown, path: string, errors: string[]): void
   }
 }
 
+const LINE_STYLES = new Set(['solid', 'dashed', 'dotted']);
+const MARKER_SHAPES = new Set(['circle', 'square', 'diamond', 'triangle', 'cross', 'none']);
+const DATA_LABEL_MODES = new Set([
+  'none',
+  'all',
+  'last',
+  'first',
+  'firstAndLast',
+  'minMax',
+  'selected',
+]);
+const DATA_LABEL_POSITIONS = new Set(['auto', 'top', 'bottom', 'right', 'center']);
+
+function validateDataLabelsOption(raw: unknown, path: string, errors: string[]): void {
+  if (typeof raw === 'string') {
+    if (!DATA_LABEL_MODES.has(raw)) {
+      errors.push(`${path}: must be a supported data label mode.`);
+    }
+    return;
+  }
+  if (!isPlainObject(raw)) {
+    errors.push(`${path}: must be a data label mode string or object.`);
+    return;
+  }
+  if (raw.show !== undefined) {
+    if (typeof raw.show === 'string') {
+      if (!DATA_LABEL_MODES.has(raw.show)) {
+        errors.push(`${path}.show: must be a supported data label mode.`);
+      }
+    } else if (Array.isArray(raw.show)) {
+      if (raw.show.some((v) => typeof v !== 'string' && !isFiniteNumber(v))) {
+        errors.push(`${path}.show: array items must be strings or finite numbers.`);
+      }
+    } else {
+      errors.push(`${path}.show: must be a data label mode or array of indices/categories.`);
+    }
+  }
+  if (
+    raw.position !== undefined &&
+    (typeof raw.position !== 'string' || !DATA_LABEL_POSITIONS.has(raw.position))
+  ) {
+    errors.push(`${path}.position: must be auto, top, bottom, right, or center.`);
+  }
+  if (raw.avoidOverlap !== undefined && typeof raw.avoidOverlap !== 'boolean') {
+    errors.push(`${path}.avoidOverlap: must be a boolean.`);
+  }
+  if (raw.offset !== undefined && (!isFiniteNumber(raw.offset) || raw.offset < 0)) {
+    errors.push(`${path}.offset: must be a non-negative finite number.`);
+  }
+  if (raw.showSeriesName !== undefined && typeof raw.showSeriesName !== 'boolean') {
+    errors.push(`${path}.showSeriesName: must be a boolean.`);
+  }
+  if (raw.color !== undefined && typeof raw.color !== 'string') {
+    errors.push(`${path}.color: must be a string.`);
+  }
+  if (raw.format !== undefined && typeof raw.format !== 'function') {
+    errors.push(`${path}.format: must be a function.`);
+  }
+}
+
 function validateBuiltinWidgetOptions(
   type: string,
   options: Record<string, unknown>,
@@ -330,8 +390,70 @@ function validateBuiltinWidgetOptions(
           if (entry.color !== undefined && typeof entry.color !== 'string') {
             errors.push(`${entryPath}.color: must be a string.`);
           }
+          if (
+            entry.lineStyle !== undefined &&
+            (typeof entry.lineStyle !== 'string' || !LINE_STYLES.has(entry.lineStyle))
+          ) {
+            errors.push(`${entryPath}.lineStyle: must be solid, dashed, or dotted.`);
+          }
+          if (entry.strokeDasharray !== undefined && typeof entry.strokeDasharray !== 'string') {
+            errors.push(`${entryPath}.strokeDasharray: must be a string.`);
+          }
+          if (
+            entry.strokeWidth !== undefined &&
+            (!isFiniteNumber(entry.strokeWidth) || entry.strokeWidth <= 0)
+          ) {
+            errors.push(`${entryPath}.strokeWidth: must be a positive finite number.`);
+          }
+          if (
+            entry.areaOpacity !== undefined &&
+            (!isFiniteNumber(entry.areaOpacity) || entry.areaOpacity < 0 || entry.areaOpacity > 1)
+          ) {
+            errors.push(`${entryPath}.areaOpacity: must be between 0 and 1.`);
+          }
+          if (
+            entry.opacity !== undefined &&
+            (!isFiniteNumber(entry.opacity) || entry.opacity < 0 || entry.opacity > 1)
+          ) {
+            errors.push(`${entryPath}.opacity: must be between 0 and 1.`);
+          }
+          if (entry.marker !== undefined) {
+            if (typeof entry.marker === 'string') {
+              if (!MARKER_SHAPES.has(entry.marker)) {
+                errors.push(`${entryPath}.marker: must be a supported marker shape.`);
+              }
+            } else if (isPlainObject(entry.marker)) {
+              if (
+                entry.marker.shape !== undefined &&
+                (typeof entry.marker.shape !== 'string' || !MARKER_SHAPES.has(entry.marker.shape))
+              ) {
+                errors.push(`${entryPath}.marker.shape: must be a supported marker shape.`);
+              }
+              if (
+                entry.marker.size !== undefined &&
+                (!isFiniteNumber(entry.marker.size) || entry.marker.size <= 0)
+              ) {
+                errors.push(`${entryPath}.marker.size: must be a positive finite number.`);
+              }
+              if (entry.marker.visible !== undefined && typeof entry.marker.visible !== 'boolean') {
+                errors.push(`${entryPath}.marker.visible: must be a boolean.`);
+              }
+              if (entry.marker.hollow !== undefined && typeof entry.marker.hollow !== 'boolean') {
+                errors.push(`${entryPath}.marker.hollow: must be a boolean.`);
+              }
+            } else {
+              errors.push(`${entryPath}.marker: must be a marker shape or configuration object.`);
+            }
+          }
+          if (entry.dataLabels !== undefined) {
+            validateDataLabelsOption(entry.dataLabels, `${entryPath}.dataLabels`, errors);
+          }
         });
       }
+    }
+
+    if (options.dataLabels !== undefined) {
+      validateDataLabelsOption(options.dataLabels, `${path}.dataLabels`, errors);
     }
 
     if (options.referenceLine !== undefined) {

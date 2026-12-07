@@ -31,7 +31,14 @@ function buildChartOptions(
   if (seriesField && xField && yField && data.length > 0) {
     const pivoted = pivotRows(data, xField, seriesField, yField);
     data = pivoted.rows;
-    series = pivoted.seriesKeys.map((key) => ({ key, label: key }));
+    const overrideMap = new Map<string, ChartSeries>();
+    if (series) {
+      for (const s of series) overrideMap.set(s.key, s);
+    }
+    series = pivoted.seriesKeys.map((key) => {
+      const override = overrideMap.get(key);
+      return override ? { ...override, key, label: override.label ?? key } : { key, label: key };
+    });
   }
 
   const paletteName = typeof opts.palette === 'string' ? opts.palette : undefined;
@@ -94,6 +101,11 @@ function buildChartOptions(
         ? (opts.referenceLine as ChartOptions['referenceLine'])
         : undefined,
     selectedCategory,
+    dataLabels:
+      typeof opts.dataLabels === 'string' ||
+      (opts.dataLabels && typeof opts.dataLabels === 'object')
+        ? (opts.dataLabels as ChartOptions['dataLabels'])
+        : undefined,
     valueFormat,
     formatValue,
     kpiLabel: typeof opts.kpiLabel === 'string' ? opts.kpiLabel : undefined,

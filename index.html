@@ -1485,6 +1485,7 @@
               <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-kpi">KPI Card</button>
             </div>
           </div>
+          <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-series-styling">Series Styling &amp; Labels</button>
 
           <div class="sidebar-heading" style="margin-top:12px;"><span>Data Grid</span><code>@pallattu/table</code></div>
           <button type="button" class="sidebar-item" data-tab="table">All Data Grid Demos</button>
@@ -1759,6 +1760,52 @@
             <div style="font-size:12px;font-weight:600;color:var(--text-muted);margin-bottom:6px;">Linked Records (<code>createChartTableSyncAdapter</code>: standalone chart-to-table filter coordination)</div>
             <div id="standalone-explorer-table" style="height:210px;"></div>
           </div>
+        </div>
+
+        <div class="demo-card">
+          <div class="demo-card-header">
+            <div>
+              <h2>Actuals vs Forecast: Series Styling &amp; Selective Labels</h2>
+              <p class="demo-card-subtitle">Solid actuals with circle markers, dashed forecast with hollow diamonds, and dotted target plan with collision-aware final-value labels and matching SVG/PNG exports.</p>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              <label style="font-size:12px;color:var(--text-muted);display:inline-flex;align-items:center;gap:4px;">
+                Labels
+                <select id="series-styling-label-mode" aria-label="Label mode">
+                  <option value="last" selected>Last value only</option>
+                  <option value="firstAndLast">First &amp; last</option>
+                  <option value="minMax">Min &amp; max</option>
+                  <option value="all">All (collision-safe)</option>
+                  <option value="none">None</option>
+                </select>
+              </label>
+              <label style="font-size:12px;color:var(--text-muted);display:inline-flex;align-items:center;gap:4px;">
+                Position
+                <select id="series-styling-label-pos" aria-label="Label position">
+                  <option value="right" selected>Right</option>
+                  <option value="top">Top</option>
+                  <option value="bottom">Bottom</option>
+                  <option value="auto">Auto</option>
+                </select>
+              </label>
+              <label style="font-size:12px;color:var(--text-muted);display:inline-flex;align-items:center;gap:4px;">
+                Forecast marker
+                <select id="series-styling-marker" aria-label="Forecast marker shape">
+                  <option value="diamond" selected>Diamond (hollow)</option>
+                  <option value="triangle">Triangle</option>
+                  <option value="square">Square</option>
+                  <option value="cross">Cross</option>
+                  <option value="circle">Circle</option>
+                  <option value="none">None</option>
+                </select>
+              </label>
+              <span id="series-styling-export-status" class="badge">3 final labels</span>
+              <button id="btn-export-styling-svg" class="demo-btn" type="button">Export SVG</button>
+              <button id="btn-export-styling-png" class="demo-btn" type="button">Export PNG</button>
+              <button type="button" class="demo-btn" data-doc="charts-series-api">Series API →</button>
+            </div>
+          </div>
+          <div id="standalone-series-styling" class="demo-chart-box"></div>
         </div>
 
         <div class="standalone-grid">

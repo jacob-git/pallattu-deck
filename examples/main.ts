@@ -2,9 +2,13 @@ import {
   PallattuChart,
   createChartTableSyncAdapter,
   createRangeChartAdapter,
+  type ChartOptions,
   type ChartType,
+  type DataLabelMode,
+  type DataLabelPosition,
   type RangeChartAdapter,
   type RangeChartBindingMode,
+  type SeriesMarkerShape,
 } from '@pallattu/charts';
 import { parseCsv } from '@pallattu/data';
 import {
@@ -942,6 +946,104 @@ function initStandaloneCharts(): void {
         ],
       })
     );
+  }
+
+  const stylingHost = document.getElementById('standalone-series-styling');
+  if (stylingHost) {
+    const labelModeSel = document.getElementById('series-styling-label-mode') as HTMLSelectElement | null;
+    const labelPosSel = document.getElementById('series-styling-label-pos') as HTMLSelectElement | null;
+    const markerSel = document.getElementById('series-styling-marker') as HTMLSelectElement | null;
+    const statusBadge = document.getElementById('series-styling-export-status');
+
+    const stylingData = [
+      { month: 'Jan', actual: 182000, forecast: null, target: 175000 },
+      { month: 'Feb', actual: 198000, forecast: null, target: 188000 },
+      { month: 'Mar', actual: 215000, forecast: null, target: 202000 },
+      { month: 'Apr', actual: 229000, forecast: null, target: 218000 },
+      { month: 'May', actual: 241000, forecast: null, target: 232000 },
+      { month: 'Jun', actual: 258000, forecast: null, target: 248000 },
+      { month: 'Jul', actual: 264000, forecast: null, target: 262000 },
+      { month: 'Aug', actual: 278000, forecast: 278000, target: 274000 },
+      { month: 'Sep', actual: null, forecast: 291000, target: 286000 },
+      { month: 'Oct', actual: null, forecast: 304000, target: 298000 },
+      { month: 'Nov', actual: null, forecast: 312000, target: 309000 },
+      { month: 'Dec', actual: null, forecast: 325000, target: 322000 },
+    ];
+
+    const buildStylingOptions = (): ChartOptions => {
+      const mode = (labelModeSel?.value ?? 'last') as DataLabelMode;
+      const position = (labelPosSel?.value ?? 'right') as DataLabelPosition;
+      const forecastShape = (markerSel?.value ?? 'diamond') as SeriesMarkerShape;
+      return {
+        type: 'line',
+        xField: 'month',
+        valueFormat: 'currency',
+        yAxis: { title: 'ARR ($)', valueFormat: 'compact' },
+        showLegend: true,
+        sharedTooltip: true,
+        crosshair: true,
+        dataLabels: {
+          show: mode,
+          position,
+          avoidOverlap: true,
+          showSeriesName: mode === 'last' || mode === 'firstAndLast',
+        },
+        series: [
+          {
+            key: 'actual',
+            label: 'Actuals',
+            color: '#2563eb',
+            lineStyle: 'solid',
+            strokeWidth: 2.5,
+            marker: { shape: 'circle', size: 4 },
+          },
+          {
+            key: 'forecast',
+            label: 'Forecast',
+            color: '#0ea5e9',
+            lineStyle: 'dashed',
+            strokeWidth: 2.25,
+            marker:
+              forecastShape === 'none'
+                ? 'none'
+                : { shape: forecastShape, size: 4.5, hollow: true },
+          },
+          {
+            key: 'target',
+            label: 'Target Plan',
+            color: '#f59e0b',
+            lineStyle: 'dotted',
+            strokeWidth: 2,
+            marker: { shape: 'triangle', size: 3.5 },
+          },
+        ],
+        data: stylingData,
+      };
+    };
+
+    const stylingChart = new PallattuChart(stylingHost, buildStylingOptions());
+    mountedDemoCharts.push(stylingChart);
+
+    const refreshStylingChart = () => {
+      stylingChart.update(buildStylingOptions());
+      if (statusBadge) {
+        const count = stylingHost.querySelectorAll('[data-pc-data-label="true"]').length;
+        statusBadge.textContent = `${count} visible label${count === 1 ? '' : 's'}`;
+      }
+    };
+
+    labelModeSel?.addEventListener('change', refreshStylingChart);
+    labelPosSel?.addEventListener('change', refreshStylingChart);
+    markerSel?.addEventListener('change', refreshStylingChart);
+
+    document.getElementById('btn-export-styling-svg')?.addEventListener('click', () => {
+      const ok = stylingChart.downloadSvg('actuals-vs-forecast.svg');
+      if (statusBadge && ok) statusBadge.textContent = 'Exported SVG';
+    });
+    document.getElementById('btn-export-styling-png')?.addEventListener('click', async () => {
+      const ok = await stylingChart.downloadPng('actuals-vs-forecast.png', 2);
+      if (statusBadge && ok) statusBadge.textContent = 'Exported PNG';
+    });
   }
 
   const barHost = document.getElementById('standalone-bar');
@@ -2246,6 +2348,14 @@ if (qsDialog && qsInput && qsList) {
       kind: 'Demo',
       keywords: 'bubble sizeField scatter multi-variable charts',
       onSelect: () => activateExamplePage('charts', 'standalone-bubble', 'Bubble (sizeField)'),
+    },
+    {
+      id: 'demo-series-styling',
+      title: 'Actuals vs Forecast: Series Styling & Selective Labels',
+      subtitle: 'Solid actuals, dashed forecast, marker shapes, collision-aware final-value labels, and SVG/PNG export',
+      kind: 'Demo',
+      keywords: 'lineStyle dashed dotted marker shape hollow dataLabels selective labels actuals forecast',
+      onSelect: () => activateExamplePage('charts', 'standalone-series-styling', 'Series Styling & Selective Labels'),
     },
     {
       id: 'demo-normalized',

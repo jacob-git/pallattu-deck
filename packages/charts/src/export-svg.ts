@@ -1,9 +1,18 @@
+import {
+  createMarkerSvgElement,
+  resolveLineDasharray,
+  resolveMarkerConfig,
+} from './series-style.js';
 import { SVG_NS, createSvgEl } from './svg-helpers.js';
+import type { SeriesLineStyle, SeriesMarkerConfig, SeriesMarkerShape } from './types.js';
 
 interface ExportLegendItem {
   label: string;
   color: string;
   hidden?: boolean;
+  lineStyle?: SeriesLineStyle;
+  strokeDasharray?: string;
+  marker?: SeriesMarkerShape | SeriesMarkerConfig;
 }
 
 export interface ResolvedSvgExportOptions {
@@ -16,8 +25,15 @@ export interface ResolvedSvgExportOptions {
 
 const CSS_VAR_RE = /var\(\s*(--[a-zA-Z0-9_-]+)\s*(?:,\s*([^)]+))?\)/g;
 
-function resolveCssVarsInString(raw: string, computed: CSSStyleDeclaration): string {
+function resolveCssVarsInString(
+  raw: string,
+  computed: CSSStyleDeclaration,
+  surfaceOverride?: string
+): string {
   return raw.replace(CSS_VAR_RE, (_match, varName: string, fallback?: string) => {
+    if (varName === '--pd-surface' && surfaceOverride) {
+      return surfaceOverride;
+    }
     const val = computed.getPropertyValue(varName).trim();
     return val || (fallback ? fallback.trim() : '#0f172a');
   });
@@ -53,12 +69,11 @@ function buildExportLegend(
   chartWidth: number,
   chartHeight: number,
   fontFamily: string,
-  textColor: string
+  textColor: string,
+  bgColor: string
 ): { element: SVGGElement; height: number } {
   const fontSize = 11;
   const lineHeight = 14;
-  const swatchWidth = 10;
-  const labelOffset = swatchWidth + 5;
   const padding = 12;
   const itemGap = 12;
   const rowGap = 6;
@@ -72,9 +87,16 @@ function buildExportLegend(
     transform: `translate(0, ${chartHeight})`,
   });
   const entries = items.map(item => {
+    const hasLineStyle =
+      item.lineStyle !== undefined || item.strokeDasharray !== undefined;
+    const markerCfg =
+      item.marker !== undefined ? resolveMarkerConfig(item.marker) : null;
+    const useStyledSwatch = hasLineStyle || Boolean(markerCfg && markerCfg.visible);
+    const swatchWidth = hasLineStyle ? 20 : useStyledSwatch ? 12 : 10;
+    const labelOffset = swatchWidth + 5;
     const lines = wrapLegendLabel(item.label, availableWidth - labelOffset - 2, measure);
     const width = labelOffset + Math.ceil(Math.max(...lines.map(measure))) + 2;
-    return { item, lines, width };
+    return { item, lines, width, swatchWidth, labelOffset, hasLineStyle, markerCfg, useStyledSwatch };
   });
 
   let row: typeof entries = [];
@@ -83,11 +105,45 @@ function buildExportLegend(
   function appendRow(): void {
     let x = (chartWidth - rowWidth) / 2;
     let lineCount = 1;
-    for (const { item, lines, width } of row) {
-      element.append(createSvgEl('rect', {
-        x, y: y + 3, width: swatchWidth, height: swatchWidth, rx: 2,
-        fill: item.color, opacity: item.hidden ? 0.4 : 1,
-      }));
+    for (const entry of row) {
+      const { item, lines, width, swatchWidth, labelOffset, hasLineStyle, markerCfg, useStyledSwatch } = entry;
+      if (useStyledSwatch) {
+        if (hasLineStyle) {
+          const dash = resolveLineDasharray(item.lineStyle, item.strokeDasharray);
+          const lineAttrs: Record<string, string | number> = {
+            x1: x,
+            x2: x + swatchWidth,
+            y1: y + 8,
+            y2: y + 8,
+            stroke: item.color,
+            'stroke-width': 2.25,
+            'stroke-linecap': 'round',
+            opacity: item.hidden ? 0.4 : 1,
+          };
+          if (dash) lineAttrs['stroke-dasharray'] = dash;
+          element.append(createSvgEl('line', lineAttrs));
+        }
+        if (markerCfg && markerCfg.visible) {
+          element.append(
+            createMarkerSvgElement({
+              shape: markerCfg.shape,
+              cx: x + swatchWidth / 2,
+              cy: y + 8,
+              size: 3.5,
+              color: item.color,
+              hollow: markerCfg.hollow,
+              seriesKey: item.label,
+              opacity: item.hidden ? 0.4 : 1,
+              hollowFill: bgColor,
+            })
+          );
+        }
+      } else {
+        element.append(createSvgEl('rect', {
+          x, y: y + 3, width: swatchWidth, height: 10, rx: 2,
+          fill: item.color, opacity: item.hidden ? 0.4 : 1,
+        }));
+      }
       const text = createSvgEl('text', {
         fill: textColor, 'font-size': fontSize, opacity: item.hidden ? 0.5 : 1, 'aria-label': item.label,
       });
@@ -142,23 +198,13 @@ export function buildSelfContainedSvg(opts: ResolvedSvgExportOptions): string {
       ? opts.legendItems
       : [];
   const legend = visibleLegend.length > 0
-    ? buildExportLegend(visibleLegend, origW, origH, fontFamily, textColor)
+    ? buildExportLegend(visibleLegend, origW, origH, fontFamily, textColor, bg)
     : null;
   const totalH = origH + (legend?.height ?? 0);
 
   clone.setAttribute('width', String(origW));
   clone.setAttribute('height', String(totalH));
   clone.setAttribute('viewBox', `0 0 ${origW} ${totalH}`);
-
-  // Resolve all CSS variables in attributes and inline styles across the SVG subtree
-  const allEls = [clone, ...Array.from(clone.querySelectorAll('*'))];
-  for (const el of allEls) {
-    for (const attr of Array.from(el.attributes)) {
-      if (attr.value.includes('var(')) {
-        el.setAttribute(attr.name, resolveCssVarsInString(attr.value, computed));
-      }
-    }
-  }
 
   // Insert solid theme background behind chart content (after <title>/<desc> if present)
   const bgRect = createSvgEl('rect', {
@@ -180,6 +226,16 @@ export function buildSelfContainedSvg(opts: ResolvedSvgExportOptions): string {
 
   // Embed legend directly in exported SVG so standalone SVG/PNG exports retain legends
   if (legend) clone.appendChild(legend.element);
+
+  // Resolve all CSS variables in attributes and inline styles across the SVG subtree
+  const allEls = [clone, ...Array.from(clone.querySelectorAll('*'))];
+  for (const el of allEls) {
+    for (const attr of Array.from(el.attributes)) {
+      if (attr.value.includes('var(')) {
+        el.setAttribute(attr.name, resolveCssVarsInString(attr.value, computed, opts.background));
+      }
+    }
+  }
 
   return new XMLSerializer().serializeToString(clone);
 }

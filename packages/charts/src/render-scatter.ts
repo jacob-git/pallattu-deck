@@ -1,5 +1,16 @@
 import { computeLinearRegression, computeLinearScale } from './scales.js';
 import {
+  appendPlacedDataLabels,
+  createMarkerSvgElement,
+  formatDataLabelText,
+  layoutDataLabels,
+  resolveDataLabelConfig,
+  resolveSeriesStyle,
+  resizeMarkerSvgElement,
+  selectLabeledPointIndices,
+  type DataLabelCandidate,
+} from './series-style.js';
+import {
   annotateAccessibleSvg,
   appendReferenceLine,
   bindSelectableSvg,
@@ -121,61 +132,127 @@ export function renderScatterChart(
     g.appendChild(label);
   }
 
-  const color = palette[0]!;
-  for (const row of data) {
+  const color = ctx.options.series?.[0]?.color ?? palette[0]!;
+  const primarySeries = ctx.options.series?.[0] ?? { key: yField, label: yField };
+  const style = resolveSeriesStyle(primarySeries);
+  const scatterMarkerSize =
+    typeof primarySeries.marker === 'object' &&
+    primarySeries.marker !== null &&
+    typeof primarySeries.marker.size === 'number'
+      ? style.marker.size
+      : 5;
+  const scatterOpacity = primarySeries.opacity !== undefined ? style.opacity : 0.82;
+  const labelCfg = resolveDataLabelConfig(primarySeries.dataLabels, ctx.options.dataLabels);
+  const validPoints: Array<{
+    index: number;
+    category: unknown;
+    value: number;
+    row: ChartDatum;
+    cx: number;
+    cy: number;
+  }> = [];
+
+  data.forEach((row, index) => {
     const xv = toNumber(row[xField]);
     const yv = toNumber(row[yField]);
     const cx = xScale.map(xv, 0, plotW);
     const cy = yScale.map(yv, plotH, 0);
+    validPoints.push({ index, category: row[xField], value: yv, row, cx, cy });
 
-    const dot = createSvgEl('circle', {
-      cx,
-      cy,
-      r: 5,
-      fill: color,
-      opacity: 0.82,
-      stroke: 'var(--pd-surface, #ffffff)',
-      'stroke-width': 1.2,
-      style: ctx.options.onSelect ? 'cursor:pointer;' : '',
-    });
+    if (style.marker.visible) {
+      const dot = createMarkerSvgElement({
+        shape: style.marker.shape,
+        cx,
+        cy,
+        size: scatterMarkerSize,
+        color,
+        hollow: style.marker.hollow,
+        seriesKey: primarySeries.key,
+        opacity: scatterOpacity,
+        interactive: Boolean(ctx.options.onSelect),
+      });
 
-    dot.addEventListener('mousemove', (ev) => {
-      dot.setAttribute('r', '7');
-      dot.setAttribute('opacity', '1');
-      ctx.showTooltip(ev, `${xField}: ${xv}, ${yField}: ${ctx.formatVal(yv)}`);
-    });
-    dot.addEventListener('mouseleave', () => {
-      dot.setAttribute('r', '5');
-      dot.setAttribute('opacity', '0.82');
-      ctx.hideTooltip();
-    });
-    if (ctx.options.onSelect || ctx.options.onDrillThrough) {
-      bindSelectableSvg(
-        dot,
-        `${xField}: ${xv}, ${yField}: ${ctx.formatVal(yv)}`,
-        () => {
-          ctx.emitSelect({
-            field: xField,
-            value: row[xField],
-            seriesKey: yField,
-            datum: row,
-          });
-        },
-        ctx.options.onDrillThrough
-          ? () => {
-              ctx.emitDrillThrough({
-                field: xField,
-                value: row[xField],
-                seriesKey: yField,
-                datum: row,
-                chartType: ctx.options.type,
-              });
-            }
-          : undefined
-      );
+      dot.addEventListener('mousemove', (ev) => {
+        resizeMarkerSvgElement(dot, style.marker.shape, cx, cy, scatterMarkerSize + 2);
+        dot.setAttribute('opacity', '1');
+        ctx.showTooltip(ev, `${xField}: ${xv}, ${yField}: ${ctx.formatVal(yv)}`);
+      });
+      dot.addEventListener('mouseleave', () => {
+        resizeMarkerSvgElement(dot, style.marker.shape, cx, cy, scatterMarkerSize);
+        dot.setAttribute('opacity', String(scatterOpacity));
+        ctx.hideTooltip();
+      });
+      if (ctx.options.onSelect || ctx.options.onDrillThrough) {
+        bindSelectableSvg(
+          dot,
+          `${xField}: ${xv}, ${yField}: ${ctx.formatVal(yv)}`,
+          () => {
+            ctx.emitSelect({
+              field: xField,
+              value: row[xField],
+              seriesKey: yField,
+              datum: row,
+            });
+          },
+          ctx.options.onDrillThrough
+            ? () => {
+                ctx.emitDrillThrough({
+                  field: xField,
+                  value: row[xField],
+                  seriesKey: yField,
+                  datum: row,
+                  chartType: ctx.options.type,
+                });
+              }
+            : undefined
+        );
+      }
+
+      g.appendChild(dot);
     }
+  });
 
-    g.appendChild(dot);
+  if (labelCfg && validPoints.length > 0) {
+    const labeledSet = selectLabeledPointIndices(
+      validPoints,
+      labelCfg.show,
+      ctx.getSelectedCategory()
+    );
+    const candidates: DataLabelCandidate[] = [];
+    for (const pt of validPoints) {
+      if (!labeledSet.has(pt.index)) continue;
+      const text = formatDataLabelText(labelCfg, {
+        category: pt.category,
+        series: primarySeries,
+        value: pt.value,
+        index: pt.index,
+        pointCount: data.length,
+        datum: pt.row,
+        formattedValue: ctx.formatVal(pt.value),
+      });
+      candidates.push({
+        id: `${primarySeries.key}:${pt.index}`,
+        seriesKey: primarySeries.key,
+        text,
+        anchorX: pt.cx,
+        anchorY: pt.cy,
+        position: labelCfg.position,
+        offset: labelCfg.offset,
+        color: labelCfg.color ?? 'var(--pd-text, #0f172a)',
+        priority: labelCfg.show === 'all' ? 5 : 10,
+      });
+    }
+    const { placed } = layoutDataLabels(
+      candidates,
+      {
+        minX: -margin.left + 4,
+        maxX: plotW + margin.right - 4,
+        minY: -margin.top + 4,
+        maxY: plotH + 4,
+      },
+      labelCfg.avoidOverlap
+    );
+    appendPlacedDataLabels(g, placed);
   }
 
   if (ctx.options.showTrendline && data.length >= 2) {
