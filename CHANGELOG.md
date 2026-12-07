@@ -2,7 +2,24 @@
 
 All notable changes to the Pallattu Deck monorepo are documented in this file.
 
-## [0.1.0] - Unreleased
+## [0.5.0]
+
+### Added
+
+- Table adds calculated columns, find in results, localized controls, and typed XLSX export.
+- Table supports remote selection across all matching records, nested remote grouping, batch draft editing, and disjoint cell ranges with fill.
+- Table and Charts can create linked or snapshot charts from a selected range.
+- Data and Studio support prior-period comparisons and window calculations. Studio exposes more standalone chart options in the widget inspector.
+- React quick starts cover editing a table, exporting a chart, and saving and reopening a Studio dashboard.
+
+### Fixed
+
+- Table retries failed remote group loads and keeps derived values available to selection, copy, and export.
+- Charts show values on keyboard focus and wrap long legends in narrow SVG and PNG exports.
+- Studio announces save outcomes and preserves focus for retry. The finished returns report uses its saved relationship to show the correct rates.
+- The development toolchain uses Vitest 4.1.12 to resolve its dependency alerts.
+
+## [0.1.0]
 
 Initial release of the Pallattu product family: `@pallattu/data`, `@pallattu/layout`, `@pallattu/charts`, `@pallattu/table`, and `@pallattu/deck`.
 
