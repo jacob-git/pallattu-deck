@@ -49,6 +49,7 @@ packages/
 
 ## Engineering Expectations & Quality Standards
 
+- **Sync Before Starting:** Before starting any local work, pull the latest changes from `main` (for example `git pull origin main`) so all edits begin from the current upstream state. If uncommitted local changes are present, inspect them before pulling.
 - **Testing:** Add meaningful automated coverage for new behavior and bug fixes. Use Vitest (`npm test`) for pure logic and Playwright (`npm run test:e2e`, `tests/e2e/`) for DOM/component behavior, pointer interactions, layout, focus, and resizing. The browser suite runs in CI and includes isolated packed-package consumers. Reuse the existing infrastructure; new dependencies still require the approval described above. Record manual verification and any remaining coverage gaps. Documentation-only edits do not need new tests.
 - **Modularity:** Keep source files focused and cohesive. Treat ~500 lines as a review signal, not a mandatory split. Extract modules around clear responsibilities, with behavior coverage in place before broad refactors.
 - **Lifecycle:** Updates, destroy, and Web Component reconnection must have explicit state semantics. Release event listeners, observers, and pending work on teardown; verify repeated mount/update/destroy cycles and preserve dashboard edits across temporary element disconnection.
