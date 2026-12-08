@@ -5,6 +5,8 @@ export type ChartType =
   | 'horizontalBar'
   | 'line'
   | 'area'
+  | 'stackedArea'
+  | 'normalizedStackedArea'
   | 'combo'
   | 'pie'
   | 'donut'

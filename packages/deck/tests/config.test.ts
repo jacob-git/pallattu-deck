@@ -595,4 +595,20 @@ describe('DeckConfig persistence contract', () => {
       ])
     );
   });
+
+  it('validates stackedArea and normalizedStackedArea chart types on chart widgets', () => {
+    const absCfg = makeRichSupportedConfig();
+    absCfg.widgets[0]!.options = {
+      ...absCfg.widgets[0]!.options,
+      chartType: 'stackedArea',
+    };
+    expect(validateDeckConfig(absCfg)).toEqual({ valid: true, errors: [] });
+
+    const normCfg = makeRichSupportedConfig();
+    normCfg.widgets[0]!.options = {
+      ...normCfg.widgets[0]!.options,
+      chartType: 'normalizedStackedArea',
+    };
+    expect(validateDeckConfig(normCfg)).toEqual({ valid: true, errors: [] });
+  });
 });

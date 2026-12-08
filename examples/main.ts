@@ -1843,6 +1843,107 @@ function initStandaloneCharts(): void {
     });
   }
 
+  const stackedAreaHost = document.getElementById('standalone-stacked-area');
+  if (stackedAreaHost) {
+    const modeSel = document.getElementById('stacked-area-mode') as HTMLSelectElement | null;
+    const zeroMonthChk = document.getElementById('stacked-area-zero-month') as HTMLInputElement | null;
+    const statusBadge = document.getElementById('stacked-area-status');
+    const summaryPanel = document.getElementById('stacked-area-summary');
+
+    const makeStackedAreaData = (includeZeroMonth: boolean) => [
+      { month: 'Jan', platform: 120000, analytics: 60000, services: 20000 },
+      { month: 'Feb', platform: 135000, analytics: 75000, services: 40000 },
+      { month: 'Mar', platform: 150000, analytics: 90000, services: 60000 },
+      includeZeroMonth
+        ? { month: 'Apr', platform: 0, analytics: 0, services: 0 }
+        : { month: 'Apr', platform: 145000, analytics: 95000, services: 50000 },
+      { month: 'May', platform: 165000, analytics: 105000, services: 60000 },
+      { month: 'Jun', platform: 180000, analytics: 120000, services: 75000 },
+      { month: 'Jul', platform: 195000, analytics: 135000, services: 70000 },
+    ];
+
+    const seriesDefs = [
+      { key: 'platform', label: 'Platform', color: '#2563eb' },
+      { key: 'analytics', label: 'Analytics', color: '#0ea5e9' },
+      { key: 'services', label: 'Services', color: '#10b981' },
+    ];
+
+    const renderMonthSummary = (monthLabel: string | null) => {
+      if (!summaryPanel) return;
+      summaryPanel.innerHTML = '';
+      const rows = makeStackedAreaData(zeroMonthChk?.checked ?? true);
+      if (!monthLabel) {
+        const hint = document.createElement('span');
+        hint.style.color = 'var(--text-muted)';
+        hint.textContent =
+          'Click or Tab + Enter any month point (or toggle legend series) to inspect product shares and monthly total reconciliation.';
+        summaryPanel.appendChild(hint);
+        return;
+      }
+      const row = rows.find((r) => r.month === monthLabel);
+      if (!row) return;
+      const total = row.platform + row.analytics + row.services;
+      const mode = modeSel?.value ?? 'normalizedStackedArea';
+      const detail = document.createElement('div');
+      detail.style.fontWeight = '600';
+      if (total === 0) {
+        detail.textContent = `${row.month}: Month Total $0 | Platform 0% ($0), Analytics 0% ($0), Services 0% ($0) (Zero-total month handled cleanly at baseline 0%).`;
+      } else {
+        const pShare = ((row.platform / total) * 100).toFixed(1);
+        const aShare = ((row.analytics / total) * 100).toFixed(1);
+        const sShare = ((row.services / total) * 100).toFixed(1);
+        detail.textContent = `${row.month} (${mode === 'normalizedStackedArea' ? '100% share' : 'absolute'}): Month Total $${total.toLocaleString()} | Platform $${row.platform.toLocaleString()} (${pShare}%), Analytics $${row.analytics.toLocaleString()} (${aShare}%), Services $${row.services.toLocaleString()} (${sShare}%).`;
+      }
+      summaryPanel.appendChild(detail);
+    };
+
+    const buildStackedAreaOptions = (): ChartOptions => {
+      const mode = (modeSel?.value as 'stackedArea' | 'normalizedStackedArea' | undefined) ?? 'normalizedStackedArea';
+      const includeZero = zeroMonthChk?.checked ?? true;
+      return {
+        type: mode,
+        xField: 'month',
+        valueFormat: 'currency',
+        yAxis: { title: mode === 'normalizedStackedArea' ? 'Revenue Share (%)' : 'Monthly Revenue ($)' },
+        showLegend: true,
+        crosshair: true,
+        sharedTooltip: true,
+        series: seriesDefs,
+        data: makeStackedAreaData(includeZero),
+        onSelect: (ev) => {
+          const m = String(ev.value);
+          stackedAreaChart.setSelectedCategory(m);
+          renderMonthSummary(m);
+        },
+      };
+    };
+
+    const stackedAreaChart = new PallattuChart(stackedAreaHost, buildStackedAreaOptions());
+    mountedDemoCharts.push(stackedAreaChart);
+    renderMonthSummary(null);
+
+    const refreshStackedArea = () => {
+      stackedAreaChart.update(buildStackedAreaOptions());
+      const mode = modeSel?.value ?? 'normalizedStackedArea';
+      if (statusBadge) {
+        statusBadge.textContent = `${mode === 'normalizedStackedArea' ? '100% share' : 'Absolute'} | 7 months`;
+      }
+      renderMonthSummary(null);
+    };
+
+    modeSel?.addEventListener('change', refreshStackedArea);
+    zeroMonthChk?.addEventListener('change', refreshStackedArea);
+
+    document.getElementById('btn-export-stacked-area-svg')?.addEventListener('click', () => {
+      const ok = stackedAreaChart.downloadSvg('product-revenue-stacked-area.svg');
+      if (statusBadge && ok) statusBadge.textContent = 'Exported SVG';
+    });
+    document.getElementById('btn-export-stacked-area-png')?.addEventListener('click', async () => {
+      const ok = await stackedAreaChart.downloadPng('product-revenue-stacked-area.png', 2);
+      if (statusBadge && ok) statusBadge.textContent = 'Exported PNG';
+    });
+  }
+
   const barHost = document.getElementById('standalone-bar');
   if (barHost) {
     mountedDemoCharts.push(

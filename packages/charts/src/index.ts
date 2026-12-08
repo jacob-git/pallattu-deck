@@ -101,6 +101,12 @@ export {
   type LinearScale,
 } from './scales.js';
 export {
+  computeStackedAreaSeries,
+  type StackedAreaBandPoint,
+  type StackedAreaResult,
+  type StackedAreaSeriesBand,
+} from './stacked-area.js';
+export {
   computeBoxPlotStats,
   computeHistogramBins,
   computeWaterfallSteps,

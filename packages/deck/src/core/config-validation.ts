@@ -41,6 +41,8 @@ const CHART_TYPES = new Set([
   'horizontalBar',
   'line',
   'area',
+  'stackedArea',
+  'normalizedStackedArea',
   'combo',
   'pie',
   'donut',

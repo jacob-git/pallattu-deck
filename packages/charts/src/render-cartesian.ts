@@ -17,6 +17,7 @@ import {
 } from './incremental-svg.js';
 import { resolveDatumPointKey, resolvePointSelectionConfig } from './point-selection.js';
 import { bindPointSelectionMark } from './point-selection-ui.js';
+import { computeStackedAreaSeries } from './stacked-area.js';
 import {
   computeLinearRegression,
   computeLinearScale,
@@ -109,8 +110,12 @@ export function renderCartesianChart(
   const showLegend = ctx.options.showLegend ?? allSeries.length > 1;
   ctx.legendEl.style.display = showLegend ? 'flex' : 'none';
 
-  const isNormalized = ctx.options.type === 'normalizedStackedBar';
-  const isStacked = ctx.options.type === 'stackedBar' || isNormalized;
+  const isNormalizedBar = ctx.options.type === 'normalizedStackedBar';
+  const isNormalizedArea = ctx.options.type === 'normalizedStackedArea';
+  const isNormalized = isNormalizedBar || isNormalizedArea;
+  const isStackedBar = ctx.options.type === 'stackedBar' || isNormalizedBar;
+  const isStackedArea = ctx.options.type === 'stackedArea' || isNormalizedArea;
+  const isStacked = isStackedBar || isStackedArea;
   const isCombo =
     ctx.options.type === 'combo' || seriesList.some((s) => s.type !== undefined);
 
@@ -136,7 +141,7 @@ export function renderCartesianChart(
           if (v !== null && v > 0) hasPos = true;
         }
       }
-      return { min: hasNeg ? -1 : 0, max: hasPos ? 1 : 0 };
+      return { min: hasNeg ? -1 : 0, max: hasPos || !hasNeg ? 1 : 0 };
     }
 
     let minVal = Infinity;
@@ -386,7 +391,7 @@ export function renderCartesianChart(
   const xAxisType = ctx.options.xAxis?.type ?? 'category';
   const slotW = plotW / Math.max(1, data.length);
   const hasBarSeries =
-    isStacked ||
+    isStackedBar ||
     ctx.options.type === 'bar' ||
     (isCombo && seriesList.some((s) => (s.type ?? 'bar') === 'bar'));
   let xScale: LinearScale | null = null;
@@ -976,7 +981,7 @@ export function renderCartesianChart(
     });
   };
 
-  if (isStacked) {
+  if (isStackedBar) {
     const groupPad = Math.min(20, slotW * 0.28);
     const barW = xScale ? continuousGroupW : Math.max(6, slotW - groupPad);
     const stackedLabelMap = buildBarLabelMap(seriesList);
@@ -1087,6 +1092,180 @@ export function renderCartesianChart(
     });
 
     renderXAxisLabels(true);
+  } else if (isStackedArea) {
+    const stacked = computeStackedAreaSeries(data, seriesList, isNormalizedArea);
+    const xs = data.map((row, i) => getRowX(row, i, false));
+
+    if (isNormalizedArea && stacked.zeroTotalIndices.length > 0) {
+      for (const zIdx of stacked.zeroTotalIndices) {
+        const zx = xs[zIdx]!;
+        const cat = xField ? String(data[zIdx]![xField] ?? zIdx) : String(zIdx);
+        g.appendChild(
+          createSvgEl('line', {
+            x1: zx,
+            x2: zx,
+            y1: 0,
+            y2: plotH,
+            stroke: 'var(--pd-text-muted, #94a3b8)',
+            'stroke-width': 1.25,
+            'stroke-dasharray': '3 3',
+            'pointer-events': 'none',
+            'data-pc-zero-total-month': cat,
+          })
+        );
+      }
+    }
+
+    if (
+      activeSelectedCategory !== undefined &&
+      activeSelectedCategory !== null
+    ) {
+      const selIdx = data.findIndex(
+        (row, idx) => (xField ? row[xField] : idx) === activeSelectedCategory
+      );
+      if (selIdx >= 0 && xs[selIdx] !== undefined) {
+        g.appendChild(
+          createSvgEl('line', {
+            x1: xs[selIdx]!,
+            x2: xs[selIdx]!,
+            y1: 0,
+            y2: plotH,
+            stroke: 'var(--pd-text, #0f172a)',
+            'stroke-width': 1.5,
+            'stroke-dasharray': '4 2',
+            'pointer-events': 'none',
+            'data-pc-selected-month-line': String(activeSelectedCategory),
+          })
+        );
+      }
+    }
+
+    stacked.bands.forEach((band) => {
+      const { series, points } = band;
+      if (points.length === 0) return;
+      const color = seriesColorMap.get(series.key)!;
+      const axisScale = series.yAxis === 'right' && y2Scale ? y2Scale : yScale;
+      const style = resolveSeriesStyle(series);
+      const areaOpacity = series.areaOpacity ?? 0.68;
+
+      if (points.length > 1) {
+        const upperSeg = points.map((pt, i) => `${xs[i]!} ${axisScale.map(pt.y1, plotH, 0)}`);
+        const lowerSeg: string[] = [];
+        for (let i = points.length - 1; i >= 0; i--) {
+          lowerSeg.push(`${xs[i]!} ${axisScale.map(points[i]!.y0, plotH, 0)}`);
+        }
+        const areaD = `M ${upperSeg.join(' L ')} L ${lowerSeg.join(' L ')} Z`;
+        g.appendChild(
+          createSvgEl('path', {
+            d: areaD,
+            fill: color,
+            opacity: areaOpacity,
+            'data-pc-stacked-area-series': series.key,
+            'data-series-key': series.key,
+          })
+        );
+
+        const polyAttrs: Record<string, string | number> = {
+          points: points.map((pt, i) => `${xs[i]!},${axisScale.map(pt.y1, plotH, 0)}`).join(' '),
+          fill: 'none',
+          stroke: color,
+          'stroke-width': style.strokeWidth,
+          'stroke-linejoin': 'round',
+          'stroke-linecap': 'round',
+          'data-series-key': series.key,
+        };
+        if (style.dasharray) {
+          polyAttrs['stroke-dasharray'] = style.dasharray;
+        }
+        g.appendChild(createSvgEl('polyline', polyAttrs));
+      }
+
+      if (data.length <= 120) {
+        points.forEach((pt, i) => {
+          const row = data[i]!;
+          const category = xField ? row[xField] : i;
+          const x = xs[i]!;
+          const y = axisScale.map(pt.y1, plotH, 0);
+          const pointKey = resolveDatumPointKey(row, sliced.startIndex + i, psCfg.keyField);
+          const isPtSelected = psCfg.enabled && selectedPointKeys.has(pointKey);
+          const sharePct = pt.isZeroTotal ? '0%' : `${(pt.share * 100).toFixed(1)}%`;
+          const totalStr = ctx.formatVal(pt.monthTotal);
+          const valStr = ctx.formatVal(pt.rawValue);
+          const tip = isNormalizedArea
+            ? `${String(category)}, ${series.label ?? series.key}: ${pt.isZeroTotal ? '0% (Zero-total month)' : `${sharePct} (${valStr} of ${totalStr})`}`
+            : `${String(category)}, ${series.label ?? series.key}: ${valStr} (${pt.isZeroTotal ? '0% of 0 total' : `${sharePct} of ${totalStr}`})`;
+
+          const ptEl = createMarkerSvgElement({
+            shape: style.marker.visible ? style.marker.shape : 'circle',
+            cx: x,
+            cy: y,
+            size: style.marker.visible ? (isPtSelected ? style.marker.size + 2 : style.marker.size) : 4.5,
+            color: style.marker.visible ? color : 'transparent',
+            hollow: style.marker.visible ? style.marker.hollow : false,
+            seriesKey: series.key,
+            opacity: style.marker.visible ? (isPtSelected ? 1 : 0.92) : 1,
+            interactive: Boolean(ctx.options.onSelect || ctx.options.onDrillThrough || psCfg.enabled),
+          });
+          ptEl.setAttribute('data-pc-stacked-point', `${series.key}:${i}`);
+          ptEl.setAttribute('data-pc-stack-y0', String(pt.y0));
+          ptEl.setAttribute('data-pc-stack-y1', String(pt.y1));
+          ptEl.setAttribute('data-pc-month-total', String(pt.monthTotal));
+          ptEl.setAttribute('data-pc-zero-total', pt.isZeroTotal ? 'true' : 'false');
+
+          ptEl.addEventListener('mousemove', (ev) => {
+            if (!style.marker.visible) {
+              ptEl.setAttribute('fill', color);
+            }
+            ctx.showTooltip(ev, tip);
+          });
+          ptEl.addEventListener('mouseleave', () => {
+            if (!style.marker.visible) {
+              ptEl.setAttribute('fill', 'transparent');
+            }
+            ctx.hideTooltip();
+          });
+
+          const onSingle = ctx.options.onSelect
+            ? () =>
+                ctx.emitSelect({
+                  field: xField,
+                  value: category,
+                  seriesKey: series.key,
+                  datum: row,
+                })
+            : undefined;
+          const onDrill = ctx.options.onDrillThrough
+            ? () =>
+                ctx.emitDrillThrough({
+                  field: xField,
+                  value: category,
+                  seriesKey: series.key,
+                  datum: row,
+                  chartType: ctx.options.type,
+                })
+            : undefined;
+
+          if (psCfg.enabled) {
+            bindPointSelectionMark({
+              el: ptEl,
+              key: pointKey,
+              isSelected: isPtSelected,
+              ariaLabel: tip,
+              ctx,
+              markList,
+              onSingleSelect: onSingle,
+              onDrillThrough: onDrill,
+            });
+            markList.push(ptEl);
+          } else if (ctx.options.onSelect || ctx.options.onDrillThrough) {
+            bindSelectableSvg(ptEl, tip, () => onSingle?.(), onDrill);
+          }
+          g.appendChild(ptEl);
+        });
+      }
+    });
+
+    renderXAxisLabels(false);
   } else if (ctx.options.type === 'bar' || isCombo) {
     const barSeries = isCombo
       ? seriesList.filter((s) => (s.type ?? 'bar') === 'bar')
@@ -1284,7 +1463,7 @@ export function renderCartesianChart(
 
   // Annotations (line, band, point)
   if (ctx.options.annotations && ctx.options.annotations.length > 0) {
-    const isBarLayout = isStacked || ctx.options.type === 'bar' || isCombo;
+    const isBarLayout = isStackedBar || ctx.options.type === 'bar' || isCombo;
     appendChartAnnotations(g, ctx.options.annotations, {
       plotW,
       plotH,
@@ -1330,7 +1509,7 @@ export function renderCartesianChart(
   const enableBrush = Boolean(ctx.options.brushSelection);
 
   if (enableCrosshair || enableSharedTooltip || enableZoom || enableBrush) {
-    const isBarLayout = isStacked || ctx.options.type === 'bar' || isCombo;
+    const isBarLayout = isStackedBar || ctx.options.type === 'bar' || isCombo;
     const crosshairLine = enableCrosshair
       ? createSvgEl('line', {
           x1: 0,
@@ -1405,11 +1584,27 @@ export function renderCartesianChart(
           const lines: { label: string; value?: string; color?: string; isHeader?: boolean }[] = [
             { label: String(category), isHeader: true },
           ];
+          const stackAbsTotal = isStackedArea
+            ? seriesList.reduce((acc, s) => acc + Math.abs(parseNumericOrNull(row[s.key]) ?? 0), 0)
+            : 0;
+          const stackNetTotal = isStackedArea
+            ? seriesList.reduce((acc, s) => acc + (parseNumericOrNull(row[s.key]) ?? 0), 0)
+            : 0;
           for (const series of seriesList) {
             const val = parseNumericOrNull(row[series.key]);
             const axisFmt = series.yAxis === 'right' && y2Scale ? formatRight : formatLeft;
             const iv = extractRowInterval(row, series.interval);
-            if (val !== null || iv) {
+            if (isStackedArea) {
+              const numVal = val ?? 0;
+              const pct = stackAbsTotal > 0 ? `${((numVal / stackAbsTotal) * 100).toFixed(1)}%` : '0%';
+              lines.push({
+                label: series.label ?? series.key,
+                value: isNormalizedArea
+                  ? `${pct} (${ctx.formatVal(numVal)})`
+                  : `${ctx.formatVal(numVal)} (${pct})`,
+                color: seriesColorMap.get(series.key),
+              });
+            } else if (val !== null || iv) {
               lines.push({
                 label: series.label ?? series.key,
                 value: val === null ? '-' : axisFmt(val),
@@ -1422,6 +1617,12 @@ export function renderCartesianChart(
                 value: `${axisFmt(iv.lower)} to ${axisFmt(iv.upper)}`,
               });
             }
+          }
+          if (isStackedArea) {
+            lines.push({
+              label: 'Month Total',
+              value: stackAbsTotal === 0 ? '0 (Zero-total month)' : ctx.formatVal(stackNetTotal),
+            });
           }
           ctx.showHtmlTooltip(ev.clientX, ev.clientY, lines);
         }

@@ -768,6 +768,49 @@ export function ProductPortfolioTreemap({ data }: { data: Record<string, unknown
   );
 }`,
   },
+  'standalone-stacked-area': {
+    ts: `// npm install @pallattu/charts
+import { PallattuChart } from '@pallattu/charts';
+
+new PallattuChart(document.getElementById('standalone-stacked-area')!, {
+  type: 'normalizedStackedArea', // or 'stackedArea' for absolute revenue
+  xField: 'month',
+  valueFormat: 'currency',
+  yAxis: { title: 'Revenue Share (%)' },
+  showLegend: true,
+  sharedTooltip: true,
+  crosshair: true,
+  series: [
+    { key: 'platform', label: 'Platform' },
+    { key: 'analytics', label: 'Analytics' },
+    { key: 'services', label: 'Services' },
+  ],
+  data: monthlyProductRevenue,
+});`,
+    react: `// npm install @pallattu/charts @pallattu/react react react-dom
+import { PallattuChartView } from '@pallattu/react/charts';
+
+export function ProductRevenueShare({ data }: { data: Record<string, unknown>[] }) {
+  return (
+    <div style={{ height: 320 }}>
+      <PallattuChartView
+        type="normalizedStackedArea"
+        xField="month"
+        valueFormat="currency"
+        showLegend
+        sharedTooltip
+        crosshair
+        series={[
+          { key: 'platform', label: 'Platform' },
+          { key: 'analytics', label: 'Analytics' },
+          { key: 'services', label: 'Services' },
+        ]}
+        data={data}
+      />
+    </div>
+  );
+}`,
+  },
   'standalone-area': {
     ts: `// npm install @pallattu/charts
 import { PallattuChart } from '@pallattu/charts';

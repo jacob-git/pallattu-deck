@@ -29,6 +29,8 @@ const CHART_TYPES = [
   { value: 'horizontalBar', label: 'Horizontal Bar Chart' },
   { value: 'line', label: 'Line Chart' },
   { value: 'area', label: 'Area Chart' },
+  { value: 'stackedArea', label: 'Stacked Area Chart' },
+  { value: 'normalizedStackedArea', label: '100% Stacked Area Chart' },
   { value: 'combo', label: 'Combo Chart' },
   { value: 'pie', label: 'Pie Chart' },
   { value: 'donut', label: 'Donut Chart' },
