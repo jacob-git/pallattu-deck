@@ -9,6 +9,13 @@ import {
 } from './exploration.js';
 import { buildSelfContainedSvg } from './export-svg.js';
 import { formatChartValue } from './format.js';
+import {
+  appendBoundedPoints,
+  patchLatestDatum,
+  reconcileSelectionOnAppend,
+  reconcileViewportOnAppend,
+} from './incremental.js';
+import type { CartesianIncrementalHandle } from './incremental-svg.js';
 import { renderNavigatorStrip } from './navigator.js';
 import {
   applyPointSelectionChange,
@@ -31,9 +38,13 @@ import { renderScatterChart } from './render-scatter.js';
 import { reconcileHiddenSeries } from './series-state.js';
 import type { ChartRenderContext } from './svg-helpers.js';
 import type {
+  ChartAppendOptions,
+  ChartDatum,
   ChartDrillThroughEvent,
   ChartExportOptions,
+  ChartIncrementalUpdateResult,
   ChartOptions,
+  ChartPatchLatestOptions,
   ChartPointSelectionEvent,
   ChartPointSelectionSource,
   ChartRangeSelection,
@@ -93,6 +104,7 @@ export class PallattuChart {
   private nextColorIndex = 0;
   private lastPaletteSignature = '';
   private appliedThemeProps: string[] = [];
+  private incrementalHandle: CartesianIncrementalHandle | null = null;
 
   constructor(container: HTMLElement, options: ChartOptions) {
     this.container = container;
@@ -433,6 +445,186 @@ export class PallattuChart {
     this.render();
   }
 
+  getData(): readonly ChartDatum[] {
+    return this.options.data ?? [];
+  }
+
+  appendPoints(
+    points: ChartDatum | ChartDatum[],
+    options?: ChartAppendOptions
+  ): ChartIncrementalUpdateResult {
+    const currentData = this.options.data ?? [];
+    const maxPoints = options?.maxPoints ?? this.options.streaming?.maxPoints;
+    const appendRes = appendBoundedPoints(currentData, points, maxPoints);
+    if (appendRes.appendedCount === 0 && appendRes.evictedCount === 0) {
+      return {
+        mode: 'noop',
+        appendedCount: 0,
+        evictedCount: 0,
+        updatedLatest: false,
+        totalPoints: currentData.length,
+        viewportAdjusted: false,
+        selectionChanged: false,
+      };
+    }
+
+    const prevLen = currentData.length;
+    const nextData = appendRes.data;
+    const policy =
+      options?.viewportPolicy ?? this.options.streaming?.viewportPolicy ?? 'follow';
+    const vpRes = reconcileViewportOnAppend(
+      this.viewport,
+      prevLen,
+      appendRes.appendedCount,
+      appendRes.evictedCount,
+      policy
+    );
+
+    const psCfg = resolvePointSelectionConfig(this.options.pointSelection);
+    const keyField = this.options.streaming?.keyField ?? psCfg.keyField;
+    const selRes = reconcileSelectionOnAppend({
+      nextData,
+      evictedCount: appendRes.evictedCount,
+      xField: this.options.xField,
+      keyField,
+      selectedCategory: this.selectedCategory,
+      selectedRange: this.selectedRange,
+      selectedPointKeys: this.selectedPointKeys,
+    });
+
+    this.options = {
+      ...this.options,
+      data: nextData,
+    };
+
+    if (vpRes.adjusted) {
+      this.viewport = vpRes.viewport;
+      this.options.onViewportChange?.({ ...this.viewport });
+    }
+    if (selRes.categoryChanged) {
+      this.selectedCategory = selRes.selectedCategory;
+    }
+    if (selRes.rangeChanged) {
+      this.selectedRange = selRes.selectedRange;
+      this.options.onRangeSelect?.(null);
+    }
+    if (selRes.pointSelectionChanged) {
+      this.selectedPointKeys = selRes.selectedPointKeys;
+      if (psCfg.enabled) {
+        const event = buildPointSelectionEvent(
+          nextData,
+          this.selectedPointKeys,
+          keyField,
+          'api'
+        );
+        this.selectionLiveEl.textContent =
+          event.count === 0
+            ? 'Selection cleared'
+            : `${event.count} ${event.count === 1 ? 'point' : 'points'} selected`;
+        this.options.onPointSelectionChange?.(event);
+      }
+    }
+    if (vpRes.adjusted || selRes.selectionChanged) {
+      this.emitStateChange();
+    }
+
+    const canFastPatch =
+      !selRes.selectionChanged &&
+      !this.options.showNavigator &&
+      !this.options.facet?.field &&
+      !this.renderMeta.downsampled &&
+      this.incrementalHandle !== null;
+
+    if (canFastPatch && this.incrementalHandle!.tryUpdate(nextData, this.viewport, false)) {
+      this.renderMeta = {
+        originalCount: nextData.length,
+        renderedCount: nextData.length,
+        downsampled: false,
+      };
+      const isZoomed =
+        (this.options.interactiveZoom || this.options.showNavigator) &&
+        !isFullViewport(this.viewport);
+      this.resetZoomBtn.style.display = isZoomed ? 'inline-block' : 'none';
+      return {
+        mode: 'incremental',
+        appendedCount: appendRes.appendedCount,
+        evictedCount: appendRes.evictedCount,
+        updatedLatest: false,
+        totalPoints: nextData.length,
+        viewportAdjusted: vpRes.adjusted,
+        selectionChanged: selRes.selectionChanged,
+      };
+    }
+
+    this.render();
+    return {
+      mode: 'full',
+      appendedCount: appendRes.appendedCount,
+      evictedCount: appendRes.evictedCount,
+      updatedLatest: false,
+      totalPoints: nextData.length,
+      viewportAdjusted: vpRes.adjusted,
+      selectionChanged: selRes.selectionChanged,
+    };
+  }
+
+  patchLatestPoint(
+    patch: Partial<ChartDatum> | ((latest: ChartDatum) => ChartDatum),
+    options?: ChartPatchLatestOptions
+  ): ChartIncrementalUpdateResult {
+    const currentData = this.options.data ?? [];
+    const patchRes = patchLatestDatum(currentData, patch, {
+      xField: this.options.xField,
+      matchX: options?.matchX,
+    });
+    if (!patchRes.updated) {
+      return {
+        mode: 'noop',
+        appendedCount: 0,
+        evictedCount: 0,
+        updatedLatest: false,
+        totalPoints: currentData.length,
+        viewportAdjusted: false,
+        selectionChanged: false,
+      };
+    }
+
+    const nextData = patchRes.data;
+    this.options = {
+      ...this.options,
+      data: nextData,
+    };
+
+    const canFastPatch =
+      !this.options.showNavigator &&
+      !this.options.facet?.field &&
+      !this.renderMeta.downsampled &&
+      this.incrementalHandle !== null;
+
+    if (canFastPatch && this.incrementalHandle!.tryUpdate(nextData, this.viewport, true)) {
+      return {
+        mode: 'incremental',
+        appendedCount: 0,
+        evictedCount: 0,
+        updatedLatest: true,
+        totalPoints: nextData.length,
+        viewportAdjusted: false,
+        selectionChanged: false,
+      };
+    }
+
+    this.render();
+    return {
+      mode: 'full',
+      appendedCount: 0,
+      evictedCount: 0,
+      updatedLatest: true,
+      totalPoints: nextData.length,
+      viewportAdjusted: false,
+      selectionChanged: false,
+    };
+  }
+
   clearSelection(): void {
     const psCfg = resolvePointSelectionConfig(this.options.pointSelection);
     const hadPointSel = this.selectedPointKeys.size > 0;
@@ -553,6 +745,7 @@ export class PallattuChart {
   destroy(): void {
     this.resizeObserver?.disconnect();
     this.resizeObserver = null;
+    this.incrementalHandle = null;
     this.rootEl.remove();
   }
 
@@ -766,6 +959,9 @@ export class PallattuChart {
         this.options.onRangeSelect?.(selection);
         this.emitStateChange();
       },
+      setIncrementalHandle: (handle: CartesianIncrementalHandle | null) => {
+        this.incrementalHandle = handle;
+      },
       rerender: () => this.render(),
     };
   }
@@ -822,6 +1018,7 @@ export class PallattuChart {
     const prevNavH = this.navigatorEl.offsetHeight;
     this.lastCanvasWidth = this.canvasEl.clientWidth;
     this.lastCanvasHeight = this.canvasEl.clientHeight;
+    this.incrementalHandle = null;
     this.canvasEl.innerHTML = '';
     this.canvasEl.style.overflow = '';
     this.legendEl.innerHTML = '';
@@ -1010,6 +1207,9 @@ export class PallattuChart {
     }
 
     renderCartesianChart(ctx, renderData, width, height);
+    if (this.renderMeta.downsampled) {
+      this.incrementalHandle = null;
+    }
 
     if (this.renderMeta.downsampled) {
       this.downsampleBadgeEl.textContent = `Downsampled: ${this.renderMeta.renderedCount.toLocaleString()} of ${this.renderMeta.originalCount.toLocaleString()} pts (${this.renderMeta.strategy})`;

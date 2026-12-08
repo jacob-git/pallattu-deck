@@ -3,6 +3,7 @@ import {
   resolveLineDasharray,
   resolveMarkerConfig,
 } from './series-style.js';
+import type { CartesianIncrementalHandle } from './incremental-svg.js';
 import type {
   ChartAnnotation,
   ChartDrillThroughEvent,
@@ -49,6 +50,7 @@ export interface ChartRenderContext {
   emitSelect: (event: ChartSelectEvent) => void;
   emitDrillThrough: (event: ChartDrillThroughEvent) => void;
   emitRangeSelect: (selection: ChartRangeSelection | null) => void;
+  setIncrementalHandle?: (handle: CartesianIncrementalHandle | null) => void;
   rerender: () => void;
 }
 

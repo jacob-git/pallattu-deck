@@ -373,6 +373,10 @@ export function RevenueChart({ data }: { data: Record<string, unknown>[] }) {
       'pointSelection',
       'lasso',
       'onPointSelectionChange',
+      'streaming',
+      'appendPoints',
+      'patchLatestPoint',
+      'viewportPolicy',
       'crosshair',
       'sharedTooltip',
       'downsample',
@@ -444,12 +448,42 @@ chart = new PallattuChart(container, {
         },
       },
       {
+        id: 'incremental-series-updates',
+        heading: 'Incremental Series Updates & Bounded Streaming',
+        paragraphs: [
+          'Use appendPoints(points, { maxPoints, viewportPolicy }) and patchLatestPoint(patch, { matchX }) on time-series or linear line and area charts to update SVG geometry and X ticks in place without rebuilding the SVG tree. Live demo: [Incremental Series Updates](#example/standalone-incremental).',
+          'Zoomed viewport behavior: when viewportPolicy is "follow" (default) and the viewport is pinned to the live tail (end >= 0.9999), the zoomed window advances with incoming points; if the user zoomed into earlier history, it shifts left by evictedCount so they stay on the same records until they age out. Set viewportPolicy: "freeze" to hold the visible historical window even when zoomed near the right edge.',
+          'Selection, fallback, and benchmark: selectedCategory, selectedRange, and selectedPointKeys survive sliding evictions when matching keys (via streaming.keyField or pointSelection.keyField) stay in the buffer and drop cleanly when evicted. When a new sample pushes outside the rendered Y domain or interactive per-point marks change count, appendPoints and patchLatestPoint automatically fall back to a full re-render (reported via result.mode === "full"). On the named bounded-telemetry-300x120 workload (300-point 2-series line chart, 120 appends + 120 patches in headless Chromium), incremental updates finished in 46.4 ms vs 100.7 ms for full update() calls (2.17x speedup) with identical polyline coordinates.',
+        ],
+        code: {
+          label: 'TypeScript',
+          language: 'ts',
+          content: `const telemetry = new PallattuChart(container, {
+  type: 'line',
+  xField: 'ts',
+  xAxis: { type: 'time' },
+  yAxis: { min: 0, max: 120 },
+  interactiveZoom: true,
+  streaming: { maxPoints: 300, viewportPolicy: 'follow', keyField: 'id' },
+  series: [
+    { key: 'latencyMs', label: 'Median', marker: 'none' },
+    { key: 'p95Ms', label: 'P95', marker: 'none' },
+  ],
+  data: initialSamples,
+});
+
+const appendResult = telemetry.appendPoints({ id: 't-301', ts, latencyMs: 52, p95Ms: 84 });
+const patchResult = telemetry.patchLatestPoint({ latencyMs: 59 }, { matchX: ts });`,
+        },
+      },
+      {
         id: 'interactivity-options',
         heading: 'Exploration, Tooltip, State & Downsampling Options',
         apiRows: [
           { name: 'interactiveZoom / showNavigator', type: 'boolean', description: 'Enables wheel/keyboard zoom, pan, reset button, and overview range navigator strip.' },
           { name: 'brushSelection', type: 'boolean', description: 'Enables drag-to-brush range selection on cartesian plots and fires onRangeSelect.' },
           { name: 'pointSelection', type: 'boolean | { enabled?, mode?: "click" | "lasso" | "both", keyField? }', description: 'Enables noncontiguous multi-point click/keyboard selection and freehand lasso polygon selection.' },
+          { name: 'streaming', type: '{ maxPoints?: number, viewportPolicy?: "follow" | "freeze", keyField?: string }', description: 'Configures bounded sliding-window retention, zoomed viewport policy during appends, and stable selection keys.' },
           { name: 'crosshair / sharedTooltip / formatTooltip', type: 'boolean / callback', description: 'Vertical hover crosshair, multi-series tooltip, and custom tooltip text formatter.' },
           { name: 'downsample', type: 'boolean | { enabled?, maxPoints?, strategy?: "minmax" | "lttb" }', description: 'Extrema-preserving minmax or LTTB data reduction (auto-enabled above 2,000 points).' },
           { name: 'state / initialState / selectedCategory', type: 'Partial<ChartState> / unknown', description: 'Controlled or initial viewport, selected category/range/points, and hidden series list.' },
@@ -464,6 +498,7 @@ chart = new PallattuChart(container, {
           { name: 'setViewport(vp) / zoomIn(factor?, anchor?) / zoomOut(factor?, anchor?) / pan(delta) / resetZoom()', type: 'void', description: 'Programmatic viewport zoom and pan controls.' },
           { name: 'setSelectedCategory(value) / clearSelection()', type: 'void', description: 'Highlights a category or clears active point/range selection.' },
           { name: 'getSelectedPoints() / setSelectedPointKeys(keys) / toggleSelectedPoint(keyOrIndex)', type: 'ChartPointSelectionEvent / void', description: 'Reads or programmatically updates noncontiguous selected points.' },
+          { name: 'getData() / appendPoints(points, opts?) / patchLatestPoint(patch, opts?)', type: 'ChartDatum[] / ChartIncrementalUpdateResult', description: 'Appends samples to a bounded series or patches the latest point in place without full chart teardown when geometry and scales stay within current bounds.' },
           { name: 'getRenderMeta()', type: 'ChartRenderMeta', description: 'Returns originalCount, renderedCount, downsampled flag, and strategy used.' },
           { name: 'createChartTableSyncAdapter(target)', type: 'ChartTableSyncAdapter', description: 'Bridges standalone chart clicks and brush ranges directly to @pallattu/table filters without cross-package imports.' },
           { name: 'buildChartOptionsFromTableRange(rangeData, chartType, overrides?) / createRangeChartAdapter(opts)', type: 'ChartOptions / RangeChartAdapter', description: 'Creates a chart from @pallattu/table getSelectedRangeData() in snapshot (frozen copy) or linked (updates on grid edit/filter) mode using structural typing with zero cross-package imports.' },

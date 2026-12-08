@@ -10,6 +10,11 @@ import {
   segmentIntervalPoints,
   type RowInterval,
 } from './intervals.js';
+import {
+  createCartesianIncrementalHandle,
+  type CartesianLiveState,
+  type IncrementalSeriesNode,
+} from './incremental-svg.js';
 import { resolveDatumPointKey, resolvePointSelectionConfig } from './point-selection.js';
 import { bindPointSelectionMark } from './point-selection-ui.js';
 import {
@@ -278,6 +283,8 @@ export function renderCartesianChart(
     transform: `translate(${margin.left}, ${margin.top})`,
   });
   svg.appendChild(g);
+  const xTicksGroup = createSvgEl('g', { 'data-pc-x-ticks': 'true' });
+  g.appendChild(xTicksGroup);
 
   // Left Y-axis ticks & gridlines
   for (const tick of yScale.ticks) {
@@ -437,20 +444,29 @@ export function renderCartesianChart(
     xRangeEnd = Math.max(edgePad + 1, plotW - edgePad);
   }
 
+  const liveState: CartesianLiveState = {
+    data,
+    xScale,
+    xRangeStart,
+    xRangeEnd,
+  };
+
   const getRowX = (row: ChartDatum, i: number, forBar: boolean): number => {
-    if (xScale) {
+    const activeXScale = liveState.xScale;
+    const activeData = liveState.data;
+    if (activeXScale) {
       const raw = xField ? row[xField] : i;
       const numeric =
         xAxisType === 'time' ? parseTimestampOrNull(raw) : parseNumericOrNull(raw);
       if (numeric !== null) {
-        if (xScale.domain[0] === xScale.domain[1]) {
-          return (xRangeStart + xRangeEnd) / 2;
+        if (activeXScale.domain[0] === activeXScale.domain[1]) {
+          return (liveState.xRangeStart + liveState.xRangeEnd) / 2;
         }
-        return xScale.map(numeric, xRangeStart, xRangeEnd);
+        return activeXScale.map(numeric, liveState.xRangeStart, liveState.xRangeEnd);
       }
     }
     if (forBar) return i * slotW + slotW / 2;
-    return data.length > 1 ? (i * plotW) / (data.length - 1) : plotW / 2;
+    return activeData.length > 1 ? (i * plotW) / (activeData.length - 1) : plotW / 2;
   };
 
   const makeTooltipText = (
@@ -495,7 +511,7 @@ export function renderCartesianChart(
           : xAxisType === 'time'
             ? formatTimeTick(tick, tz)
             : String(tick);
-        appendXAxisLabel(g, text, x, plotH + 18, Math.max(54, plotW / xScale!.ticks.length));
+        appendXAxisLabel(xTicksGroup, text, x, plotH + 18, Math.max(54, plotW / xScale!.ticks.length));
       });
       return;
     }
@@ -510,7 +526,7 @@ export function renderCartesianChart(
         ? ctx.options.xAxis.format(String(category ?? ''))
         : String(category ?? '');
       const x = getRowX(row, i, forBar);
-      appendXAxisLabel(g, text, x, plotH + 18, Math.max(44, slotW * step));
+      appendXAxisLabel(xTicksGroup, text, x, plotH + 18, Math.max(44, slotW * step));
     });
   };
 
@@ -588,6 +604,10 @@ export function renderCartesianChart(
     });
   };
 
+  const incrementalSeriesNodes: IncrementalSeriesNode[] = [];
+  let incrementalEligibleSegments = true;
+  let incrementalHasInteractiveMarks = false;
+
   const renderLineOrAreaSeries = (targetSeries: ChartSeries[], forceArea: boolean) => {
     renderIntervalLayer(targetSeries, 'band', (row, i) => getRowX(row, i, isCombo));
     targetSeries.forEach((series) => {
@@ -635,19 +655,28 @@ export function renderCartesianChart(
       });
       if (currentSeg.length > 0) segments.push(currentSeg);
 
+      if (segments.length !== 1) {
+        incrementalEligibleSegments = false;
+      }
+      let seriesAreaEl: SVGPathElement | null = null;
+      let seriesPolyEl: SVGPolylineElement | null = null;
+      let seriesLastMarkerEl: SVGElement | null = null;
+      let seriesLastMarkerShape = style.marker.shape;
+      let seriesLastMarkerSize = style.marker.size;
+      let seriesLastMarkerHitOnly = false;
+
       for (const seg of segments) {
         if (isArea && seg.length > 1) {
           const firstX = seg[0]![0];
           const lastX = seg[seg.length - 1]![0];
           const areaPath = `M ${firstX} ${axisZeroY} L ${seg.map(([x, y]) => `${x} ${y}`).join(' L ')} L ${lastX} ${axisZeroY} Z`;
-          g.appendChild(
-            createSvgEl('path', {
-              d: areaPath,
-              fill: color,
-              opacity: style.areaOpacity,
-              'data-series-key': series.key,
-            })
-          );
+          seriesAreaEl = createSvgEl('path', {
+            d: areaPath,
+            fill: color,
+            opacity: style.areaOpacity,
+            'data-series-key': series.key,
+          });
+          g.appendChild(seriesAreaEl);
         }
 
         if (seg.length > 1) {
@@ -667,10 +696,14 @@ export function renderCartesianChart(
           if (series.opacity !== undefined) {
             polyAttrs.opacity = style.opacity;
           }
-          g.appendChild(createSvgEl('polyline', polyAttrs));
+          seriesPolyEl = createSvgEl('polyline', polyAttrs);
+          g.appendChild(seriesPolyEl);
         }
 
         if (data.length <= 120) {
+          if (style.marker.visible || ctx.options.onSelect || ctx.options.onDrillThrough || psCfg.enabled) {
+            incrementalHasInteractiveMarks = true;
+          }
           for (const [x, y, row, category, val, ptIdx] of seg) {
             const globalIdx = sliced.startIndex + ptIdx;
             const pointKey = resolveDatumPointKey(row, globalIdx, psCfg.keyField);
@@ -767,6 +800,10 @@ export function renderCartesianChart(
                 );
               }
               g.appendChild(markerEl);
+              seriesLastMarkerEl = markerEl;
+              seriesLastMarkerShape = style.marker.shape;
+              seriesLastMarkerSize = markerSize;
+              seriesLastMarkerHitOnly = false;
             } else if (ctx.options.onSelect || ctx.options.onDrillThrough || psCfg.enabled) {
               const hit = createSvgEl('circle', {
                 cx: x,
@@ -806,10 +843,29 @@ export function renderCartesianChart(
                 );
               }
               g.appendChild(hit);
+              seriesLastMarkerEl = hit;
+              seriesLastMarkerShape = 'none';
+              seriesLastMarkerSize = 6;
+              seriesLastMarkerHitOnly = true;
             }
           }
         }
       }
+
+      incrementalSeriesNodes.push({
+        series,
+        isArea,
+        axisSide: series.yAxis === 'right' && y2Scale ? 'right' : 'left',
+        axisScale,
+        axisZeroY,
+        polyline: seriesPolyEl,
+        areaPath: seriesAreaEl,
+        lastMarkerEl: seriesLastMarkerEl,
+        lastMarkerShape: seriesLastMarkerShape,
+        lastMarkerSize: seriesLastMarkerSize,
+        lastMarkerHitOnly: seriesLastMarkerHitOnly,
+        formatter: axisFormatter,
+      });
 
       if (labelCfg && validPoints.length > 0) {
         const labeledSet = selectLabeledPointIndices(
@@ -1309,11 +1365,12 @@ export function renderCartesianChart(
     if (brushRect) g.appendChild(brushRect);
 
     const findNearestIndex = (relX: number): number => {
-      if (data.length <= 1) return 0;
+      const activeData = liveState.data;
+      if (activeData.length <= 1) return 0;
       let bestIdx = 0;
       let bestDist = Infinity;
-      for (let i = 0; i < data.length; i++) {
-        const rx = getRowX(data[i]!, i, isBarLayout);
+      for (let i = 0; i < activeData.length; i++) {
+        const rx = getRowX(activeData[i]!, i, isBarLayout);
         const dist = Math.abs(rx - relX);
         if (dist < bestDist) {
           bestDist = dist;
@@ -1333,8 +1390,9 @@ export function renderCartesianChart(
           if (enableSharedTooltip) ctx.hideTooltip();
           return;
         }
+        const activeData = liveState.data;
         const idx = findNearestIndex(relX);
-        const row = data[idx];
+        const row = activeData[idx];
         if (!row) return;
         const snapX = getRowX(row, idx, isBarLayout);
         if (crosshairLine) {
@@ -1401,12 +1459,13 @@ export function renderCartesianChart(
         const startRelY = downEv.clientY - rect.top - margin.top;
         if (startRelX < 0 || startRelX > plotW || startRelY < 0 || startRelY > plotH) return;
 
+        const curVp = ctx.getViewport();
         const isBrushDrag = enableBrush || downEv.shiftKey;
-        const isPanDrag = !isBrushDrag && enableZoom && !isFullViewport(viewport);
+        const isPanDrag = !isBrushDrag && enableZoom && !isFullViewport(curVp);
         if (!isBrushDrag && !isPanDrag) return;
 
         let dragged = false;
-        const initialVp = { ...viewport };
+        const initialVp = { ...curVp };
 
         const onMove = (moveEv: PointerEvent) => {
           const curRelX = Math.max(0, Math.min(plotW, moveEv.clientX - rect.left - margin.left));
@@ -1445,7 +1504,8 @@ export function renderCartesianChart(
           const endIdx = findNearestIndex(rightPx);
           const lo = Math.min(startIdx, endIdx);
           const hi = Math.max(startIdx, endIdx);
-          const selectedSlice = data.slice(lo, hi + 1);
+          const activeData = liveState.data;
+          const selectedSlice = activeData.slice(lo, hi + 1);
           const startCat = xField ? selectedSlice[0]?.[xField] : sliced.startIndex + lo;
           const endCat = xField
             ? selectedSlice[selectedSlice.length - 1]?.[xField]
@@ -1508,4 +1568,41 @@ export function renderCartesianChart(
   }
 
   ctx.canvasEl.appendChild(svg);
+
+  const isSimpleLineOrArea =
+    (ctx.options.type === 'line' || ctx.options.type === 'area') && !isStacked && !isCombo;
+  if (
+    isSimpleLineOrArea &&
+    incrementalEligibleSegments &&
+    incrementalSeriesNodes.length > 0 &&
+    data.length >= 2 &&
+    !hasIntervals &&
+    !hasAnyDataLabels &&
+    !(ctx.options.annotations && ctx.options.annotations.length > 0) &&
+    !ctx.options.showTrendline &&
+    !hasPointSelection &&
+    activeSelectedCategory === undefined
+  ) {
+    ctx.setIncrementalHandle?.(
+      createCartesianIncrementalHandle({
+        svg,
+        xTicksGroup,
+        xField,
+        xAxisType,
+        xAxisConfig: ctx.options.xAxis,
+        yAxisConfig: ctx.options.yAxis,
+        y2AxisConfig: ctx.options.y2Axis,
+        referenceLine: ctx.options.referenceLine,
+        leftScale: yScale,
+        rightScale: y2Scale,
+        plotW,
+        plotH,
+        chartTitle,
+        formatLeft,
+        hasInteractiveMarks: incrementalHasInteractiveMarks,
+        seriesNodes: incrementalSeriesNodes,
+        liveState,
+      })
+    );
+  }
 }

@@ -1489,6 +1489,7 @@
           <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-small-multiples">Small Multiples</button>
           <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-intervals">Intervals &amp; Error Bars</button>
           <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-point-selection">Point Selection &amp; Lasso</button>
+          <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-incremental">Incremental Updates</button>
 
           <div class="sidebar-heading" style="margin-top:12px;"><span>Data Grid</span><code>@pallattu/table</code></div>
           <button type="button" class="sidebar-item" data-tab="table">All Data Grid Demos</button>
@@ -1908,6 +1909,36 @@
           </div>
           <div id="standalone-point-selection" class="demo-chart-box" style="height:340px;"></div>
           <div id="point-selection-records" style="margin-top:10px;padding:10px 12px;border-radius:8px;border:1px solid var(--pd-border, #e2e8f0);background:var(--pd-surface-subtle, rgba(148,163,184,0.08));font-size:12px;"></div>
+        </div>
+
+        <div class="demo-card">
+          <div class="demo-card-header">
+            <div>
+              <h2>Live Telemetry Buffer: Incremental Series Updates</h2>
+              <p class="demo-card-subtitle">Append new telemetry samples or revise the latest point in a bounded 150-sample window via <code>appendPoints()</code> and <code>patchLatestPoint()</code>, with zoom follow/freeze and keyed selection reconciliation.</p>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              <label style="font-size:12px;color:var(--text-muted);display:inline-flex;align-items:center;gap:4px;">
+                Zoom Policy
+                <select id="inc-viewport-policy" aria-label="Streaming zoom viewport policy">
+                  <option value="follow" selected>Follow Live Edge</option>
+                  <option value="freeze">Freeze Historical</option>
+                </select>
+              </label>
+              <button id="btn-inc-append" class="demo-btn" type="button">Append Sample</button>
+              <button id="btn-inc-patch" class="demo-btn" type="button">Correct Latest</button>
+              <button id="btn-inc-stream" class="demo-btn" type="button">Start Stream</button>
+              <button id="btn-inc-zoom" class="demo-btn" type="button">Zoom Last 40%</button>
+              <button id="btn-inc-reset-zoom" class="demo-btn" type="button">Reset Zoom</button>
+              <button id="btn-inc-bench" class="demo-btn" type="button">Benchmark 240 Ops</button>
+              <span id="incremental-status" class="badge">150 pts | ready</span>
+              <button type="button" class="demo-btn" data-doc="charts-interactivity-api">Streaming API →</button>
+            </div>
+          </div>
+          <div id="standalone-incremental" class="demo-chart-box" style="height:300px;"></div>
+          <div id="incremental-bench-output" style="margin-top:10px;padding:10px 12px;border-radius:8px;border:1px solid var(--pd-border, #e2e8f0);background:var(--pd-surface-subtle, rgba(148,163,184,0.08));font-size:12px;color:var(--text-muted);">
+            Buffer: 150 points max (older samples evict from the front). Click Append Sample, Correct Latest, or Benchmark 240 Ops to inspect incremental vs full updates.
+          </div>
         </div>
 
         <div class="standalone-grid">

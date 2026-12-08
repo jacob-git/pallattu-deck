@@ -132,6 +132,10 @@ function buildChartOptions(
       (opts.pointSelection && typeof opts.pointSelection === 'object')
         ? (opts.pointSelection as ChartOptions['pointSelection'])
         : undefined,
+    streaming:
+      opts.streaming && typeof opts.streaming === 'object'
+        ? (opts.streaming as ChartOptions['streaming'])
+        : undefined,
     crosshair: typeof opts.crosshair === 'boolean' ? opts.crosshair : undefined,
     sharedTooltip: typeof opts.sharedTooltip === 'boolean' ? opts.sharedTooltip : undefined,
     downsample:

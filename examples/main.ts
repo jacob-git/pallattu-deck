@@ -1397,6 +1397,196 @@ function initStandaloneCharts(): void {
     });
   }
 
+  const incrementalHost = document.getElementById('standalone-incremental');
+  if (incrementalHost) {
+    const policySel = document.getElementById('inc-viewport-policy') as HTMLSelectElement | null;
+    const appendBtn = document.getElementById('btn-inc-append');
+    const patchBtn = document.getElementById('btn-inc-patch');
+    const streamBtn = document.getElementById('btn-inc-stream');
+    const zoomBtn = document.getElementById('btn-inc-zoom');
+    const resetZoomBtn = document.getElementById('btn-inc-reset-zoom');
+    const benchBtn = document.getElementById('btn-inc-bench');
+    const incStatusBadge = document.getElementById('incremental-status');
+    const benchOutputEl = document.getElementById('incremental-bench-output');
+
+    const MAX_POINTS = 150;
+    const baseTime = Date.UTC(2026, 11, 7, 12, 0, 0);
+    let seq = 0;
+
+    const makeTelemetryRow = (index: number) => ({
+      id: `tick-${index}`,
+      ts: new Date(baseTime + index * 5000).toISOString(),
+      latencyMs: Math.round(42 + Math.sin(index * 0.28) * 14 + (index % 7) * 2),
+      p95Ms: Math.round(68 + Math.cos(index * 0.22) * 16 + (index % 5) * 3),
+    });
+
+    const initialTelemetry = Array.from({ length: MAX_POINTS }, (_, idx) => {
+      seq = idx + 1;
+      return makeTelemetryRow(seq);
+    });
+
+    const buildIncOptions = (data: Record<string, unknown>[]): ChartOptions => ({
+      type: 'line',
+      xField: 'ts',
+      xAxis: { type: 'time', ticks: 6 },
+      yAxis: { title: 'Latency (ms)', min: 0, max: 120 },
+      interactiveZoom: true,
+      crosshair: true,
+      sharedTooltip: true,
+      showLegend: true,
+      streaming: {
+        maxPoints: MAX_POINTS,
+        viewportPolicy: (policySel?.value as 'follow' | 'freeze' | undefined) ?? 'follow',
+        keyField: 'id',
+      },
+      series: [
+        { key: 'latencyMs', label: 'Median (ms)', color: '#2563eb', strokeWidth: 2, marker: 'none' },
+        {
+          key: 'p95Ms',
+          label: 'P95 (ms)',
+          color: '#f59e0b',
+          lineStyle: 'dashed',
+          strokeWidth: 2,
+          marker: 'none',
+        },
+      ],
+      data,
+    });
+
+    const incChart = new PallattuChart(incrementalHost, buildIncOptions(initialTelemetry));
+    mountedDemoCharts.push(incChart);
+
+    const updateIncBadge = (label: string, mode?: string) => {
+      if (!incStatusBadge) return;
+      const vp = incChart.getState().viewport;
+      const zoomTag = vp.start > 0.001 || vp.end < 0.999 ? ` | zoom ${Math.round(vp.start * 100)}-${Math.round(vp.end * 100)}%` : '';
+      incStatusBadge.textContent = `${incChart.getData().length} pts | ${label}${mode ? ` (${mode})` : ''}${zoomTag}`;
+    };
+
+    appendBtn?.addEventListener('click', () => {
+      seq += 1;
+      const next = makeTelemetryRow(seq);
+      const policy = (policySel?.value as 'follow' | 'freeze' | undefined) ?? 'follow';
+      const res = incChart.appendPoints(next, { viewportPolicy: policy });
+      updateIncBadge(`#${seq}: ${next.latencyMs}ms`, res.mode);
+    });
+
+    patchBtn?.addEventListener('click', () => {
+      const current = incChart.getData();
+      const latest = current[current.length - 1];
+      if (!latest) return;
+      const correctedMedian = Math.min(115, Number(latest.latencyMs) + 12);
+      const correctedP95 = Math.min(118, Number(latest.p95Ms) + 16);
+      const res = incChart.patchLatestPoint(
+        { latencyMs: correctedMedian, p95Ms: correctedP95 },
+        { matchX: latest.ts }
+      );
+      updateIncBadge(`corrected -> ${correctedMedian}ms`, res.mode);
+    });
+
+    policySel?.addEventListener('change', () => {
+      const dataCopy = incChart.getData().slice();
+      incChart.update(buildIncOptions(dataCopy));
+      updateIncBadge(`policy: ${policySel.value}`);
+    });
+
+    zoomBtn?.addEventListener('click', () => {
+      incChart.setViewport({ start: 0.6, end: 1 });
+      updateIncBadge('zoomed tail');
+    });
+
+    resetZoomBtn?.addEventListener('click', () => {
+      incChart.resetZoom();
+      updateIncBadge('full window');
+    });
+
+    let streamTimer: ReturnType<typeof setInterval> | null = null;
+    streamBtn?.addEventListener('click', () => {
+      if (streamTimer) {
+        clearInterval(streamTimer);
+        streamTimer = null;
+        streamBtn.textContent = 'Start Stream';
+        updateIncBadge('paused');
+        return;
+      }
+      streamBtn.textContent = 'Pause Stream';
+      streamTimer = setInterval(() => {
+        if (!incrementalHost.isConnected) {
+          if (streamTimer) clearInterval(streamTimer);
+          streamTimer = null;
+          return;
+        }
+        seq += 1;
+        const policy = (policySel?.value as 'follow' | 'freeze' | undefined) ?? 'follow';
+        const res = incChart.appendPoints(makeTelemetryRow(seq), { viewportPolicy: policy });
+        updateIncBadge(`#${seq}`, res.mode);
+      }, 450);
+    });
+
+    benchBtn?.addEventListener('click', () => {
+      const benchSize = 300;
+      const opsCount = 120;
+      const baseData = Array.from({ length: benchSize }, (_, idx) => makeTelemetryRow(idx + 1));
+      const benchOpts: ChartOptions = {
+        type: 'line',
+        xField: 'ts',
+        xAxis: { type: 'time', ticks: 5 },
+        yAxis: { min: 0, max: 120 },
+        streaming: { maxPoints: benchSize, viewportPolicy: 'follow', keyField: 'id' },
+        series: [
+          { key: 'latencyMs', label: 'Median', color: '#2563eb', marker: 'none' },
+          { key: 'p95Ms', label: 'P95', color: '#f59e0b', marker: 'none' },
+        ],
+        data: baseData.slice(),
+      };
+
+      const offscreenA = document.createElement('div');
+      offscreenA.style.cssText = 'position:fixed;left:-9999px;width:640px;height:280px;';
+      const offscreenB = document.createElement('div');
+      offscreenB.style.cssText = 'position:fixed;left:-9999px;width:640px;height:280px;';
+      document.body.append(offscreenA, offscreenB);
+
+      try {
+        const fastChart = new PallattuChart(offscreenA, { ...benchOpts, data: baseData.slice() });
+        const fullChart = new PallattuChart(offscreenB, { ...benchOpts, data: baseData.slice() });
+
+        const tFast0 = performance.now();
+        let fastHits = 0;
+        for (let i = 0; i < opsCount; i++) {
+          const sample = makeTelemetryRow(benchSize + i + 1);
+          const a = fastChart.appendPoints(sample);
+          const p = fastChart.patchLatestPoint({ latencyMs: Number(sample.latencyMs) + 4 });
+          if (a.mode === 'incremental') fastHits += 1;
+          if (p.mode === 'incremental') fastHits += 1;
+        }
+        const fastMs = Math.max(0.1, performance.now() - tFast0);
+
+        let fullData = baseData.slice();
+        const tFull0 = performance.now();
+        for (let i = 0; i < opsCount; i++) {
+          const sample = makeTelemetryRow(benchSize + i + 1);
+          fullData = fullData.slice(1).concat(sample);
+          fullChart.update({ ...benchOpts, data: fullData });
+          const corrected = { ...fullData[fullData.length - 1]!, latencyMs: Number(sample.latencyMs) + 4 };
+          fullData = fullData.slice(0, -1).concat(corrected);
+          fullChart.update({ ...benchOpts, data: fullData });
+        }
+        const fullMs = Math.max(0.1, performance.now() - tFull0);
+
+        const speedup = (fullMs / fastMs).toFixed(1);
+        if (benchOutputEl) {
+          benchOutputEl.textContent = `Workload bounded-telemetry-300x120 (240 ops): incremental ${fastMs.toFixed(1)} ms (${fastHits}/240 fast-path) vs full update() ${fullMs.toFixed(1)} ms (${speedup}x speedup).`;
+        }
+        updateIncBadge(`benchmark ${speedup}x`, 'incremental');
+        fastChart.destroy();
+        fullChart.destroy();
+      } finally {
+        offscreenA.remove();
+        offscreenB.remove();
+      }
+    });
+  }
+
   const barHost = document.getElementById('standalone-bar');
   if (barHost) {
     mountedDemoCharts.push(

@@ -629,6 +629,61 @@ export function DealClusterExplorer({ data }: { data: Record<string, unknown>[] 
   );
 }`,
   },
+  'standalone-incremental': {
+    ts: `// npm install @pallattu/charts
+import { PallattuChart } from '@pallattu/charts';
+
+const chart = new PallattuChart(document.getElementById('standalone-incremental')!, {
+  type: 'line',
+  xField: 'ts',
+  xAxis: { type: 'time' },
+  yAxis: { title: 'Latency (ms)', min: 0, max: 120 },
+  interactiveZoom: true,
+  sharedTooltip: true,
+  crosshair: true,
+  streaming: { maxPoints: 150, viewportPolicy: 'follow', keyField: 'id' },
+  series: [
+    { key: 'latencyMs', label: 'Median (ms)', marker: 'none' },
+    { key: 'p95Ms', label: 'P95 (ms)', lineStyle: 'dashed', marker: 'none' },
+  ],
+  data: initialTelemetry,
+});
+
+chart.appendPoints({ id: 'tick-151', ts: nextIso, latencyMs: 51, p95Ms: 79 });
+chart.patchLatestPoint({ latencyMs: 63, p95Ms: 92 }, { matchX: nextIso });`,
+    react: `// npm install @pallattu/charts @pallattu/react react react-dom
+import { useRef } from 'react';
+import { PallattuChartView } from '@pallattu/react/charts';
+import type { PallattuChart } from '@pallattu/charts';
+
+export function LiveTelemetry({ initialTelemetry }: { initialTelemetry: Record<string, unknown>[] }) {
+  const chartRef = useRef<PallattuChart | null>(null);
+
+  return (
+    <div>
+      <button onClick={() => chartRef.current?.appendPoints(nextSample())}>
+        Append Sample
+      </button>
+      <div style={{ height: 300 }}>
+        <PallattuChartView
+          ref={chartRef}
+          type="line"
+          xField="ts"
+          xAxis={{ type: 'time' }}
+          yAxis={{ title: 'Latency (ms)', min: 0, max: 120 }}
+          interactiveZoom
+          streaming={{ maxPoints: 150, viewportPolicy: 'follow', keyField: 'id' }}
+          series={[
+            { key: 'latencyMs', label: 'Median (ms)', marker: 'none' },
+            { key: 'p95Ms', label: 'P95 (ms)', lineStyle: 'dashed', marker: 'none' },
+          ]}
+          data={initialTelemetry}
+        />
+      </div>
+    </div>
+  );
+}`,
+  },
   'standalone-area': {
     ts: `// npm install @pallattu/charts
 import { PallattuChart } from '@pallattu/charts';

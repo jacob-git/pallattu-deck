@@ -286,6 +286,29 @@ const DATA_LABEL_POSITIONS = new Set(['auto', 'top', 'bottom', 'right', 'center'
 const FACET_SCALE_MODES = new Set(['shared', 'independent']);
 const INTERVAL_STYLES = new Set(['band', 'errorBar', 'both']);
 const POINT_SELECTION_MODES = new Set(['click', 'lasso', 'both']);
+const STREAMING_VIEWPORT_POLICIES = new Set(['follow', 'freeze']);
+
+function validateStreamingOption(raw: unknown, path: string, errors: string[]): void {
+  if (!isPlainObject(raw)) {
+    errors.push(`${path}: must be a configuration object.`);
+    return;
+  }
+  if (
+    raw.maxPoints !== undefined &&
+    (!isFiniteNumber(raw.maxPoints) || !Number.isInteger(raw.maxPoints) || raw.maxPoints < 1)
+  ) {
+    errors.push(`${path}.maxPoints: must be a positive integer.`);
+  }
+  if (
+    raw.viewportPolicy !== undefined &&
+    (typeof raw.viewportPolicy !== 'string' || !STREAMING_VIEWPORT_POLICIES.has(raw.viewportPolicy))
+  ) {
+    errors.push(`${path}.viewportPolicy: must be "follow" or "freeze".`);
+  }
+  if (raw.keyField !== undefined && !isNonEmptyString(raw.keyField)) {
+    errors.push(`${path}.keyField: must be a non-empty string if provided.`);
+  }
+}
 
 function validatePointSelectionOption(raw: unknown, path: string, errors: string[]): void {
   if (typeof raw === 'boolean') return;
@@ -573,6 +596,10 @@ function validateBuiltinWidgetOptions(
 
     if (type === 'chart' && options.pointSelection !== undefined) {
       validatePointSelectionOption(options.pointSelection, `${path}.pointSelection`, errors);
+    }
+
+    if (type === 'chart' && options.streaming !== undefined) {
+      validateStreamingOption(options.streaming, `${path}.streaming`, errors);
     }
 
     if (options.referenceLine !== undefined) {

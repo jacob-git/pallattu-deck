@@ -206,6 +206,41 @@ export interface ChartPointSelectionEvent {
   source: ChartPointSelectionSource;
 }
 
+export type ChartViewportStreamPolicy = 'follow' | 'freeze';
+
+export type ChartIncrementalUpdateMode = 'incremental' | 'full' | 'noop';
+
+export interface ChartStreamingOptions {
+  /** Maximum number of rows retained in the sliding buffer when appending samples. */
+  maxPoints?: number;
+  /** Zoomed viewport behavior during appends: 'follow' keeps right edge pinned when live, 'freeze' holds visible history. */
+  viewportPolicy?: ChartViewportStreamPolicy;
+  /** Optional stable datum key field used to reconcile point selection across bounded evictions. */
+  keyField?: string;
+}
+
+export interface ChartAppendOptions {
+  /** Override streaming.maxPoints for this append call. */
+  maxPoints?: number;
+  /** Override streaming.viewportPolicy for this append call. */
+  viewportPolicy?: ChartViewportStreamPolicy;
+}
+
+export interface ChartPatchLatestOptions {
+  /** Optional x-axis value guard; when present and mismatched against the latest row, no update occurs. */
+  matchX?: unknown;
+}
+
+export interface ChartIncrementalUpdateResult {
+  mode: ChartIncrementalUpdateMode;
+  appendedCount: number;
+  evictedCount: number;
+  updatedLatest: boolean;
+  totalPoints: number;
+  viewportAdjusted: boolean;
+  selectionChanged: boolean;
+}
+
 export interface ChartState {
   version: 1;
   viewport: ChartViewport;
@@ -336,6 +371,8 @@ export interface ChartOptions {
   brushSelection?: boolean;
   /** Enable noncontiguous multi-point selection and scatter/bubble lasso. */
   pointSelection?: boolean | ChartPointSelectionOptions;
+  /** Bounded streaming and incremental update options. */
+  streaming?: ChartStreamingOptions;
   /** Render vertical crosshair line on hover. */
   crosshair?: boolean;
   /** Show multi-series shared tooltip on hover. */

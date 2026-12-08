@@ -484,4 +484,30 @@ describe('DeckConfig persistence contract', () => {
       ])
     );
   });
+
+  it('validates streaming options on chart widgets', () => {
+    const valid = makeRichSupportedConfig();
+    valid.widgets[0]!.options = {
+      ...valid.widgets[0]!.options,
+      chartType: 'line',
+      streaming: { maxPoints: 250, viewportPolicy: 'follow', keyField: 'id' },
+    };
+    expect(validateDeckConfig(valid)).toEqual({ valid: true, errors: [] });
+
+    const invalid = makeRichSupportedConfig();
+    invalid.widgets[0]!.options = {
+      ...invalid.widgets[0]!.options,
+      chartType: 'line',
+      streaming: { maxPoints: 0, viewportPolicy: 'jump', keyField: '' },
+    };
+    const res = validateDeckConfig(invalid);
+    expect(res.valid).toBe(false);
+    expect(res.errors).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('widgets[0].options.streaming.maxPoints'),
+        expect.stringContaining('widgets[0].options.streaming.viewportPolicy'),
+        expect.stringContaining('widgets[0].options.streaming.keyField'),
+      ])
+    );
+  });
 });
