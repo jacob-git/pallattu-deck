@@ -548,4 +548,51 @@ describe('DeckConfig persistence contract', () => {
       ])
     );
   });
+
+  it('validates treemap chartType and hierarchy, size, and color options on chart widgets', () => {
+    const valid = makeRichSupportedConfig();
+    valid.widgets[0]!.options = {
+      ...valid.widgets[0]!.options,
+      chartType: 'treemap',
+      treemap: {
+        hierarchyFields: ['category', 'product'],
+        sizeField: 'revenue',
+        colorField: 'margin',
+        colorScale: 'diverging',
+        colorDomain: [0, 0.6],
+        showGroupHeaders: true,
+        showColorLegend: true,
+        tilePadding: 3,
+      },
+    };
+    expect(validateDeckConfig(valid)).toEqual({ valid: true, errors: [] });
+
+    const invalid = makeRichSupportedConfig();
+    invalid.widgets[0]!.options = {
+      ...invalid.widgets[0]!.options,
+      chartType: 'treemap',
+      treemap: {
+        hierarchyFields: ['category', ''],
+        sizeField: '',
+        colorField: '',
+        colorScale: 'rainbow',
+        colorDomain: [0.5, 0.2],
+        showGroupHeaders: 'yes',
+        tilePadding: 40,
+      },
+    };
+    const res = validateDeckConfig(invalid);
+    expect(res.valid).toBe(false);
+    expect(res.errors).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('widgets[0].options.treemap.hierarchyFields'),
+        expect.stringContaining('widgets[0].options.treemap.sizeField'),
+        expect.stringContaining('widgets[0].options.treemap.colorField'),
+        expect.stringContaining('widgets[0].options.treemap.colorScale'),
+        expect.stringContaining('widgets[0].options.treemap.colorDomain'),
+        expect.stringContaining('widgets[0].options.treemap.showGroupHeaders'),
+        expect.stringContaining('widgets[0].options.treemap.tilePadding'),
+      ])
+    );
+  });
 });

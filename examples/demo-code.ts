@@ -726,6 +726,48 @@ export function ConversionFunnel({ data }: { data: Record<string, unknown>[] }) 
   );
 }`,
   },
+  'standalone-treemap': {
+    ts: `// npm install @pallattu/charts
+import { PallattuChart } from '@pallattu/charts';
+
+new PallattuChart(document.getElementById('standalone-treemap')!, {
+  type: 'treemap',
+  valueFormat: 'currency',
+  treemap: {
+    hierarchyFields: ['category', 'product'],
+    sizeField: 'revenue',
+    colorField: 'margin',
+    colorFormat: 'percent',
+    colorScale: 'diverging',
+    showGroupHeaders: true,
+  },
+  data: productPortfolio,
+  onSelect: (ev) => console.log(ev.value, ev.datum),
+});`,
+    react: `// npm install @pallattu/charts @pallattu/react react react-dom
+import { PallattuChartView } from '@pallattu/react/charts';
+
+export function ProductPortfolioTreemap({ data }: { data: Record<string, unknown>[] }) {
+  return (
+    <div style={{ height: 350 }}>
+      <PallattuChartView
+        type="treemap"
+        valueFormat="currency"
+        treemap={{
+          hierarchyFields: ['category', 'product'],
+          sizeField: 'revenue',
+          colorField: 'margin',
+          colorFormat: 'percent',
+          colorScale: 'diverging',
+          showGroupHeaders: true,
+        }}
+        data={data}
+        onSelect={(ev) => console.log(ev.value, ev.datum)}
+      />
+    </div>
+  );
+}`,
+  },
   'standalone-area': {
     ts: `// npm install @pallattu/charts
 import { PallattuChart } from '@pallattu/charts';

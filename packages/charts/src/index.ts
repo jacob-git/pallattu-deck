@@ -74,6 +74,20 @@ export {
   type FunnelStage,
 } from './funnel.js';
 export {
+  buildTreemapHierarchy,
+  computeTreemapLayout,
+  getContrastingTextColor,
+  getTreemapColorStops,
+  resolveTreemapColor,
+  squarifyRects,
+  type TreemapHierarchySummary,
+  type TreemapLayoutResult,
+  type TreemapNode,
+  type TreemapPlacedGroup,
+  type TreemapPlacedLeaf,
+  type TreemapRect,
+} from './treemap.js';
+export {
   computeLinearRegression,
   computeLinearScale,
   computeLogScale,
@@ -144,6 +158,7 @@ export type {
   ChartStreamingOptions,
   ChartThemeOverrides,
   ChartTooltipContext,
+  ChartTreemapOptions,
   ChartType,
   ChartViewport,
   ChartViewportStreamPolicy,
@@ -158,6 +173,7 @@ export type {
   SeriesLineStyle,
   SeriesMarkerConfig,
   SeriesMarkerShape,
+  TreemapColorScale,
   ValueFormatName,
   ValueFormatObject,
   ValueFormatSpec,

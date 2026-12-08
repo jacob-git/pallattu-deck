@@ -1749,6 +1749,100 @@ function initStandaloneCharts(): void {
     });
   }
 
+  const treemapHost = document.getElementById('standalone-treemap');
+  if (treemapHost) {
+    const scaleSel = document.getElementById('treemap-color-scale') as HTMLSelectElement | null;
+    const headersChk = document.getElementById('treemap-show-headers') as HTMLInputElement | null;
+    const treemapStatus = document.getElementById('treemap-status');
+    const inspectorPanel = document.getElementById('treemap-inspector-panel');
+
+    const portfolioRows = [
+      { category: 'Cloud Platform', product: 'Compute Core', revenue: 420000, margin: 0.62 },
+      { category: 'Cloud Platform', product: 'Managed DB', revenue: 280000, margin: 0.54 },
+      { category: 'Cloud Platform', product: 'Object Storage', revenue: 150000, margin: 0.48 },
+      { category: 'Hardware', product: 'Edge Appliance', revenue: 210000, margin: 0.28 },
+      { category: 'Hardware', product: 'Gateway Kit', revenue: 90000, margin: 0.14 },
+      { category: 'Services', product: 'Implementation', revenue: 180000, margin: 0.18 },
+      { category: 'Services', product: 'Premium Support', revenue: 120000, margin: 0.42 },
+    ];
+
+    const categoryTotals = new Map<string, number>();
+    for (const row of portfolioRows) {
+      categoryTotals.set(row.category, (categoryTotals.get(row.category) ?? 0) + row.revenue);
+    }
+
+    const renderTreemapInspector = (datum?: Record<string, unknown>) => {
+      if (!inspectorPanel) return;
+      inspectorPanel.innerHTML = '';
+      if (!datum) {
+        const hint = document.createElement('span');
+        hint.style.color = 'var(--text-muted)';
+        hint.textContent =
+          'Click any tile (or Tab + Enter) to inspect product revenue, margin, and parent category reconciliation.';
+        inspectorPanel.appendChild(hint);
+        return;
+      }
+      const cat = String(datum.category ?? '');
+      const prod = String(datum.product ?? '');
+      const rev = Number(datum.revenue ?? 0);
+      const margin = Number(datum.margin ?? 0);
+      const catTotal = categoryTotals.get(cat) ?? rev;
+      const summary = document.createElement('div');
+      summary.style.fontWeight = '600';
+      summary.textContent = `${cat} > ${prod} | Revenue: $${rev.toLocaleString()} (${((rev / catTotal) * 100).toFixed(1)}% of ${cat} total $${catTotal.toLocaleString()}) | Margin: ${(margin * 100).toFixed(1)}%`;
+      inspectorPanel.appendChild(summary);
+    };
+
+    const buildTreemapOptions = (): ChartOptions => {
+      const mode = scaleSel?.value ?? 'diverging';
+      const showHeaders = headersChk?.checked ?? true;
+      return {
+        type: 'treemap',
+        valueFormat: 'currency',
+        treemap: {
+          hierarchyFields: ['category', 'product'],
+          sizeField: 'revenue',
+          colorField: mode === 'category' ? undefined : 'margin',
+          colorFormat: 'percent',
+          colorScale: mode === 'sequential' ? 'sequential' : 'diverging',
+          showGroupHeaders: showHeaders,
+          showColorLegend: mode !== 'category',
+        },
+        data: portfolioRows,
+        onSelect: (ev) => {
+          treemapChart.setSelectedCategory(ev.value);
+          if (treemapStatus) {
+            treemapStatus.textContent = `${String(ev.value)} ($${Number(ev.datum.revenue ?? 0).toLocaleString()})`;
+          }
+          renderTreemapInspector(ev.datum);
+        },
+      };
+    };
+
+    const treemapChart = new PallattuChart(treemapHost, buildTreemapOptions());
+    mountedDemoCharts.push(treemapChart);
+    renderTreemapInspector();
+
+    const refreshTreemap = () => {
+      treemapChart.update(buildTreemapOptions());
+      if (treemapStatus) {
+        treemapStatus.textContent = `3 categories | $1.45M (${scaleSel?.value ?? 'diverging'})`;
+      }
+    };
+
+    scaleSel?.addEventListener('change', refreshTreemap);
+    headersChk?.addEventListener('change', refreshTreemap);
+
+    document.getElementById('btn-export-treemap-svg')?.addEventListener('click', () => {
+      const ok = treemapChart.downloadSvg('portfolio-treemap.svg');
+      if (treemapStatus && ok) treemapStatus.textContent = 'Exported SVG';
+    });
+    document.getElementById('btn-export-treemap-png')?.addEventListener('click', async () => {
+      const ok = await treemapChart.downloadPng('portfolio-treemap.png', 2);
+      if (treemapStatus && ok) treemapStatus.textContent = 'Exported PNG';
+    });
+  }
+
   const barHost = document.getElementById('standalone-bar');
   if (barHost) {
     mountedDemoCharts.push(

@@ -15,6 +15,7 @@ export type ChartType =
   | 'waterfall'
   | 'boxPlot'
   | 'funnel'
+  | 'treemap'
   | 'kpi';
 
 export type AxisScaleType = 'category' | 'linear' | 'time' | 'log';
@@ -340,6 +341,33 @@ export interface ChartFunnelOptions {
   showOverallConversion?: boolean;
 }
 
+export type TreemapColorScale =
+  | 'diverging'
+  | 'sequential'
+  | [string, string]
+  | [string, string, string];
+
+export interface ChartTreemapOptions {
+  /** Ordered hierarchy fields from parent to leaf (e.g. ['category', 'product']). */
+  hierarchyFields?: string[];
+  /** Numeric field encoding tile area (defaults to options.sizeField ?? options.yField). */
+  sizeField?: string;
+  /** Optional numeric field encoding tile color (e.g. 'margin'). */
+  colorField?: string;
+  /** Optional value format for colorField labels and legend (e.g. 'percent'). */
+  colorFormat?: ValueFormatSpec;
+  /** Color scale preset or custom hex stops when colorField is set (default 'diverging'). */
+  colorScale?: TreemapColorScale;
+  /** Optional explicit [min, max] domain for colorField. */
+  colorDomain?: [number, number];
+  /** Show parent group headers with reconciled totals when depth >= 2 (default true). */
+  showGroupHeaders?: boolean;
+  /** Show continuous color legend bar inside the SVG when colorField is set (default true). */
+  showColorLegend?: boolean;
+  /** Pixel padding between sibling tiles (default 3). */
+  tilePadding?: number;
+}
+
 export interface ChartOptions {
   type: ChartType;
   data: ChartDatum[];
@@ -355,6 +383,8 @@ export interface ChartOptions {
   bins?: number;
   /** Funnel chart stage ordering, conversion, and record-detail configuration. */
   funnel?: ChartFunnelOptions;
+  /** Treemap hierarchy, size, and color encoding configuration. */
+  treemap?: ChartTreemapOptions;
   series?: ChartSeries[];
   colors?: string[];
   xAxis?: AxisConfig;

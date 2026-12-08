@@ -36,6 +36,7 @@ import { renderHorizontalBarChart } from './render-horizontal-bar.js';
 import { renderKpiCard, renderPieOrDonutChart } from './render-pie.js';
 import { renderScatterChart } from './render-scatter.js';
 import { renderFunnelChart } from './render-funnel.js';
+import { renderTreemapChart } from './render-treemap.js';
 import { reconcileHiddenSeries } from './series-state.js';
 import type { ChartRenderContext } from './svg-helpers.js';
 import type {
@@ -1168,6 +1169,11 @@ export class PallattuChart {
 
     if (this.options.type === 'funnel') {
       renderFunnelChart(ctx, data, width, height);
+      return;
+    }
+
+    if (this.options.type === 'treemap') {
+      renderTreemapChart(ctx, data, width, height);
       return;
     }
 

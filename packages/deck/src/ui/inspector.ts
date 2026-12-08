@@ -39,6 +39,7 @@ const CHART_TYPES = [
   { value: 'waterfall', label: 'Waterfall Chart' },
   { value: 'boxPlot', label: 'Box Plot' },
   { value: 'funnel', label: 'Funnel Chart' },
+  { value: 'treemap', label: 'Treemap' },
 ];
 
 const VALUE_FORMATS = [
@@ -434,6 +435,121 @@ export function renderInspector(
 
       addFunnelFlag('showConnectors', 'data-pd-funnel-connectors', 'Show Stage Connectors');
       addFunnelFlag('showConversion', 'data-pd-funnel-conversion', 'Show Conversion & Drop-Off');
+    }
+
+    if (currentType === 'treemap') {
+      const existingTreemap =
+        widget.options?.treemap && typeof widget.options.treemap === 'object'
+          ? (widget.options.treemap as Record<string, unknown>)
+          : {};
+
+      const hierarchyInput = document.createElement('input');
+      hierarchyInput.type = 'text';
+      hierarchyInput.className = 'pd-input';
+      hierarchyInput.placeholder = 'category, product';
+      hierarchyInput.setAttribute('data-pd-treemap-hierarchy', 'true');
+      hierarchyInput.value = Array.isArray(existingTreemap.hierarchyFields)
+        ? (existingTreemap.hierarchyFields as unknown[]).map(String).join(', ')
+        : '';
+      hierarchyInput.addEventListener('change', () => {
+        const fields = hierarchyInput.value
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean);
+        callbacks.onUpdate(widget.id, {
+          options: {
+            treemap: {
+              ...existingTreemap,
+              hierarchyFields: fields.length > 0 ? fields : undefined,
+            },
+          },
+        });
+      });
+      form.appendChild(createFieldGroup('Hierarchy Fields (comma-separated)', hierarchyInput));
+
+      const currentTmSize =
+        typeof existingTreemap.sizeField === 'string'
+          ? existingTreemap.sizeField
+          : typeof widget.options?.sizeField === 'string'
+            ? widget.options.sizeField
+            : '';
+      const tmSizeSelect = createSelect(
+        [{ value: '', label: '(Use Measure / Y-Axis)' }, ...fieldOptions],
+        currentTmSize,
+        (nextSize) => {
+          callbacks.onUpdate(widget.id, {
+            options: {
+              sizeField: nextSize || undefined,
+              treemap: {
+                ...existingTreemap,
+                sizeField: nextSize || undefined,
+              },
+            },
+          });
+        }
+      );
+      tmSizeSelect.setAttribute('data-pd-treemap-size-field', 'true');
+      form.appendChild(createFieldGroup('Tile Size Field', tmSizeSelect));
+
+      const currentTmColor =
+        typeof existingTreemap.colorField === 'string' ? existingTreemap.colorField : '';
+      const tmColorSelect = createSelect(
+        [{ value: '', label: '(Category Palette)' }, ...fieldOptions],
+        currentTmColor,
+        (nextColor) => {
+          callbacks.onUpdate(widget.id, {
+            options: {
+              treemap: {
+                ...existingTreemap,
+                colorField: nextColor || undefined,
+              },
+            },
+          });
+        }
+      );
+      tmColorSelect.setAttribute('data-pd-treemap-color-field', 'true');
+      form.appendChild(createFieldGroup('Tile Color Field', tmColorSelect));
+
+      const currentTmScale =
+        typeof existingTreemap.colorScale === 'string' ? existingTreemap.colorScale : 'diverging';
+      const tmScaleSelect = createSelect(
+        [
+          { value: 'diverging', label: 'Diverging (Low -> High)' },
+          { value: 'sequential', label: 'Sequential Blue' },
+        ],
+        currentTmScale,
+        (nextScale) => {
+          callbacks.onUpdate(widget.id, {
+            options: {
+              treemap: {
+                ...existingTreemap,
+                colorScale: nextScale,
+              },
+            },
+          });
+        }
+      );
+      tmScaleSelect.setAttribute('data-pd-treemap-color-scale', 'true');
+      form.appendChild(createFieldGroup('Color Scale', tmScaleSelect));
+
+      const headersWrap = document.createElement('label');
+      headersWrap.className = 'pd-multiselect-item';
+      const headersChk = document.createElement('input');
+      headersChk.type = 'checkbox';
+      headersChk.setAttribute('data-pd-treemap-headers', 'true');
+      headersChk.checked = existingTreemap.showGroupHeaders !== false;
+      headersChk.addEventListener('change', () => {
+        callbacks.onUpdate(widget.id, {
+          options: {
+            treemap: {
+              ...existingTreemap,
+              showGroupHeaders: headersChk.checked,
+            },
+          },
+        });
+      });
+      headersWrap.append(headersChk, document.createTextNode('Show Parent Group Headers'));
+      form.appendChild(headersWrap);
     }
 
     const addChartFlag = (key: 'interactiveZoom' | 'brushSelection' | 'sharedTooltip', labelText: string) => {

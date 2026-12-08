@@ -51,6 +51,7 @@ const CHART_TYPES = new Set([
   'waterfall',
   'boxPlot',
   'funnel',
+  'treemap',
   'kpi',
 ]);
 
@@ -308,6 +309,63 @@ const FACET_SCALE_MODES = new Set(['shared', 'independent']);
 const INTERVAL_STYLES = new Set(['band', 'errorBar', 'both']);
 const POINT_SELECTION_MODES = new Set(['click', 'lasso', 'both']);
 const STREAMING_VIEWPORT_POLICIES = new Set(['follow', 'freeze']);
+const TREEMAP_COLOR_SCALES = new Set(['diverging', 'sequential']);
+
+function validateTreemapOption(raw: unknown, path: string, errors: string[]): void {
+  if (!isPlainObject(raw)) {
+    errors.push(`${path}: must be a configuration object.`);
+    return;
+  }
+  if (raw.hierarchyFields !== undefined) {
+    if (
+      !Array.isArray(raw.hierarchyFields) ||
+      raw.hierarchyFields.some((f) => !isNonEmptyString(f))
+    ) {
+      errors.push(`${path}.hierarchyFields: must be an array of non-empty strings.`);
+    }
+  }
+  if (raw.sizeField !== undefined && !isNonEmptyString(raw.sizeField)) {
+    errors.push(`${path}.sizeField: must be a non-empty string if provided.`);
+  }
+  if (raw.colorField !== undefined && !isNonEmptyString(raw.colorField)) {
+    errors.push(`${path}.colorField: must be a non-empty string if provided.`);
+  }
+  if (raw.colorScale !== undefined) {
+    if (typeof raw.colorScale === 'string') {
+      if (!TREEMAP_COLOR_SCALES.has(raw.colorScale)) {
+        errors.push(`${path}.colorScale: must be "diverging", "sequential", or hex stops.`);
+      }
+    } else if (
+      !Array.isArray(raw.colorScale) ||
+      (raw.colorScale.length !== 2 && raw.colorScale.length !== 3) ||
+      raw.colorScale.some((c) => !isNonEmptyString(c))
+    ) {
+      errors.push(`${path}.colorScale: must be "diverging", "sequential", or a 2-3 color tuple.`);
+    }
+  }
+  if (raw.colorDomain !== undefined) {
+    if (
+      !Array.isArray(raw.colorDomain) ||
+      raw.colorDomain.length !== 2 ||
+      !isFiniteNumber(raw.colorDomain[0]) ||
+      !isFiniteNumber(raw.colorDomain[1]) ||
+      raw.colorDomain[1] <= raw.colorDomain[0]
+    ) {
+      errors.push(`${path}.colorDomain: must be a [min, max] tuple with max > min.`);
+    }
+  }
+  for (const key of ['showGroupHeaders', 'showColorLegend']) {
+    if (raw[key] !== undefined && typeof raw[key] !== 'boolean') {
+      errors.push(`${path}.${key}: must be a boolean.`);
+    }
+  }
+  if (
+    raw.tilePadding !== undefined &&
+    (!isFiniteNumber(raw.tilePadding) || raw.tilePadding < 0 || raw.tilePadding > 24)
+  ) {
+    errors.push(`${path}.tilePadding: must be a finite number between 0 and 24.`);
+  }
+}
 
 function validateStreamingOption(raw: unknown, path: string, errors: string[]): void {
   if (!isPlainObject(raw)) {
@@ -625,6 +683,10 @@ function validateBuiltinWidgetOptions(
 
     if (type === 'chart' && options.funnel !== undefined) {
       validateFunnelOption(options.funnel, `${path}.funnel`, errors);
+    }
+
+    if (type === 'chart' && options.treemap !== undefined) {
+      validateTreemapOption(options.treemap, `${path}.treemap`, errors);
     }
 
     if (options.referenceLine !== undefined) {

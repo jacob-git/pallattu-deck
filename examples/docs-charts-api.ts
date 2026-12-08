@@ -26,6 +26,7 @@ export const CHARTS_API_PAGES: DocPage[] = [
       'waterfall',
       'boxPlot',
       'funnel',
+      'treemap',
       'kpi',
     ],
     sections: [
@@ -83,7 +84,7 @@ export function RevenueChart({ data }: { data: Record<string, unknown>[] }) {
       },
       {
         id: 'chart-types',
-        heading: 'Supported Chart Types (17 Families)',
+        heading: 'Supported Chart Types (18 Families)',
         table: {
           headers: ['ChartType', 'Required Fields', 'Where Demonstrated'],
           rows: [
@@ -103,6 +104,7 @@ export function RevenueChart({ data }: { data: Record<string, unknown>[] }) {
             ['waterfall', 'xField, yField, optional totalField', '[Waterfall](#example/standalone-waterfall)'],
             ['boxPlot', 'xField (group), yField (numeric)', '[Box Plot](#example/standalone-boxplot)'],
             ['funnel', 'xField (stage), optional yField, funnel', '[Conversion Funnel](#example/standalone-funnel) & Studio'],
+            ['treemap', 'treemap.hierarchyFields, sizeField, optional colorField', '[Product Treemap](#example/standalone-treemap) & Studio'],
             ['kpi', 'yField, kpiLabel, kpiSubtext', '[KPI Card](#example/standalone-kpi) & Studio'],
           ],
         },
@@ -111,7 +113,7 @@ export function RevenueChart({ data }: { data: Record<string, unknown>[] }) {
         id: 'chart-core-options',
         heading: 'Core ChartOptions & Lifecycle Methods',
         apiRows: [
-          { name: 'type', type: 'ChartType', description: 'One of the 17 built-in native SVG chart families.' },
+          { name: 'type', type: 'ChartType', description: 'One of the 18 built-in native SVG chart families.' },
           { name: 'data', type: 'ChartDatum[]', description: 'Array of record objects to plot.' },
           { name: 'caption', type: 'string', description: 'Accessible SVG title/description text alternative for screen readers.' },
           { name: 'showLegend / showGrid / showTrendline', type: 'boolean', description: 'Toggles interactive series legend, background gridlines, and linear regression trendline.' },
@@ -282,6 +284,7 @@ export function RevenueChart({ data }: { data: Record<string, unknown>[] }) {
           { name: 'totalField', type: 'string', description: 'Optional boolean field marking subtotal/total bars in waterfall charts.' },
           { name: 'bins', type: 'number', description: 'Optional bin count override for histogram charts.' },
           { name: 'funnel', type: 'ChartFunnelOptions', description: 'Ordered stageOrder, recordsField, showConnectors, showConversion, and showOverallConversion for funnel charts.' },
+          { name: 'treemap', type: 'ChartTreemapOptions', description: 'Hierarchy levels (hierarchyFields), tile sizeField, optional colorField + colorFormat + colorScale, group headers, and gradient legend.' },
         ],
       },
       {
@@ -292,6 +295,7 @@ export function RevenueChart({ data }: { data: Record<string, unknown>[] }) {
           { name: 'computeBoxPlotStats(data, xField, yField)', type: 'BoxPlotGroupStats[]', description: 'Computes min, Q1, median, Q3, max, and outliers per category.' },
           { name: 'computeWaterfallSteps(data, xField, yField, totalField?)', type: 'WaterfallStep[]', description: 'Computes cumulative running totals and start/end offsets for bridge charts.' },
           { name: 'computeFunnelStages(data, xField, yField?, options?)', type: 'FunnelStage[]', description: 'Computes ordered funnel stage counts, conversion rates, drop-off, zero-stage N/A safety, and contributing records.' },
+          { name: 'buildTreemapHierarchy / computeTreemapLayout', type: 'TreemapHierarchySummary / TreemapLayoutResult', description: 'Reconciles hierarchical parent totals against inputs and computes proportional squarified tile rectangles and colors.' },
         ],
       },
     ],

@@ -1463,10 +1463,10 @@
           <button type="button" class="sidebar-item" data-tab="charts">All Standalone Charts</button>
           <div class="sidebar-group" data-chart-group="charts">
             <button type="button" class="sidebar-item sidebar-group-toggle" id="btn-charts-menu-toggle" aria-expanded="false">
-              <span>Chart Types (17)</span>
+              <span>Chart Types (18)</span>
               <span class="sidebar-chevron" aria-hidden="true">▸</span>
             </button>
-            <div class="sidebar-sublist" role="group" aria-label="All 17 chart types">
+            <div class="sidebar-sublist" role="group" aria-label="All 18 chart types">
               <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-bar">Bar Chart</button>
               <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-stacked">Stacked Bar</button>
               <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-normalized">Normalized Stack (+/-)</button>
@@ -1483,6 +1483,7 @@
               <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-heatmap">Heatmap</button>
               <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-waterfall">Waterfall</button>
               <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-funnel">Funnel</button>
+              <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-treemap">Treemap</button>
               <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-kpi">KPI Card</button>
             </div>
           </div>
@@ -1614,7 +1615,7 @@
                   <span class="product-pkg">@pallattu/charts</span>
                 </div>
                 <p style="margin-top:8px;">
-                  17 native SVG families (combo, funnel, waterfall, heatmap, box plot, histogram, scatter), zoom/pan, range navigator, 10K-point downsampling, and standalone SVG/PNG export.
+                  18 native SVG families (combo, funnel, treemap, waterfall, heatmap, box plot, scatter), zoom/pan, range navigator, 10K-point downsampling, and standalone SVG/PNG export.
                 </p>
               </div>
               <div class="product-card-footer">
@@ -1965,6 +1966,35 @@
           </div>
           <div id="standalone-funnel" class="demo-chart-box" style="height:320px;"></div>
           <div id="funnel-records-panel" style="margin-top:10px;padding:10px 12px;border-radius:8px;border:1px solid var(--pd-border, #e2e8f0);background:var(--pd-surface-subtle, rgba(148,163,184,0.08));font-size:12px;"></div>
+        </div>
+
+        <div class="demo-card">
+          <div class="demo-card-header">
+            <div>
+              <h2>Product Portfolio: Revenue &amp; Margin Treemap</h2>
+              <p class="demo-card-subtitle">Hierarchical squarified treemap (<code>category → product</code>) where tile area encodes <code>revenue</code>, color encodes <code>margin</code>, and parent headers reconcile category totals against input rows.</p>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              <label style="font-size:12px;color:var(--text-muted);display:inline-flex;align-items:center;gap:4px;">
+                Color
+                <select id="treemap-color-scale" aria-label="Treemap color encoding">
+                  <option value="diverging" selected>Diverging (Margin)</option>
+                  <option value="sequential">Sequential (Margin)</option>
+                  <option value="category">Category Palette</option>
+                </select>
+              </label>
+              <label style="font-size:12px;color:var(--text-muted);display:inline-flex;align-items:center;gap:4px;cursor:pointer;">
+                <input id="treemap-show-headers" type="checkbox" checked />
+                Group Headers
+              </label>
+              <button id="btn-export-treemap-svg" class="demo-btn" type="button">Export SVG</button>
+              <button id="btn-export-treemap-png" class="demo-btn" type="button">Export PNG</button>
+              <span id="treemap-status" class="badge">3 categories | $1.45M</span>
+              <button type="button" class="demo-btn" data-doc="charts-series-api">Treemap API →</button>
+            </div>
+          </div>
+          <div id="standalone-treemap" class="demo-chart-box" style="height:350px;"></div>
+          <div id="treemap-inspector-panel" style="margin-top:10px;padding:10px 12px;border-radius:8px;border:1px solid var(--pd-border, #e2e8f0);background:var(--pd-surface-subtle, rgba(148,163,184,0.08));font-size:12px;"></div>
         </div>
 
         <div class="standalone-grid">

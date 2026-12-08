@@ -140,6 +140,10 @@ function buildChartOptions(
       opts.funnel && typeof opts.funnel === 'object'
         ? (opts.funnel as ChartOptions['funnel'])
         : undefined,
+    treemap:
+      opts.treemap && typeof opts.treemap === 'object'
+        ? (opts.treemap as ChartOptions['treemap'])
+        : undefined,
     crosshair: typeof opts.crosshair === 'boolean' ? opts.crosshair : undefined,
     sharedTooltip: typeof opts.sharedTooltip === 'boolean' ? opts.sharedTooltip : undefined,
     downsample:
