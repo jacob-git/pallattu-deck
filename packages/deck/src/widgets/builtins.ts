@@ -136,6 +136,10 @@ function buildChartOptions(
       opts.streaming && typeof opts.streaming === 'object'
         ? (opts.streaming as ChartOptions['streaming'])
         : undefined,
+    funnel:
+      opts.funnel && typeof opts.funnel === 'object'
+        ? (opts.funnel as ChartOptions['funnel'])
+        : undefined,
     crosshair: typeof opts.crosshair === 'boolean' ? opts.crosshair : undefined,
     sharedTooltip: typeof opts.sharedTooltip === 'boolean' ? opts.sharedTooltip : undefined,
     downsample:
@@ -187,6 +191,7 @@ function buildChartOptions(
         value: event.value,
         seriesKey: event.seriesKey,
         datum: event.datum,
+        records: event.records,
       });
     },
   };

@@ -202,6 +202,7 @@ export interface DeckDrillThroughEvent {
   value: unknown;
   seriesKey?: string;
   datum?: DatasetRow;
+  records?: DatasetRow[];
 }
 
 export interface WidgetContext {

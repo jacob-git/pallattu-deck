@@ -35,6 +35,7 @@ import { renderFacetedChart } from './render-facets.js';
 import { renderHorizontalBarChart } from './render-horizontal-bar.js';
 import { renderKpiCard, renderPieOrDonutChart } from './render-pie.js';
 import { renderScatterChart } from './render-scatter.js';
+import { renderFunnelChart } from './render-funnel.js';
 import { reconcileHiddenSeries } from './series-state.js';
 import type { ChartRenderContext } from './svg-helpers.js';
 import type {
@@ -1162,6 +1163,11 @@ export class PallattuChart {
 
     if (this.options.type === 'boxPlot') {
       renderBoxPlotChart(ctx, data, width, height);
+      return;
+    }
+
+    if (this.options.type === 'funnel') {
+      renderFunnelChart(ctx, data, width, height);
       return;
     }
 

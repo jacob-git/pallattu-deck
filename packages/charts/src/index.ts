@@ -69,6 +69,11 @@ export {
   type FacetPanelPlacement,
 } from './facets.js';
 export {
+  computeFunnelStages,
+  formatFunnelPercent,
+  type FunnelStage,
+} from './funnel.js';
+export {
   computeLinearRegression,
   computeLinearScale,
   computeLogScale,
@@ -121,6 +126,7 @@ export type {
   ChartDrillThroughEvent,
   ChartExportOptions,
   ChartFacetConfig,
+  ChartFunnelOptions,
   ChartIncrementalUpdateMode,
   ChartIncrementalUpdateResult,
   ChartMessages,

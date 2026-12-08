@@ -1587,6 +1587,168 @@ function initStandaloneCharts(): void {
     });
   }
 
+  const funnelHost = document.getElementById('standalone-funnel');
+  if (funnelHost) {
+    const includeZeroChk = document.getElementById('funnel-include-zero') as HTMLInputElement | null;
+    const connectorsChk = document.getElementById('funnel-show-connectors') as HTMLInputElement | null;
+    const funnelStatus = document.getElementById('funnel-status');
+    const funnelRecordsPanel = document.getElementById('funnel-records-panel');
+
+    const baseFunnelData = [
+      {
+        stage: 'Signup',
+        users: 1200,
+        accounts: [
+          { account: 'Northstar Ops', plan: 'Growth', source: 'Organic' },
+          { account: 'Harbor Health', plan: 'Enterprise', source: 'Partner' },
+          { account: 'Kestrel Retail', plan: 'Starter', source: 'Ads' },
+        ],
+      },
+      {
+        stage: 'Verified',
+        users: 936,
+        accounts: [
+          { account: 'Northstar Ops', plan: 'Growth', source: 'Organic' },
+          { account: 'Harbor Health', plan: 'Enterprise', source: 'Partner' },
+        ],
+      },
+      {
+        stage: 'Trial',
+        users: 468,
+        accounts: [
+          { account: 'Northstar Ops', plan: 'Growth', source: 'Organic' },
+          { account: 'Beacon Cloud', plan: 'Pro', source: 'Referral' },
+        ],
+      },
+      {
+        stage: 'Checkout',
+        users: 210,
+        accounts: [
+          { account: 'Harbor Health', plan: 'Enterprise', source: 'Partner' },
+          { account: 'Solstice Energy', plan: 'Pro', source: 'Organic' },
+        ],
+      },
+      {
+        stage: 'Payment',
+        users: 156,
+        accounts: [
+          { account: 'Harbor Health', plan: 'Enterprise', source: 'Partner' },
+        ],
+      },
+    ];
+
+    const renderFunnelRecords = (
+      stageName: string | null,
+      records: Array<Record<string, unknown>>,
+      datum?: Record<string, unknown>
+    ) => {
+      if (!funnelRecordsPanel) return;
+      funnelRecordsPanel.innerHTML = '';
+      if (!stageName) {
+        const hint = document.createElement('span');
+        hint.style.color = 'var(--text-muted)';
+        hint.textContent =
+          'Select any stage bar (click or Tab + Enter) to inspect its conversion summary and contributing accounts.';
+        funnelRecordsPanel.appendChild(hint);
+        return;
+      }
+
+      const countVal = Number(datum?.users ?? records.length);
+      const header = document.createElement('div');
+      header.style.fontWeight = '600';
+      header.style.marginBottom = '6px';
+      header.textContent = `Stage "${stageName}": ${countVal.toLocaleString()} accounts (${records.length} sampled records shown)`;
+      funnelRecordsPanel.appendChild(header);
+
+      if (records.length === 0) {
+        const empty = document.createElement('div');
+        empty.style.color = 'var(--text-muted)';
+        empty.textContent = 'No contributing records at this stage (0 count handled safely without dividing by zero).';
+        funnelRecordsPanel.appendChild(empty);
+        return;
+      }
+
+      const chips = document.createElement('div');
+      chips.style.display = 'flex';
+      chips.style.flexWrap = 'wrap';
+      chips.style.gap = '6px';
+      for (const r of records) {
+        const chip = document.createElement('span');
+        chip.setAttribute('data-funnel-record', String(r.account ?? 'record'));
+        chip.style.padding = '3px 8px';
+        chip.style.borderRadius = '999px';
+        chip.style.border = '1px solid var(--pd-border, #cbd5e1)';
+        chip.style.fontSize = '11px';
+        chip.textContent = `${String(r.account ?? '')} | ${String(r.plan ?? '')} (${String(r.source ?? '')})`;
+        chips.appendChild(chip);
+      }
+      funnelRecordsPanel.appendChild(chips);
+    };
+
+    const buildFunnelOptions = (): ChartOptions => {
+      const includeZero = includeZeroChk?.checked ?? false;
+      const showConnectors = connectorsChk?.checked ?? true;
+      const stageOrder = includeZero
+        ? ['Signup', 'Verified', 'Security Review', 'Trial', 'Checkout', 'Payment']
+        : ['Signup', 'Verified', 'Trial', 'Checkout', 'Payment'];
+      const data = includeZero
+        ? [
+            ...baseFunnelData.slice(0, 2),
+            { stage: 'Security Review', users: 0, accounts: [] },
+            ...baseFunnelData.slice(2),
+          ]
+        : baseFunnelData;
+
+      return {
+        type: 'funnel',
+        xField: 'stage',
+        yField: 'users',
+        funnel: {
+          stageOrder,
+          recordsField: 'accounts',
+          showConnectors,
+          showConversion: true,
+          showOverallConversion: true,
+        },
+        data,
+        onSelect: (ev) => {
+          const stageName = String(ev.value);
+          funnelChart.setSelectedCategory(stageName);
+          const recs = ev.records ?? [];
+          if (funnelStatus) {
+            funnelStatus.textContent = `${stageName}: ${Number(ev.datum.users ?? 0).toLocaleString()} (${recs.length} records)`;
+          }
+          renderFunnelRecords(stageName, recs, ev.datum);
+        },
+      };
+    };
+
+    const funnelChart = new PallattuChart(funnelHost, buildFunnelOptions());
+    mountedDemoCharts.push(funnelChart);
+    renderFunnelRecords(null, []);
+
+    const refreshFunnel = () => {
+      funnelChart.update(buildFunnelOptions());
+      const includeZero = includeZeroChk?.checked ?? false;
+      if (funnelStatus) {
+        funnelStatus.textContent = includeZero ? '6 stages (with 0-count stage)' : '5 stages';
+      }
+      renderFunnelRecords(null, []);
+    };
+
+    includeZeroChk?.addEventListener('change', refreshFunnel);
+    connectorsChk?.addEventListener('change', refreshFunnel);
+
+    document.getElementById('btn-export-funnel-svg')?.addEventListener('click', () => {
+      const ok = funnelChart.downloadSvg('conversion-funnel.svg');
+      if (funnelStatus && ok) funnelStatus.textContent = 'Exported SVG';
+    });
+    document.getElementById('btn-export-funnel-png')?.addEventListener('click', async () => {
+      const ok = await funnelChart.downloadPng('conversion-funnel.png', 2);
+      if (funnelStatus && ok) funnelStatus.textContent = 'Exported PNG';
+    });
+  }
+
   const barHost = document.getElementById('standalone-bar');
   if (barHost) {
     mountedDemoCharts.push(

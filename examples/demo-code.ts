@@ -684,6 +684,48 @@ export function LiveTelemetry({ initialTelemetry }: { initialTelemetry: Record<s
   );
 }`,
   },
+  'standalone-funnel': {
+    ts: `// npm install @pallattu/charts
+import { PallattuChart } from '@pallattu/charts';
+
+new PallattuChart(document.getElementById('standalone-funnel')!, {
+  type: 'funnel',
+  xField: 'stage',
+  yField: 'users',
+  funnel: {
+    stageOrder: ['Signup', 'Verified', 'Trial', 'Checkout', 'Payment'],
+    recordsField: 'accounts',
+    showConnectors: true,
+    showConversion: true,
+  },
+  data: funnelStages,
+  onSelect: (ev) => {
+    console.log(ev.value, ev.records);
+  },
+});`,
+    react: `// npm install @pallattu/charts @pallattu/react react react-dom
+import { PallattuChartView } from '@pallattu/react/charts';
+
+export function ConversionFunnel({ data }: { data: Record<string, unknown>[] }) {
+  return (
+    <div style={{ height: 320 }}>
+      <PallattuChartView
+        type="funnel"
+        xField="stage"
+        yField="users"
+        funnel={{
+          stageOrder: ['Signup', 'Verified', 'Trial', 'Checkout', 'Payment'],
+          recordsField: 'accounts',
+          showConnectors: true,
+          showConversion: true,
+        }}
+        data={data}
+        onSelect={(ev) => console.log(ev.value, ev.records)}
+      />
+    </div>
+  );
+}`,
+  },
   'standalone-area': {
     ts: `// npm install @pallattu/charts
 import { PallattuChart } from '@pallattu/charts';

@@ -50,6 +50,7 @@ const CHART_TYPES = new Set([
   'heatmap',
   'waterfall',
   'boxPlot',
+  'funnel',
   'kpi',
 ]);
 
@@ -268,6 +269,26 @@ function validateQuerySpec(input: unknown, path: string, errors: string[]): void
     (!isFiniteNumber(input.offset) || !Number.isInteger(input.offset) || input.offset < 0)
   ) {
     errors.push(`${path}.offset: must be a non-negative integer.`);
+  }
+}
+
+function validateFunnelOption(raw: unknown, path: string, errors: string[]): void {
+  if (!isPlainObject(raw)) {
+    errors.push(`${path}: must be a configuration object.`);
+    return;
+  }
+  if (raw.stageOrder !== undefined) {
+    if (!Array.isArray(raw.stageOrder) || raw.stageOrder.some((s) => !isNonEmptyString(s))) {
+      errors.push(`${path}.stageOrder: must be an array of non-empty strings.`);
+    }
+  }
+  if (raw.recordsField !== undefined && !isNonEmptyString(raw.recordsField)) {
+    errors.push(`${path}.recordsField: must be a non-empty string if provided.`);
+  }
+  for (const key of ['showConnectors', 'showConversion', 'showOverallConversion']) {
+    if (raw[key] !== undefined && typeof raw[key] !== 'boolean') {
+      errors.push(`${path}.${key}: must be a boolean.`);
+    }
   }
 }
 
@@ -600,6 +621,10 @@ function validateBuiltinWidgetOptions(
 
     if (type === 'chart' && options.streaming !== undefined) {
       validateStreamingOption(options.streaming, `${path}.streaming`, errors);
+    }
+
+    if (type === 'chart' && options.funnel !== undefined) {
+      validateFunnelOption(options.funnel, `${path}.funnel`, errors);
     }
 
     if (options.referenceLine !== undefined) {

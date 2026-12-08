@@ -510,4 +510,42 @@ describe('DeckConfig persistence contract', () => {
       ])
     );
   });
+
+  it('validates funnel chartType and options on chart widgets', () => {
+    const valid = makeRichSupportedConfig();
+    valid.widgets[0]!.options = {
+      ...valid.widgets[0]!.options,
+      chartType: 'funnel',
+      funnel: {
+        stageOrder: ['Signup', 'Verified', 'Trial', 'Checkout', 'Payment'],
+        recordsField: 'accounts',
+        showConnectors: true,
+        showConversion: true,
+        showOverallConversion: true,
+      },
+    };
+    expect(validateDeckConfig(valid)).toEqual({ valid: true, errors: [] });
+
+    const invalid = makeRichSupportedConfig();
+    invalid.widgets[0]!.options = {
+      ...invalid.widgets[0]!.options,
+      chartType: 'funnel',
+      funnel: {
+        stageOrder: ['Signup', ''],
+        recordsField: '',
+        showConnectors: 'yes',
+        showConversion: 123,
+      },
+    };
+    const res = validateDeckConfig(invalid);
+    expect(res.valid).toBe(false);
+    expect(res.errors).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('widgets[0].options.funnel.stageOrder'),
+        expect.stringContaining('widgets[0].options.funnel.recordsField'),
+        expect.stringContaining('widgets[0].options.funnel.showConnectors'),
+        expect.stringContaining('widgets[0].options.funnel.showConversion'),
+      ])
+    );
+  });
 });

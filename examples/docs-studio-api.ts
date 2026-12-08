@@ -313,8 +313,8 @@ const result = deck.query({
         table: {
           headers: ['Widget Type', 'Supported Standalone Options (JSON-Persisted)', 'Notes'],
           rows: [
-            ['chart (all 16 families)', 'chartType (bar, stackedBar, normalizedStackedBar, horizontalBar, line, area, combo, pie, donut, scatter, bubble, heatmap, histogram, waterfall, boxPlot, kpi), xField, yField, seriesField, series', 'All 16 chart families supported in both standalone @pallattu/charts and Studio'],
-            ['chart (analytical fields)', 'sizeField (bubble), valueField (heatmap), totalField (waterfall), bins (histogram)', 'Configurable via Inspector and preserved across JSON save/reopen'],
+            ['chart (all 17 families)', 'chartType (bar, stackedBar, normalizedStackedBar, horizontalBar, line, area, combo, pie, donut, scatter, bubble, heatmap, histogram, waterfall, boxPlot, funnel, kpi), xField, yField, seriesField, series', 'All 17 chart families supported in both standalone @pallattu/charts and Studio'],
+            ['chart (analytical fields)', 'sizeField (bubble), valueField (heatmap), totalField (waterfall), bins (histogram), funnel (funnel)', 'Configurable via Inspector and preserved across JSON save/reopen'],
             ['chart (exploration & style)', 'xAxis, yAxis, y2Axis, annotations, referenceLine, valueFormat, palette, colors, showLegend, showGrid, showTrendline, interactiveZoom, showNavigator, brushSelection, crosshair, sharedTooltip, downsample', 'Function formatters (formatValue, formatTooltip) remain host-side in memory'],
             ['table', 'columns, searchable, columnFilters, selectable, editable, groupBy (string | string[]), pinnedTotals, pagination, density, exportable, exportFilename', 'Custom cellRenderer, detailRenderer, and onBeforeEditCommit remain host-side callbacks'],
           ],

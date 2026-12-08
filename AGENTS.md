@@ -27,7 +27,7 @@ The repository uses native **npm workspaces** (`packages/*`) with strict one-way
 packages/
 ├── data/     # @pallattu/data: schema inference, filtering, grouping, aggregations, sorting, pivoting, computed fields, CSV, async adapter
 ├── layout/   # @pallattu/layout: grid math (collision, compaction, responsive breakpoints) & Pointer Events drag/resize
-├── charts/   # @pallattu/charts: native SVG charts (16 chart families) & KPI cards
+├── charts/   # @pallattu/charts: native SVG charts (17 chart families) & KPI cards
 ├── table/    # @pallattu/table: virtualized data table, editing, grouping, tree/detail rows, remote row model, CSV export
 ├── deck/     # @pallattu/deck: dashboard controller, store, save coordinator, config schema, widget adapters, builder UI, Web Component
 └── react/    # @pallattu/react: optional thin React wrappers (peerDependency: react >= 18)

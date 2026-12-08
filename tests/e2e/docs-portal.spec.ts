@@ -195,10 +195,10 @@ test.describe('Docs Portal, Interactive Theme Builder, and Quick Search', () => 
     await page.locator('#btn-add-invalid-widget').click();
     await expect(page.locator('#deck-mount')).toContainText('options.message must be a non-empty string');
 
-    // 3. Charts: Explorer linked table sync + all 16 chart types menu + Bubble/Normalized/Bar/Area/Pie/KPI
+    // 3. Charts: Explorer linked table sync + all 17 chart types menu + Bubble/Normalized/Bar/Area/Pie/KPI
     await page.locator('[data-tab="charts"]').click();
     await expect(page.locator('.sidebar-group[data-chart-group="charts"]')).toHaveClass(/open/);
-    await expect(page.locator('.sidebar-group[data-chart-group="charts"] [data-tab-jump="charts"]')).toHaveCount(16);
+    await expect(page.locator('.sidebar-group[data-chart-group="charts"] [data-tab-jump="charts"]')).toHaveCount(17);
     await expect(page.locator('#standalone-explorer-table .pt-table-root')).toBeVisible();
     await expect(page.locator('#standalone-bubble svg')).toBeVisible();
     await expect(page.locator('#standalone-normalized svg')).toBeVisible();

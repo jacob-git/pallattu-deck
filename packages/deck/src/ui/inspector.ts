@@ -38,6 +38,7 @@ const CHART_TYPES = [
   { value: 'histogram', label: 'Histogram' },
   { value: 'waterfall', label: 'Waterfall Chart' },
   { value: 'boxPlot', label: 'Box Plot' },
+  { value: 'funnel', label: 'Funnel Chart' },
 ];
 
 const VALUE_FORMATS = [
@@ -374,6 +375,65 @@ export function renderInspector(
         });
       });
       form.appendChild(createFieldGroup('Histogram Bins', binsInput));
+    }
+
+    if (currentType === 'funnel') {
+      const existingFunnel =
+        widget.options?.funnel && typeof widget.options.funnel === 'object'
+          ? (widget.options.funnel as Record<string, unknown>)
+          : {};
+
+      const orderInput = document.createElement('input');
+      orderInput.type = 'text';
+      orderInput.className = 'pd-input';
+      orderInput.placeholder = 'Signup, Verified, Trial, Payment';
+      orderInput.setAttribute('data-pd-funnel-stage-order', 'true');
+      orderInput.value = Array.isArray(existingFunnel.stageOrder)
+        ? (existingFunnel.stageOrder as unknown[]).map(String).join(', ')
+        : '';
+      orderInput.addEventListener('change', () => {
+        const stages = orderInput.value
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean);
+        callbacks.onUpdate(widget.id, {
+          options: {
+            funnel: {
+              ...existingFunnel,
+              stageOrder: stages.length > 0 ? stages : undefined,
+            },
+          },
+        });
+      });
+      form.appendChild(createFieldGroup('Funnel Stage Order (comma-separated)', orderInput));
+
+      const addFunnelFlag = (
+        flag: 'showConnectors' | 'showConversion',
+        attr: string,
+        labelText: string
+      ) => {
+        const wrap = document.createElement('label');
+        wrap.className = 'pd-multiselect-item';
+        const chk = document.createElement('input');
+        chk.type = 'checkbox';
+        chk.setAttribute(attr, 'true');
+        chk.checked = existingFunnel[flag] !== false;
+        chk.addEventListener('change', () => {
+          callbacks.onUpdate(widget.id, {
+            options: {
+              funnel: {
+                ...existingFunnel,
+                [flag]: chk.checked,
+              },
+            },
+          });
+        });
+        wrap.append(chk, document.createTextNode(labelText));
+        form.appendChild(wrap);
+      };
+
+      addFunnelFlag('showConnectors', 'data-pd-funnel-connectors', 'Show Stage Connectors');
+      addFunnelFlag('showConversion', 'data-pd-funnel-conversion', 'Show Conversion & Drop-Off');
     }
 
     const addChartFlag = (key: 'interactiveZoom' | 'brushSelection' | 'sharedTooltip', labelText: string) => {

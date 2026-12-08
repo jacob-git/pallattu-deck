@@ -14,6 +14,7 @@ export type ChartType =
   | 'heatmap'
   | 'waterfall'
   | 'boxPlot'
+  | 'funnel'
   | 'kpi';
 
 export type AxisScaleType = 'category' | 'linear' | 'time' | 'log';
@@ -156,6 +157,7 @@ export interface ChartSelectEvent {
   value: unknown;
   seriesKey?: string;
   datum: ChartDatum;
+  records?: ChartDatum[];
   facetField?: string;
   facetValue?: string;
 }
@@ -165,6 +167,7 @@ export interface ChartDrillThroughEvent {
   value: unknown;
   seriesKey?: string;
   datum: ChartDatum;
+  records?: ChartDatum[];
   chartType: ChartType;
   facetField?: string;
   facetValue?: string;
@@ -324,6 +327,19 @@ export interface ChartExportOptions {
   background?: string;
 }
 
+export interface ChartFunnelOptions {
+  /** Explicit ordered stage names. Missing stages are included with count 0. */
+  stageOrder?: string[];
+  /** Optional datum field holding contributing records on pre-aggregated stage rows. */
+  recordsField?: string;
+  /** Render translucent tapered connectors between adjacent stages (default true). */
+  showConnectors?: boolean;
+  /** Display step conversion and drop-off from the previous stage (default true). */
+  showConversion?: boolean;
+  /** Display overall conversion percentage from the first stage (default true). */
+  showOverallConversion?: boolean;
+}
+
 export interface ChartOptions {
   type: ChartType;
   data: ChartDatum[];
@@ -337,6 +353,8 @@ export interface ChartOptions {
   totalField?: string;
   /** Optional number of bins for `histogram` charts. */
   bins?: number;
+  /** Funnel chart stage ordering, conversion, and record-detail configuration. */
+  funnel?: ChartFunnelOptions;
   series?: ChartSeries[];
   colors?: string[];
   xAxis?: AxisConfig;
