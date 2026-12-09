@@ -89,6 +89,7 @@ function buildChartOptions(
   const valueFormat = opts.valueFormat as ValueFormatSpec | undefined;
   const formatValue =
     typeof opts.formatValue === 'function' ? (opts.formatValue as (v: number) => string) : undefined;
+  const hasSelectAction = ctx.hasWidgetAction?.('select') ?? false;
   const crossFilter = opts.crossFilter !== false;
 
   const ownFilter = ctx.getFilters().find((rule) => rule.id === widget.id);
@@ -172,8 +173,19 @@ function buildChartOptions(
     kpiLabel: typeof opts.kpiLabel === 'string' ? opts.kpiLabel : undefined,
     kpiSubtext: typeof opts.kpiSubtext === 'string' ? opts.kpiSubtext : undefined,
     onSelect:
-      crossFilter && xField
+      (crossFilter && xField) || hasSelectAction
         ? (event) => {
+            if (ctx.hasWidgetAction?.('select')) {
+              ctx.emitSelect?.({
+                datasetId: widget.query?.datasetId ?? widget.datasetId,
+                field: event.field,
+                value: event.value,
+                seriesKey: event.seriesKey,
+                datum: event.datum,
+                records: event.records,
+              });
+              return;
+            }
             const current = ctx.getFilters().find((rule) => rule.id === widget.id);
             if (current && current.field === event.field && current.value === event.value) {
               ctx.emitFilter(null);

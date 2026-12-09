@@ -33,6 +33,10 @@ const WINDOW_OPS = new Set([
 const COMPUTED_FIELD_OPS = new Set(['add', 'sub', 'mul', 'div']);
 
 const FILTER_CONTROL_KINDS = new Set(['select', 'multiSelect', 'range', 'dateRange']);
+const ACTION_TRIGGERS = new Set(['select', 'drillThrough']);
+const ACTION_KINDS = new Set(['navigatePage', 'filter', 'resetFilters']);
+const ACTION_RESET_BEHAVIORS = new Set(['restoreOrigin', 'clearActionFilters', 'keepFilters']);
+const ACTION_FILTER_SCOPES = new Set(['global', 'dataset', 'widget']);
 
 const CHART_TYPES = new Set([
   'bar',
@@ -1089,6 +1093,110 @@ export function validateDeckConfig(input: unknown): ValidationResult {
         }
         if (typeof c.createdAt !== 'string' || !c.createdAt.trim()) {
           errors.push(`${cPath}.createdAt: must be an ISO timestamp string.`);
+        }
+      });
+    }
+  }
+
+  if (input.actions !== undefined) {
+    if (!Array.isArray(input.actions)) {
+      errors.push('actions: must be an array if provided.');
+    } else {
+      const seenActionIds = new Set<string>();
+      const validPageIds = Array.isArray(input.pages)
+        ? new Set(
+            input.pages
+              .filter((p): p is { id: string } => isPlainObject(p) && isNonEmptyString(p.id))
+              .map((p) => p.id)
+          )
+        : null;
+
+      input.actions.forEach((action, idx) => {
+        const aPath = `actions[${idx}]`;
+        if (!isPlainObject(action)) {
+          errors.push(`${aPath}: must be an object.`);
+          return;
+        }
+        if (!isNonEmptyString(action.id)) {
+          errors.push(`${aPath}.id: must be a non-empty string.`);
+        } else if (seenActionIds.has(action.id)) {
+          errors.push(`${aPath}.id: duplicate action id "${action.id}".`);
+        } else {
+          seenActionIds.add(action.id);
+        }
+        if (action.label !== undefined && typeof action.label !== 'string') {
+          errors.push(`${aPath}.label: must be a string.`);
+        }
+        if (!isNonEmptyString(action.sourceWidgetId)) {
+          errors.push(`${aPath}.sourceWidgetId: must be a non-empty string.`);
+        }
+        if (typeof action.trigger !== 'string' || !ACTION_TRIGGERS.has(action.trigger)) {
+          errors.push(`${aPath}.trigger: must be "select" or "drillThrough".`);
+        }
+        if (typeof action.kind !== 'string' || !ACTION_KINDS.has(action.kind)) {
+          errors.push(`${aPath}.kind: must be "navigatePage", "filter", or "resetFilters".`);
+        }
+        if (action.kind === 'navigatePage') {
+          if (!isNonEmptyString(action.targetPageId)) {
+            errors.push(`${aPath}.targetPageId: must be a non-empty string for navigatePage.`);
+          } else if (validPageIds && !validPageIds.has(action.targetPageId)) {
+            errors.push(`${aPath}.targetPageId: unknown page id "${action.targetPageId}".`);
+          }
+        } else if (action.targetPageId !== undefined && !isNonEmptyString(action.targetPageId)) {
+          errors.push(`${aPath}.targetPageId: must be a non-empty string if provided.`);
+        }
+        if (
+          action.filterScope !== undefined &&
+          (typeof action.filterScope !== 'string' || !ACTION_FILTER_SCOPES.has(action.filterScope))
+        ) {
+          errors.push(`${aPath}.filterScope: must be "global", "dataset", or "widget".`);
+        }
+        if (action.targetDatasetId !== undefined && !isNonEmptyString(action.targetDatasetId)) {
+          errors.push(`${aPath}.targetDatasetId: must be a non-empty string if provided.`);
+        }
+        if (action.targetWidgetIds !== undefined) {
+          if (
+            !Array.isArray(action.targetWidgetIds) ||
+            action.targetWidgetIds.some((id) => !isNonEmptyString(id))
+          ) {
+            errors.push(`${aPath}.targetWidgetIds: must be an array of non-empty strings.`);
+          }
+        }
+        if (
+          action.resetBehavior !== undefined &&
+          (typeof action.resetBehavior !== 'string' || !ACTION_RESET_BEHAVIORS.has(action.resetBehavior))
+        ) {
+          errors.push(
+            `${aPath}.resetBehavior: must be "restoreOrigin", "clearActionFilters", or "keepFilters".`
+          );
+        }
+        if (action.parameterMappings !== undefined) {
+          if (!Array.isArray(action.parameterMappings)) {
+            errors.push(`${aPath}.parameterMappings: must be an array.`);
+          } else {
+            action.parameterMappings.forEach((m, mIdx) => {
+              const mPath = `${aPath}.parameterMappings[${mIdx}]`;
+              if (!isPlainObject(m)) {
+                errors.push(`${mPath}: must be an object.`);
+                return;
+              }
+              if (!isNonEmptyString(m.sourceField)) {
+                errors.push(`${mPath}.sourceField: must be a non-empty string.`);
+              }
+              if (!isNonEmptyString(m.targetField)) {
+                errors.push(`${mPath}.targetField: must be a non-empty string.`);
+              }
+              if (
+                m.operator !== undefined &&
+                (typeof m.operator !== 'string' || !FILTER_OPERATORS.has(m.operator))
+              ) {
+                errors.push(`${mPath}.operator: unsupported filter operator.`);
+              }
+              if (m.targetDatasetId !== undefined && !isNonEmptyString(m.targetDatasetId)) {
+                errors.push(`${mPath}.targetDatasetId: must be a non-empty string if provided.`);
+              }
+            });
+          }
         }
       });
     }

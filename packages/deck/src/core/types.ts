@@ -174,6 +174,68 @@ export interface DeckSaveResult {
   conflict?: boolean;
 }
 
+export type DeckActionTrigger = 'select' | 'drillThrough';
+
+export type DeckActionKind = 'navigatePage' | 'filter' | 'resetFilters';
+
+export type DeckActionResetBehavior =
+  | 'restoreOrigin'
+  | 'clearActionFilters'
+  | 'keepFilters';
+
+export interface DeckActionParameterMapping {
+  /** Field on the selected datum/event, or '$value' / '$seriesKey'. */
+  sourceField: string;
+  /** Field filtered on the destination dataset or target widgets. */
+  targetField: string;
+  /** Filter operator applied to the mapped parameter (default 'eq'). */
+  operator?: FilterOperator;
+  /** Optional explicit target dataset ID for this mapped filter. */
+  targetDatasetId?: string;
+}
+
+export interface DeckActionConfig {
+  id: string;
+  label?: string;
+  /** Widget ID that triggers this action (or '*' for any widget). */
+  sourceWidgetId: string;
+  trigger: DeckActionTrigger;
+  kind: DeckActionKind;
+  /** Destination page ID when kind === 'navigatePage'. */
+  targetPageId?: string;
+  /** Mapped parameters copied from selected datum/event into FilterRules. */
+  parameterMappings?: DeckActionParameterMapping[];
+  /** Scope applied to generated FilterRules ('global' | 'dataset' | 'widget', default 'dataset'). */
+  filterScope?: FilterScope;
+  /** Explicit target dataset ID when filterScope === 'dataset'. */
+  targetDatasetId?: string;
+  /** Explicit target widget IDs when filterScope === 'widget'. */
+  targetWidgetIds?: string[];
+  /** Behavior when navigating back from a drill page (default 'restoreOrigin'). */
+  resetBehavior?: DeckActionResetBehavior;
+}
+
+export interface DeckNavigationEntry {
+  actionId: string;
+  actionLabel: string;
+  sourceWidgetId: string;
+  fromPageId: string | null;
+  toPageId: string | null;
+  originFilters: FilterRule[];
+  appliedFilterIds: string[];
+  parameterSummary: string;
+  resetBehavior: DeckActionResetBehavior;
+}
+
+export interface DeckActionExecutedEvent {
+  action: DeckActionConfig;
+  sourceWidgetId: string;
+  fromPageId: string | null;
+  toPageId: string | null;
+  appliedFilters: FilterRule[];
+  navigationDepth: number;
+}
+
 export interface DeckConfig {
   version: 1;
   id: string;
@@ -185,6 +247,7 @@ export interface DeckConfig {
   widgets: WidgetConfig[];
   filters: FilterRule[];
   filterControls?: FilterControlConfig[];
+  actions?: DeckActionConfig[];
   relationships?: DatasetRelationship[];
   comments?: DeckComment[];
   theme?: DeckTheme;
@@ -216,6 +279,8 @@ export interface WidgetContext {
   query: (spec: QuerySpec) => QueryResult;
   queryAsync: (spec: QuerySpec, signal?: AbortSignal) => Promise<QueryResult>;
   emitFilter: (rule: FilterRule | null) => void;
+  emitSelect?: (event: Omit<DeckDrillThroughEvent, 'widgetId'>) => void;
+  hasWidgetAction?: (trigger: DeckActionTrigger) => boolean;
   emitDrillThrough?: (event: Omit<DeckDrillThroughEvent, 'widgetId'>) => void;
   updateOptions: (patch: Record<string, unknown>) => void;
 }
@@ -258,6 +323,7 @@ export interface DeckOptions {
     meta: { revision: number }
   ) => void | DeckSaveResult | Promise<void | DeckSaveResult>;
   onDrillThrough?: (event: DeckDrillThroughEvent) => void;
+  onActionExecuted?: (event: DeckActionExecutedEvent) => void;
 }
 
 export interface DeckEventMap {
@@ -269,6 +335,8 @@ export interface DeckEventMap {
   widgetSelect: { widgetId: string | null };
   filterChange: { filters: FilterRule[] };
   drillThrough: DeckDrillThroughEvent;
+  actionExecuted: DeckActionExecutedEvent;
+  navigationChange: { stack: DeckNavigationEntry[]; activePageId: string | null };
   save: { config: DeckConfig };
 }
 

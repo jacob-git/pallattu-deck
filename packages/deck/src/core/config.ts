@@ -48,6 +48,7 @@ export function createDefaultConfig(overrides?: Partial<DeckConfig>): DeckConfig
     ...(overrides?.filterControls
       ? { filterControls: cloneConfig(overrides.filterControls) }
       : {}),
+    ...(overrides?.actions ? { actions: cloneConfig(overrides.actions) } : {}),
     ...(overrides?.relationships
       ? { relationships: cloneConfig(overrides.relationships) }
       : {}),

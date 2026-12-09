@@ -255,6 +255,118 @@ const previewEl = document.getElementById('config-preview')!;
 
 const studioSaveModeSelect = document.getElementById('select-studio-save-mode') as HTMLSelectElement | null;
 
+const QUARTERLY_DRILL_ORDERS = [
+  { orderId: 'ORD-301', quarter: 'Q1', region: 'North America', customer: 'Northstar', product: 'Platform', revenue: 42000, status: 'Fulfilled' },
+  { orderId: 'ORD-302', quarter: 'Q1', region: 'EMEA', customer: 'Bergmann', product: 'Analytics', revenue: 28000, status: 'Fulfilled' },
+  { orderId: 'ORD-303', quarter: 'Q1', region: 'APAC', customer: 'PacificTel', product: 'Services', revenue: 19000, status: 'Fulfilled' },
+  { orderId: 'ORD-304', quarter: 'Q2', region: 'North America', customer: 'Solstice', product: 'Platform', revenue: 51000, status: 'Fulfilled' },
+  { orderId: 'ORD-305', quarter: 'Q2', region: 'EMEA', customer: 'KlaraPay', product: 'Analytics', revenue: 34000, status: 'Fulfilled' },
+  { orderId: 'ORD-306', quarter: 'Q2', region: 'APAC', customer: 'Vanguard', product: 'Platform', revenue: 39000, status: 'Fulfilled' },
+  { orderId: 'ORD-307', quarter: 'Q3', region: 'North America', customer: 'Redwood', product: 'Platform', revenue: 64000, status: 'Fulfilled' },
+  { orderId: 'ORD-308', quarter: 'Q3', region: 'EMEA', customer: 'Vitesse', product: 'Platform', revenue: 46000, status: 'Pending' },
+  { orderId: 'ORD-309', quarter: 'Q3', region: 'EMEA', customer: 'Helios AG', product: 'Analytics', revenue: 31000, status: 'Fulfilled' },
+  { orderId: 'ORD-310', quarter: 'Q3', region: 'APAC', customer: 'HarborNet', product: 'Services', revenue: 27000, status: 'Fulfilled' },
+  { orderId: 'ORD-311', quarter: 'Q4', region: 'North America', customer: 'Crestline', product: 'Platform', revenue: 72000, status: 'Fulfilled' },
+  { orderId: 'ORD-312', quarter: 'Q4', region: 'EMEA', customer: 'NordicCloud', product: 'Analytics', revenue: 49000, status: 'Fulfilled' },
+  { orderId: 'ORD-313', quarter: 'Q4', region: 'APAC', customer: 'MetroBank', product: 'Platform', revenue: 44000, status: 'Pending' },
+];
+
+function makeQuarterlyDrillConfig() {
+  return createDefaultConfig({
+    id: 'quarterly-drill-demo',
+    title: 'Quarterly Sales Drill Path',
+    pages: [
+      { id: 'quarterly-overview', title: 'Quarterly Overview' },
+      { id: 'order-detail', title: 'Order Detail' },
+    ],
+    activePageId: 'quarterly-overview',
+    filterControls: [
+      { id: 'qd-region', datasetId: 'quarterly_orders', field: 'region', label: 'Region', kind: 'select' },
+    ],
+    actions: [
+      {
+        id: 'drill-quarter-orders',
+        label: 'Open Order Detail',
+        sourceWidgetId: 'q-revenue-chart',
+        trigger: 'select',
+        kind: 'navigatePage',
+        targetPageId: 'order-detail',
+        parameterMappings: [{ sourceField: 'quarter', targetField: 'quarter', operator: 'eq' }],
+        filterScope: 'dataset',
+        targetDatasetId: 'quarterly_orders',
+        resetBehavior: 'restoreOrigin',
+      },
+    ],
+    widgets: [
+      {
+        id: 'q-total-kpi',
+        type: 'kpi',
+        title: 'Total Quarterly Revenue',
+        pageId: 'quarterly-overview',
+        position: { x: 0, y: 0, w: 4, h: 2 },
+        query: {
+          datasetId: 'quarterly_orders',
+          aggregations: [{ field: 'revenue', op: 'sum', as: 'revenue' }],
+        },
+        options: { yField: 'revenue', valueFormat: 'currency', kpiLabel: 'Click any quarter to drill' },
+      },
+      {
+        id: 'q-revenue-chart',
+        type: 'chart',
+        title: 'Quarterly Revenue (Select Quarter to Open Orders)',
+        pageId: 'quarterly-overview',
+        position: { x: 4, y: 0, w: 8, h: 4 },
+        query: {
+          datasetId: 'quarterly_orders',
+          groupBy: ['quarter'],
+          aggregations: [{ field: 'revenue', op: 'sum', as: 'revenue' }],
+          sort: [{ field: 'quarter', direction: 'asc' }],
+        },
+        options: {
+          chartType: 'bar',
+          xField: 'quarter',
+          yField: 'revenue',
+          valueFormat: 'currency',
+          showLegend: false,
+        },
+      },
+      {
+        id: 'q-detail-kpi',
+        type: 'kpi',
+        title: 'Selected Orders Revenue',
+        pageId: 'order-detail',
+        position: { x: 0, y: 0, w: 4, h: 2 },
+        query: {
+          datasetId: 'quarterly_orders',
+          aggregations: [{ field: 'revenue', op: 'sum', as: 'revenue' }],
+        },
+        options: { yField: 'revenue', valueFormat: 'currency', kpiLabel: 'Filtered by drill selection' },
+      },
+      {
+        id: 'q-order-table',
+        type: 'table',
+        title: 'Matching Quarter Orders',
+        pageId: 'order-detail',
+        position: { x: 0, y: 2, w: 12, h: 5 },
+        query: { datasetId: 'quarterly_orders' },
+        options: {
+          searchable: true,
+          exportable: true,
+          columns: [
+            { key: 'orderId', label: 'Order ID', width: 110 },
+            { key: 'quarter', label: 'Quarter', width: 90 },
+            { key: 'region', label: 'Region', width: 130 },
+            { key: 'customer', label: 'Customer', width: 140 },
+            { key: 'product', label: 'Product', width: 120 },
+            { key: 'status', label: 'Status', width: 110 },
+            { key: 'revenue', label: 'Revenue', align: 'right', valueFormat: 'currency' },
+          ],
+        },
+      },
+    ],
+  });
+}
+
 const deck = new PallattuDeck({
   config: hashConfig ?? savedJson ?? makeDefaultDemoConfig(),
   datasets: [
@@ -262,6 +374,7 @@ const deck = new PallattuDeck({
     { id: 'orders', name: 'Orders (Returns Demo)', rows: RETURNS_DEMO_ORDERS },
     { id: 'returns', name: 'Returns (Returns Demo)', rows: RETURNS_DEMO_RETURNS },
     { id: 'quarterly_windows', name: 'Quarterly Revenue (Windows)', rows: QUARTERLY_WINDOW_ROWS },
+    { id: 'quarterly_orders', name: 'Quarterly Orders (Drill Demo)', rows: QUARTERLY_DRILL_ORDERS },
   ],
   mode: 'view',
   async onSave(config, meta) {
@@ -381,6 +494,9 @@ templateSelect?.addEventListener('change', () => {
     deck.setMode('edit');
   } else if (val === 'windows-yoy') {
     deck.loadConfig(makeQuarterlyWindowsConfig());
+    deck.setMode('view');
+  } else if (val === 'quarterly-drill') {
+    deck.loadConfig(makeQuarterlyDrillConfig());
     deck.setMode('view');
   } else {
     deck.loadConfig(
@@ -3091,6 +3207,11 @@ const STUDIO_TEMPLATES_META: Record<string, { title: string; description: string
     description:
       'Prior-period YoY percent change, 3-quarter rolling average, regional rank, and share of total across KPIs, charts, and grid.',
   },
+  'quarterly-drill': {
+    title: 'Quarterly Drill Path',
+    description:
+      'Select any quarterly revenue bar to open the Order Detail page with mapped quarter filters and navigate back with origin context restored.',
+  },
   'executive-kpi': {
     title: 'Executive KPI Overview',
     description:
@@ -3347,6 +3468,14 @@ if (qsDialog && qsInput && qsList) {
       kind: 'Demo',
       keywords: 'quarterly growth yoy rolling average rank share windows postWindowFilters studio',
       onSelect: () => activateStudioTemplatePage('windows-yoy'),
+    },
+    {
+      id: 'demo-quarterly-drill',
+      title: 'Quarterly Sales Drill Path (Studio Actions)',
+      subtitle: 'Select a quarterly result to open Order Detail with mapped parameters and return with origin context restored',
+      kind: 'Demo',
+      keywords: 'actions drill path navigatePage parameterMappings filterScope resetBehavior back navigation studio',
+      onSelect: () => activateStudioTemplatePage('quarterly-drill'),
     },
     {
       id: 'demo-explorer-sync',

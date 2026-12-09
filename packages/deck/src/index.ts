@@ -2,6 +2,13 @@ import './styles/pallattu-deck.css';
 
 export { PallattuDeck } from './core/deck.js';
 export {
+  applyBackResetBehavior,
+  buildActionFilters,
+  mergeActionFilters,
+  resolveActionParameterValue,
+  resolveMatchingActions,
+} from './core/actions.js';
+export {
   DECK_CONFIG_VERSION,
   DEFAULT_LAYOUT,
   cloneConfig,
@@ -62,6 +69,12 @@ export type {
   DatasetRow,
   DateGrain,
   DeckCapabilities,
+  DeckActionConfig,
+  DeckActionExecutedEvent,
+  DeckActionKind,
+  DeckActionParameterMapping,
+  DeckActionResetBehavior,
+  DeckActionTrigger,
   DeckComment,
   DeckConfig,
   DeckDensity,
@@ -71,6 +84,7 @@ export type {
   DeckLayoutConfig,
   DeckMessages,
   DeckMode,
+  DeckNavigationEntry,
   DeckOptions,
   DeckPageConfig,
   DeckSaveResult,

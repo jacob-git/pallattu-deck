@@ -1,5 +1,6 @@
 import { cloneConfig } from './config.js';
 import type {
+  DeckActionConfig,
   DeckConfig,
   DeckMode,
   FilterControlConfig,
@@ -151,6 +152,10 @@ export class DeckStore {
     const exists = this.state.config.widgets.some((w) => w.id === widgetId);
     if (!exists) return false;
     this.pushHistory();
+    const existingActions = this.state.config.actions;
+    const nextActions = existingActions
+      ? existingActions.filter((a) => a.sourceWidgetId !== widgetId)
+      : undefined;
     this.state = {
       ...this.state,
       selectedWidgetId:
@@ -158,6 +163,7 @@ export class DeckStore {
       config: {
         ...this.state.config,
         widgets: this.state.config.widgets.filter((w) => w.id !== widgetId),
+        ...(nextActions !== undefined ? { actions: nextActions } : {}),
       },
     };
     this.notify();
@@ -315,6 +321,47 @@ export class DeckStore {
       },
     };
     this.notify();
+  }
+
+  setActivePage(pageId: string, filters?: FilterRule[]): void {
+    this.state = {
+      ...this.state,
+      config: {
+        ...this.state.config,
+        ...(pageId ? { activePageId: pageId } : {}),
+        ...(filters !== undefined ? { filters: cloneConfig(filters) } : {}),
+      },
+    };
+    this.notify();
+  }
+
+  addAction(action: DeckActionConfig): void {
+    this.pushHistory();
+    const existing = this.state.config.actions ?? [];
+    this.state = {
+      ...this.state,
+      config: {
+        ...this.state.config,
+        actions: [...existing.filter((a) => a.id !== action.id), cloneConfig(action)],
+      },
+    };
+    this.notify();
+  }
+
+  removeAction(actionId: string): boolean {
+    const existing = this.state.config.actions ?? [];
+    const next = existing.filter((a) => a.id !== actionId);
+    if (next.length === existing.length) return false;
+    this.pushHistory();
+    this.state = {
+      ...this.state,
+      config: {
+        ...this.state.config,
+        actions: next,
+      },
+    };
+    this.notify();
+    return true;
   }
 
   addFilterControl(control: FilterControlConfig): void {

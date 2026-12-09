@@ -658,4 +658,66 @@ describe('DeckConfig persistence contract', () => {
       ])
     );
   });
+
+  it('validates configurable dashboard actions, target pages, parameter mappings, and reset behaviors', () => {
+    const valid = makeRichSupportedConfig();
+    valid.pages = [
+      { id: 'overview', title: 'Overview' },
+      { id: 'order-detail', title: 'Order Detail' },
+    ];
+    valid.activePageId = 'overview';
+    valid.actions = [
+      {
+        id: 'drill-orders',
+        label: 'Open Order Detail',
+        sourceWidgetId: 'w-chart',
+        trigger: 'select',
+        kind: 'navigatePage',
+        targetPageId: 'order-detail',
+        parameterMappings: [
+          { sourceField: 'quarter', targetField: 'quarter', operator: 'eq' },
+        ],
+        filterScope: 'dataset',
+        targetDatasetId: 'sales',
+        resetBehavior: 'restoreOrigin',
+      },
+    ];
+    expect(validateDeckConfig(valid)).toEqual({ valid: true, errors: [] });
+
+    const invalid = makeRichSupportedConfig();
+    invalid.pages = [{ id: 'overview', title: 'Overview' }];
+    invalid.actions = [
+      {
+        id: 'dup',
+        sourceWidgetId: 'w-chart',
+        trigger: 'hover' as never,
+        kind: 'navigatePage',
+        targetPageId: 'missing-page',
+        parameterMappings: [{ sourceField: '', targetField: '', operator: 'badOp' as never }],
+        filterScope: 'unknown' as never,
+        resetBehavior: 'wipeEverything' as never,
+      },
+      {
+        id: 'dup',
+        sourceWidgetId: '',
+        trigger: 'select',
+        kind: 'filter',
+      },
+    ];
+    const res = validateDeckConfig(invalid);
+    expect(res.valid).toBe(false);
+    expect(res.errors).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('actions[0].trigger'),
+        expect.stringContaining('actions[0].targetPageId'),
+        expect.stringContaining('actions[0].parameterMappings[0].sourceField'),
+        expect.stringContaining('actions[0].parameterMappings[0].targetField'),
+        expect.stringContaining('actions[0].parameterMappings[0].operator'),
+        expect.stringContaining('actions[0].filterScope'),
+        expect.stringContaining('actions[0].resetBehavior'),
+        expect.stringContaining('actions[1].id: duplicate action id "dup"'),
+        expect.stringContaining('actions[1].sourceWidgetId'),
+      ])
+    );
+  });
 });

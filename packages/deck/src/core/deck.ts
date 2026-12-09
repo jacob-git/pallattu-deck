@@ -9,6 +9,12 @@ import {
   type LayoutItem,
 } from '@pallattu/layout';
 import {
+  applyBackResetBehavior,
+  buildActionFilters,
+  mergeActionFilters,
+  resolveMatchingActions,
+} from './actions.js';
+import {
   cloneConfig,
   createDefaultConfig,
   parseDeckConfig,
@@ -25,6 +31,10 @@ import type {
   DatasetDefinition,
   DatasetRelationship,
   DatasetRow,
+  DeckActionConfig,
+  DeckActionExecutedEvent,
+  DeckActionResetBehavior,
+  DeckActionTrigger,
   DeckCapabilities,
   DeckComment,
   DeckConfig,
@@ -34,6 +44,7 @@ import type {
   DeckEventMap,
   DeckMessages,
   DeckMode,
+  DeckNavigationEntry,
   DeckOptions,
   DeckPageConfig,
   DeckSaveResult,
@@ -88,11 +99,13 @@ export class PallattuDeck {
   private rootEl: HTMLElement | null = null;
   private toolbarEl: HTMLElement | null = null;
   private pageTabsEl: HTMLElement | null = null;
+  private drillBarEl: HTMLElement | null = null;
   private filterBarEl: HTMLElement | null = null;
   private workspaceEl: HTMLElement | null = null;
   private gridEl: HTMLElement | null = null;
   private inspectorEl: HTMLElement | null = null;
   private liveRegionEl: HTMLElement | null = null;
+  private navigationStack: DeckNavigationEntry[] = [];
   private unsubscribeStore: (() => void) | null = null;
   private resizeObserver: ResizeObserver | null = null;
   private resizeRafId: number | null = null;
@@ -113,6 +126,7 @@ export class PallattuDeck {
     meta: { revision: number }
   ) => void | DeckSaveResult | Promise<void | DeckSaveResult>;
   private onDrillThrough?: (event: DeckDrillThroughEvent) => void;
+  private onActionExecuted?: (event: DeckActionExecutedEvent) => void;
 
   constructor(options: DeckOptions = {}) {
     const initialConfig = this.resolveInitialConfig(options);
@@ -125,6 +139,7 @@ export class PallattuDeck {
     this.messages = options.messages ?? {};
     this.onSave = options.onSave;
     this.onDrillThrough = options.onDrillThrough;
+    this.onActionExecuted = options.onActionExecuted;
 
     this.saveCoordinator = new SaveCoordinator({
       initialRevision: initialConfig.revision ?? 1,
@@ -214,6 +229,14 @@ export class PallattuDeck {
     this.pageTabsEl.setAttribute('data-pd-page-tabs', 'true');
     this.pageTabsEl.style.display = 'none';
     this.rootEl.appendChild(this.pageTabsEl);
+
+    this.drillBarEl = document.createElement('div');
+    this.drillBarEl.className = 'pd-drill-bar';
+    this.drillBarEl.setAttribute('role', 'navigation');
+    this.drillBarEl.setAttribute('aria-label', 'Drill path navigation');
+    this.drillBarEl.setAttribute('data-pd-drill-bar', 'true');
+    this.drillBarEl.style.display = 'none';
+    this.rootEl.appendChild(this.drillBarEl);
 
     this.filterBarEl = document.createElement('div');
     this.filterBarEl.className = 'pd-filter-bar';
@@ -328,6 +351,8 @@ export class PallattuDeck {
     this.rootEl?.remove();
     this.rootEl = null;
     this.toolbarEl = null;
+    this.pageTabsEl = null;
+    this.drillBarEl = null;
     this.filterBarEl = null;
     this.workspaceEl = null;
     this.gridEl = null;
@@ -882,12 +907,17 @@ export class PallattuDeck {
   loadConfig(input: DeckConfig | string): void {
     const nextConfig =
       typeof input === 'string' ? parseDeckConfig(input) : this.validateAndClone(input);
+    this.navigationStack = [];
     if (nextConfig.relationships) {
       for (const rel of nextConfig.relationships) {
         this.dataEngine.registerRelationship(rel);
       }
     }
     this.store.replaceConfig(nextConfig, false);
+    this.events.emit('navigationChange', {
+      stack: [],
+      activePageId: this.getActivePageId(),
+    });
     this.events.emit('change', { config: this.store.getConfig() });
   }
 
@@ -903,6 +933,213 @@ export class PallattuDeck {
     return this.saveCoordinator.getStatus();
   }
 
+  getActions(): DeckActionConfig[] {
+    return cloneConfig(this.store.getConfig().actions ?? []);
+  }
+
+  addAction(action: DeckActionConfig): DeckActionConfig {
+    const cfg = this.store.getConfig();
+    const nextActions = [
+      ...(cfg.actions ?? []).filter((a) => a.id !== action.id),
+      cloneConfig(action),
+    ];
+    const check = validateDeckConfig({ ...cfg, actions: nextActions });
+    if (!check.valid) {
+      throw new Error(`Invalid DeckActionConfig: ${check.errors.join(' ')}`);
+    }
+    this.store.addAction(action);
+    this.events.emit('change', { config: this.store.getConfig() });
+    return cloneConfig(action);
+  }
+
+  removeAction(actionId: string): boolean {
+    const removed = this.store.removeAction(actionId);
+    if (removed) {
+      this.events.emit('change', { config: this.store.getConfig() });
+    }
+    return removed;
+  }
+
+  getNavigationStack(): DeckNavigationEntry[] {
+    return cloneConfig(this.navigationStack);
+  }
+
+  canNavigateBack(): boolean {
+    return this.navigationStack.length > 0;
+  }
+
+  navigateBack(overrideResetBehavior?: DeckActionResetBehavior): DeckNavigationEntry | null {
+    const entry = this.navigationStack.pop();
+    if (!entry) return null;
+
+    const cfg = this.store.getConfig();
+    const nextFilters = applyBackResetBehavior(cfg.filters, entry, overrideResetBehavior);
+    const hasOriginPage =
+      entry.fromPageId !== null && Boolean(cfg.pages?.some((p) => p.id === entry.fromPageId));
+    const targetPageId = hasOriginPage ? entry.fromPageId! : '';
+
+    this.store.setActivePage(targetPageId, nextFilters);
+    const nextActiveId = this.getActivePageId();
+    this.events.emit('filterChange', { filters: nextFilters });
+    this.events.emit('navigationChange', {
+      stack: this.getNavigationStack(),
+      activePageId: nextActiveId,
+    });
+    this.events.emit('change', { config: this.store.getConfig() });
+
+    const fromPageTitle =
+      cfg.pages?.find((p) => p.id === nextActiveId)?.title ?? 'origin page';
+    this.announce(`Returned to ${fromPageTitle}.`);
+
+    if (this.navigationStack.length > 0) {
+      this.drillBarEl?.querySelector<HTMLElement>('[data-pd-drill-back="true"]')?.focus();
+    } else if (entry.sourceWidgetId && this.mountedWidgets.has(entry.sourceWidgetId)) {
+      this.mountedWidgets.get(entry.sourceWidgetId)?.cardEl.focus();
+    } else if (nextActiveId) {
+      this.pageTabsEl?.querySelector<HTMLElement>(`[data-pd-page-id="${nextActiveId}"]`)?.focus();
+    }
+
+    return cloneConfig(entry);
+  }
+
+  resetNavigationPath(): void {
+    if (this.navigationStack.length === 0) return;
+    const rootEntry = this.navigationStack[0]!;
+    this.navigationStack = [];
+    const cfg = this.store.getConfig();
+    const nextFilters = cloneConfig(rootEntry.originFilters);
+    const hasRootPage =
+      rootEntry.fromPageId !== null && Boolean(cfg.pages?.some((p) => p.id === rootEntry.fromPageId));
+    this.store.setActivePage(hasRootPage ? rootEntry.fromPageId! : '', nextFilters);
+    const nextActiveId = this.getActivePageId();
+    this.events.emit('filterChange', { filters: nextFilters });
+    this.events.emit('navigationChange', {
+      stack: [],
+      activePageId: nextActiveId,
+    });
+    this.events.emit('change', { config: this.store.getConfig() });
+    this.announce('Reset drill path and restored original context.');
+  }
+
+  triggerAction(actionId: string, payload: Omit<DeckDrillThroughEvent, 'widgetId'>): boolean {
+    const cfg = this.store.getConfig();
+    const action = (cfg.actions ?? []).find((a) => a.id === actionId);
+    if (!action) return false;
+    return this.executeSingleAction(action, action.sourceWidgetId, payload);
+  }
+
+  private executeWidgetActions(
+    widgetId: string,
+    trigger: DeckActionTrigger,
+    payload: Omit<DeckDrillThroughEvent, 'widgetId'>
+  ): boolean {
+    const cfg = this.store.getConfig();
+    const matched = resolveMatchingActions(cfg.actions, widgetId, trigger);
+    if (matched.length === 0) return false;
+    let executedAny = false;
+    for (const action of matched) {
+      if (this.executeSingleAction(action, widgetId, payload)) {
+        executedAny = true;
+      }
+    }
+    return executedAny;
+  }
+
+  private executeSingleAction(
+    action: DeckActionConfig,
+    widgetId: string,
+    payload: Omit<DeckDrillThroughEvent, 'widgetId'>
+  ): boolean {
+    const cfg = this.store.getConfig();
+    const sourceWidget = cfg.widgets.find((w) => w.id === widgetId);
+    const fromPageId = this.getActivePageId();
+
+    if (action.kind === 'resetFilters') {
+      const targetDs = action.targetDatasetId;
+      const nextFilters =
+        action.filterScope === 'dataset' && targetDs
+          ? cfg.filters.filter(
+              (f) => f.datasetId !== targetDs && f.targetDatasetId !== targetDs
+            )
+          : [];
+      this.setFilters(nextFilters);
+      const execEvent: DeckActionExecutedEvent = {
+        action: cloneConfig(action),
+        sourceWidgetId: widgetId,
+        fromPageId,
+        toPageId: fromPageId,
+        appliedFilters: [],
+        navigationDepth: this.navigationStack.length,
+      };
+      this.events.emit('actionExecuted', execEvent);
+      this.onActionExecuted?.(execEvent);
+      return true;
+    }
+
+    const { rules, summary } = buildActionFilters(action, sourceWidget, payload);
+
+    if (action.kind === 'filter') {
+      const nextFilters = mergeActionFilters(cfg.filters, rules);
+      this.setFilters(nextFilters);
+      const execEvent: DeckActionExecutedEvent = {
+        action: cloneConfig(action),
+        sourceWidgetId: widgetId,
+        fromPageId,
+        toPageId: fromPageId,
+        appliedFilters: cloneConfig(rules),
+        navigationDepth: this.navigationStack.length,
+      };
+      this.events.emit('actionExecuted', execEvent);
+      this.onActionExecuted?.(execEvent);
+      return true;
+    }
+
+    if (action.kind === 'navigatePage' && action.targetPageId) {
+      const targetPage = cfg.pages?.find((p) => p.id === action.targetPageId);
+      if (!targetPage) return false;
+
+      const originFilters = cloneConfig(cfg.filters);
+      const nextFilters = mergeActionFilters(cfg.filters, rules);
+      const entry: DeckNavigationEntry = {
+        actionId: action.id,
+        actionLabel: action.label ?? targetPage.title,
+        sourceWidgetId: widgetId,
+        fromPageId,
+        toPageId: targetPage.id,
+        originFilters,
+        appliedFilterIds: rules
+          .map((r) => r.id)
+          .filter((id): id is string => typeof id === 'string' && id.length > 0),
+        parameterSummary: summary,
+        resetBehavior: action.resetBehavior ?? 'restoreOrigin',
+      };
+      this.navigationStack.push(entry);
+      this.store.setActivePage(targetPage.id, nextFilters);
+      this.events.emit('filterChange', { filters: nextFilters });
+      this.events.emit('navigationChange', {
+        stack: this.getNavigationStack(),
+        activePageId: targetPage.id,
+      });
+      this.events.emit('change', { config: this.store.getConfig() });
+      this.announce(
+        summary ? `Opened ${targetPage.title} filtered by ${summary}.` : `Opened ${targetPage.title}.`
+      );
+      const execEvent: DeckActionExecutedEvent = {
+        action: cloneConfig(action),
+        sourceWidgetId: widgetId,
+        fromPageId,
+        toPageId: targetPage.id,
+        appliedFilters: cloneConfig(rules),
+        navigationDepth: this.navigationStack.length,
+      };
+      this.events.emit('actionExecuted', execEvent);
+      this.onActionExecuted?.(execEvent);
+      return true;
+    }
+
+    return false;
+  }
+
   getActivePageId(): string | null {
     const cfg = this.store.getConfig();
     if (!cfg.pages || cfg.pages.length === 0) return null;
@@ -915,7 +1152,11 @@ export class PallattuDeck {
     const cfg = this.store.getConfig();
     if (!cfg.pages || !cfg.pages.some((p) => p.id === pageId)) return;
     if (cfg.activePageId === pageId) return;
-    this.store.replaceConfig({ ...cfg, activePageId: pageId }, false);
+    this.store.setActivePage(pageId);
+    this.events.emit('navigationChange', {
+      stack: this.getNavigationStack(),
+      activePageId: pageId,
+    });
     this.events.emit('change', { config: this.store.getConfig() });
   }
 
@@ -949,15 +1190,26 @@ export class PallattuDeck {
     if (nextPages.length === cfg.pages.length) return false;
     const nextActive = cfg.activePageId === pageId ? nextPages[0]!.id : cfg.activePageId;
     const nextWidgets = cfg.widgets.filter((w) => w.pageId !== pageId);
+    const nextActions = cfg.actions
+      ? cfg.actions.filter((a) => a.targetPageId !== pageId)
+      : undefined;
+    this.navigationStack = this.navigationStack.filter(
+      (entry) => entry.toPageId !== pageId && entry.fromPageId !== pageId
+    );
     this.store.replaceConfig(
       {
         ...cfg,
         pages: nextPages,
         activePageId: nextActive,
         widgets: nextWidgets,
+        ...(nextActions !== undefined ? { actions: nextActions } : {}),
       },
       true
     );
+    this.events.emit('navigationChange', {
+      stack: this.getNavigationStack(),
+      activePageId: nextActive ?? null,
+    });
     this.events.emit('change', { config: this.store.getConfig() });
     return true;
   }
@@ -1055,6 +1307,10 @@ export class PallattuDeck {
       this.renderPageTabs(config, mode);
     }
 
+    if (this.drillBarEl) {
+      this.renderDrillBar(config);
+    }
+
     if (this.filterBarEl) {
       renderFilterBar(
         this.filterBarEl,
@@ -1123,6 +1379,10 @@ export class PallattuDeck {
       renderInspector(this.inspectorEl, selectedWidget, {
         datasets: this.listAllDatasets(),
         relationships: this.getRelationships(),
+        pages: config.pages ?? [],
+        actions: config.actions ?? [],
+        onAddAction: (action) => this.addAction(action),
+        onRemoveAction: (actionId) => this.removeAction(actionId),
         onAddRelationship: (rel) => this.addConfigRelationship(rel),
         previewQuery: (spec) => {
           try {
@@ -1184,6 +1444,71 @@ export class PallattuDeck {
       addBtn.textContent = '+ Page';
       addBtn.addEventListener('click', () => this.addPage(`Page ${pages.length + 1}`));
       this.pageTabsEl.appendChild(addBtn);
+    }
+  }
+
+  private renderDrillBar(config: DeckConfig): void {
+    if (!this.drillBarEl) return;
+    if (this.navigationStack.length === 0) {
+      this.drillBarEl.style.display = 'none';
+      this.drillBarEl.innerHTML = '';
+      return;
+    }
+
+    const topEntry = this.navigationStack[this.navigationStack.length - 1]!;
+    const fromTitle =
+      config.pages?.find((p) => p.id === topEntry.fromPageId)?.title ?? 'Origin';
+    const currentId = this.getActivePageId();
+    const currentTitle =
+      config.pages?.find((p) => p.id === currentId)?.title ?? topEntry.actionLabel;
+
+    this.drillBarEl.style.display = 'flex';
+    this.drillBarEl.innerHTML = '';
+
+    const backBtn = document.createElement('button');
+    backBtn.type = 'button';
+    backBtn.className = 'pd-btn pd-drill-back-btn';
+    backBtn.setAttribute('data-pd-drill-back', 'true');
+    backBtn.textContent = `← Back to ${fromTitle}`;
+    backBtn.addEventListener('click', () => {
+      this.navigateBack();
+    });
+    this.drillBarEl.appendChild(backBtn);
+
+    const crumb = document.createElement('span');
+    crumb.className = 'pd-drill-crumb';
+    crumb.textContent = `${fromTitle} / ${currentTitle}`;
+    this.drillBarEl.appendChild(crumb);
+
+    if (topEntry.parameterSummary) {
+      const ctxPill = document.createElement('span');
+      ctxPill.className = 'pd-drill-context';
+      ctxPill.setAttribute('data-pd-drill-context', 'true');
+      ctxPill.textContent = topEntry.parameterSummary;
+      this.drillBarEl.appendChild(ctxPill);
+    }
+
+    const resetLabel =
+      topEntry.resetBehavior === 'restoreOrigin'
+        ? 'Restores original context on back'
+        : topEntry.resetBehavior === 'clearActionFilters'
+          ? 'Clears drill filter on back'
+          : 'Keeps filters on back';
+    const meta = document.createElement('span');
+    meta.className = 'pd-drill-meta';
+    meta.textContent = resetLabel;
+    this.drillBarEl.appendChild(meta);
+
+    if (this.navigationStack.length > 1) {
+      const resetPathBtn = document.createElement('button');
+      resetPathBtn.type = 'button';
+      resetPathBtn.className = 'pd-btn-mini';
+      resetPathBtn.setAttribute('data-pd-drill-reset', 'true');
+      resetPathBtn.textContent = 'Reset Path';
+      resetPathBtn.addEventListener('click', () => {
+        this.resetNavigationPath();
+      });
+      this.drillBarEl.appendChild(resetPathBtn);
     }
   }
 
@@ -1553,7 +1878,13 @@ export class PallattuDeck {
               }
               this.setFilters(current);
             },
+            hasWidgetAction: (trigger) =>
+              resolveMatchingActions(this.store.getConfig().actions, widget.id, trigger).length > 0,
+            emitSelect: (detail) => {
+              this.executeWidgetActions(widget.id, 'select', detail);
+            },
             emitDrillThrough: (detail) => {
+              this.executeWidgetActions(widget.id, 'drillThrough', detail);
               const event: DeckDrillThroughEvent = {
                 widgetId: widget.id,
                 ...detail,
