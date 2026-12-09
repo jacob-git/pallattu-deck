@@ -1,6 +1,6 @@
 {
   "name": "@pallattu/charts",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "Zero-dependency interactive native SVG charting library for web applications.",
   "type": "module",
   "main": "./dist/index.umd.cjs",

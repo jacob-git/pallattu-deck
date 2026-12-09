@@ -1,6 +1,6 @@
 {
   "name": "@pallattu/angular",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "Optional thin standalone Angular adapters for @pallattu/table, @pallattu/charts, and @pallattu/deck with independent subpath entry points",
   "author": "Jacob George",
   "license": "MIT",
@@ -49,9 +49,9 @@
   "dependencies": {},
   "peerDependencies": {
     "@angular/core": ">=17.0.0",
-    "@pallattu/table": ">=0.7.0",
-    "@pallattu/charts": ">=0.7.0",
-    "@pallattu/deck": ">=0.7.0"
+    "@pallattu/table": ">=0.7.1",
+    "@pallattu/charts": ">=0.7.1",
+    "@pallattu/deck": ">=0.7.1"
   },
   "peerDependenciesMeta": {
     "@pallattu/table": {
