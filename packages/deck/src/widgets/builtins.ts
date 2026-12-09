@@ -354,6 +354,17 @@ export const tableWidgetDefinition: WidgetDefinition = {
           typeof opts.exportFilename === 'string'
             ? opts.exportFilename
             : `${widget.id}.csv`,
+        ...(ctx.onExplainSubtotal
+          ? {
+              onExplainSubtotal: (subCtx: {
+                groupField: string;
+                groupValue: unknown;
+                columnKey: string;
+                value: unknown;
+                rows: DatasetRow[];
+              }) => ctx.onExplainSubtotal?.(subCtx),
+            }
+          : {}),
       };
     };
 

@@ -462,4 +462,11 @@ export interface TableOptions {
   onCellEdit?: (changes: TableCellChange[]) => void;
   onEditError?: (error: Error, changes: TableCellChange[]) => void;
   onCellSelectionChange?: (summary: TableSelectionSummary, range: TableCellCoords[]) => void;
+  onExplainSubtotal?: (ctx: {
+    groupField: string;
+    groupValue: unknown;
+    columnKey: string;
+    value: unknown;
+    rows: TableRow[];
+  }) => void;
 }

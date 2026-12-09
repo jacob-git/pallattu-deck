@@ -8,6 +8,9 @@ import type {
   DatasetRelationship,
   DatasetRow,
   DateGrain,
+  ExplainMetricContext,
+  ExplainRatioComponent,
+  ExplainSplitRow,
   FieldRole,
   FieldSchema,
   FieldType,
@@ -16,14 +19,20 @@ import type {
   FilterRule,
   FilterScope,
   MeasureDefinition,
+  MetricExplanation,
   QueryResult,
   QuerySpec,
   RegisteredDataset,
   RelationshipCardinality,
+  SavedMetricQuestion,
   SortSpec,
   WindowFieldSpec,
   WindowOp,
 } from '@pallattu/data';
+import type {
+  DeckExplainDetailProvider,
+  DeckOpenAnalysisEvent,
+} from './explain.js';
 
 export type {
   AggregationOp,
@@ -35,6 +44,9 @@ export type {
   DatasetRelationship,
   DatasetRow,
   DateGrain,
+  ExplainMetricContext,
+  ExplainRatioComponent,
+  ExplainSplitRow,
   FieldRole,
   FieldSchema,
   FieldType,
@@ -43,10 +55,12 @@ export type {
   FilterRule,
   FilterScope,
   MeasureDefinition,
+  MetricExplanation,
   QueryResult,
   QuerySpec,
   RegisteredDataset,
   RelationshipCardinality,
+  SavedMetricQuestion,
   SortSpec,
   WindowFieldSpec,
   WindowOp,
@@ -377,6 +391,7 @@ export interface DeckConfig {
   actions?: DeckActionConfig[];
   bookmarks?: DeckBookmarkConfig[];
   activeBookmarkId?: string;
+  savedQuestions?: SavedMetricQuestion[];
   relationships?: DatasetRelationship[];
   comments?: DeckComment[];
   theme?: DeckTheme;
@@ -414,6 +429,13 @@ export interface WidgetContext {
   emitSelect?: (event: Omit<DeckDrillThroughEvent, 'widgetId'>) => void;
   hasWidgetAction?: (trigger: DeckActionTrigger) => boolean;
   emitDrillThrough?: (event: Omit<DeckDrillThroughEvent, 'widgetId'>) => void;
+  onExplainSubtotal?: (ctx: {
+    groupField: string;
+    groupValue: unknown;
+    columnKey: string;
+    value: unknown;
+    rows: DatasetRow[];
+  }) => void;
   updateOptions: (patch: Record<string, unknown>) => void;
 }
 
@@ -453,6 +475,9 @@ export interface DeckOptions {
   autosaveDelayMs?: number;
   showToolbar?: boolean;
   maxHistory?: number;
+  enableExplain?: boolean;
+  onExplainDetail?: DeckExplainDetailProvider;
+  onOpenAnalysis?: (event: DeckOpenAnalysisEvent) => void;
   onSave?: (
     config: DeckConfig,
     meta: { revision: number }
@@ -483,6 +508,8 @@ export interface DeckEventMap {
   bookmarkChange: { bookmarks: DeckBookmarkConfig[]; activeBookmarkId: string | null };
   parameterChange: { parameterId?: string; values: Record<string, DeckParameterValue> };
   layoutViewportChange: { viewport: DeckLayoutViewport; printPreview: boolean };
+  explainMetric: { widgetId: string; explanation: MetricExplanation };
+  openAnalysis: DeckOpenAnalysisEvent;
   save: { config: DeckConfig };
 }
 

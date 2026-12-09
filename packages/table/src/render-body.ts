@@ -242,17 +242,87 @@ export function renderTableViewport(ctx: TableViewportContext): void {
         if (colIdx === 0) {
           const arrow = entry.collapsed ? '▸' : '▾';
           cell.style.paddingInlineStart = `${10 + entry.depth * 16}px`;
-          cell.textContent = `${arrow} ${ctx.messages.groupSummary(entry.label, entry.count.toLocaleString(ctx.options.locale))}`;
+          const textSpan = document.createElement('span');
+          textSpan.textContent = `${arrow} ${ctx.messages.groupSummary(entry.label, entry.count.toLocaleString(ctx.options.locale))}`;
+          if (ctx.options.onExplainSubtotal) {
+            cell.style.display = 'flex';
+            cell.style.alignItems = 'center';
+            cell.style.gap = '6px';
+            textSpan.style.flex = '1 1 auto';
+            textSpan.style.minWidth = '0';
+            textSpan.style.overflow = 'hidden';
+            textSpan.style.textOverflow = 'ellipsis';
+          }
+          cell.appendChild(textSpan);
+          if (ctx.options.onExplainSubtotal) {
+            const firstKey = Object.keys(entry.subtotals)[0] ?? '';
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.setAttribute('data-pt-explain-subtotal', 'true');
+            btn.setAttribute('aria-label', `Explain ${entry.label} subtotal`);
+            btn.textContent = '?';
+            btn.style.flexShrink = '0';
+            btn.style.scrollMarginTop = '48px';
+            btn.style.padding = '1px 6px';
+            btn.style.fontSize = '11px';
+            btn.style.borderRadius = '999px';
+            btn.style.border = '1px solid var(--pd-border, #cbd5e1)';
+            btn.style.background = 'var(--pd-surface, #ffffff)';
+            btn.style.color = 'var(--pd-text, #0f172a)';
+            btn.style.cursor = 'pointer';
+            btn.addEventListener('click', (ev) => {
+              ev.stopPropagation();
+              ctx.options.onExplainSubtotal?.({
+                groupField: entry.groupField ?? '',
+                groupValue: entry.groupValue ?? entry.label,
+                columnKey: firstKey,
+                value: firstKey ? entry.subtotals[firstKey] : entry.count,
+                rows: entry.rows ?? [],
+              });
+            });
+            cell.appendChild(btn);
+          }
         } else if (col.key in entry.subtotals) {
           const subtotal = entry.subtotals[col.key]!;
           const isCountAgg = col.aggFunc === 'count' || col.aggFunc === 'countDistinct';
-          cell.textContent = isCountAgg
+          const formatted = isCountAgg
             ? subtotal.toLocaleString(ctx.options.locale)
             : col.format
               ? col.format(subtotal, {})
               : col.valueFormat
                 ? formatTableCellValue(subtotal, col.valueFormat)
                 : subtotal.toLocaleString(ctx.options.locale);
+          if (ctx.options.onExplainSubtotal) {
+            const valSpan = document.createElement('span');
+            valSpan.textContent = formatted;
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.setAttribute('data-pt-explain-subtotal', 'true');
+            btn.setAttribute('data-pt-explain-column', col.key);
+            btn.setAttribute('aria-label', `Explain ${entry.label} ${col.label}`);
+            btn.textContent = '?';
+            btn.style.marginInlineStart = '6px';
+            btn.style.padding = '0 5px';
+            btn.style.fontSize = '10px';
+            btn.style.borderRadius = '999px';
+            btn.style.border = '1px solid var(--pd-border, #cbd5e1)';
+            btn.style.background = 'var(--pd-surface, #ffffff)';
+            btn.style.color = 'var(--pd-text, #0f172a)';
+            btn.style.cursor = 'pointer';
+            btn.addEventListener('click', (ev) => {
+              ev.stopPropagation();
+              ctx.options.onExplainSubtotal?.({
+                groupField: entry.groupField ?? '',
+                groupValue: entry.groupValue ?? entry.label,
+                columnKey: col.key,
+                value: subtotal,
+                rows: entry.rows ?? [],
+              });
+            });
+            cell.append(valSpan, btn);
+          } else {
+            cell.textContent = formatted;
+          }
         }
         rowEl.appendChild(cell);
       }

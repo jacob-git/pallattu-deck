@@ -19,6 +19,20 @@ export {
   type ValidatedCalculatedFields,
 } from './modeling.js';
 export { computeAggregation, getAggregationAlias, groupAndAggregate } from './aggregate.js';
+export {
+  decodeQuestionFromHash,
+  encodeQuestionToHash,
+  explainQueryMetric,
+  parseMetricQuestion,
+  reopenMetricQuestion,
+  sanitizeMetricQuestion,
+  serializeMetricQuestion,
+  type ExplainMetricContext,
+  type ExplainRatioComponent,
+  type ExplainSplitRow,
+  type MetricExplanation,
+  type SavedMetricQuestion,
+} from './explain.js';
 export { pivotRows, type PivotResult } from './pivot.js';
 export {
   defaultRoleForType,

@@ -1666,5 +1666,57 @@ export function validateDeckConfig(input: unknown): ValidationResult {
     }
   }
 
+  if (input.savedQuestions !== undefined) {
+    if (!Array.isArray(input.savedQuestions)) {
+      errors.push('savedQuestions: must be an array if provided.');
+    } else {
+      const seenQIds = new Set<string>();
+      input.savedQuestions.forEach((q, idx) => {
+        const qPath = `savedQuestions[${idx}]`;
+        if (!isPlainObject(q)) {
+          errors.push(`${qPath}: must be an object.`);
+          return;
+        }
+        if ('rows' in q) {
+          errors.push(`${qPath}.rows: source records must not be persisted in savedQuestions.`);
+        }
+        if (q.version !== 1) {
+          errors.push(`${qPath}.version: must be 1.`);
+        }
+        if (!isNonEmptyString(q.id)) {
+          errors.push(`${qPath}.id: must be a non-empty string.`);
+        } else if (seenQIds.has(q.id)) {
+          errors.push(`${qPath}.id: duplicate question id "${q.id}".`);
+        } else {
+          seenQIds.add(q.id);
+        }
+        if (!isNonEmptyString(q.title)) {
+          errors.push(`${qPath}.title: must be a non-empty string.`);
+        }
+        if (!isNonEmptyString(q.datasetId)) {
+          errors.push(`${qPath}.datasetId: must be a non-empty string.`);
+        }
+        if (!isNonEmptyString(q.measureField)) {
+          errors.push(`${qPath}.measureField: must be a non-empty string.`);
+        }
+        if (q.freshnessMode !== 'live' && q.freshnessMode !== 'snapshot') {
+          errors.push(`${qPath}.freshnessMode: must be "live" or "snapshot".`);
+        }
+        if (!isPlainObject(q.query)) {
+          errors.push(`${qPath}.query: must be an object.`);
+        } else {
+          validateQuerySpec(q.query, `${qPath}.query`, errors);
+        }
+        if (!Array.isArray(q.filters)) {
+          errors.push(`${qPath}.filters: must be an array.`);
+        } else {
+          q.filters.forEach((rule, rIdx) => {
+            validateFilterRule(rule, `${qPath}.filters[${rIdx}]`, errors);
+          });
+        }
+      });
+    }
+  }
+
   return { valid: errors.length === 0, errors };
 }

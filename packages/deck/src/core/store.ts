@@ -12,6 +12,7 @@ import type {
   FilterControlConfig,
   FilterRule,
   GridPosition,
+  SavedMetricQuestion,
   WidgetConfig,
 } from './types.js';
 
@@ -530,6 +531,23 @@ export class DeckStore {
         ...this.state.config,
         bookmarks: cloneConfig(bookmarks),
         ...(activeBookmarkId ? { activeBookmarkId } : { activeBookmarkId: undefined }),
+      },
+    };
+    this.notify();
+  }
+
+  saveQuestion(question: SavedMetricQuestion): void {
+    this.pushHistory();
+    const existing = this.state.config.savedQuestions ?? [];
+    const next = [
+      ...existing.filter((q) => q.id !== question.id),
+      cloneConfig(question),
+    ];
+    this.state = {
+      ...this.state,
+      config: {
+        ...this.state.config,
+        savedQuestions: next,
       },
     };
     this.notify();

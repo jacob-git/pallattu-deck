@@ -1,4 +1,13 @@
-import { DataEngine } from '@pallattu/data';
+import {
+  DataEngine,
+  decodeQuestionFromHash,
+  encodeQuestionToHash,
+  explainQueryMetric,
+  formatFieldLabel,
+  parseMetricQuestion,
+  reopenMetricQuestion,
+  sanitizeMetricQuestion,
+} from '@pallattu/data';
 import {
   GridInteractionController,
   computeResponsiveColumns,
@@ -43,8 +52,17 @@ import {
   serializeDeckConfig,
   validateDeckConfig,
 } from './config.js';
-import { EventEmitter, type EventHandler } from './events.js';
 import { diagnoseDeckConfig, type DeckDiagnostic } from './diagnostics.js';
+import {
+  renderExplainDrawer,
+  type ExplainHostDetailState,
+} from '../ui/explain-drawer.js';
+import {
+  buildQuestionFromExplanation,
+  type DeckExplainDetailProvider,
+  type DeckOpenAnalysisEvent,
+} from './explain.js';
+import { EventEmitter, type EventHandler } from './events.js';
 import { SaveCoordinator } from './save-coordinator.js';
 import { DeckStore } from './store.js';
 import { applyThemeTokensToElement, resolveThemeAppearance } from './themes.js';
@@ -81,13 +99,16 @@ import type {
   DeckSectionConfig,
   DeckTheme,
   DeckThemeTokens,
+  ExplainMetricContext,
   FieldSchema,
   FilterControlConfig,
   FilterRule,
   MeasureDefinition,
+  MetricExplanation,
   QueryResult,
   QuerySpec,
   RegisteredDataset,
+  SavedMetricQuestion,
   WidgetConditionalTone,
   WidgetConfig,
   WidgetDefinition,
@@ -155,12 +176,25 @@ export class PallattuDeck {
   private lastThemeSignature = '';
   private expandedWidgetId: string | null = null;
   private expandBackdropEl: HTMLElement | null = null;
+  private explainBackdropEl: HTMLElement | null = null;
+  private explainDrawerEl: HTMLElement | null = null;
+  private explainAbortController: AbortController | null = null;
+  private explainActiveWidgetId: string | null = null;
+  private explainTriggerEl: HTMLElement | null = null;
+  private explainCurrentExplanation: MetricExplanation | null = null;
+  private explainCurrentQuestion: SavedMetricQuestion | null = null;
+  private explainActiveTab: 'records' | 'numerator' | 'denominator' = 'records';
+  private explainHostDetailState: ExplainHostDetailState = { status: 'none' };
+  private explainShareHash: string | undefined = undefined;
 
   private showToolbar: boolean;
+  private enableExplain: boolean;
   private capabilities: DeckCapabilities;
   private dir?: DeckDirection;
   private messages: DeckMessages;
   private saveCoordinator: SaveCoordinator;
+  private onExplainDetail?: DeckExplainDetailProvider;
+  private onOpenAnalysis?: (event: DeckOpenAnalysisEvent) => void;
   private onSave?: (
     config: DeckConfig,
     meta: { revision: number }
@@ -183,9 +217,12 @@ export class PallattuDeck {
     this.store = new DeckStore(initialConfig, initialMode, options.maxHistory ?? 50);
     this.seedWidgetStatesFromConfig(initialConfig);
     this.showToolbar = options.showToolbar ?? true;
+    this.enableExplain = options.enableExplain ?? false;
     this.capabilities = options.capabilities ?? {};
     this.dir = options.dir;
     this.messages = options.messages ?? {};
+    this.onExplainDetail = options.onExplainDetail;
+    this.onOpenAnalysis = options.onOpenAnalysis;
     this.onSave = options.onSave;
     this.onDrillThrough = options.onDrillThrough;
     this.onActionExecuted = options.onActionExecuted;
@@ -334,7 +371,25 @@ export class PallattuDeck {
 
     this.rootEl.addEventListener('keydown', this.handleRootKeyDown);
     this.workspaceEl.append(this.gridEl, this.inspectorEl);
-    this.rootEl.append(this.workspaceEl, this.liveRegionEl);
+
+    this.explainBackdropEl = document.createElement('div');
+    this.explainBackdropEl.className = 'pd-explain-backdrop';
+    this.explainBackdropEl.hidden = true;
+    this.explainBackdropEl.style.display = 'none';
+    this.explainBackdropEl.addEventListener('click', (ev) => {
+      if (ev.target === this.explainBackdropEl) {
+        this.closeExplainDrawer();
+      }
+    });
+    this.explainDrawerEl = document.createElement('div');
+    this.explainDrawerEl.className = 'pd-explain-drawer';
+    this.explainDrawerEl.setAttribute('role', 'dialog');
+    this.explainDrawerEl.setAttribute('aria-modal', 'true');
+    this.explainDrawerEl.setAttribute('aria-label', 'Explain this number');
+    this.explainDrawerEl.setAttribute('data-pd-explain-drawer', 'true');
+    this.explainBackdropEl.appendChild(this.explainDrawerEl);
+
+    this.rootEl.append(this.workspaceEl, this.explainBackdropEl, this.liveRegionEl);
 
     this.hostEl.appendChild(this.rootEl);
 
@@ -408,6 +463,13 @@ export class PallattuDeck {
     this.expandBackdropEl?.remove();
     this.expandBackdropEl = null;
     this.expandedWidgetId = null;
+    this.explainAbortController?.abort();
+    this.explainAbortController = null;
+    this.explainBackdropEl?.remove();
+    this.explainBackdropEl = null;
+    this.explainDrawerEl = null;
+    this.explainCurrentExplanation = null;
+    this.explainCurrentQuestion = null;
     this.appliedThemeProps = [];
     this.lastThemeSignature = '';
 
@@ -1189,6 +1251,399 @@ export class PallattuDeck {
       sections: groups,
       pagination: config.pagination,
     });
+  }
+
+  private isWidgetExplainable(widget: WidgetConfig): boolean {
+    if (!(this.enableExplain || widget.options?.explainable === true)) return false;
+    if (widget.type !== 'kpi' && widget.type !== 'chart' && widget.type !== 'table') {
+      return false;
+    }
+    return Boolean(widget.query || widget.datasetId);
+  }
+
+  private resolveWidgetQueryForExplain(widget: WidgetConfig): {
+    resolvedWidget: WidgetConfig;
+    spec: QuerySpec;
+  } | null {
+    const config = this.store.getConfig();
+    const params = this.getParameterValues();
+    const resolvedWidget = resolveWidgetWithParameters(widget, config.parameters, params).widget;
+    const rawSpec = resolvedWidget.query ?? (resolvedWidget.datasetId ? { datasetId: resolvedWidget.datasetId } : null);
+    if (!rawSpec || !rawSpec.datasetId) return null;
+    const spec = resolveQueryWithParameters(rawSpec, params);
+    return { resolvedWidget, spec };
+  }
+
+  explainWidgetMetric(
+    widgetId: string,
+    selection?: {
+      measureField?: string;
+      measureLabel?: string;
+      groupValues?: Record<string, unknown>;
+      title?: string;
+      splitByField?: string;
+      triggerEl?: HTMLElement | null;
+    }
+  ): MetricExplanation | null {
+    const widget = this.store.getConfig().widgets.find((w) => w.id === widgetId);
+    if (!widget) return null;
+    const resolved = this.resolveWidgetQueryForExplain(widget);
+    if (!resolved) return null;
+    const { resolvedWidget, spec } = resolved;
+
+    const optsYField =
+      typeof resolvedWidget.options?.yField === 'string' && resolvedWidget.options.yField
+        ? resolvedWidget.options.yField
+        : undefined;
+    const firstPostCalc = spec.postCalculatedFields?.[0]?.as;
+    const firstAgg = spec.aggregations?.[0]?.as ?? spec.aggregations?.[0]?.field;
+    const dataset = this.dataEngine.getDataset(spec.datasetId);
+    const firstKey = dataset?.rows[0] ? Object.keys(dataset.rows[0])[0] : undefined;
+    const measureField =
+      selection?.measureField ?? optsYField ?? firstPostCalc ?? firstAgg ?? firstKey;
+    if (!measureField) return null;
+
+    const explanation = explainQueryMetric(this.dataEngine, spec, {
+      measureField,
+      measureLabel: selection?.measureLabel ?? resolvedWidget.title,
+      groupValues: selection?.groupValues,
+      globalFilters: this.filterRulesForWidget(spec.datasetId, widget.id),
+      title: selection?.title ?? resolvedWidget.title,
+      splitByField: selection?.splitByField,
+    });
+
+    this.explainActiveWidgetId = widget.id;
+    this.explainTriggerEl =
+      selection?.triggerEl ??
+      (typeof document !== 'undefined' && document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null);
+    this.explainCurrentExplanation = explanation;
+    this.explainCurrentQuestion = null;
+    this.explainActiveTab = 'records';
+    this.explainShareHash = undefined;
+    this.explainHostDetailState = { status: 'none' };
+
+    this.renderCurrentExplainDrawer(true);
+    this.loadHostExplainDetail(explanation);
+    this.events.emit('explainMetric', { widgetId: widget.id, explanation });
+    this.announce(`Opened explanation for ${explanation.title}.`);
+    return explanation;
+  }
+
+  openSavedQuestion(
+    questionOrRaw: SavedMetricQuestion | string,
+    triggerEl?: HTMLElement | null
+  ): MetricExplanation | null {
+    let question: SavedMetricQuestion | null = null;
+    if (typeof questionOrRaw === 'string') {
+      const trimmed = questionOrRaw.trim();
+      if (trimmed.startsWith('#question=') || trimmed.startsWith('question=')) {
+        question = decodeQuestionFromHash(trimmed);
+      } else {
+        question = parseMetricQuestion(trimmed);
+      }
+    } else if (questionOrRaw && typeof questionOrRaw === 'object') {
+      question = sanitizeMetricQuestion(questionOrRaw);
+    }
+    if (!question) return null;
+
+    const explanation = reopenMetricQuestion(question, this.dataEngine);
+    this.explainActiveWidgetId = null;
+    this.explainTriggerEl =
+      triggerEl ??
+      (typeof document !== 'undefined' && document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null);
+    this.explainCurrentExplanation = explanation;
+    this.explainCurrentQuestion = question;
+    this.explainActiveTab = 'records';
+    this.explainShareHash = undefined;
+    this.explainHostDetailState = { status: 'none' };
+
+    this.renderCurrentExplainDrawer(true);
+    if (question.freshnessMode !== 'snapshot') {
+      this.loadHostExplainDetail(explanation);
+    }
+    this.events.emit('explainMetric', { widgetId: question.id, explanation });
+    this.announce(`Opened saved question: ${question.title}.`);
+    return explanation;
+  }
+
+  saveMetricQuestion(question: SavedMetricQuestion): void {
+    const clean = sanitizeMetricQuestion(question);
+    this.store.saveQuestion(clean);
+    this.events.emit('change', { config: this.store.getConfig() });
+    this.announce(`Saved question ${clean.title}.`);
+  }
+
+  getSavedQuestions(): SavedMetricQuestion[] {
+    return cloneConfig(this.store.getConfig().savedQuestions ?? []);
+  }
+
+  closeExplainDrawer(restoreFocus = false): void {
+    this.explainAbortController?.abort();
+    this.explainAbortController = null;
+    this.explainCurrentExplanation = null;
+    this.explainCurrentQuestion = null;
+    this.explainActiveWidgetId = null;
+    this.explainShareHash = undefined;
+    this.explainHostDetailState = { status: 'none' };
+    if (this.explainBackdropEl) {
+      this.explainBackdropEl.hidden = true;
+      this.explainBackdropEl.style.display = 'none';
+      this.explainBackdropEl.classList.remove('pd-explain-open');
+    }
+    if (this.explainDrawerEl) {
+      this.explainDrawerEl.innerHTML = '';
+    }
+    if (restoreFocus && this.explainTriggerEl && this.explainTriggerEl.isConnected) {
+      this.explainTriggerEl.focus();
+    }
+    this.explainTriggerEl = null;
+    this.announce('Closed explanation drawer.');
+  }
+
+  private collectSplitFieldsForQuery(
+    datasetId: string,
+    joinRelationshipIds: string[] | undefined,
+    grouping: Array<{ field: string; value: unknown }>
+  ): Array<{ name: string; label: string }> {
+    const excluded = new Set(grouping.map((g) => g.field));
+    const seen = new Set<string>();
+    const results: Array<{ name: string; label: string }> = [];
+    const dsIds = [datasetId];
+
+    if (joinRelationshipIds && joinRelationshipIds.length > 0) {
+      const relMap = new Map(this.dataEngine.getRelationships().map((r) => [r.id, r]));
+      for (const relId of joinRelationshipIds) {
+        const rel = relMap.get(relId);
+        if (rel && !dsIds.includes(rel.toDataset)) {
+          dsIds.push(rel.toDataset);
+        }
+      }
+    }
+
+    for (const id of dsIds) {
+      const ds = this.dataEngine.getDataset(id);
+      if (!ds) continue;
+      for (const col of ds.schema) {
+        if (excluded.has(col.name) || seen.has(col.name)) continue;
+        if (col.type === 'string' || col.type === 'boolean' || col.type === 'date') {
+          if (/(_id|^id)$/i.test(col.name)) continue;
+          seen.add(col.name);
+          results.push({ name: col.name, label: col.label ?? formatFieldLabel(col.name) });
+        }
+      }
+    }
+    return results;
+  }
+
+  private resolveExplainValueFormat(
+    widget: WidgetConfig | undefined,
+    explanation: MetricExplanation
+  ): 'percent' | 'currency' | 'number' {
+    const rawFormat = widget?.options?.valueFormat;
+    if (rawFormat === 'percent') return 'percent';
+    if (rawFormat === 'currency') return 'currency';
+    if (rawFormat && typeof rawFormat === 'object') {
+      const style = (rawFormat as { style?: unknown }).style;
+      if (style === 'percent') return 'percent';
+      if (style === 'currency') return 'currency';
+    }
+    if (explanation.ratio || /rate|pct|percent|share|margin/i.test(explanation.measureField)) {
+      return 'percent';
+    }
+    return 'number';
+  }
+
+  private getExplainSyntheticOrActiveWidget(explanation: MetricExplanation): WidgetConfig | null {
+    if (this.explainActiveWidgetId) {
+      const existing = this.store.getConfig().widgets.find((w) => w.id === this.explainActiveWidgetId);
+      if (existing) {
+        return this.resolveWidgetQueryForExplain(existing)?.resolvedWidget ?? existing;
+      }
+    }
+    if (this.explainCurrentQuestion) {
+      return {
+        id: this.explainCurrentQuestion.id,
+        type: 'kpi',
+        title: explanation.title,
+        position: { x: 0, y: 0, w: 4, h: 2 },
+        datasetId: explanation.datasetId,
+        query: cloneConfig(this.explainCurrentQuestion.query),
+      };
+    }
+    return null;
+  }
+
+  private renderCurrentExplainDrawer(focusInitial = false): void {
+    if (!this.explainBackdropEl || !this.explainDrawerEl || !this.explainCurrentExplanation) return;
+    const explanation = this.explainCurrentExplanation;
+    const activeWidget = this.getExplainSyntheticOrActiveWidget(explanation);
+    const query = activeWidget?.query ?? { datasetId: explanation.datasetId };
+    const availableSplitFields = this.collectSplitFieldsForQuery(
+      explanation.datasetId,
+      query.joinRelationshipIds,
+      explanation.grouping
+    );
+    const valueFormat = this.resolveExplainValueFormat(activeWidget ?? undefined, explanation);
+
+    renderExplainDrawer(this.explainBackdropEl, this.explainDrawerEl, explanation, {
+      availableSplitFields,
+      activeTab: this.explainActiveTab,
+      valueFormat,
+      hostDetailState: this.explainHostDetailState,
+      shareHash: this.explainShareHash,
+      onSelectTab: (tab) => {
+        this.explainActiveTab = tab;
+        this.renderCurrentExplainDrawer(false);
+      },
+      onSplitChange: (splitField) => {
+        const groupValues: Record<string, unknown> = {};
+        for (const g of explanation.grouping) {
+          groupValues[g.field] = g.value;
+        }
+        const nextSpec = cloneConfig(query);
+        const nextExplanation = explainQueryMetric(this.dataEngine, nextSpec, {
+          measureField: explanation.measureField,
+          measureLabel: explanation.measureLabel,
+          groupValues: Object.keys(groupValues).length > 0 ? groupValues : undefined,
+          globalFilters: this.explainActiveWidgetId
+            ? this.filterRulesForWidget(nextSpec.datasetId, this.explainActiveWidgetId)
+            : (this.explainCurrentQuestion?.filters ?? []),
+          title: explanation.title,
+          splitByField: splitField || undefined,
+        });
+        this.explainCurrentExplanation = nextExplanation;
+        this.renderCurrentExplainDrawer(false);
+        this.loadHostExplainDetail(nextExplanation);
+      },
+      onRetryHostDetail: () => {
+        if (this.explainCurrentExplanation) {
+          this.loadHostExplainDetail(this.explainCurrentExplanation);
+        }
+      },
+      onOpenAnalysis: (target) => {
+        const widgetForQuestion: WidgetConfig = activeWidget ?? {
+          id: explanation.measureField,
+          type: 'kpi',
+          title: explanation.title,
+          position: { x: 0, y: 0, w: 4, h: 2 },
+          datasetId: explanation.datasetId,
+          query,
+        };
+        const question = buildQuestionFromExplanation({
+          widget: widgetForQuestion,
+          explanation,
+          freshnessMode: this.explainCurrentQuestion?.freshnessMode ?? 'live',
+        });
+        const event: DeckOpenAnalysisEvent = {
+          target,
+          question,
+          explanation,
+        };
+        this.events.emit('openAnalysis', event);
+        this.onOpenAnalysis?.(event);
+      },
+      onSaveQuestion: (mode) => {
+        const widgetForQuestion: WidgetConfig = activeWidget ?? {
+          id: explanation.measureField,
+          type: 'kpi',
+          title: explanation.title,
+          position: { x: 0, y: 0, w: 4, h: 2 },
+          datasetId: explanation.datasetId,
+          query,
+        };
+        const question = buildQuestionFromExplanation({
+          widget: widgetForQuestion,
+          explanation,
+          freshnessMode: mode,
+        });
+        this.saveMetricQuestion(question);
+        this.explainCurrentQuestion = question;
+        return question;
+      },
+      onShareQuestion: () => {
+        const widgetForQuestion: WidgetConfig = activeWidget ?? {
+          id: explanation.measureField,
+          type: 'kpi',
+          title: explanation.title,
+          position: { x: 0, y: 0, w: 4, h: 2 },
+          datasetId: explanation.datasetId,
+          query,
+        };
+        const question = buildQuestionFromExplanation({
+          widget: widgetForQuestion,
+          explanation,
+          freshnessMode: this.explainCurrentQuestion?.freshnessMode ?? 'live',
+        });
+        const hash = encodeQuestionToHash(question);
+        this.explainShareHash = hash;
+        this.renderCurrentExplainDrawer(false);
+        return hash;
+      },
+      onClose: () => {
+        this.closeExplainDrawer(true);
+      },
+    });
+
+    this.explainBackdropEl.hidden = false;
+    this.explainBackdropEl.style.display = 'flex';
+    this.explainBackdropEl.classList.add('pd-explain-open');
+    if (focusInitial) {
+      const closeBtn = this.explainDrawerEl.querySelector<HTMLElement>('.pd-explain-close');
+      closeBtn?.focus();
+    }
+  }
+
+  private loadHostExplainDetail(explanation: MetricExplanation): void {
+    this.explainAbortController?.abort();
+    this.explainAbortController = null;
+    if (!this.onExplainDetail) {
+      this.explainHostDetailState = { status: 'none' };
+      return;
+    }
+
+    const controller = new AbortController();
+    this.explainAbortController = controller;
+    this.explainHostDetailState = { status: 'loading' };
+    this.renderCurrentExplainDrawer(false);
+
+    const groupValues: Record<string, unknown> = {};
+    for (const g of explanation.grouping) {
+      groupValues[g.field] = g.value;
+    }
+    const activeWidget = this.getExplainSyntheticOrActiveWidget(explanation);
+    const context: ExplainMetricContext = {
+      title: explanation.title,
+      datasetId: explanation.datasetId,
+      measureField: explanation.measureField,
+      measureLabel: explanation.measureLabel,
+      aggregation: explanation.aggregationSummary,
+      ...(explanation.expression ? { expression: explanation.expression } : {}),
+      ...(Object.keys(groupValues).length > 0 ? { groupValues } : {}),
+      ...(explanation.dateRange ? { dateRange: explanation.dateRange } : {}),
+      filters: explanation.activeFilters,
+      ...(this.explainActiveWidgetId ? { sourceWidgetId: this.explainActiveWidgetId } : {}),
+      ...(activeWidget &&
+      (activeWidget.type === 'kpi' || activeWidget.type === 'chart' || activeWidget.type === 'table')
+        ? { sourceKind: activeWidget.type }
+        : {}),
+    };
+
+    Promise.resolve(this.onExplainDetail(context, controller.signal))
+      .then((result) => {
+        if (controller.signal.aborted || this.explainCurrentExplanation === null) return;
+        this.explainHostDetailState = result;
+        this.renderCurrentExplainDrawer(false);
+      })
+      .catch((err) => {
+        if (controller.signal.aborted || this.explainCurrentExplanation === null) return;
+        const message = err instanceof Error ? err.message : String(err);
+        this.explainHostDetailState = { status: 'error', message };
+        this.renderCurrentExplainDrawer(false);
+      });
   }
 
   drillDown(
@@ -2624,6 +3079,20 @@ export class PallattuDeck {
   ): void {
     if (!this.gridEl) return;
 
+    const focusedEl =
+      typeof document !== 'undefined' &&
+      document.activeElement instanceof HTMLElement &&
+      this.gridEl.contains(document.activeElement)
+        ? document.activeElement
+        : null;
+
+    const commitGridChildren = (node: Node): void => {
+      this.gridEl!.replaceChildren(node);
+      if (focusedEl && focusedEl.isConnected && document.activeElement !== focusedEl) {
+        focusedEl.focus({ preventScroll: true });
+      }
+    };
+
     const resolvedMap = new Map(resolvedWidgets.map((r) => [r.widget.id, r]));
     const config = this.store.getConfig();
 
@@ -2760,7 +3229,7 @@ export class PallattuDeck {
       });
 
       frag.appendChild(previewWrap);
-      this.gridEl.replaceChildren(frag);
+      commitGridChildren(frag);
       return;
     }
 
@@ -2791,7 +3260,7 @@ export class PallattuDeck {
         frag.appendChild(mounted.cardEl);
       });
 
-      this.gridEl.replaceChildren(frag);
+      commitGridChildren(frag);
       return;
     }
 
@@ -2866,7 +3335,7 @@ export class PallattuDeck {
         frag.appendChild(secEl);
       }
 
-      this.gridEl.replaceChildren(frag);
+      commitGridChildren(frag);
       return;
     }
 
@@ -2890,7 +3359,7 @@ export class PallattuDeck {
       frag.appendChild(mounted.cardEl);
     }
 
-    this.gridEl.replaceChildren(frag);
+    commitGridChildren(frag);
   }
 
   private mountWidgetCard(widget: WidgetConfig, mode: DeckMode): MountedWidget {
@@ -2921,6 +3390,20 @@ export class PallattuDeck {
 
     const actionsWrap = document.createElement('div');
     actionsWrap.className = 'pd-widget-actions';
+
+    const explainBtn = document.createElement('button');
+    explainBtn.type = 'button';
+    explainBtn.className = 'pd-widget-action pd-widget-explain';
+    explainBtn.setAttribute('data-pd-widget-explain', widget.id);
+    explainBtn.setAttribute('aria-label', `Explain ${widget.title}`);
+    explainBtn.title = 'Explain this number';
+    explainBtn.textContent = '?';
+    explainBtn.style.display = this.isWidgetExplainable(widget) ? '' : 'none';
+    explainBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
+    explainBtn.addEventListener('click', (event) => {
+      event.stopPropagation();
+      this.explainWidgetMetric(widget.id, { triggerEl: explainBtn });
+    });
 
     const refreshBtn = document.createElement('button');
     refreshBtn.type = 'button';
@@ -2976,7 +3459,7 @@ export class PallattuDeck {
       this.removeWidgetWithFocusRestore(widget.id);
     });
 
-    actionsWrap.append(refreshBtn, expandBtn, duplicateBtn, removeBtn);
+    actionsWrap.append(explainBtn, refreshBtn, expandBtn, duplicateBtn, removeBtn);
     headerEl.append(titleEl, actionsWrap);
 
     const bodyEl = document.createElement('div');
@@ -3068,6 +3551,8 @@ export class PallattuDeck {
               this.executeWidgetActions(widget.id, 'select', detail);
             },
             emitDrillThrough: (detail) => {
+              const hasDrillAction =
+                resolveMatchingActions(this.store.getConfig().actions, widget.id, 'drillThrough').length > 0;
               this.executeWidgetActions(widget.id, 'drillThrough', detail);
               const event: DeckDrillThroughEvent = {
                 widgetId: widget.id,
@@ -3075,6 +3560,26 @@ export class PallattuDeck {
               };
               this.events.emit('drillThrough', event);
               this.onDrillThrough?.(event);
+              if (!hasDrillAction && this.isWidgetExplainable(widget)) {
+                this.explainWidgetMetric(widget.id, {
+                  groupValues:
+                    detail.field && detail.value !== undefined
+                      ? { [detail.field]: detail.value }
+                      : undefined,
+                  title:
+                    detail.field && detail.value !== undefined
+                      ? `${widget.title} (${detail.field}: ${String(detail.value)})`
+                      : widget.title,
+                });
+              }
+            },
+            onExplainSubtotal: (subCtx) => {
+              if (!this.isWidgetExplainable(widget)) return;
+              this.explainWidgetMetric(widget.id, {
+                measureField: subCtx.columnKey || undefined,
+                groupValues: { [subCtx.groupField]: subCtx.groupValue },
+                title: `${widget.title} (${subCtx.groupField}: ${String(subCtx.groupValue)})`,
+              });
             },
             updateOptions: (patch) => {
               this.updateWidget(widget.id, { options: patch });
@@ -3132,6 +3637,11 @@ export class PallattuDeck {
     removeBtn?.setAttribute('aria-label', `Remove ${widget.title}`);
     const dupBtn = cardEl.querySelector<HTMLElement>('.pd-widget-duplicate');
     dupBtn?.setAttribute('aria-label', `Duplicate ${widget.title}`);
+    const explainBtn = cardEl.querySelector<HTMLElement>('.pd-widget-explain');
+    if (explainBtn) {
+      explainBtn.style.display = this.isWidgetExplainable(widget) ? '' : 'none';
+      explainBtn.setAttribute('aria-label', `Explain ${widget.title}`);
+    }
     const refreshBtn = cardEl.querySelector<HTMLElement>('.pd-widget-refresh');
     if (refreshBtn) {
       const dsId = widget.query?.datasetId ?? widget.datasetId;
@@ -3199,6 +3709,11 @@ export class PallattuDeck {
 
   private handleRootKeyDown = (event: KeyboardEvent): void => {
     if (event.key !== 'Escape') return;
+    if (this.explainCurrentExplanation) {
+      event.preventDefault();
+      this.closeExplainDrawer(true);
+      return;
+    }
     if (this.expandedWidgetId) {
       event.preventDefault();
       this.collapseExpandedWidget(true);

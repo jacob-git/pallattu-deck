@@ -14,6 +14,9 @@ import { parseCsv } from '@pallattu/data';
 import {
   PallattuDeck,
   applyThemeTokensToElement,
+  buildChartOptionsFromExplanation,
+  buildDeckConfigFromExplanation,
+  buildTableOptionsFromExplanation,
   createConfigFromTemplate,
   createDefaultConfig,
   decodeConfigFromHash,
@@ -21,6 +24,7 @@ import {
   registerPallattuDeckElement,
   registerTheme,
   type DashboardTemplateId,
+  type DeckOpenAnalysisEvent,
   type DeckThemeTokens,
 } from '@pallattu/deck';
 import { GridInteractionController, type LayoutItem } from '@pallattu/layout';
@@ -28,6 +32,11 @@ import { PallattuTable, mountTableAnalysisControls, matchesColumnFilter, type Ta
 import { DOC_PAGES } from './docs-content.js';
 import { DocsController, initQuickSearch, type SearchEntry } from './docs-ui.js';
 import { attachDemoCodeDrawers } from './demo-code.js';
+import {
+  EXPLAIN_ORDERS,
+  EXPLAIN_RETURNS,
+  makeExplainNumberDemoConfig,
+} from './returns-explain-fixture.js';
 import {
   RETURNS_DEMO_ORDERS,
   RETURNS_DEMO_RETURNS,
@@ -770,18 +779,100 @@ function makePageCompositionConfig() {
   });
 }
 
+const explainAnalysisDialog = document.getElementById('explain-analysis-modal') as HTMLDialogElement | null;
+const explainAnalysisTitle = document.getElementById('explain-analysis-title');
+const explainAnalysisMeta = document.getElementById('explain-analysis-meta');
+const explainAnalysisMount = document.getElementById('explain-analysis-mount');
+let carriedAnalysisCleanup: (() => void) | null = null;
+
+function closeCarriedAnalysisModal(): void {
+  carriedAnalysisCleanup?.();
+  carriedAnalysisCleanup = null;
+  if (explainAnalysisDialog?.open) {
+    explainAnalysisDialog.close();
+  }
+}
+
+document.getElementById('btn-explain-analysis-close')?.addEventListener('click', closeCarriedAnalysisModal);
+explainAnalysisDialog?.addEventListener('close', () => {
+  carriedAnalysisCleanup?.();
+  carriedAnalysisCleanup = null;
+});
+
+function handleOpenCarriedAnalysis(event: DeckOpenAnalysisEvent): void {
+  if (event.target === 'studio') {
+    const carriedConfig = buildDeckConfigFromExplanation(event.explanation, event.question);
+    if (event.question.datasetId === 'explain_orders') {
+      carriedConfig.relationships = makeExplainNumberDemoConfig().relationships;
+    }
+    deck.closeExplainDrawer();
+    deck.loadConfig(carriedConfig);
+    deck.setMode('view');
+    showToast(`Opened Studio analysis for ${event.explanation.title}`);
+    return;
+  }
+
+  if (!explainAnalysisDialog || !explainAnalysisMount) return;
+  carriedAnalysisCleanup?.();
+  carriedAnalysisCleanup = null;
+  explainAnalysisMount.innerHTML = '';
+
+  const groupingSummary =
+    event.explanation.grouping.length > 0
+      ? event.explanation.grouping.map((g) => `${g.field}=${String(g.value)}`).join(', ')
+      : 'None';
+  const filterCount = event.explanation.activeFilters.length;
+  if (explainAnalysisMeta) {
+    explainAnalysisMeta.textContent = `Measure: ${event.explanation.measureLabel} | Grouping: ${groupingSummary} | Carried filters: ${filterCount}${event.explanation.splitByField ? ` | Split by: ${event.explanation.splitByField}` : ''}`;
+  }
+
+  if (event.target === 'table') {
+    if (explainAnalysisTitle) {
+      explainAnalysisTitle.textContent = `Table View: ${event.explanation.title}`;
+    }
+    const tableOpts = buildTableOptionsFromExplanation(event.explanation);
+    const tbl = new PallattuTable(explainAnalysisMount, {
+      rows: tableOpts.rows,
+      columns: tableOpts.columns.map((c) => ({ key: c.key, label: c.label })),
+      searchable: true,
+      exportable: true,
+      height: 360,
+    });
+    carriedAnalysisCleanup = () => tbl.destroy();
+  } else {
+    if (explainAnalysisTitle) {
+      explainAnalysisTitle.textContent = `Chart View: ${event.explanation.title}`;
+    }
+    const chartOpts = buildChartOptionsFromExplanation(event.explanation);
+    const ch = new PallattuChart(explainAnalysisMount, {
+      ...chartOpts,
+      height: 340,
+      dataLabels: 'all',
+    });
+    carriedAnalysisCleanup = () => ch.destroy();
+  }
+
+  if (!explainAnalysisDialog.open) {
+    explainAnalysisDialog.showModal();
+  }
+}
+
 const deck = new PallattuDeck({
   config: hashConfig ?? savedJson ?? makeDefaultDemoConfig(),
+  enableExplain: true,
   datasets: [
     { id: 'sales', name: 'Sales Orders', rows: salesRows },
     { id: 'orders', name: 'Orders (Returns Demo)', rows: RETURNS_DEMO_ORDERS },
     { id: 'returns', name: 'Returns (Returns Demo)', rows: RETURNS_DEMO_RETURNS },
+    { id: 'explain_orders', name: 'Orders (Explain 8% Demo)', rows: EXPLAIN_ORDERS },
+    { id: 'explain_returns', name: 'Returns (Explain 8% Demo)', rows: EXPLAIN_RETURNS },
     { id: 'quarterly_windows', name: 'Quarterly Revenue (Windows)', rows: QUARTERLY_WINDOW_ROWS },
     { id: 'quarterly_orders', name: 'Quarterly Orders (Drill Demo)', rows: QUARTERLY_DRILL_ORDERS },
     { id: 'regional_orders', name: 'Regional Orders (Named Views)', rows: REGIONAL_BOOKMARK_ORDERS },
     { id: 'param_metrics', name: 'Quarterly Metrics (Parameters)', rows: PARAM_DEMO_ROWS },
   ],
   mode: 'view',
+  onOpenAnalysis: handleOpenCarriedAnalysis,
   async onSave(config, meta) {
     const mode = studioSaveModeSelect?.value ?? 'instant';
     if (mode === 'slow') {
@@ -911,6 +1002,9 @@ templateSelect?.addEventListener('change', () => {
     deck.setMode('view');
   } else if (val === 'page-composition') {
     deck.loadConfig(makePageCompositionConfig());
+    deck.setMode('view');
+  } else if (val === 'explain-number') {
+    deck.loadConfig(makeExplainNumberDemoConfig());
     deck.setMode('view');
   } else {
     deck.loadConfig(
@@ -3641,6 +3735,11 @@ const STUDIO_TEMPLATES_META: Record<string, { title: string; description: string
     description:
       'Group widgets into collapsible sections, preview a custom narrow-screen stack without changing desktop coordinates, and inspect paginated sheets with repeated headers.',
   },
+  'explain-number': {
+    title: 'Explain This Number (8.0% Return Rate)',
+    description:
+      'Trace the 8.0% return rate across KPI, monthly trend chart, and audit table down to distinct numerator and denominator records, deduplicated return entries, product split reconciliation, and shareable questions.',
+  },
   'executive-kpi': {
     title: 'Executive KPI Overview',
     description:
@@ -3833,6 +3932,9 @@ function syncDocFromHash(): void {
     if (tplId in STUDIO_TEMPLATES_META) {
       activateStudioTemplatePage(tplId);
     }
+  } else if (window.location.hash.startsWith('#question=')) {
+    activateStudioTemplatePage('explain-number');
+    deck.openSavedQuestion(window.location.hash);
   } else if (window.location.hash.startsWith('#example/')) {
     const targetId = window.location.hash.slice('#example/'.length);
     const matchingBtn = Array.from(jumpButtons).find(
@@ -3929,6 +4031,17 @@ if (qsDialog && qsInput && qsList) {
       kind: 'Demo',
       keywords: 'sections narrowLayout pagination pageBreakBefore print preview repeatHeader studio',
       onSelect: () => activateStudioTemplatePage('page-composition'),
+    },
+    {
+      id: 'demo-explain-number',
+      title: 'Explain This Number (8.0% Return Rate)',
+      subtitle: 'Trace KPI, chart point, and table subtotal metrics to numerator/denominator records, deduplication, split reconciliation, and carried-over views',
+      kind: 'Demo',
+      keywords: 'explain number lineage numerator denominator deduplicate return rate snapshot live share question studio',
+      onSelect: () => {
+        activateStudioTemplatePage('explain-number');
+        deck.explainWidgetMetric('explain-kpi-8pct');
+      },
     },
     {
       id: 'demo-explorer-sync',
@@ -4062,6 +4175,14 @@ sidebarToggleBtn?.addEventListener('click', () => {
 });
 
 sidebarBackdrop?.addEventListener('click', closeMobileSidebar);
+
+// Home hero 8.0% Return Rate spotlight -> one-click Explain drawer
+document.querySelectorAll<HTMLElement>('[data-home-explain-8pct="true"]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    activateStudioTemplatePage('explain-number');
+    deck.explainWidgetMetric('explain-kpi-8pct', { triggerEl: btn });
+  });
+});
 
 // Home hero CTAs, product cards, and brand logo navigation
 document.querySelectorAll<HTMLElement>('[data-home-action]').forEach((btn) => {

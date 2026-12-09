@@ -186,3 +186,8 @@ Call `registerPallattuDeckElement()` once to register `<pallattu-deck>`. Set `.d
 Calling `mount()` again on the same instance moves the dashboard to the new container while retaining its configuration, save revision, pending saves, and autosave schedule. `destroy()` removes the UI, cancels scheduled autosaves, and prevents pending save responses from updating the instance. It cannot cancel storage operations already started by the host.
 
 The same instance can be mounted again after `destroy()`. Its configuration, revision, and unsaved edits are retained, and saving resumes. Call `mount()` before calling `save()` on a destroyed instance.
+
+## Explain This Number & Saved Questions
+
+Pass `enableExplain: true` on `DeckOptions` (or `options.explainable: true` per widget) to expose `?` Explain triggers on KPI, chart, and table widgets as well as subtotal actions via `TableOptions.onExplainSubtotal`. Optionally configure `onExplainDetail(context, signal)` for async host-supplied detail records (handling loading, error + retry, empty, and unavailable states while keeping aggregate numbers interactive) and `onOpenAnalysis` to open a carried-over `Table`, `Chart`, or `Studio` view. Persist questions via `saveMetricQuestion()` or share row-free hashes with `encodeQuestionToHash()` / `openSavedQuestion()`.
+

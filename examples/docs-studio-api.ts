@@ -319,6 +319,40 @@ deck.setPrintPreview(true);       // Preview paginated sheets with repeated head
           { name: 'getSections() / addSection() / toggleSectionCollapsed() / setNarrowLayout() / moveWidgetInNarrowLayout() / setPrintPreview() / getPaginatedPreview()', type: 'methods', description: 'Author sections, adjust narrow ordering, and inspect or toggle paginated print previews.' },
         ],
       },
+      {
+        id: 'explain-this-number',
+        heading: 'Explain This Number, Host Detail & Saved Questions',
+        paragraphs: [
+          'Enable metric lineage across KPI cards, charts, and table subtotals with enableExplain: true (or per-widget options.explainable: true) and onExplainSubtotal. Calling explainWidgetMetric(widgetId, selection) or triggering explain opens an accessible drawer showing the measure formula, active filters, date range, numerator/denominator components with duplicate entry deduplication, dimension split reconciliation against distinct counts, and one-click cross-view handoff via onOpenAnalysis.',
+          'For remote or pre-aggregated data, pass onExplainDetail(context, signal) on DeckOptions to supply detail records asynchronously with distinct loading, error (with retry), empty, and detail-unavailable states while keeping aggregate summaries interactive. Persist reusable analysis definitions as SavedMetricQuestion entries via saveMetricQuestion() or encodeQuestionToHash() without embedding source rows, choosing either live recalculation or a dated host snapshot label on reopen.',
+        ],
+        code: {
+          label: 'TypeScript',
+          language: 'ts',
+          content: `import { explainQueryMetric, encodeQuestionToHash, reopenMetricQuestion } from '@pallattu/data';
+import { PallattuDeck } from '@pallattu/deck';
+
+const deck = new PallattuDeck({
+  enableExplain: true,
+  onExplainDetail: async (ctx, signal) => {
+    const rows = await fetchRecordsFromHost(ctx, signal);
+    return rows.length ? { status: 'ready', rows } : { status: 'empty' };
+  },
+  onOpenAnalysis: ({ target, question, explanation }) => {
+    openTargetView(target, explanation, question);
+  },
+});
+
+deck.explainWidgetMetric('explain-kpi-8pct');`,
+        },
+        apiRows: [
+          { name: 'explainQueryMetric(engine, spec, options)', type: 'function', description: 'Computes MetricExplanation including ratio numerator/denominator lineage, duplicate entry counts, zero-denominator guards, and splitBreakdown with reconciled distinct totals.' },
+          { name: 'SavedMetricQuestion / encodeQuestionToHash() / decodeQuestionFromHash() / reopenMetricQuestion()', type: 'functions', description: 'Portable question contract (title, datasetId, query, filters, freshnessMode live or snapshot) stripped of source records.' },
+          { name: 'DeckOptions.enableExplain / onExplainDetail / onOpenAnalysis', type: 'options', description: 'Enables Explain drawer actions on widgets, host detail callbacks, and cross-view handoff to Table, Chart, or Studio.' },
+          { name: 'deck.explainWidgetMetric() / openSavedQuestion() / saveMetricQuestion() / getSavedQuestions() / closeExplainDrawer()', type: 'methods', description: 'Programmatic control over the Studio Explain drawer and saved questions.' },
+          { name: 'TableOptions.onExplainSubtotal', type: 'option', description: 'Callback fired when a visitor triggers the subtotal or group explain action in @pallattu/table.' },
+        ],
+      },
     ],
   },
   {

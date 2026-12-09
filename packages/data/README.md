@@ -78,4 +78,5 @@ Use a new array when replacing rows. For a grid, pass `totals` as the `rows` pro
 - `DataEngine`: `registerDataset`, `updateDatasetRows`, `removeDataset`, `getDataset`, `listDatasets`, `query`, `queryAsync`, `registerAsyncSource`, `getDistinctValues`, `subscribe`.
 - `parseCsv`: Parses RFC-style CSV text into typed row objects with automatic number/boolean coercion.
 - `pivotRows`: Pivots long grouped rows into multi-series rows for stacked/grouped charts.
+- `explainQueryMetric`, `reopenMetricQuestion`, `encodeQuestionToHash`, `decodeQuestionFromHash`, `serializeMetricQuestion`, `parseMetricQuestion`: Metric lineage, ratio numerator/denominator tracing, duplicate deduplication reporting, split reconciliation, and portable row-free `SavedMetricQuestion` persistence.
 - Pure helpers: `inferSchema`, `applyFilters`, `groupAndAggregate`, `sortRows`, `applyComputedFields`.

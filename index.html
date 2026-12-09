@@ -1459,6 +1459,7 @@
           <button type="button" class="sidebar-item" data-template-jump="named-views">Named Views &amp; Bookmarks</button>
           <button type="button" class="sidebar-item" data-template-jump="parameters">Parameters &amp; Conditional Views</button>
           <button type="button" class="sidebar-item" data-template-jump="page-composition">Page Composition &amp; Print</button>
+          <button type="button" class="sidebar-item" data-template-jump="explain-number">Explain This Number (8% Returns)</button>
           <button type="button" class="sidebar-item" data-template-jump="executive-kpi">Executive KPI Overview</button>
           <button type="button" class="sidebar-item" data-template-jump="analytics-grid">Multi-Page Analytics</button>
           <button type="button" class="sidebar-item" data-template-jump="blank">Blank Canvas</button>
@@ -1578,6 +1579,7 @@
               </p>
               <div class="hero-ctas">
                 <button type="button" class="cta-primary" data-home-action="studio">Try Live Studio ↓</button>
+                <button type="button" class="cta-secondary" data-home-explain-8pct="true">8.0% Return Rate -> Explain this number</button>
                 <button type="button" class="cta-secondary" data-home-action="docs">Get Started</button>
                 <button type="button" class="cta-secondary" data-home-action="theme-builder">Theme Builder</button>
               </div>
@@ -1698,6 +1700,7 @@
                 <option value="named-views">Template: Named Views &amp; Bookmarks</option>
                 <option value="parameters">Template: Parameters &amp; Conditional Views</option>
                 <option value="page-composition">Template: Page Composition &amp; Print</option>
+                <option value="explain-number">Template: Explain This Number (8% Returns)</option>
                 <option value="executive-kpi">Template: Executive KPI Overview</option>
                 <option value="analytics-grid">Template: Multi-Page Analytics</option>
                 <option value="blank">Template: Blank Canvas</option>
@@ -2450,6 +2453,15 @@ const table = new PallattuTable(document.querySelector('#table')!, {
         <button id="btn-json-close" class="demo-btn" type="button">Close</button>
         <button id="btn-json-apply" class="demo-btn demo-btn-primary" type="button">Load JSON into Deck</button>
       </div>
+    </dialog>
+
+    <dialog id="explain-analysis-modal" class="json-modal" aria-label="Carried-over analysis preview">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px;">
+        <h2 id="explain-analysis-title" style="margin:0;font-size:16px;">Carried-Over Analysis</h2>
+        <button id="btn-explain-analysis-close" class="demo-btn" type="button">Close</button>
+      </div>
+      <p id="explain-analysis-meta" style="margin:0 0 12px 0;font-size:12px;color:var(--text-muted);"></p>
+      <div id="explain-analysis-mount" style="min-height:320px;"></div>
     </dialog>
 
     <script type="module" src="/examples/main.ts"></script>

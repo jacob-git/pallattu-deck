@@ -15,11 +15,14 @@ export type DisplayRow =
   | {
       kind: 'group';
       groupKey: string;
+      groupField?: string;
+      groupValue?: unknown;
       label: string;
       depth: number;
       count: number;
       subtotals: Record<string, number>;
       collapsed: boolean;
+      rows?: TableRow[];
     }
   | {
       kind: 'data';
@@ -511,7 +514,7 @@ export function buildDisplayRows(
 
   const groupRecursive = (rows: TableRow[], level: number, parentKey: string) => {
     const field = groupFields[level]!;
-    const buckets = new Map<string, { label: string; rows: TableRow[] }>();
+    const buckets = new Map<string, { label: string; rawValue: unknown; rows: TableRow[] }>();
     for (const row of rows) {
       const raw = row[field];
       const label = raw === null || raw === undefined || raw === ''
@@ -519,7 +522,7 @@ export function buildDisplayRows(
         : String(raw);
       let bucket = buckets.get(label);
       if (!bucket) {
-        bucket = { label, rows: [] };
+        bucket = { label, rawValue: raw, rows: [] };
         buckets.set(label, bucket);
       }
       bucket.rows.push(row);
@@ -532,11 +535,14 @@ export function buildDisplayRows(
       result.push({
         kind: 'group',
         groupKey,
+        groupField: field,
+        groupValue: bucket.rawValue,
         label: bucket.label,
         depth: level,
         count: bucket.rows.length,
         subtotals,
         collapsed,
+        rows: bucket.rows,
       });
 
       if (!collapsed) {
