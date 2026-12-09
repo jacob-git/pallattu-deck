@@ -2,6 +2,7 @@
   "name": "@pallattu/vue",
   "version": "0.7.0",
   "description": "Optional thin Vue 3 wrappers for @pallattu/table, @pallattu/charts, and @pallattu/deck with independent subpath entry points",
+  "author": "Jacob George",
   "license": "MIT",
   "type": "module",
   "main": "./dist/index.cjs",

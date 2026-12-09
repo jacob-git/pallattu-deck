@@ -2,6 +2,7 @@
   "name": "@pallattu/angular",
   "version": "0.7.0",
   "description": "Optional thin standalone Angular adapters for @pallattu/table, @pallattu/charts, and @pallattu/deck with independent subpath entry points",
+  "author": "Jacob George",
   "license": "MIT",
   "type": "module",
   "sideEffects": false,

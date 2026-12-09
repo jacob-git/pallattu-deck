@@ -233,4 +233,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for development workflow and [BACKLOG.md]
 
 ## License
 
-MIT
+Pallattu Deck is licensed under the [MIT License](LICENSE). See [CITATION.cff](CITATION.cff) if you would like to cite this project.

@@ -1,0 +1,21 @@
+cff-version: 1.2.0
+title: "Pallattu Deck"
+message: "If you use Pallattu Deck or any @pallattu/* packages in research, documentation, or software projects, please cite this project using the metadata in this file."
+type: software
+authors:
+  - given-names: "Jacob"
+    family-names: "George"
+repository-code: "https://github.com/jacob-git/pallattu-deck"
+url: "https://jacob-git.github.io/pallattu-deck/"
+license: "MIT"
+version: "0.7.0"
+date-released: "2026-12-08"
+abstract: "A zero-dependency TypeScript product family for embedding interactive virtualized data tables, native SVG charts, and user-editable analytics dashboards into web applications."
+keywords:
+  - analytics
+  - data-table
+  - charts
+  - svg
+  - dashboard
+  - typescript
+  - web-components

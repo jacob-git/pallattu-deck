@@ -33,6 +33,7 @@
     "build": "vite build && tsc --emitDeclarationOnly --declarationDir dist",
     "typecheck": "tsc --noEmit"
   },
+  "author": "Jacob George",
   "license": "MIT",
   "dependencies": {
     "@pallattu/data": "0.7.0",

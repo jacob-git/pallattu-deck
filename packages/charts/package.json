@@ -32,6 +32,7 @@
     "build": "vite build && tsc --emitDeclarationOnly --declarationDir dist",
     "typecheck": "tsc --noEmit"
   },
+  "author": "Jacob George",
   "license": "MIT",
   "dependencies": {}
 }

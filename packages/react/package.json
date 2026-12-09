@@ -2,6 +2,7 @@
   "name": "@pallattu/react",
   "version": "0.7.0",
   "description": "Optional thin React wrappers for @pallattu/table, @pallattu/charts, and @pallattu/deck with independent subpath entry points",
+  "author": "Jacob George",
   "license": "MIT",
   "type": "module",
   "main": "./dist/index.cjs",

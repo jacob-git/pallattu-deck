@@ -2,6 +2,8 @@
   "name": "pallattu-deck-monorepo",
   "private": true,
   "version": "0.7.0",
+  "author": "Jacob George",
+  "license": "MIT",
   "type": "module",
   "workspaces": [
     "packages/*"
