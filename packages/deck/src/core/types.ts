@@ -168,6 +168,40 @@ export interface WidgetConditionalPresentation {
   tone?: WidgetConditionalTone;
 }
 
+export interface DeckSectionConfig {
+  id: string;
+  title: string;
+  description?: string;
+  pageId?: string;
+  order?: number;
+  collapsible?: boolean;
+  collapsed?: boolean;
+  pageBreakBefore?: boolean;
+  visibleWhen?: WidgetVisibilityRule;
+}
+
+export interface DeckNarrowLayoutItem {
+  widgetId: string;
+  order: number;
+  h?: number;
+  hidden?: boolean;
+}
+
+export type DeckLayoutViewport = 'auto' | 'desktop' | 'narrow';
+
+export type DeckPageSize = 'letter' | 'a4';
+
+export type DeckPageOrientation = 'portrait' | 'landscape';
+
+export interface DeckPaginationConfig {
+  pageSize?: DeckPageSize;
+  orientation?: DeckPageOrientation;
+  repeatHeader?: string;
+  repeatFooter?: string;
+  maxRowsPerPage?: number;
+  showPageNumbers?: boolean;
+}
+
 export interface WidgetConfig {
   id: string;
   type: string;
@@ -175,6 +209,10 @@ export interface WidgetConfig {
   position: GridPosition;
   /** Optional page/tab ID when multi-page reports are used. */
   pageId?: string;
+  /** Optional section ID when page sections are used. */
+  sectionId?: string;
+  /** Optional explicit page break before this widget in paginated output. */
+  pageBreakBefore?: boolean;
   datasetId?: string;
   query?: QuerySpec;
   options?: Record<string, unknown>;
@@ -329,6 +367,9 @@ export interface DeckConfig {
   activePageId?: string;
   layout: DeckLayoutConfig;
   widgets: WidgetConfig[];
+  sections?: DeckSectionConfig[];
+  narrowLayout?: DeckNarrowLayoutItem[];
+  pagination?: DeckPaginationConfig;
   filters: FilterRule[];
   filterControls?: FilterControlConfig[];
   parameters?: DeckParameterConfig[];
@@ -441,6 +482,7 @@ export interface DeckEventMap {
   navigationChange: { stack: DeckNavigationEntry[]; activePageId: string | null };
   bookmarkChange: { bookmarks: DeckBookmarkConfig[]; activeBookmarkId: string | null };
   parameterChange: { parameterId?: string; values: Record<string, DeckParameterValue> };
+  layoutViewportChange: { viewport: DeckLayoutViewport; printPreview: boolean };
   save: { config: DeckConfig };
 }
 

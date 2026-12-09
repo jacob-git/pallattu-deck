@@ -44,6 +44,9 @@ export function createDefaultConfig(overrides?: Partial<DeckConfig>): DeckConfig
     filters: overrides?.filters ? cloneConfig(overrides.filters) : [],
     ...(overrides?.pages ? { pages: cloneConfig(overrides.pages) } : {}),
     ...(overrides?.activePageId ? { activePageId: overrides.activePageId } : {}),
+    ...(overrides?.sections ? { sections: cloneConfig(overrides.sections) } : {}),
+    ...(overrides?.narrowLayout ? { narrowLayout: cloneConfig(overrides.narrowLayout) } : {}),
+    ...(overrides?.pagination ? { pagination: cloneConfig(overrides.pagination) } : {}),
     ...(typeof overrides?.revision === 'number' ? { revision: overrides.revision } : {}),
     ...(overrides?.filterControls
       ? { filterControls: cloneConfig(overrides.filterControls) }

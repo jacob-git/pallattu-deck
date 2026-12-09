@@ -4,8 +4,11 @@ import type {
   DeckBookmarkConfig,
   DeckConfig,
   DeckMode,
+  DeckNarrowLayoutItem,
+  DeckPaginationConfig,
   DeckParameterConfig,
   DeckParameterValue,
+  DeckSectionConfig,
   FilterControlConfig,
   FilterRule,
   GridPosition,
@@ -376,6 +379,106 @@ export class DeckStore {
     };
     this.notify();
     return true;
+  }
+
+  addSection(section: DeckSectionConfig): void {
+    this.pushHistory();
+    const existing = this.state.config.sections ?? [];
+    this.state = {
+      ...this.state,
+      config: {
+        ...this.state.config,
+        sections: [...existing.filter((s) => s.id !== section.id), cloneConfig(section)],
+      },
+    };
+    this.notify();
+  }
+
+  updateSection(
+    sectionId: string,
+    patch: Partial<Omit<DeckSectionConfig, 'id'>>
+  ): DeckSectionConfig | null {
+    const existing = this.state.config.sections ?? [];
+    const idx = existing.findIndex((s) => s.id === sectionId);
+    if (idx === -1) return null;
+    this.pushHistory();
+    const updated: DeckSectionConfig = cloneConfig({
+      ...existing[idx]!,
+      ...patch,
+      id: sectionId,
+    });
+    const next = [...existing];
+    next[idx] = updated;
+    this.state = {
+      ...this.state,
+      config: {
+        ...this.state.config,
+        sections: next,
+      },
+    };
+    this.notify();
+    return cloneConfig(updated);
+  }
+
+  removeSection(sectionId: string): boolean {
+    const existing = this.state.config.sections ?? [];
+    const nextSections = existing.filter((s) => s.id !== sectionId);
+    if (nextSections.length === existing.length) return false;
+    this.pushHistory();
+    const nextWidgets = this.state.config.widgets.map((w) =>
+      w.sectionId === sectionId ? { ...w, sectionId: undefined } : w
+    );
+    this.state = {
+      ...this.state,
+      config: {
+        ...this.state.config,
+        sections: nextSections,
+        widgets: nextWidgets,
+      },
+    };
+    this.notify();
+    return true;
+  }
+
+  toggleSectionCollapsed(sectionId: string): boolean {
+    const existing = this.state.config.sections ?? [];
+    const idx = existing.findIndex((s) => s.id === sectionId);
+    if (idx === -1) return false;
+    const next = [...existing];
+    next[idx] = { ...existing[idx]!, collapsed: !existing[idx]!.collapsed };
+    this.state = {
+      ...this.state,
+      config: {
+        ...this.state.config,
+        sections: next,
+      },
+    };
+    this.notify();
+    return true;
+  }
+
+  setNarrowLayout(items: DeckNarrowLayoutItem[]): void {
+    this.pushHistory();
+    this.state = {
+      ...this.state,
+      config: {
+        ...this.state.config,
+        narrowLayout: cloneConfig(items),
+      },
+    };
+    this.notify();
+  }
+
+  setPagination(pagination: DeckPaginationConfig | undefined): void {
+    this.pushHistory();
+    this.state = {
+      ...this.state,
+      config: {
+        ...this.state.config,
+        ...(pagination ? { pagination: cloneConfig(pagination) } : { pagination: undefined }),
+      },
+    };
+    this.notify();
   }
 
   setActivePage(pageId: string, filters?: FilterRule[]): void {

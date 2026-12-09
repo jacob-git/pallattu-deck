@@ -11,6 +11,7 @@ import type {
   DeckPageConfig,
   DeckParameterConfig,
   DeckParameterValue,
+  DeckSectionConfig,
   FilterScope,
   QueryResult,
   QuerySpec,
@@ -23,6 +24,7 @@ export interface InspectorCallbacks {
   datasets: RegisteredDataset[];
   relationships?: DatasetRelationship[];
   pages?: DeckPageConfig[];
+  sections?: DeckSectionConfig[];
   parameters?: DeckParameterConfig[];
   actions?: DeckActionConfig[];
   onAddAction?: (action: DeckActionConfig) => void;
@@ -1372,6 +1374,54 @@ export function renderInspector(
 
     visSection.append(paramSel, opSel, valInput);
     form.appendChild(visSection);
+  }
+
+  const hasSections = Boolean(callbacks.sections && callbacks.sections.length > 0);
+  if (hasSections || widget.sectionId !== undefined || widget.pageBreakBefore !== undefined) {
+    const compSection = document.createElement('div');
+    compSection.className = 'pd-inspector-field pd-composition-section';
+    compSection.setAttribute('data-pd-composition-section', 'true');
+
+    const sectionTitle = document.createElement('div');
+    sectionTitle.className = 'pd-inspector-label';
+    sectionTitle.textContent = 'Section & Pagination';
+    compSection.appendChild(sectionTitle);
+
+    if (hasSections) {
+      const secSelect = createSelect(
+        [
+          { value: '', label: 'Ungrouped' },
+          ...(callbacks.sections ?? []).map((s) => ({
+            value: s.id,
+            label: s.title,
+          })),
+        ],
+        widget.sectionId ?? '',
+        (val) => {
+          callbacks.onUpdate(widget.id, { sectionId: val || undefined });
+        }
+      );
+      secSelect.setAttribute('data-pd-widget-section', 'true');
+      secSelect.setAttribute('aria-label', 'Widget section');
+      compSection.appendChild(secSelect);
+    }
+
+    const pbLabel = document.createElement('label');
+    pbLabel.className = 'pd-param-checkbox-label';
+    const pbCheck = document.createElement('input');
+    pbCheck.type = 'checkbox';
+    pbCheck.checked = Boolean(widget.pageBreakBefore);
+    pbCheck.setAttribute('data-pd-widget-page-break', 'true');
+    pbCheck.setAttribute('aria-label', 'Page break before widget');
+    pbCheck.addEventListener('change', () => {
+      callbacks.onUpdate(widget.id, { pageBreakBefore: pbCheck.checked });
+    });
+    const pbText = document.createElement('span');
+    pbText.textContent = 'Page break before widget';
+    pbLabel.append(pbCheck, pbText);
+    compSection.appendChild(pbLabel);
+
+    form.appendChild(compSection);
   }
 
   const footer = document.createElement('div');

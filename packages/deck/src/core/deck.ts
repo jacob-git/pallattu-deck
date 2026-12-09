@@ -22,6 +22,14 @@ import {
   upsertBookmark,
 } from './bookmarks.js';
 import {
+  computePaginatedPages,
+  groupWidgetsBySection,
+  moveWidgetInNarrowLayout as moveNarrowItem,
+  resolveNarrowLayout,
+  type PaginatedSheet,
+} from './composition.js';
+import {
+  evaluateVisibilityRule,
   getParameterDisplayLabel,
   resolveParameterValues,
   resolveQueryWithParameters,
@@ -58,15 +66,19 @@ import type {
   DeckDirection,
   DeckDrillThroughEvent,
   DeckEventMap,
+  DeckLayoutViewport,
   DeckMessages,
   DeckMode,
+  DeckNarrowLayoutItem,
   DeckNavigationEntry,
   DeckOptions,
   DeckPageConfig,
+  DeckPaginationConfig,
   DeckParameterConfig,
   DeckParameterValue,
   DeckSaveResult,
   DeckSaveStatus,
+  DeckSectionConfig,
   DeckTheme,
   DeckThemeTokens,
   FieldSchema,
@@ -82,6 +94,7 @@ import type {
   WidgetInstance,
 } from './types.js';
 import { WidgetRegistry } from '../widgets/registry.js';
+import { renderCompositionBar } from '../ui/composition-bar.js';
 import { renderFilterBar } from '../ui/filter-bar.js';
 import { renderInspector } from '../ui/inspector.js';
 import { renderParameterBar } from '../ui/parameter-bar.js';
@@ -120,6 +133,7 @@ export class PallattuDeck {
   private toolbarEl: HTMLElement | null = null;
   private bookmarkBarEl: HTMLElement | null = null;
   private pageTabsEl: HTMLElement | null = null;
+  private compositionBarEl: HTMLElement | null = null;
   private drillBarEl: HTMLElement | null = null;
   private paramBarEl: HTMLElement | null = null;
   private filterBarEl: HTMLElement | null = null;
@@ -130,6 +144,8 @@ export class PallattuDeck {
   private navigationStack: DeckNavigationEntry[] = [];
   private widgetStates = new Map<string, Record<string, unknown>>();
   private bookmarkFormOpen = false;
+  private layoutViewport: DeckLayoutViewport = 'auto';
+  private printPreview = false;
   private unsubscribeStore: (() => void) | null = null;
   private resizeObserver: ResizeObserver | null = null;
   private resizeRafId: number | null = null;
@@ -273,6 +289,14 @@ export class PallattuDeck {
     this.pageTabsEl.style.display = 'none';
     this.rootEl.appendChild(this.pageTabsEl);
 
+    this.compositionBarEl = document.createElement('div');
+    this.compositionBarEl.className = 'pd-composition-bar';
+    this.compositionBarEl.setAttribute('role', 'region');
+    this.compositionBarEl.setAttribute('aria-label', 'Page composition and layout');
+    this.compositionBarEl.setAttribute('data-pd-composition-bar', 'true');
+    this.compositionBarEl.style.display = 'none';
+    this.rootEl.appendChild(this.compositionBarEl);
+
     this.drillBarEl = document.createElement('div');
     this.drillBarEl.className = 'pd-drill-bar';
     this.drillBarEl.setAttribute('role', 'navigation');
@@ -322,12 +346,14 @@ export class PallattuDeck {
         this.resizeRafId = requestAnimationFrame(() => {
           this.resizeRafId = null;
           if (!this.gridEl) return;
-          const baseCols = this.store.getConfig().layout.columns;
-          const nextCols = computeResponsiveColumns(this.gridEl.clientWidth, baseCols);
-          if (this.activeColumns !== nextCols) {
-            this.activeColumns = nextCols;
-            this.render();
-            return;
+          if (this.layoutViewport === 'auto') {
+            const baseCols = this.store.getConfig().layout.columns;
+            const nextCols = computeResponsiveColumns(this.gridEl.clientWidth, baseCols);
+            if (this.activeColumns !== nextCols) {
+              this.activeColumns = nextCols;
+              this.render();
+              return;
+            }
           }
           for (const mounted of this.mountedWidgets.values()) {
             mounted.instance?.resize?.();
@@ -404,6 +430,7 @@ export class PallattuDeck {
     this.toolbarEl = null;
     this.bookmarkBarEl = null;
     this.pageTabsEl = null;
+    this.compositionBarEl = null;
     this.drillBarEl = null;
     this.paramBarEl = null;
     this.filterBarEl = null;
@@ -968,6 +995,202 @@ export class PallattuDeck {
     return removed;
   }
 
+  getSections(): DeckSectionConfig[] {
+    return cloneConfig(this.store.getConfig().sections ?? []);
+  }
+
+  addSection(section: DeckSectionConfig): DeckSectionConfig {
+    const cfg = this.store.getConfig();
+    const nextSections = [
+      ...(cfg.sections ?? []).filter((s) => s.id !== section.id),
+      cloneConfig(section),
+    ];
+    const check = validateDeckConfig({ ...cfg, sections: nextSections });
+    if (!check.valid) {
+      throw new Error(`Invalid DeckSectionConfig: ${check.errors.join(' ')}`);
+    }
+    this.store.addSection(section);
+    this.events.emit('change', { config: this.store.getConfig() });
+    return cloneConfig(section);
+  }
+
+  updateSection(
+    sectionId: string,
+    patch: Partial<Omit<DeckSectionConfig, 'id'>>
+  ): DeckSectionConfig | null {
+    const updated = this.store.updateSection(sectionId, patch);
+    if (updated) {
+      this.events.emit('change', { config: this.store.getConfig() });
+    }
+    return updated;
+  }
+
+  removeSection(sectionId: string): boolean {
+    const removed = this.store.removeSection(sectionId);
+    if (removed) {
+      this.events.emit('change', { config: this.store.getConfig() });
+    }
+    return removed;
+  }
+
+  toggleSectionCollapsed(sectionId: string): boolean {
+    const toggled = this.store.toggleSectionCollapsed(sectionId);
+    if (toggled) {
+      const sec = this.store.getConfig().sections?.find((s) => s.id === sectionId);
+      if (sec) {
+        this.announce(`${sec.title} ${sec.collapsed ? 'collapsed' : 'expanded'}.`);
+      }
+      this.events.emit('change', { config: this.store.getConfig() });
+    }
+    return toggled;
+  }
+
+  getNarrowLayout(): DeckNarrowLayoutItem[] {
+    return cloneConfig(this.store.getConfig().narrowLayout ?? []);
+  }
+
+  setNarrowLayout(items: DeckNarrowLayoutItem[]): void {
+    const cfg = this.store.getConfig();
+    const check = validateDeckConfig({ ...cfg, narrowLayout: items });
+    if (!check.valid) {
+      throw new Error(`Invalid narrowLayout: ${check.errors.join(' ')}`);
+    }
+    this.store.setNarrowLayout(items);
+    this.events.emit('change', { config: this.store.getConfig() });
+  }
+
+  moveWidgetInNarrowLayout(widgetId: string, delta: -1 | 1): DeckNarrowLayoutItem[] {
+    const cfg = this.store.getConfig();
+    const activePageId = this.getActivePageId();
+    const defaultPageId = cfg.pages?.[0]?.id ?? null;
+    const pageWidgets = activePageId
+      ? cfg.widgets.filter((w) => (w.pageId ?? defaultPageId) === activePageId)
+      : cfg.widgets;
+    const pageIds = new Set(pageWidgets.map((w) => w.id));
+    const reorderedPageItems = moveNarrowItem(pageWidgets, cfg.narrowLayout, widgetId, delta);
+    const otherPageItems = (cfg.narrowLayout ?? []).filter((item) => !pageIds.has(item.widgetId));
+    const merged = [...reorderedPageItems, ...cloneConfig(otherPageItems)];
+    this.store.setNarrowLayout(merged);
+    const widget = cfg.widgets.find((w) => w.id === widgetId);
+    if (widget) {
+      this.announce(`Moved ${widget.title} ${delta < 0 ? 'up' : 'down'} in narrow layout.`);
+    }
+    this.events.emit('change', { config: this.store.getConfig() });
+    return cloneConfig(merged);
+  }
+
+  toggleWidgetNarrowHidden(widgetId: string): DeckNarrowLayoutItem[] {
+    const cfg = this.store.getConfig();
+    const activePageId = this.getActivePageId();
+    const defaultPageId = cfg.pages?.[0]?.id ?? null;
+    const pageWidgets = activePageId
+      ? cfg.widgets.filter((w) => (w.pageId ?? defaultPageId) === activePageId)
+      : cfg.widgets;
+    const resolved = resolveNarrowLayout(pageWidgets, cfg.narrowLayout);
+    const pageIds = new Set(pageWidgets.map((w) => w.id));
+    const updatedPageItems: DeckNarrowLayoutItem[] = resolved.map((item, idx) => {
+      const nextHidden =
+        item.widget.id === widgetId ? !item.hiddenOnNarrow : item.hiddenOnNarrow;
+      return {
+        widgetId: item.widget.id,
+        order: idx,
+        ...(item.h !== item.widget.position.h ? { h: item.h } : {}),
+        ...(nextHidden ? { hidden: true } : {}),
+      };
+    });
+    const otherPageItems = (cfg.narrowLayout ?? []).filter((item) => !pageIds.has(item.widgetId));
+    const merged = [...updatedPageItems, ...cloneConfig(otherPageItems)];
+    this.store.setNarrowLayout(merged);
+    this.events.emit('change', { config: this.store.getConfig() });
+    return cloneConfig(merged);
+  }
+
+  getPaginationConfig(): DeckPaginationConfig | undefined {
+    return this.store.getConfig().pagination
+      ? cloneConfig(this.store.getConfig().pagination)
+      : undefined;
+  }
+
+  setPaginationConfig(pagination: DeckPaginationConfig | undefined): void {
+    const cfg = this.store.getConfig();
+    const check = validateDeckConfig({ ...cfg, pagination });
+    if (!check.valid) {
+      throw new Error(`Invalid pagination config: ${check.errors.join(' ')}`);
+    }
+    this.store.setPagination(pagination);
+    this.events.emit('change', { config: this.store.getConfig() });
+  }
+
+  getLayoutViewport(): DeckLayoutViewport {
+    return this.layoutViewport;
+  }
+
+  setLayoutViewport(viewport: DeckLayoutViewport): void {
+    if (this.layoutViewport === viewport) return;
+    this.layoutViewport = viewport;
+    this.events.emit('layoutViewportChange', {
+      viewport: this.layoutViewport,
+      printPreview: this.printPreview,
+    });
+    this.announce(`Switched layout viewport to ${viewport}.`);
+    if (this.rootEl) {
+      this.render();
+      requestAnimationFrame(() => {
+        for (const mounted of this.mountedWidgets.values()) {
+          mounted.instance?.resize?.();
+        }
+      });
+    }
+  }
+
+  isPrintPreview(): boolean {
+    return this.printPreview;
+  }
+
+  setPrintPreview(enabled: boolean): void {
+    if (this.printPreview === enabled) return;
+    this.printPreview = enabled;
+    this.events.emit('layoutViewportChange', {
+      viewport: this.layoutViewport,
+      printPreview: this.printPreview,
+    });
+    this.announce(enabled ? 'Enabled page break preview.' : 'Exited page break preview.');
+    if (this.rootEl) {
+      this.render();
+      requestAnimationFrame(() => {
+        for (const mounted of this.mountedWidgets.values()) {
+          mounted.instance?.resize?.();
+        }
+      });
+    }
+  }
+
+  getPaginatedPreview(): PaginatedSheet[] {
+    const config = this.store.getConfig();
+    const mode = this.store.getMode();
+    const resolvedParams = resolveParameterValues(config.parameters, config.parameterValues);
+    const activePageId = this.getActivePageId();
+    const defaultPageId = config.pages?.[0]?.id ?? null;
+    const pageWidgets = activePageId
+      ? config.widgets.filter((w) => (w.pageId ?? defaultPageId) === activePageId)
+      : config.widgets;
+    const visibleWidgets = pageWidgets
+      .map((w) => resolveWidgetWithParameters(w, config.parameters, resolvedParams))
+      .filter((entry) => mode === 'edit' || entry.visible)
+      .map((entry) => entry.widget);
+    const groups = groupWidgetsBySection(
+      visibleWidgets,
+      config.sections,
+      activePageId,
+      defaultPageId
+    ).filter((group) => !group.section || evaluateVisibilityRule(group.section.visibleWhen, resolvedParams));
+    return computePaginatedPages({
+      title: config.title,
+      sections: groups,
+      pagination: config.pagination,
+    });
+  }
+
   drillDown(
     widgetId: string,
     field: string,
@@ -1061,6 +1284,8 @@ export class PallattuDeck {
       typeof input === 'string' ? parseDeckConfig(input) : this.validateAndClone(input);
     this.navigationStack = [];
     this.bookmarkFormOpen = false;
+    this.layoutViewport = 'auto';
+    this.printPreview = false;
     this.seedWidgetStatesFromConfig(nextConfig);
     if (nextConfig.relationships) {
       for (const rel of nextConfig.relationships) {
@@ -1646,18 +1871,48 @@ export class PallattuDeck {
     this.rootEl.dataset.mode = mode;
     this.applyTheme(config);
 
+    const autoColumns = computeResponsiveColumns(this.gridEl.clientWidth, config.layout.columns);
     const effectiveColumns =
-      this.activeColumns ??
-      computeResponsiveColumns(this.gridEl.clientWidth, config.layout.columns);
+      this.layoutViewport === 'narrow'
+        ? 1
+        : this.layoutViewport === 'desktop'
+          ? config.layout.columns
+          : autoColumns;
     this.activeColumns = effectiveColumns;
+
+    if (
+      this.layoutViewport === 'narrow' ||
+      (this.layoutViewport === 'auto' && effectiveColumns === 1)
+    ) {
+      this.rootEl.dataset.pdViewport = 'narrow';
+    } else if (this.layoutViewport === 'desktop') {
+      this.rootEl.dataset.pdViewport = 'desktop';
+    } else {
+      delete this.rootEl.dataset.pdViewport;
+    }
+
+    if (this.printPreview) {
+      this.rootEl.dataset.pdPrintPreview = 'true';
+    } else {
+      delete this.rootEl.dataset.pdPrintPreview;
+    }
 
     this.gridEl.style.setProperty('--pd-columns', String(effectiveColumns));
     this.gridEl.style.setProperty('--pd-row-height', `${config.layout.rowHeight}px`);
     this.gridEl.style.setProperty('--pd-gap', `${config.layout.gap}px`);
 
+    const resolvedParams = resolveParameterValues(config.parameters, config.parameterValues);
+    const activePageId = this.getActivePageId();
+    const defaultPageId = config.pages?.[0]?.id ?? null;
+    const pageSections = (config.sections ?? []).filter(
+      (s) => !activePageId || (s.pageId ?? defaultPageId) === activePageId
+    );
+    const hasPageSections = pageSections.length > 0;
+
     this.layoutController?.setMetrics({ ...config.layout, columns: effectiveColumns });
-    // Disable drag/resize only when collapsed to 1-column mobile stack
-    this.layoutController?.setEnabled(mode === 'edit' && effectiveColumns > 1);
+    this.layoutController?.setEnabled(
+      mode === 'edit' && effectiveColumns > 1 && !this.printPreview && !hasPageSections
+    );
 
     if (this.toolbarEl) {
       this.renderToolbar(config, mode);
@@ -1671,11 +1926,62 @@ export class PallattuDeck {
       this.renderPageTabs(config, mode);
     }
 
+    const pageWidgets = activePageId
+      ? config.widgets.filter((w) => (w.pageId ?? defaultPageId) === activePageId)
+      : config.widgets;
+    const resolvedWidgets = pageWidgets
+      .map((w) => resolveWidgetWithParameters(w, config.parameters, resolvedParams))
+      .filter((entry) => mode === 'edit' || entry.visible);
+
+    const visibleGroups = groupWidgetsBySection(
+      resolvedWidgets.map((r) => r.widget),
+      config.sections,
+      activePageId,
+      defaultPageId
+    ).filter(
+      (group) =>
+        !group.section ||
+        mode === 'edit' ||
+        evaluateVisibilityRule(group.section.visibleWhen, resolvedParams)
+    );
+
+    const previewSheets =
+      this.printPreview || config.pagination
+        ? computePaginatedPages({
+            title: config.title,
+            sections: visibleGroups,
+            pagination: config.pagination,
+          })
+        : [];
+
+    if (this.compositionBarEl) {
+      renderCompositionBar(this.compositionBarEl, config, {
+        mode,
+        viewport: this.layoutViewport,
+        printPreview: this.printPreview,
+        pageCount: previewSheets.length || 1,
+        onViewportChange: (vp) => this.setLayoutViewport(vp),
+        onTogglePrintPreview: () => this.setPrintPreview(!this.printPreview),
+        onPrint: () => {
+          if (typeof window !== 'undefined' && typeof window.print === 'function') {
+            window.print();
+          }
+        },
+        onAddSection: () => {
+          const count = (this.store.getConfig().sections ?? []).length + 1;
+          this.addSection({
+            id: `sec-${Date.now().toString(36)}-${count}`,
+            title: `Section ${count}`,
+            ...(activePageId ? { pageId: activePageId } : {}),
+            collapsible: true,
+          });
+        },
+      });
+    }
+
     if (this.drillBarEl) {
       this.renderDrillBar(config);
     }
-
-    const resolvedParams = resolveParameterValues(config.parameters, config.parameterValues);
 
     if (this.paramBarEl) {
       renderParameterBar(this.paramBarEl, config.parameters ?? [], resolvedParams, {
@@ -1741,14 +2047,14 @@ export class PallattuDeck {
       );
     }
 
-    const activePageId = this.getActivePageId();
-    const pageWidgets = activePageId
-      ? config.widgets.filter((w) => (w.pageId ?? config.pages![0]!.id) === activePageId)
-      : config.widgets;
-    const resolvedWidgets = pageWidgets
-      .map((w) => resolveWidgetWithParameters(w, config.parameters, resolvedParams))
-      .filter((entry) => mode === 'edit' || entry.visible);
-    this.renderWidgets(resolvedWidgets, mode, selectedWidgetId);
+    this.renderWidgets(
+      resolvedWidgets,
+      mode,
+      selectedWidgetId,
+      effectiveColumns,
+      visibleGroups,
+      previewSheets
+    );
 
     if (this.inspectorEl) {
       const selectedWidget =
@@ -1759,6 +2065,7 @@ export class PallattuDeck {
         datasets: this.listAllDatasets(),
         relationships: this.getRelationships(),
         pages: config.pages ?? [],
+        sections: pageSections,
         parameters: config.parameters ?? [],
         actions: config.actions ?? [],
         onAddAction: (action) => this.addAction(action),
@@ -2138,6 +2445,171 @@ export class PallattuDeck {
     }
   }
 
+  private ensureMountedWidgetCard(
+    entry: {
+      widget: WidgetConfig;
+      visible: boolean;
+      tone: WidgetConditionalTone;
+    },
+    mode: DeckMode,
+    selectedWidgetId: string | null,
+    options?: {
+      isNarrowEdit?: boolean;
+      hiddenOnNarrow?: boolean;
+      canMoveUp?: boolean;
+      canMoveDown?: boolean;
+    }
+  ): MountedWidget {
+    const { widget, visible, tone } = entry;
+    let mounted = this.mountedWidgets.get(widget.id);
+
+    if (mounted && mounted.type !== widget.type) {
+      mounted.instance?.destroy?.();
+      mounted.cardEl.remove();
+      this.mountedWidgets.delete(widget.id);
+      mounted = undefined;
+    }
+
+    if (!mounted) {
+      mounted = this.mountWidgetCard(widget, mode);
+      this.mountedWidgets.set(widget.id, mounted);
+    } else {
+      this.updateWidgetCardChrome(mounted.cardEl, widget, mode, selectedWidgetId);
+      mounted.instance?.update?.(widget, mode);
+    }
+
+    if (tone !== 'default') {
+      mounted.cardEl.dataset.pdTone = tone;
+    } else {
+      delete mounted.cardEl.dataset.pdTone;
+    }
+
+    const hiddenOnNarrow = Boolean(options?.hiddenOnNarrow);
+    const isHiddenInEdit = mode === 'edit' && (!visible || hiddenOnNarrow);
+    mounted.cardEl.classList.toggle('pd-widget-conditional-hidden', isHiddenInEdit);
+    let badge = mounted.cardEl.querySelector<HTMLElement>('[data-pd-conditional-hidden="true"]');
+    if (isHiddenInEdit) {
+      const badgeLabel = hiddenOnNarrow ? 'Hidden on narrow screens' : 'Hidden in view mode';
+      if (!badge) {
+        badge = document.createElement('span');
+        badge.className = 'pd-conditional-badge';
+        badge.setAttribute('data-pd-conditional-hidden', 'true');
+        const actionsWrap = mounted.cardEl.querySelector('.pd-widget-actions');
+        const headerEl = mounted.cardEl.querySelector('.pd-widget-header');
+        if (headerEl && actionsWrap) {
+          headerEl.insertBefore(badge, actionsWrap);
+        } else if (headerEl) {
+          headerEl.appendChild(badge);
+        }
+      }
+      badge.textContent = badgeLabel;
+    } else {
+      badge?.remove();
+    }
+
+    const actionsWrap = mounted.cardEl.querySelector<HTMLElement>('.pd-widget-actions');
+    if (actionsWrap) {
+      actionsWrap.querySelector('.pd-narrow-controls')?.remove();
+      if (options?.isNarrowEdit) {
+        const narrowWrap = document.createElement('span');
+        narrowWrap.className = 'pd-narrow-controls';
+
+        const upBtn = document.createElement('button');
+        upBtn.type = 'button';
+        upBtn.className = 'pd-btn-mini';
+        upBtn.textContent = '↑';
+        upBtn.disabled = options.canMoveUp === false;
+        upBtn.setAttribute('data-pd-narrow-up', widget.id);
+        upBtn.setAttribute('aria-label', `Move ${widget.title} up on narrow screens`);
+        upBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
+        upBtn.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          this.moveWidgetInNarrowLayout(widget.id, -1);
+        });
+
+        const downBtn = document.createElement('button');
+        downBtn.type = 'button';
+        downBtn.className = 'pd-btn-mini';
+        downBtn.textContent = '↓';
+        downBtn.disabled = options.canMoveDown === false;
+        downBtn.setAttribute('data-pd-narrow-down', widget.id);
+        downBtn.setAttribute('aria-label', `Move ${widget.title} down on narrow screens`);
+        downBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
+        downBtn.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          this.moveWidgetInNarrowLayout(widget.id, 1);
+        });
+
+        const hideBtn = document.createElement('button');
+        hideBtn.type = 'button';
+        hideBtn.className = 'pd-btn-mini';
+        hideBtn.textContent = hiddenOnNarrow ? 'Show' : 'Hide';
+        hideBtn.setAttribute('data-pd-narrow-hide', widget.id);
+        hideBtn.setAttribute(
+          'aria-label',
+          `${hiddenOnNarrow ? 'Show' : 'Hide'} ${widget.title} on narrow screens`
+        );
+        hideBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
+        hideBtn.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          this.toggleWidgetNarrowHidden(widget.id);
+        });
+
+        narrowWrap.append(upBtn, downBtn, hideBtn);
+        actionsWrap.insertBefore(narrowWrap, actionsWrap.firstChild);
+      }
+    }
+
+    mounted.cardEl.classList.toggle('pd-widget-selected', widget.id === selectedWidgetId);
+    return mounted;
+  }
+
+  private createSectionHeaderEl(section: DeckSectionConfig): HTMLElement {
+    const header = document.createElement('div');
+    header.className = 'pd-section-header';
+
+    const titleWrap = document.createElement('div');
+    titleWrap.className = 'pd-section-title-wrap';
+
+    if (section.collapsible) {
+      const toggleBtn = document.createElement('button');
+      toggleBtn.type = 'button';
+      toggleBtn.className = 'pd-section-toggle';
+      toggleBtn.setAttribute('data-pd-section-toggle', section.id);
+      toggleBtn.setAttribute('aria-expanded', String(!section.collapsed));
+      toggleBtn.textContent = section.collapsed ? '▸' : '▾';
+      toggleBtn.setAttribute(
+        'aria-label',
+        `${section.collapsed ? 'Expand' : 'Collapse'} ${section.title}`
+      );
+      toggleBtn.addEventListener('click', () => this.toggleSectionCollapsed(section.id));
+      titleWrap.appendChild(toggleBtn);
+    }
+
+    const heading = document.createElement('h2');
+    heading.className = 'pd-section-title';
+    heading.textContent = section.title;
+    titleWrap.appendChild(heading);
+
+    if (section.description) {
+      const desc = document.createElement('span');
+      desc.className = 'pd-section-desc';
+      desc.textContent = section.description;
+      titleWrap.appendChild(desc);
+    }
+
+    header.appendChild(titleWrap);
+
+    if (section.pageBreakBefore) {
+      const pill = document.createElement('span');
+      pill.className = 'pd-section-break-pill';
+      pill.textContent = 'Page break before';
+      header.appendChild(pill);
+    }
+
+    return header;
+  }
+
   private renderWidgets(
     resolvedWidgets: Array<{
       widget: WidgetConfig;
@@ -2145,14 +2617,46 @@ export class PallattuDeck {
       tone: WidgetConditionalTone;
     }>,
     mode: DeckMode,
-    selectedWidgetId: string | null
+    selectedWidgetId: string | null,
+    effectiveColumns: number,
+    visibleGroups: Array<{ section: DeckSectionConfig | null; widgets: WidgetConfig[] }>,
+    previewSheets: PaginatedSheet[]
   ): void {
     if (!this.gridEl) return;
 
-    const nextIds = new Set(resolvedWidgets.map((r) => r.widget.id));
+    const resolvedMap = new Map(resolvedWidgets.map((r) => [r.widget.id, r]));
+    const config = this.store.getConfig();
+
+    const activeRenderedIds = new Set<string>();
+    if (this.printPreview) {
+      for (const sheet of previewSheets) {
+        for (const g of sheet.sections) {
+          for (const w of g.widgets) activeRenderedIds.add(w.id);
+        }
+      }
+    } else if (
+      effectiveColumns === 1 &&
+      (Boolean(config.narrowLayout?.length) || this.layoutViewport === 'narrow')
+    ) {
+      const narrowItems = resolveNarrowLayout(
+        resolvedWidgets.map((r) => r.widget),
+        config.narrowLayout
+      );
+      for (const item of narrowItems) {
+        if (mode === 'view' && item.hiddenOnNarrow) continue;
+        activeRenderedIds.add(item.widget.id);
+      }
+    } else if (visibleGroups.some((g) => g.section !== null) && effectiveColumns > 1) {
+      for (const g of visibleGroups) {
+        if (g.section?.collapsed && mode === 'view') continue;
+        for (const w of g.widgets) activeRenderedIds.add(w.id);
+      }
+    } else {
+      for (const r of resolvedWidgets) activeRenderedIds.add(r.widget.id);
+    }
 
     for (const [id, mounted] of this.mountedWidgets.entries()) {
-      if (!nextIds.has(id)) {
+      if (!activeRenderedIds.has(id)) {
         const snapshot = sanitizeWidgetState(mounted.instance?.getState?.());
         if (snapshot) {
           this.widgetStates.set(id, snapshot);
@@ -2164,81 +2668,229 @@ export class PallattuDeck {
     }
 
     if (resolvedWidgets.length === 0) {
-      let emptyEl = this.gridEl.querySelector<HTMLElement>('.pd-empty');
-      if (!emptyEl) {
-        emptyEl = document.createElement('div');
-        emptyEl.className = 'pd-empty';
-        emptyEl.textContent = 'No widgets configured yet.';
-        this.gridEl.appendChild(emptyEl);
-      }
+      this.gridEl.classList.remove('pd-grid-composed');
+      const emptyEl = document.createElement('div');
+      emptyEl.className = 'pd-empty';
+      emptyEl.textContent = 'No widgets configured yet.';
+      this.gridEl.replaceChildren(emptyEl);
       return;
     }
 
-    this.gridEl.querySelector('.pd-empty')?.remove();
+    const frag = document.createDocumentFragment();
 
-    const config = this.store.getConfig();
-    const effectiveColumns = this.activeColumns ?? config.layout.columns;
+    // Path A: Paginated Print Preview
+    if (this.printPreview) {
+      this.gridEl.classList.add('pd-grid-composed');
+      const previewWrap = document.createElement('div');
+      previewWrap.className = 'pd-print-preview';
+      previewWrap.setAttribute('data-pd-print-preview', 'true');
+
+      const pageSize = config.pagination?.pageSize ?? 'letter';
+      const orientation = config.pagination?.orientation ?? 'portrait';
+
+      previewSheets.forEach((sheet, sheetIdx) => {
+        if (sheetIdx > 0) {
+          const breakEl = document.createElement('div');
+          breakEl.className = 'pd-page-break-indicator';
+          breakEl.setAttribute('data-pd-page-break', 'true');
+          breakEl.textContent = `Page Break · Page ${sheet.pageNumber} of ${sheet.pageCount}`;
+          previewWrap.appendChild(breakEl);
+        }
+
+        const sheetEl = document.createElement('article');
+        sheetEl.className = 'pd-print-sheet';
+        sheetEl.setAttribute('data-pd-print-page', String(sheet.pageNumber));
+        sheetEl.setAttribute('data-pd-page-size', pageSize);
+        sheetEl.setAttribute('data-pd-page-orientation', orientation);
+
+        if (sheet.headerText) {
+          const headerEl = document.createElement('header');
+          headerEl.className = 'pd-print-header';
+          headerEl.setAttribute('data-pd-print-header', 'true');
+          headerEl.textContent = sheet.headerText;
+          sheetEl.appendChild(headerEl);
+        }
+
+        const bodyEl = document.createElement('div');
+        bodyEl.className = 'pd-print-sheet-body';
+
+        for (const group of sheet.sections) {
+          if (group.section) {
+            const secHeading = document.createElement('h3');
+            secHeading.className = 'pd-print-section-title';
+            secHeading.textContent = group.section.title;
+            bodyEl.appendChild(secHeading);
+          }
+
+          const secGrid = document.createElement('div');
+          secGrid.className = 'pd-section-grid';
+          secGrid.style.setProperty('--pd-columns', String(config.layout.columns));
+          secGrid.style.setProperty('--pd-row-height', `${config.layout.rowHeight}px`);
+          secGrid.style.setProperty('--pd-gap', `${config.layout.gap}px`);
+
+          const minY = group.widgets.reduce(
+            (min, w) => Math.min(min, w.position.y),
+            Number.POSITIVE_INFINITY
+          );
+          const baseRow = Number.isFinite(minY) ? minY : 0;
+
+          for (const w of group.widgets) {
+            const entry = resolvedMap.get(w.id);
+            if (!entry) continue;
+            const mounted = this.ensureMountedWidgetCard(entry, mode, selectedWidgetId);
+            mounted.cardEl.style.gridColumn = `${w.position.x + 1} / span ${w.position.w}`;
+            mounted.cardEl.style.gridRow = `${w.position.y - baseRow + 1} / span ${w.position.h}`;
+            secGrid.appendChild(mounted.cardEl);
+          }
+
+          bodyEl.appendChild(secGrid);
+        }
+
+        sheetEl.appendChild(bodyEl);
+
+        if (sheet.footerText) {
+          const footerEl = document.createElement('footer');
+          footerEl.className = 'pd-print-footer';
+          footerEl.setAttribute('data-pd-print-footer', 'true');
+          footerEl.textContent = sheet.footerText;
+          sheetEl.appendChild(footerEl);
+        }
+
+        previewWrap.appendChild(sheetEl);
+      });
+
+      frag.appendChild(previewWrap);
+      this.gridEl.replaceChildren(frag);
+      return;
+    }
+
+    // Path B: Narrow-Screen Layout (custom order & optional narrow hiding)
+    if (
+      effectiveColumns === 1 &&
+      (Boolean(config.narrowLayout?.length) || this.layoutViewport === 'narrow')
+    ) {
+      this.gridEl.classList.remove('pd-grid-composed');
+      const narrowItems = resolveNarrowLayout(
+        resolvedWidgets.map((r) => r.widget),
+        config.narrowLayout
+      );
+      const visibleItems =
+        mode === 'view' ? narrowItems.filter((item) => !item.hiddenOnNarrow) : narrowItems;
+
+      visibleItems.forEach((item, idx) => {
+        const entry = resolvedMap.get(item.widget.id);
+        if (!entry) return;
+        const mounted = this.ensureMountedWidgetCard(entry, mode, selectedWidgetId, {
+          isNarrowEdit: mode === 'edit',
+          hiddenOnNarrow: item.hiddenOnNarrow,
+          canMoveUp: idx > 0,
+          canMoveDown: idx < visibleItems.length - 1,
+        });
+        mounted.cardEl.style.gridColumn = '1 / span 1';
+        mounted.cardEl.style.gridRow = `auto / span ${item.h}`;
+        frag.appendChild(mounted.cardEl);
+      });
+
+      this.gridEl.replaceChildren(frag);
+      return;
+    }
+
+    // Path C: Sectioned Desktop Layout
+    const hasSections = visibleGroups.some((g) => g.section !== null);
+    if (hasSections && effectiveColumns > 1) {
+      this.gridEl.classList.add('pd-grid-composed');
+
+      for (const group of visibleGroups) {
+        const secEl = document.createElement('section');
+        secEl.className = 'pd-section';
+        if (group.section) {
+          secEl.setAttribute('data-pd-section-id', group.section.id);
+          if (group.section.collapsed) {
+            secEl.classList.add('pd-section-collapsed');
+          }
+          secEl.appendChild(this.createSectionHeaderEl(group.section));
+        }
+
+        if (!group.section?.collapsed || mode === 'edit') {
+          const secGrid = document.createElement('div');
+          secGrid.className = 'pd-section-grid';
+          secGrid.style.setProperty('--pd-columns', String(effectiveColumns));
+          secGrid.style.setProperty('--pd-row-height', `${config.layout.rowHeight}px`);
+          secGrid.style.setProperty('--pd-gap', `${config.layout.gap}px`);
+
+          if (group.widgets.length === 0) {
+            const emptySec = document.createElement('div');
+            emptySec.className = 'pd-section-empty';
+            emptySec.textContent = 'No widgets assigned to this section.';
+            secGrid.appendChild(emptySec);
+          } else {
+            const secLayoutMap = new Map(
+              reflowForColumns(
+                group.widgets.map((w) => ({
+                  id: w.id,
+                  x: w.position.x,
+                  y: w.position.y,
+                  w: w.position.w,
+                  h: w.position.h,
+                  minW: w.position.minW,
+                  minH: w.position.minH,
+                })),
+                effectiveColumns,
+                config.layout.columns
+              ).map((item) => [item.id, item])
+            );
+            const minY = Array.from(secLayoutMap.values()).reduce(
+              (min, it) => Math.min(min, it.y),
+              Number.POSITIVE_INFINITY
+            );
+            const baseRow = Number.isFinite(minY) ? minY : 0;
+
+            for (const w of group.widgets) {
+              const entry = resolvedMap.get(w.id);
+              if (!entry) continue;
+              const mounted = this.ensureMountedWidgetCard(entry, mode, selectedWidgetId);
+              const placed = secLayoutMap.get(w.id);
+              if (placed) {
+                mounted.cardEl.style.gridColumn = `${placed.x + 1} / span ${placed.w}`;
+                mounted.cardEl.style.gridRow = `${placed.y - baseRow + 1} / span ${placed.h}`;
+              } else {
+                this.applyGridPosition(mounted.cardEl, w);
+              }
+              secGrid.appendChild(mounted.cardEl);
+            }
+          }
+
+          secEl.appendChild(secGrid);
+        }
+
+        frag.appendChild(secEl);
+      }
+
+      this.gridEl.replaceChildren(frag);
+      return;
+    }
+
+    // Path D: Standard Flat Grid
+    this.gridEl.classList.remove('pd-grid-composed');
     const layoutMap = new Map(
       reflowForColumns(this.toLayoutItems(), effectiveColumns, config.layout.columns).map(
         (item) => [item.id, item]
       )
     );
 
-    for (const { widget, visible, tone } of resolvedWidgets) {
-      let mounted = this.mountedWidgets.get(widget.id);
-
-      if (mounted && mounted.type !== widget.type) {
-        mounted.instance?.destroy?.();
-        mounted.cardEl.remove();
-        this.mountedWidgets.delete(widget.id);
-        mounted = undefined;
-      }
-
-      if (!mounted) {
-        mounted = this.mountWidgetCard(widget, mode);
-        this.mountedWidgets.set(widget.id, mounted);
-        this.gridEl.appendChild(mounted.cardEl);
-      } else {
-        this.updateWidgetCardChrome(mounted.cardEl, widget, mode, selectedWidgetId);
-        mounted.instance?.update?.(widget, mode);
-      }
-
-      if (tone !== 'default') {
-        mounted.cardEl.dataset.pdTone = tone;
-      } else {
-        delete mounted.cardEl.dataset.pdTone;
-      }
-
-      const isHiddenInEdit = mode === 'edit' && !visible;
-      mounted.cardEl.classList.toggle('pd-widget-conditional-hidden', isHiddenInEdit);
-      let badge = mounted.cardEl.querySelector<HTMLElement>('[data-pd-conditional-hidden="true"]');
-      if (isHiddenInEdit) {
-        if (!badge) {
-          badge = document.createElement('span');
-          badge.className = 'pd-conditional-badge';
-          badge.setAttribute('data-pd-conditional-hidden', 'true');
-          badge.textContent = 'Hidden in view mode';
-          const actionsWrap = mounted.cardEl.querySelector('.pd-widget-actions');
-          const headerEl = mounted.cardEl.querySelector('.pd-widget-header');
-          if (headerEl && actionsWrap) {
-            headerEl.insertBefore(badge, actionsWrap);
-          } else if (headerEl) {
-            headerEl.appendChild(badge);
-          }
-        }
-      } else {
-        badge?.remove();
-      }
-
-      const placed = layoutMap.get(widget.id);
+    for (const entry of resolvedWidgets) {
+      const mounted = this.ensureMountedWidgetCard(entry, mode, selectedWidgetId);
+      const placed = layoutMap.get(entry.widget.id);
       if (placed) {
         mounted.cardEl.style.gridColumn = `${placed.x + 1} / span ${placed.w}`;
         mounted.cardEl.style.gridRow = `${placed.y + 1} / span ${placed.h}`;
       } else {
-        this.applyGridPosition(mounted.cardEl, widget);
+        this.applyGridPosition(mounted.cardEl, entry.widget);
       }
-      mounted.cardEl.classList.toggle('pd-widget-selected', widget.id === selectedWidgetId);
+      frag.appendChild(mounted.cardEl);
     }
+
+    this.gridEl.replaceChildren(frag);
   }
 
   private mountWidgetCard(widget: WidgetConfig, mode: DeckMode): MountedWidget {

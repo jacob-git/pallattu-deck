@@ -119,7 +119,7 @@ Add widgets in Edit mode and use **Save** in the toolbar. Reload the page to reo
 
 - Drag-and-drop and keyboard-accessible responsive grid layout (`Enter` to edit, Arrow keys to move, `Shift+Arrow` to resize, `Delete` to remove) with atomic Undo/Redo
 - Built-in Chart, KPI, Data Table, and Text widgets plus `registerWidget()` for custom plugins
-- Global Filter Bar, typed dashboard parameters (with expression bindings, `visibleWhen`, and `conditionalPresentation`), interactive cross-filtering, configurable dashboard actions / page drill paths, and named views & bookmarks (persisting active page, filters, parameters, and widget component states across reloads)
+- Global Filter Bar, typed dashboard parameters (with expression bindings, `visibleWhen`, and `conditionalPresentation`), page composition (`sections`, `narrowLayout`, and `pagination` print preview), interactive cross-filtering, configurable dashboard actions / page drill paths, and named views & bookmarks (persisting active page, filters, parameters, and widget component states across reloads)
 - Sticky Widget Settings inspector drawer in Edit mode with focus restoration
 - Validated JSON configuration export and import (`exportConfig`, `exportConfigJSON`, `loadConfig`)
 - Shareable URL hash helpers (`encodeConfigToHash` / `decodeConfigFromHash`) and `<pallattu-deck>` Web Component
@@ -138,6 +138,7 @@ Subscribe to dashboard events with `deck.on(event, handler)` (returns an unsubsc
 | `widgetSelect` | `{ widgetId: string \| null }` | Fired when widget selection changes in edit mode |
 | `filterChange` | `{ filters: FilterRule[] }` | Fired when global or cross-filters change |
 | `parameterChange` | `{ parameterId?: string; values: Record<string, DeckParameterValue> }` | Fired when typed dashboard parameter values or definitions change |
+| `layoutViewportChange` | `{ viewport: DeckLayoutViewport; printPreview: boolean }` | Fired when narrow/desktop preview or paginated print preview toggles |
 | `save` | `{ config: DeckConfig }` | Fired after `onSave` resolves |
 
 - **Data updates:** Register datasets via `new PallattuDeck({ datasets })` or `deck.registerDataset(def)`, and push live updates with `deck.updateDatasetRows(id, rows)`.

@@ -889,4 +889,70 @@ describe('DeckConfig persistence contract', () => {
       ])
     );
   });
+
+  it('validates sections, narrowLayout, pagination, and widget sectionId/pageBreakBefore', () => {
+    const valid = makeRichSupportedConfig();
+    valid.sections = [
+      {
+        id: 'sec-exec',
+        title: 'Executive Summary',
+        order: 0,
+        collapsible: true,
+        collapsed: false,
+        pageBreakBefore: false,
+      },
+    ];
+    valid.widgets[0]!.sectionId = 'sec-exec';
+    valid.widgets[0]!.pageBreakBefore = true;
+    valid.narrowLayout = [{ widgetId: valid.widgets[0]!.id, order: 0, h: 3, hidden: false }];
+    valid.pagination = {
+      pageSize: 'a4',
+      orientation: 'landscape',
+      repeatHeader: '{{title}} | Page {{page}} of {{pageCount}}',
+      repeatFooter: 'Page {{page}}',
+      maxRowsPerPage: 8,
+      showPageNumbers: true,
+    };
+    expect(validateDeckConfig(valid)).toEqual({ valid: true, errors: [] });
+
+    const invalid = makeRichSupportedConfig();
+    invalid.pages = [{ id: 'p1', title: 'Main' }];
+    invalid.sections = [
+      { id: 'sec-1', title: '', pageId: 'missing-page', collapsible: 'yes' as never },
+      { id: 'sec-1', title: 'Dup', order: Number.NaN },
+    ];
+    invalid.widgets[0]!.sectionId = '';
+    invalid.widgets[0]!.pageBreakBefore = 'yes' as never;
+    invalid.narrowLayout = [
+      { widgetId: 'w1', order: -1, h: 0, hidden: 'nope' as never },
+      { widgetId: 'w1', order: 1 },
+    ];
+    invalid.pagination = {
+      pageSize: 'tabloid' as never,
+      orientation: 'diagonal' as never,
+      maxRowsPerPage: 0,
+      showPageNumbers: 'true' as never,
+    };
+    const res = validateDeckConfig(invalid);
+    expect(res.valid).toBe(false);
+    expect(res.errors).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('widgets[0].sectionId'),
+        expect.stringContaining('widgets[0].pageBreakBefore'),
+        expect.stringContaining('sections[0].title'),
+        expect.stringContaining('sections[0].pageId'),
+        expect.stringContaining('sections[0].collapsible'),
+        expect.stringContaining('sections[1].id: duplicate section id "sec-1"'),
+        expect.stringContaining('sections[1].order'),
+        expect.stringContaining('narrowLayout[0].order'),
+        expect.stringContaining('narrowLayout[0].h'),
+        expect.stringContaining('narrowLayout[0].hidden'),
+        expect.stringContaining('narrowLayout[1].widgetId: duplicate widget id "w1"'),
+        expect.stringContaining('pagination.pageSize'),
+        expect.stringContaining('pagination.orientation'),
+        expect.stringContaining('pagination.maxRowsPerPage'),
+        expect.stringContaining('pagination.showPageNumbers'),
+      ])
+    );
+  });
 });

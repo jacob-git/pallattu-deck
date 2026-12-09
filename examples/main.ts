@@ -654,6 +654,122 @@ function makeParametersDemoConfig() {
   });
 }
 
+function makePageCompositionConfig() {
+  return createDefaultConfig({
+    id: 'page-composition-demo',
+    title: 'Board Packet: Page Composition & Print',
+    sections: [
+      {
+        id: 'sec-summary',
+        title: 'Executive Summary',
+        description: 'Top-line revenue snapshot and board commentary',
+        order: 0,
+        collapsible: true,
+      },
+      {
+        id: 'sec-performance',
+        title: 'Regional Performance',
+        description: 'Quarter-over-quarter regional revenue breakdown',
+        order: 1,
+        collapsible: true,
+      },
+      {
+        id: 'sec-appendix',
+        title: 'Order Audit Appendix',
+        description: 'Starts on a dedicated printed page with repeated header',
+        order: 2,
+        collapsible: true,
+        pageBreakBefore: true,
+      },
+    ],
+    narrowLayout: [
+      { widgetId: 'comp-kpi', order: 0 },
+      { widgetId: 'comp-chart', order: 1 },
+      { widgetId: 'comp-table', order: 2 },
+      { widgetId: 'comp-note', order: 3, hidden: true },
+    ],
+    pagination: {
+      pageSize: 'letter',
+      orientation: 'portrait',
+      repeatHeader: '{{title}} | Page {{page}} of {{pageCount}}',
+      repeatFooter: 'Pallattu Board Packet | Page {{page}} of {{pageCount}}',
+      maxRowsPerPage: 8,
+      showPageNumbers: true,
+    },
+    widgets: [
+      {
+        id: 'comp-kpi',
+        type: 'kpi',
+        title: 'Total Revenue',
+        sectionId: 'sec-summary',
+        position: { x: 0, y: 0, w: 4, h: 2 },
+        query: {
+          datasetId: 'param_metrics',
+          aggregations: [{ field: 'revenue', op: 'sum', as: 'revenue' }],
+        },
+        options: {
+          yField: 'revenue',
+          valueFormat: 'currency',
+          kpiLabel: 'FY 2026 Combined',
+        },
+      },
+      {
+        id: 'comp-note',
+        type: 'text',
+        title: 'Desktop Executive Note',
+        sectionId: 'sec-summary',
+        position: { x: 4, y: 0, w: 8, h: 2 },
+        options: {
+          content:
+            'This desktop summary block is hidden on narrow screens while the KPI, chart, and audit table stack in custom priority order.',
+        },
+      },
+      {
+        id: 'comp-chart',
+        type: 'chart',
+        title: 'Quarterly Revenue by Region',
+        sectionId: 'sec-performance',
+        position: { x: 0, y: 2, w: 12, h: 4 },
+        query: {
+          datasetId: 'param_metrics',
+          groupBy: ['quarter', 'region'],
+          aggregations: [{ field: 'revenue', op: 'sum', as: 'revenue' }],
+          sort: [{ field: 'quarter', direction: 'asc' }],
+        },
+        options: {
+          chartType: 'stackedBar',
+          xField: 'quarter',
+          yField: 'revenue',
+          seriesField: 'region',
+          valueFormat: 'currency',
+          palette: 'ocean',
+        },
+      },
+      {
+        id: 'comp-table',
+        type: 'table',
+        title: 'Regional Order Audit',
+        sectionId: 'sec-appendix',
+        position: { x: 0, y: 6, w: 12, h: 4 },
+        query: {
+          datasetId: 'param_metrics',
+          sort: [{ field: 'quarter', direction: 'asc' }],
+        },
+        options: {
+          searchable: true,
+          exportable: true,
+          columns: [
+            { key: 'quarter', label: 'Quarter', width: 120 },
+            { key: 'region', label: 'Region', width: 150 },
+            { key: 'revenue', label: 'Revenue', align: 'right', valueFormat: 'currency' },
+            { key: 'margin', label: 'Gross Margin', align: 'right', valueFormat: 'currency' },
+          ],
+        },
+      },
+    ],
+  });
+}
+
 const deck = new PallattuDeck({
   config: hashConfig ?? savedJson ?? makeDefaultDemoConfig(),
   datasets: [
@@ -792,6 +908,9 @@ templateSelect?.addEventListener('change', () => {
     deck.setMode('view');
   } else if (val === 'parameters') {
     deck.loadConfig(makeParametersDemoConfig());
+    deck.setMode('view');
+  } else if (val === 'page-composition') {
+    deck.loadConfig(makePageCompositionConfig());
     deck.setMode('view');
   } else {
     deck.loadConfig(
@@ -3517,6 +3636,11 @@ const STUDIO_TEMPLATES_META: Record<string, { title: string; description: string
     description:
       'Switch metrics from Revenue to Gross Margin across KPI and chart, adjust a numeric target reference line and variance calculation, and toggle a conditional detail breakdown.',
   },
+  'page-composition': {
+    title: 'Page Composition & Print Layout',
+    description:
+      'Group widgets into collapsible sections, preview a custom narrow-screen stack without changing desktop coordinates, and inspect paginated sheets with repeated headers.',
+  },
   'executive-kpi': {
     title: 'Executive KPI Overview',
     description:
@@ -3797,6 +3921,14 @@ if (qsDialog && qsInput && qsList) {
       kind: 'Demo',
       keywords: 'parameters visibleWhen conditionalPresentation DeckParameterConfig expression target metric studio',
       onSelect: () => activateStudioTemplatePage('parameters'),
+    },
+    {
+      id: 'demo-page-composition',
+      title: 'Page Composition & Print Layout (Studio)',
+      subtitle: 'Group widgets into sections, customize narrow-screen ordering, and preview paginated sheets with repeated headers',
+      kind: 'Demo',
+      keywords: 'sections narrowLayout pagination pageBreakBefore print preview repeatHeader studio',
+      onSelect: () => activateStudioTemplatePage('page-composition'),
     },
     {
       id: 'demo-explorer-sync',
