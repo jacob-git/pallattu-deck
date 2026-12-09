@@ -65,18 +65,19 @@ test.describe('Docs Portal, Interactive Theme Builder, and Quick Search', () => 
 
     await expect(page.locator('#quick-search-modal')).not.toBeVisible();
     await expect(page.locator('#docs-content-root h2')).toHaveText('Rows & Data Model API');
-    await expect(page.locator('.sidebar-group[data-doc-group="table-api"]')).toHaveClass(/open/);
+    await expect(page.locator('body')).toHaveAttribute('data-product', 'table');
+    await expect(page.locator('#app-sidebar [data-doc="table-rows-api"]')).toHaveClass(/active/);
+    await expect(page.locator('#app-sidebar [data-doc="table-rows-api"]')).toBeVisible();
   });
 
-  test('collapsible Table, Charts, and Studio API submenus expand on navigation and switch TS/React tabs', async ({
+  test('product sidebars show flat Table, Charts, and Studio API links directly and switch TS/React tabs', async ({
     page,
   }) => {
     await page.goto(DEV_BASE);
     await page.waitForSelector('.pd-root');
 
-    const tableGroup = page.locator('.sidebar-group[data-doc-group="table-api"]');
-    const chartsGroup = page.locator('.sidebar-group[data-doc-group="charts-api"]');
-    const studioGroup = page.locator('.sidebar-group[data-doc-group="studio-api"]');
+    // No collapsible parent group toggles anywhere in the sidebar
+    await expect(page.locator('.sidebar-group-toggle')).toHaveCount(0);
 
     // Deck homepage renders only Deck sidebar items and Deck install pill by default
     await expect(page.locator('[data-hero-product="studio"]')).toBeVisible();
@@ -84,35 +85,33 @@ test.describe('Docs Portal, Interactive Theme Builder, and Quick Search', () => 
     await expect(page.locator('#install-pill-cmd')).toHaveText('npm i @pallattu/deck');
     await expect(page.locator('.sidebar-product-panel[data-sidebar-product="studio"]')).toBeVisible();
     await expect(page.locator('.sidebar-product-panel[data-sidebar-product="table"]')).toBeHidden();
-    await expect(studioGroup).not.toHaveClass(/open/);
+    await expect(page.locator('#app-sidebar [data-doc="studio-config-persistence-api"]')).toBeVisible();
 
-    // Switch to Table in top nav -> dedicated Table homepage, Table sidebar, and @pallattu/table install pill
+    // Switch to Table in top nav -> dedicated Table homepage, flat Table API links, and @pallattu/table install pill
     await page.locator('[data-product-nav="table"]').click();
     await expect(page.locator('[data-hero-product="table"]')).toBeVisible();
     await expect(page.locator('[data-hero-product="studio"]')).toBeHidden();
     await expect(page.locator('#install-pill-cmd')).toHaveText('npm i @pallattu/table');
     await expect(page.locator('.sidebar-product-panel[data-sidebar-product="table"]')).toBeVisible();
     await expect(page.locator('.sidebar-product-panel[data-sidebar-product="studio"]')).toBeHidden();
-    await expect(tableGroup).not.toHaveClass(/open/);
+    await expect(page.locator('#app-sidebar [data-doc="table-columns-api"]')).toBeVisible();
 
-    // Open Table API -> expands Table submenu and shows TS + React code tabs
+    // Open Table API Overview directly -> shows TS + React code tabs
     await page.locator('[data-doc="table-api"]').click();
-    await expect(tableGroup).toHaveClass(/open/);
     await expect(page.locator('#docs-content-root h2')).toHaveText('Table API (@pallattu/table)');
     await page.locator('.docs-code-tab', { hasText: 'React' }).click();
     await expect(page.locator('.docs-code-block pre').first()).toContainText('@pallattu/react/table');
 
-    // Navigate to Table Columns API subpage
+    // Navigate directly to Table Columns API subpage
     await page.locator('#app-sidebar [data-doc="table-columns-api"]').click();
     await expect(page.locator('#docs-content-root h2')).toHaveText('Columns API');
     await expect(page.locator('#docs-content-root .docs-breadcrumb')).toContainText('Table API');
 
-    // Switch to Charts in top nav -> dedicated Charts homepage & Charts API submenu
+    // Switch to Charts in top nav -> dedicated Charts homepage & flat Charts API links
     await page.locator('[data-product-nav="charts"]').click();
     await expect(page.locator('[data-hero-product="charts"]')).toBeVisible();
     await expect(page.locator('#install-pill-cmd')).toHaveText('npm i @pallattu/charts');
-    await page.locator('[data-doc="charts-api"]').click();
-    await expect(chartsGroup).toHaveClass(/open/);
+    await expect(page.locator('#app-sidebar [data-doc="charts-axes-api"]')).toBeVisible();
     await page.locator('[data-doc="charts-axes-api"]').click();
     await expect(page.locator('#docs-content-root h2')).toHaveText('Axes, Scales & Formatting API');
 
@@ -120,7 +119,7 @@ test.describe('Docs Portal, Interactive Theme Builder, and Quick Search', () => 
     await page.goto(`${DEV_BASE}#docs/studio-modeling-widgets-api`);
     await expect(page.locator('body')).toHaveAttribute('data-product', 'studio');
     await expect(page.locator('#install-pill-cmd')).toHaveText('npm i @pallattu/deck');
-    await expect(studioGroup).toHaveClass(/open/);
+    await expect(page.locator('#app-sidebar [data-doc="studio-modeling-widgets-api"]')).toHaveClass(/active/);
     await expect(page.locator('#docs-content-root h2')).toHaveText(
       'Semantic Modeling, Async Sources & Custom Widgets'
     );

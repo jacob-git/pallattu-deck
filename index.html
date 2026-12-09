@@ -281,43 +281,6 @@
       .sidebar-subitem:hover {
         color: var(--text);
       }
-      .sidebar-group {
-        display: flex;
-        flex-direction: column;
-        gap: 2px;
-      }
-      .sidebar-group-toggle .sidebar-chevron {
-        font-size: 10px;
-        color: var(--text-muted);
-        transition: transform 0.16s ease;
-        flex-shrink: 0;
-      }
-      .sidebar-group.open > .sidebar-group-toggle .sidebar-chevron {
-        transform: rotate(90deg);
-        color: var(--accent);
-      }
-      .sidebar-sublist {
-        display: none;
-        flex-direction: column;
-        gap: 2px;
-        margin-left: 10px;
-        padding-left: 8px;
-        border-left: 1px solid var(--border);
-      }
-      .sidebar-group.open > .sidebar-sublist {
-        display: flex;
-      }
-      .sidebar-sublist .sidebar-item {
-        padding: 6px 10px;
-        font-size: 12px;
-        color: var(--text-muted);
-      }
-      .sidebar-sublist .sidebar-item:hover {
-        color: var(--text);
-      }
-      .sidebar-sublist .sidebar-item.active {
-        color: var(--accent);
-      }
       .docs-code-tabs {
         display: inline-flex;
         align-items: center;
@@ -1622,17 +1585,10 @@
             <button type="button" class="sidebar-item" data-template-jump="analytics-grid">Multi-Page Analytics</button>
             <button type="button" class="sidebar-item" data-template-jump="blank">Blank Canvas</button>
 
-            <div class="sidebar-heading" style="margin-top:12px;"><span>Deck Reference</span><code>Studio API</code></div>
-            <div class="sidebar-group" data-doc-group="studio-api">
-              <button type="button" class="sidebar-item sidebar-group-toggle" data-doc="studio-api" aria-expanded="false">
-                <span>Studio API</span>
-                <span class="sidebar-chevron" aria-hidden="true">▸</span>
-              </button>
-              <div class="sidebar-sublist" role="group" aria-label="Studio API sections">
-                <button type="button" class="sidebar-item" data-doc="studio-config-persistence-api">Config, Pages &amp; Saving</button>
-                <button type="button" class="sidebar-item" data-doc="studio-modeling-widgets-api">Modeling &amp; Widgets</button>
-              </div>
-            </div>
+            <div class="sidebar-heading" style="margin-top:12px;"><span>Documentation</span><code>Studio API</code></div>
+            <button type="button" class="sidebar-item" data-doc="studio-api">Studio API Overview</button>
+            <button type="button" class="sidebar-item" data-doc="studio-config-persistence-api">Config, Pages &amp; Saving</button>
+            <button type="button" class="sidebar-item" data-doc="studio-modeling-widgets-api">Modeling &amp; Widgets</button>
           </div>
 
           <!-- Table Scoped Sidebar -->
@@ -1652,19 +1608,12 @@
             <button type="button" class="sidebar-item" data-tab-jump="table" data-scroll-target="standalone-spanning-table">Auto Height &amp; Cell Spanning</button>
             <button type="button" class="sidebar-item" data-tab-jump="table" data-scroll-target="standalone-range-chart-table">Chart from Selected Range</button>
 
-            <div class="sidebar-heading" style="margin-top:12px;"><span>Table Documentation</span><code>API Guide</code></div>
-            <div class="sidebar-group" data-doc-group="table-api">
-              <button type="button" class="sidebar-item sidebar-group-toggle" data-doc="table-api" aria-expanded="false">
-                <span>Table API</span>
-                <span class="sidebar-chevron" aria-hidden="true">▸</span>
-              </button>
-              <div class="sidebar-sublist" role="group" aria-label="Table API sections">
-                <button type="button" class="sidebar-item" data-doc="table-columns-api">Columns API</button>
-                <button type="button" class="sidebar-item" data-doc="table-rows-api">Rows &amp; Data Model</button>
-                <button type="button" class="sidebar-item" data-doc="table-editing-api">Editing &amp; Clipboard</button>
-                <button type="button" class="sidebar-item" data-doc="table-filtering-export-api">Filtering, Menus &amp; Export</button>
-              </div>
-            </div>
+            <div class="sidebar-heading" style="margin-top:12px;"><span>Documentation</span><code>Table API</code></div>
+            <button type="button" class="sidebar-item" data-doc="table-api">Table API Overview</button>
+            <button type="button" class="sidebar-item" data-doc="table-columns-api">Columns API</button>
+            <button type="button" class="sidebar-item" data-doc="table-rows-api">Rows &amp; Data Model</button>
+            <button type="button" class="sidebar-item" data-doc="table-editing-api">Editing &amp; Clipboard</button>
+            <button type="button" class="sidebar-item" data-doc="table-filtering-export-api">Filtering, Menus &amp; Export</button>
           </div>
 
           <!-- Charts Scoped Sidebar -->
@@ -1704,19 +1653,12 @@
             <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-point-selection">Point Selection &amp; Lasso</button>
             <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-incremental">Incremental Updates</button>
 
-            <div class="sidebar-heading" style="margin-top:12px;"><span>Charts Documentation</span><code>API Guide</code></div>
-            <div class="sidebar-group" data-doc-group="charts-api">
-              <button type="button" class="sidebar-item sidebar-group-toggle" data-doc="charts-api" aria-expanded="false">
-                <span>Charts API</span>
-                <span class="sidebar-chevron" aria-hidden="true">▸</span>
-              </button>
-              <div class="sidebar-sublist" role="group" aria-label="Charts API sections">
-                <button type="button" class="sidebar-item" data-doc="charts-series-api">Data &amp; Series</button>
-                <button type="button" class="sidebar-item" data-doc="charts-axes-api">Axes, Scales &amp; Format</button>
-                <button type="button" class="sidebar-item" data-doc="charts-interactivity-api">Zoom, Brush &amp; Sync</button>
-                <button type="button" class="sidebar-item" data-doc="charts-annotations-export-api">Annotations &amp; Export</button>
-              </div>
-            </div>
+            <div class="sidebar-heading" style="margin-top:12px;"><span>Documentation</span><code>Charts API</code></div>
+            <button type="button" class="sidebar-item" data-doc="charts-api">Charts API Overview</button>
+            <button type="button" class="sidebar-item" data-doc="charts-series-api">Data &amp; Series</button>
+            <button type="button" class="sidebar-item" data-doc="charts-axes-api">Axes, Scales &amp; Format</button>
+            <button type="button" class="sidebar-item" data-doc="charts-interactivity-api">Zoom, Brush &amp; Sync</button>
+            <button type="button" class="sidebar-item" data-doc="charts-annotations-export-api">Annotations &amp; Export</button>
           </div>
 
           <!-- Foundations (Layout & Data) Scoped Sidebar -->

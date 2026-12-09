@@ -3923,17 +3923,6 @@ backToGalleryBtn?.addEventListener('click', () => {
   activateTab(parent, parent !== 'studio');
 });
 
-const docGroups = document.querySelectorAll<HTMLElement>('.sidebar-group[data-doc-group]');
-
-function syncDocSidebarGroups(docId: string): void {
-  docGroups.forEach((group) => {
-    const containsDoc = Boolean(group.querySelector(`[data-doc="${docId}"]`));
-    group.classList.toggle('open', containsDoc);
-    const toggle = group.querySelector<HTMLButtonElement>('.sidebar-group-toggle');
-    toggle?.setAttribute('aria-expanded', String(containsDoc));
-  });
-}
-
 function activateDoc(docId: string, sectionId?: string): void {
   const mappedProduct = getProductForDoc(docId);
   clearExampleFocus();
@@ -3946,7 +3935,6 @@ function activateDoc(docId: string, sectionId?: string): void {
   }
   templateJumpButtons.forEach((b) => b.classList.remove('active'));
   docButtons.forEach((b) => b.classList.toggle('active', b.dataset.doc === docId));
-  syncDocSidebarGroups(docId);
   tabPanels.forEach((p) => p.classList.toggle('active', p.id === 'tab-docs'));
   docsController?.renderDoc(docId);
   if (!window.location.hash.startsWith('#deck=')) {
