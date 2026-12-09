@@ -196,3 +196,31 @@ With the grid focused, use the arrow keys to reach a group and Enter or Space to
 - Cell and range selection, TSV clipboard copy/paste (`copySelectionToTsv`, `pasteTsv`), `fillDown`, and selection summaries (`getSelectionSummary`)
 - Row selection checkboxes, inline data bars, threshold color rules, and CSV export
 - Adapts to `--pd-surface`, `--pd-surface-subtle`, `--pd-border`, `--pd-text`, and `--pd-text-muted` tokens with standalone defaults
+
+## Standalone Web Component (`<pallattu-table>`)
+
+Register the zero-dependency Custom Element for declarative HTML, server-rendered pages, or framework interoperability:
+
+```html
+<pallattu-table theme="light" searchable="true" selectable="true" style="height: 360px">
+  <script type="application/json">
+    {
+      "rows": [{ "id": "R-1", "account": "Northstar", "revenue": 42000 }],
+      "columns": [
+        { "key": "id", "label": "ID", "width": 90 },
+        { "key": "account", "label": "Account", "width": 160 },
+        { "key": "revenue", "label": "Revenue", "valueFormat": "currency", "align": "right" }
+      ]
+    }
+  </script>
+</pallattu-table>
+<script type="module">
+  import { registerPallattuTableElement } from '@pallattu/table';
+  registerPallattuTableElement();
+</script>
+```
+
+- **Attributes:** `theme`, `density`, `dir`, `searchable`, `selectable`, `editable`, `exportable`, `column-filters`, `pinned-totals`, `findable`, `group-by`, `row-height`, `options`
+- **Properties:** `table` (live `PallattuTable` instance), `rows`, `columns`, `options`, `state`
+- **Events:** `pt-state-change`, `pt-sort-change`, `pt-selection-change`, `pt-selection-descriptor-change`, `pt-cell-edit`, `pt-drafts-change`, `pt-row-click`
+- **Reconnect state preservation:** Detaching and reattaching `<pallattu-table>` snapshots `table.getState()` and restores search, sorts, filters, and selection on reconnect.

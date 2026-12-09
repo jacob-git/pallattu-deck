@@ -115,3 +115,29 @@ chart.destroy();
 ## Theming & Keyboard Support
 
 Charts inherit `--pd-surface`, `--pd-border`, `--pd-text`, and `--pd-text-muted` CSS custom properties when defined on an ancestor, and fall back to light-theme defaults standalone. Enable `onSelect` or `onDrillThrough` to make supported marks focusable. Use Tab to reach a mark and Enter or Space to activate it. The mark's accessible name also appears in a tooltip on focus. Escape dismisses the tooltip and keeps focus on the mark. Navigator handles and interactive legend toggles also support keyboard focus.
+
+## Standalone Web Component (`<pallattu-chart>`)
+
+Register the zero-dependency Custom Element for declarative HTML, server-rendered pages, or framework interoperability:
+
+```html
+<pallattu-chart type="bar" x-field="quarter" y-field="revenue" value-format="currency" theme="light" style="height: 300px">
+  <script type="application/json">
+    {
+      "data": [
+        { "quarter": "Q1", "revenue": 120000 },
+        { "quarter": "Q2", "revenue": 165000 }
+      ]
+    }
+  </script>
+</pallattu-chart>
+<script type="module">
+  import { registerPallattuChartElement } from '@pallattu/charts';
+  registerPallattuChartElement();
+</script>
+```
+
+- **Attributes:** `type`, `x-field`, `y-field`, `size-field`, `value-field`, `value-format`, `theme`, `dir`, `show-legend`, `show-grid`, `interactive-zoom`, `show-navigator`, `crosshair`, `shared-tooltip`, `caption`, `kpi-label`, `kpi-subtext`, `options`
+- **Properties:** `chart` (live `PallattuChart` instance), `data`, `type` / `chartType`, `options`, `state`
+- **Events:** `pc-select`, `pc-drill-through`, `pc-state-change`, `pc-range-select`, `pc-point-selection-change`
+- **Reconnect state preservation:** Detaching and reattaching `<pallattu-chart>` snapshots `chart.getState()` and restores `hiddenSeries`, `viewport`, `selectedCategory`, `selectedRange`, and `selectedPointKeys` on reconnect.

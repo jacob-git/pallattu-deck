@@ -31,6 +31,11 @@ export {
   matchesColumnFilter,
 } from './row-model.js';
 export { PallattuTable } from './table.js';
+export {
+  PallattuTableElement,
+  registerPallattuTableElement,
+  type PallattuTableElementAttributes,
+} from './web-component.js';
 export type {
   TableAggFunc,
   TableBatchSaveResult,

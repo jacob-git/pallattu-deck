@@ -13,6 +13,8 @@ export const CHARTS_API_PAGES: DocPage[] = [
       'PallattuChart',
       'ChartOptions',
       'ChartType',
+      'web component',
+      'pallattu-chart',
       'bar',
       'line',
       'area',
@@ -82,6 +84,24 @@ export function RevenueChart({ data }: { data: Record<string, unknown>[] }) {
     />
   );
 }`,
+          },
+          {
+            label: 'Web Component',
+            language: 'html',
+            content: `<pallattu-chart type="bar" x-field="quarter" y-field="revenue" value-format="currency" style="height: 320px">
+  <script type="application/json">
+    {
+      "data": [
+        { "quarter": "Q1", "revenue": 310000 },
+        { "quarter": "Q2", "revenue": 407000 }
+      ]
+    }
+  </script>
+</pallattu-chart>
+<script type="module">
+  import { registerPallattuChartElement } from '@pallattu/charts';
+  registerPallattuChartElement();
+</script>`,
           },
         ],
       },

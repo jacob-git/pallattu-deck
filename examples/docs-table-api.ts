@@ -15,6 +15,8 @@ export const TABLE_API_PAGES: DocPage[] = [
       'TableState',
       'virtualization',
       'react',
+      'web component',
+      'pallattu-table',
       'density',
       'i18n',
       'rtl',
@@ -108,6 +110,25 @@ export function AccountsGrid({ rows }: { rows: Record<string, unknown>[] }) {
     />
   );
 }`,
+          },
+          {
+            label: 'Web Component',
+            language: 'html',
+            content: `<pallattu-table theme="light" searchable="true" selectable="true" style="height: 420px">
+  <script type="application/json">
+    {
+      "rows": [{ "account": "Northstar", "arr": 42000, "status": "Active" }],
+      "columns": [
+        { "key": "account", "label": "Account", "width": 200 },
+        { "key": "arr", "label": "ARR", "valueFormat": "currency" }
+      ]
+    }
+  </script>
+</pallattu-table>
+<script type="module">
+  import { registerPallattuTableElement } from '@pallattu/table';
+  registerPallattuTableElement();
+</script>`,
           },
         ],
       },

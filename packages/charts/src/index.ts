@@ -1,5 +1,10 @@
 export { CHART_PALETTES, DEFAULT_CHART_PALETTE, PallattuChart } from './chart.js';
 export {
+  PallattuChartElement,
+  registerPallattuChartElement,
+  type PallattuChartElementAttributes,
+} from './web-component.js';
+export {
   downsampleChartData,
   downsampleLttb,
   downsampleMinMax,

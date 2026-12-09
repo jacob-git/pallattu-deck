@@ -550,10 +550,32 @@ async function main() {
   writeConsumerTsConfig(tableDir);
   writeFileSync(
     join(tableDir, 'consumer.ts'),
-    `import { PallattuTable, toCsv, formatTableCellValue, type TableOptions } from '@pallattu/table';
+    `import {
+  PallattuTable,
+  PallattuTableElement,
+  registerPallattuTableElement,
+  toCsv,
+  formatTableCellValue,
+  type PallattuTableElementAttributes,
+  type TableOptions,
+} from '@pallattu/table';
 const csv: string = toCsv([{ a: 1 }], [{ key: 'a', label: 'A' }]);
 const formatted: string = formatTableCellValue(42, 'currency');
-const checkType = (opts: TableOptions) => [PallattuTable, csv, formatted, opts];
+const checkTag = (doc: Document): PallattuTableElement => {
+  const el = doc.createElement('pallattu-table');
+  el.rows = [{ a: 1 }];
+  return el;
+};
+const checkType = (opts: TableOptions, attrs: PallattuTableElementAttributes) => [
+  PallattuTable,
+  PallattuTableElement,
+  registerPallattuTableElement,
+  checkTag,
+  csv,
+  formatted,
+  opts,
+  attrs,
+];
 void checkType;
 `
   );
@@ -590,10 +612,34 @@ if (typeof PallattuTable !== 'function') throw new Error('CJS/UMD missing Pallat
   writeConsumerTsConfig(chartsDir);
   writeFileSync(
     join(chartsDir, 'consumer.ts'),
-    `import { PallattuChart, CHART_PALETTES, computeLinearScale, formatChartValue, type ChartOptions } from '@pallattu/charts';
+    `import {
+  PallattuChart,
+  PallattuChartElement,
+  registerPallattuChartElement,
+  CHART_PALETTES,
+  computeLinearScale,
+  formatChartValue,
+  type ChartOptions,
+  type PallattuChartElementAttributes,
+} from '@pallattu/charts';
 const scale = computeLinearScale(0, 100, 4);
 const val: string = formatChartValue(1500, 'currency');
-const checkType = (opts: ChartOptions) => [PallattuChart, CHART_PALETTES.ocean, scale, val, opts];
+const checkTag = (doc: Document): PallattuChartElement => {
+  const el = doc.createElement('pallattu-chart');
+  el.data = [{ x: 'Q1', y: 10 }];
+  return el;
+};
+const checkType = (opts: ChartOptions, attrs: PallattuChartElementAttributes) => [
+  PallattuChart,
+  PallattuChartElement,
+  registerPallattuChartElement,
+  checkTag,
+  CHART_PALETTES.ocean,
+  scale,
+  val,
+  opts,
+  attrs,
+];
 void checkType;
 `
   );
