@@ -290,6 +290,73 @@
   margin-left: auto;
 }
 
+.pd-bookmark-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 16px;
+  background: var(--pd-surface);
+  border-bottom: 1px solid var(--pd-border);
+  font-size: 12px;
+}
+
+.pd-bookmark-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--pd-text-muted);
+}
+
+.pd-bookmark-list {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pd-bookmark-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.pd-bookmark-pill {
+  padding: 4px 10px;
+  font-size: 12px;
+  border-radius: 999px;
+}
+
+.pd-bookmark-pill-active {
+  background: color-mix(in srgb, var(--pd-accent) 16%, transparent);
+  border-color: var(--pd-accent);
+  color: var(--pd-accent);
+  font-weight: 600;
+}
+
+.pd-bookmark-save-toggle {
+  margin-left: auto;
+}
+
+.pd-bookmark-form {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.pd-bookmark-input {
+  width: 190px;
+  padding: 4px 8px;
+  font-size: 12px;
+}
+
+.pd-bookmark-save-btn {
+  padding: 4px 10px;
+  font-size: 12px;
+}
+
 .pd-action-list {
   display: flex;
   flex-direction: column;

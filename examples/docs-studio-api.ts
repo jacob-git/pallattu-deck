@@ -134,6 +134,11 @@ export function AnalyticsStudio({ config, datasets }: { config: any; datasets: a
       'navigatePage',
       'parameterMappings',
       'resetBehavior',
+      'bookmarks',
+      'named views',
+      'saveBookmark',
+      'applyBookmark',
+      'widgetStates',
       'templates',
       'createConfigFromTemplate',
       'serializeDeckConfig',
@@ -231,6 +236,31 @@ const json = serializeDeckConfig(deck.exportConfig());`,
           { name: 'resetBehavior', type: "'restoreOrigin' | 'clearActionFilters' | 'keepFilters'", description: 'Controls filter state when navigateBack() returns to the origin page: restore pre-drill filters, clear only action filters, or keep current filters.' },
           { name: 'getActions() / addAction(a) / removeAction(id) / triggerAction(id, payload)', type: 'methods', description: 'Inspect, author, or programmatically fire configured widget actions.' },
           { name: 'navigateBack(overrideReset?) / resetNavigationPath() / canNavigateBack() / getNavigationStack()', type: 'methods', description: 'Walk or reset the drill navigation stack while restoring origin page and filter context.' },
+        ],
+      },
+      {
+        id: 'named-views-bookmarks',
+        heading: 'Named Views & Bookmarks',
+        paragraphs: [
+          'Save named report views via DeckConfig.bookmarks or the Studio Views bar. By default each bookmark captures activePageId (includePage), active filters (includeFilters), and serializable component states keyed by widget ID (includeWidgetStates: ChartState viewport/hiddenSeries/selection, TableState search/sorts/column filters/visibility, or custom WidgetInstance.getState()). Reloading a saved JSON config restores the active bookmark and its widget states automatically.',
+        ],
+        code: {
+          label: 'TypeScript',
+          language: 'ts',
+          content: `// Save current page, active filters, and component states as a named view
+const view = deck.saveBookmark({
+  name: 'Regional Exceptions',
+  scope: { includePage: true, includeFilters: true, includeWidgetStates: true },
+});
+
+// Switch views or restore after JSON reload
+deck.applyBookmark(view.id);`,
+        },
+        apiRows: [
+          { name: 'DeckBookmarkConfig', type: 'interface', description: '{ id, name, description?, activePageId?, filters, widgetStates?, scope?: DeckBookmarkScope, createdAt?, updatedAt? }.' },
+          { name: 'DeckBookmarkScope', type: 'interface', description: '{ includePage?: boolean, includeFilters?: boolean, includeWidgetStates?: boolean } (all default true).' },
+          { name: 'getBookmarks() / getActiveBookmarkId() / saveBookmark(input) / applyBookmark(id) / updateBookmark(id, patch?) / removeBookmark(id)', type: 'methods', description: 'Manage, switch, update, and remove persisted report bookmarks.' },
+          { name: 'WidgetInstance.getState / setState / resetState', type: 'hooks', description: 'Optional component state hooks implemented by built-in Chart and Table adapters and available to custom widgets.' },
         ],
       },
     ],

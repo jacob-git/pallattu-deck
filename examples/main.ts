@@ -367,6 +367,147 @@ function makeQuarterlyDrillConfig() {
   });
 }
 
+const REGIONAL_BOOKMARK_ORDERS = [
+  { orderId: 'ORD-401', region: 'North America', customer: 'Northstar', product: 'Platform', status: 'On Time', revenue: 64000 },
+  { orderId: 'ORD-402', region: 'North America', customer: 'Crestline', product: 'Analytics', status: 'On Time', revenue: 48000 },
+  { orderId: 'ORD-403', region: 'EMEA', customer: 'Vitesse', product: 'Platform', status: 'Delayed', revenue: 52000 },
+  { orderId: 'ORD-404', region: 'EMEA', customer: 'Helios AG', product: 'Analytics', status: 'Delayed', revenue: 37000 },
+  { orderId: 'ORD-405', region: 'EMEA', customer: 'Bergmann', product: 'Services', status: 'On Time', revenue: 29000 },
+  { orderId: 'ORD-406', region: 'EMEA', customer: 'NordicCloud', product: 'Platform', status: 'Escalated', revenue: 61000 },
+  { orderId: 'ORD-407', region: 'APAC', customer: 'PacificTel', product: 'Platform', status: 'Delayed', revenue: 33000 },
+  { orderId: 'ORD-408', region: 'APAC', customer: 'Vanguard', product: 'Services', status: 'On Time', revenue: 41000 },
+  { orderId: 'ORD-409', region: 'North America', customer: 'Solstice', product: 'Services', status: 'Delayed', revenue: 24000 },
+];
+
+function makeNamedViewsConfig() {
+  return createDefaultConfig({
+    id: 'named-views-demo',
+    title: 'Operations Exceptions & Named Views',
+    pages: [
+      { id: 'national-overview', title: 'National Overview' },
+      { id: 'regional-exceptions', title: 'Regional Exceptions' },
+    ],
+    activePageId: 'national-overview',
+    activeBookmarkId: 'bm-national',
+    filterControls: [
+      { id: 'nv-region', datasetId: 'regional_orders', field: 'region', label: 'Region', kind: 'select' },
+    ],
+    bookmarks: [
+      {
+        id: 'bm-national',
+        name: 'National Overview',
+        description: 'All regions summary across National Overview page',
+        activePageId: 'national-overview',
+        filters: [],
+        widgetStates: {},
+        scope: { includePage: true, includeFilters: true, includeWidgetStates: true },
+      },
+      {
+        id: 'bm-regional-exceptions',
+        name: 'Regional Exceptions',
+        description: 'EMEA delayed shipments sorted by revenue on Exceptions page',
+        activePageId: 'regional-exceptions',
+        filters: [
+          {
+            id: 'nv-region',
+            datasetId: 'regional_orders',
+            field: 'region',
+            operator: 'eq',
+            value: 'EMEA',
+            scope: 'dataset',
+            targetDatasetId: 'regional_orders',
+            provenance: { source: 'filter-bar', label: 'Region' },
+          },
+        ],
+        widgetStates: {
+          'nv-exceptions-table': {
+            searchQuery: 'Delayed',
+            sorts: [{ key: 'revenue', direction: 'desc' }],
+          },
+        },
+        scope: { includePage: true, includeFilters: true, includeWidgetStates: true },
+      },
+    ],
+    widgets: [
+      {
+        id: 'nv-kpi-national',
+        type: 'kpi',
+        title: 'National Order Revenue',
+        pageId: 'national-overview',
+        position: { x: 0, y: 0, w: 4, h: 2 },
+        query: {
+          datasetId: 'regional_orders',
+          aggregations: [{ field: 'revenue', op: 'sum', as: 'revenue' }],
+        },
+        options: { yField: 'revenue', valueFormat: 'currency', kpiLabel: 'Switch views above' },
+      },
+      {
+        id: 'nv-region-chart',
+        type: 'chart',
+        title: 'Revenue by Region',
+        pageId: 'national-overview',
+        position: { x: 4, y: 0, w: 8, h: 4 },
+        query: {
+          datasetId: 'regional_orders',
+          groupBy: ['region'],
+          aggregations: [{ field: 'revenue', op: 'sum', as: 'revenue' }],
+        },
+        options: { chartType: 'bar', xField: 'region', yField: 'revenue', valueFormat: 'currency' },
+      },
+      {
+        id: 'nv-overview-table',
+        type: 'table',
+        title: 'All Regional Orders',
+        pageId: 'national-overview',
+        position: { x: 0, y: 4, w: 12, h: 4 },
+        query: { datasetId: 'regional_orders' },
+        options: {
+          searchable: true,
+          columns: [
+            { key: 'orderId', label: 'Order ID', width: 110 },
+            { key: 'region', label: 'Region', width: 130 },
+            { key: 'customer', label: 'Customer', width: 140 },
+            { key: 'status', label: 'Status', width: 110 },
+            { key: 'revenue', label: 'Revenue', align: 'right', valueFormat: 'currency' },
+          ],
+        },
+      },
+      {
+        id: 'nv-kpi-exceptions',
+        type: 'kpi',
+        title: 'Filtered Exceptions Revenue',
+        pageId: 'regional-exceptions',
+        position: { x: 0, y: 0, w: 4, h: 2 },
+        query: {
+          datasetId: 'regional_orders',
+          aggregations: [{ field: 'revenue', op: 'sum', as: 'revenue' }],
+        },
+        options: { yField: 'revenue', valueFormat: 'currency', kpiLabel: 'Regional bookmark active' },
+      },
+      {
+        id: 'nv-exceptions-table',
+        type: 'table',
+        title: 'Regional Exceptions Queue',
+        pageId: 'regional-exceptions',
+        position: { x: 0, y: 2, w: 12, h: 5 },
+        query: { datasetId: 'regional_orders' },
+        options: {
+          searchable: true,
+          exportable: true,
+          columns: [
+            { key: 'orderId', label: 'Order ID', width: 110 },
+            { key: 'region', label: 'Region', width: 130 },
+            { key: 'customer', label: 'Customer', width: 140 },
+            { key: 'product', label: 'Product', width: 120 },
+            { key: 'status', label: 'Status', width: 110 },
+            { key: 'revenue', label: 'Revenue', align: 'right', valueFormat: 'currency' },
+          ],
+        },
+      },
+    ],
+  });
+}
+
 const deck = new PallattuDeck({
   config: hashConfig ?? savedJson ?? makeDefaultDemoConfig(),
   datasets: [
@@ -375,6 +516,7 @@ const deck = new PallattuDeck({
     { id: 'returns', name: 'Returns (Returns Demo)', rows: RETURNS_DEMO_RETURNS },
     { id: 'quarterly_windows', name: 'Quarterly Revenue (Windows)', rows: QUARTERLY_WINDOW_ROWS },
     { id: 'quarterly_orders', name: 'Quarterly Orders (Drill Demo)', rows: QUARTERLY_DRILL_ORDERS },
+    { id: 'regional_orders', name: 'Regional Orders (Named Views)', rows: REGIONAL_BOOKMARK_ORDERS },
   ],
   mode: 'view',
   async onSave(config, meta) {
@@ -497,6 +639,9 @@ templateSelect?.addEventListener('change', () => {
     deck.setMode('view');
   } else if (val === 'quarterly-drill') {
     deck.loadConfig(makeQuarterlyDrillConfig());
+    deck.setMode('view');
+  } else if (val === 'named-views') {
+    deck.loadConfig(makeNamedViewsConfig());
     deck.setMode('view');
   } else {
     deck.loadConfig(
@@ -3212,6 +3357,11 @@ const STUDIO_TEMPLATES_META: Record<string, { title: string; description: string
     description:
       'Select any quarterly revenue bar to open the Order Detail page with mapped quarter filters and navigate back with origin context restored.',
   },
+  'named-views': {
+    title: 'Named Views & Bookmarks',
+    description:
+      'Switch between National Overview and Regional Exceptions views with page, filters, and table/chart states saved across reloads.',
+  },
   'executive-kpi': {
     title: 'Executive KPI Overview',
     description:
@@ -3476,6 +3626,14 @@ if (qsDialog && qsInput && qsList) {
       kind: 'Demo',
       keywords: 'actions drill path navigatePage parameterMappings filterScope resetBehavior back navigation studio',
       onSelect: () => activateStudioTemplatePage('quarterly-drill'),
+    },
+    {
+      id: 'demo-named-views',
+      title: 'Named Views & Bookmarks (Studio)',
+      subtitle: 'Save and switch report views capturing page, filters, and table/chart component states across reloads',
+      kind: 'Demo',
+      keywords: 'bookmarks named views saveBookmark applyBookmark widgetStates persistence reload studio',
+      onSelect: () => activateStudioTemplatePage('named-views'),
     },
     {
       id: 'demo-explorer-sync',

@@ -720,4 +720,66 @@ describe('DeckConfig persistence contract', () => {
       ])
     );
   });
+
+  it('validates named views / bookmarks, widgetStates maps, scopes, and activeBookmarkId', () => {
+    const valid = makeRichSupportedConfig();
+    valid.pages = [
+      { id: 'overview', title: 'National Overview' },
+      { id: 'exceptions', title: 'Regional Exceptions' },
+    ];
+    valid.activePageId = 'exceptions';
+    valid.activeBookmarkId = 'bm-exceptions';
+    valid.bookmarks = [
+      {
+        id: 'bm-national',
+        name: 'National Overview',
+        activePageId: 'overview',
+        filters: [],
+        widgetStates: {},
+      },
+      {
+        id: 'bm-exceptions',
+        name: 'Regional Exceptions',
+        activePageId: 'exceptions',
+        filters: [{ id: 'f1', field: 'region', operator: 'eq', value: 'EMEA' }],
+        widgetStates: {
+          'w-table': { searchQuery: 'Delayed', sorts: [{ key: 'revenue', direction: 'desc' }] },
+        },
+        scope: { includePage: true, includeFilters: true, includeWidgetStates: true },
+      },
+    ];
+    expect(validateDeckConfig(valid)).toEqual({ valid: true, errors: [] });
+
+    const invalid = makeRichSupportedConfig();
+    invalid.pages = [{ id: 'overview', title: 'National Overview' }];
+    invalid.activeBookmarkId = 'missing-bm';
+    invalid.bookmarks = [
+      {
+        id: 'dup-bm',
+        name: '',
+        activePageId: 'missing-page',
+        filters: 'bad' as never,
+        widgetStates: { w1: 'not-object' as never },
+        scope: { includeFilters: 'yes' as never },
+      },
+      {
+        id: 'dup-bm',
+        name: 'Duplicate',
+        filters: [],
+      },
+    ];
+    const res = validateDeckConfig(invalid);
+    expect(res.valid).toBe(false);
+    expect(res.errors).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('bookmarks[0].name'),
+        expect.stringContaining('bookmarks[0].activePageId'),
+        expect.stringContaining('bookmarks[0].filters'),
+        expect.stringContaining('bookmarks[0].widgetStates.w1'),
+        expect.stringContaining('bookmarks[0].scope.includeFilters'),
+        expect.stringContaining('bookmarks[1].id: duplicate bookmark id "dup-bm"'),
+        expect.stringContaining('activeBookmarkId: unknown bookmark id "missing-bm"'),
+      ])
+    );
+  });
 });

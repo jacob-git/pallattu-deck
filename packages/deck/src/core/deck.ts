@@ -15,6 +15,13 @@ import {
   resolveMatchingActions,
 } from './actions.js';
 import {
+  captureBookmarkSnapshot,
+  computeBookmarkApplication,
+  deleteBookmark,
+  sanitizeWidgetState,
+  upsertBookmark,
+} from './bookmarks.js';
+import {
   cloneConfig,
   createDefaultConfig,
   parseDeckConfig,
@@ -35,6 +42,8 @@ import type {
   DeckActionExecutedEvent,
   DeckActionResetBehavior,
   DeckActionTrigger,
+  DeckBookmarkConfig,
+  DeckBookmarkScope,
   DeckCapabilities,
   DeckComment,
   DeckConfig,
@@ -98,6 +107,7 @@ export class PallattuDeck {
   private hostEl: HTMLElement | null = null;
   private rootEl: HTMLElement | null = null;
   private toolbarEl: HTMLElement | null = null;
+  private bookmarkBarEl: HTMLElement | null = null;
   private pageTabsEl: HTMLElement | null = null;
   private drillBarEl: HTMLElement | null = null;
   private filterBarEl: HTMLElement | null = null;
@@ -106,6 +116,8 @@ export class PallattuDeck {
   private inspectorEl: HTMLElement | null = null;
   private liveRegionEl: HTMLElement | null = null;
   private navigationStack: DeckNavigationEntry[] = [];
+  private widgetStates = new Map<string, Record<string, unknown>>();
+  private bookmarkFormOpen = false;
   private unsubscribeStore: (() => void) | null = null;
   private resizeObserver: ResizeObserver | null = null;
   private resizeRafId: number | null = null;
@@ -127,12 +139,17 @@ export class PallattuDeck {
   ) => void | DeckSaveResult | Promise<void | DeckSaveResult>;
   private onDrillThrough?: (event: DeckDrillThroughEvent) => void;
   private onActionExecuted?: (event: DeckActionExecutedEvent) => void;
+  private onBookmarkChange?: (event: {
+    bookmarks: DeckBookmarkConfig[];
+    activeBookmarkId: string | null;
+  }) => void;
 
   constructor(options: DeckOptions = {}) {
     const initialConfig = this.resolveInitialConfig(options);
     const initialMode =
       options.capabilities?.allowEdit === false ? 'view' : (options.mode ?? 'view');
     this.store = new DeckStore(initialConfig, initialMode, options.maxHistory ?? 50);
+    this.seedWidgetStatesFromConfig(initialConfig);
     this.showToolbar = options.showToolbar ?? true;
     this.capabilities = options.capabilities ?? {};
     this.dir = options.dir;
@@ -140,6 +157,7 @@ export class PallattuDeck {
     this.onSave = options.onSave;
     this.onDrillThrough = options.onDrillThrough;
     this.onActionExecuted = options.onActionExecuted;
+    this.onBookmarkChange = options.onBookmarkChange;
 
     this.saveCoordinator = new SaveCoordinator({
       initialRevision: initialConfig.revision ?? 1,
@@ -221,6 +239,14 @@ export class PallattuDeck {
       this.toolbarEl.className = 'pd-toolbar';
       this.rootEl.appendChild(this.toolbarEl);
     }
+
+    this.bookmarkBarEl = document.createElement('div');
+    this.bookmarkBarEl.className = 'pd-bookmark-bar';
+    this.bookmarkBarEl.setAttribute('role', 'region');
+    this.bookmarkBarEl.setAttribute('aria-label', 'Saved views and bookmarks');
+    this.bookmarkBarEl.setAttribute('data-pd-bookmark-bar', 'true');
+    this.bookmarkBarEl.style.display = 'none';
+    this.rootEl.appendChild(this.bookmarkBarEl);
 
     this.pageTabsEl = document.createElement('nav');
     this.pageTabsEl.className = 'pd-page-tabs';
@@ -351,6 +377,7 @@ export class PallattuDeck {
     this.rootEl?.remove();
     this.rootEl = null;
     this.toolbarEl = null;
+    this.bookmarkBarEl = null;
     this.pageTabsEl = null;
     this.drillBarEl = null;
     this.filterBarEl = null;
@@ -908,6 +935,8 @@ export class PallattuDeck {
     const nextConfig =
       typeof input === 'string' ? parseDeckConfig(input) : this.validateAndClone(input);
     this.navigationStack = [];
+    this.bookmarkFormOpen = false;
+    this.seedWidgetStatesFromConfig(nextConfig);
     if (nextConfig.relationships) {
       for (const rel of nextConfig.relationships) {
         this.dataEngine.registerRelationship(rel);
@@ -918,7 +947,190 @@ export class PallattuDeck {
       stack: [],
       activePageId: this.getActivePageId(),
     });
+    const bmEvent = {
+      bookmarks: this.getBookmarks(),
+      activeBookmarkId: this.getActiveBookmarkId(),
+    };
+    this.events.emit('bookmarkChange', bmEvent);
+    this.onBookmarkChange?.(bmEvent);
     this.events.emit('change', { config: this.store.getConfig() });
+  }
+
+  getBookmarks(): DeckBookmarkConfig[] {
+    return cloneConfig(this.store.getConfig().bookmarks ?? []);
+  }
+
+  getActiveBookmarkId(): string | null {
+    const cfg = this.store.getConfig();
+    if (!cfg.activeBookmarkId || !cfg.bookmarks?.some((b) => b.id === cfg.activeBookmarkId)) {
+      return null;
+    }
+    return cfg.activeBookmarkId;
+  }
+
+  private collectAllWidgetStates(): Record<string, Record<string, unknown>> {
+    const result: Record<string, Record<string, unknown>> = {};
+    for (const [id, st] of this.widgetStates.entries()) {
+      const clean = sanitizeWidgetState(st);
+      if (clean) result[id] = clean;
+    }
+    for (const [id, mounted] of this.mountedWidgets.entries()) {
+      const liveState = mounted.instance?.getState?.();
+      const clean = sanitizeWidgetState(liveState);
+      if (clean) {
+        this.widgetStates.set(id, clean);
+        result[id] = clean;
+      }
+    }
+    return result;
+  }
+
+  private seedWidgetStatesFromConfig(config: DeckConfig): void {
+    this.widgetStates.clear();
+    if (!config.activeBookmarkId || !config.bookmarks) return;
+    const activeBm = config.bookmarks.find((b) => b.id === config.activeBookmarkId);
+    if (!activeBm?.widgetStates) return;
+    for (const [widgetId, rawState] of Object.entries(activeBm.widgetStates)) {
+      const clean = sanitizeWidgetState(rawState);
+      if (clean) {
+        this.widgetStates.set(widgetId, clean);
+      }
+    }
+  }
+
+  saveBookmark(input: {
+    id?: string;
+    name: string;
+    description?: string;
+    scope?: DeckBookmarkScope;
+  }): DeckBookmarkConfig {
+    const trimmed = input.name.trim();
+    if (!trimmed) {
+      throw new Error('Bookmark name must be a non-empty string.');
+    }
+    const cfg = this.store.getConfig();
+    const id =
+      input.id?.trim() ||
+      `view-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`;
+    const existing = cfg.bookmarks?.find((b) => b.id === id);
+    const snapshot = captureBookmarkSnapshot({
+      id,
+      name: trimmed,
+      description: input.description ?? existing?.description,
+      activePageId: this.getActivePageId(),
+      filters: cfg.filters,
+      widgetStates: this.collectAllWidgetStates(),
+      scope: input.scope ?? existing?.scope,
+      existingCreatedAt: existing?.createdAt,
+    });
+    const nextBookmarks = upsertBookmark(cfg.bookmarks, snapshot);
+    this.bookmarkFormOpen = false;
+    this.store.setBookmarks(nextBookmarks, snapshot.id);
+    const bmEvent = {
+      bookmarks: this.getBookmarks(),
+      activeBookmarkId: snapshot.id,
+    };
+    this.events.emit('bookmarkChange', bmEvent);
+    this.onBookmarkChange?.(bmEvent);
+    this.events.emit('change', { config: this.store.getConfig() });
+    this.announce(`Saved view ${snapshot.name}.`);
+    return cloneConfig(snapshot);
+  }
+
+  applyBookmark(bookmarkId: string): DeckBookmarkConfig | null {
+    const cfg = this.store.getConfig();
+    const bookmark = cfg.bookmarks?.find((b) => b.id === bookmarkId);
+    if (!bookmark) return null;
+
+    this.navigationStack = [];
+    const { nextActivePageId, nextFilters, nextWidgetStates } = computeBookmarkApplication(
+      cfg,
+      bookmark
+    );
+
+    if (nextWidgetStates !== null) {
+      this.widgetStates.clear();
+      for (const [wId, st] of Object.entries(nextWidgetStates)) {
+        this.widgetStates.set(wId, cloneConfig(st));
+      }
+    }
+
+    this.store.applyBookmarkState(nextActivePageId, nextFilters, bookmark.id);
+
+    if (nextWidgetStates !== null) {
+      for (const [wId, mounted] of this.mountedWidgets.entries()) {
+        const targetState = nextWidgetStates[wId];
+        if (targetState) {
+          mounted.instance?.setState?.(cloneConfig(targetState));
+        } else {
+          mounted.instance?.resetState?.();
+        }
+      }
+    }
+
+    this.events.emit('filterChange', { filters: cloneConfig(nextFilters) });
+    this.events.emit('navigationChange', {
+      stack: [],
+      activePageId: this.getActivePageId(),
+    });
+    const bmEvent = {
+      bookmarks: this.getBookmarks(),
+      activeBookmarkId: bookmark.id,
+    };
+    this.events.emit('bookmarkChange', bmEvent);
+    this.onBookmarkChange?.(bmEvent);
+    this.events.emit('change', { config: this.store.getConfig() });
+    this.announce(`Switched to view ${bookmark.name}.`);
+    return cloneConfig(bookmark);
+  }
+
+  updateBookmark(
+    bookmarkId: string,
+    patch: { name?: string; description?: string; captureCurrent?: boolean } = {}
+  ): DeckBookmarkConfig | null {
+    const cfg = this.store.getConfig();
+    const existing = cfg.bookmarks?.find((b) => b.id === bookmarkId);
+    if (!existing) return null;
+    if (patch.captureCurrent !== false) {
+      return this.saveBookmark({
+        id: existing.id,
+        name: patch.name?.trim() || existing.name,
+        description: patch.description ?? existing.description,
+        scope: existing.scope,
+      });
+    }
+    const updated: DeckBookmarkConfig = {
+      ...cloneConfig(existing),
+      ...(patch.name !== undefined && patch.name.trim() ? { name: patch.name.trim() } : {}),
+      ...(patch.description !== undefined ? { description: patch.description } : {}),
+      updatedAt: new Date().toISOString(),
+    };
+    const nextBookmarks = upsertBookmark(cfg.bookmarks, updated);
+    this.store.setBookmarks(nextBookmarks, cfg.activeBookmarkId);
+    const bmEvent = {
+      bookmarks: this.getBookmarks(),
+      activeBookmarkId: this.getActiveBookmarkId(),
+    };
+    this.events.emit('bookmarkChange', bmEvent);
+    this.onBookmarkChange?.(bmEvent);
+    this.events.emit('change', { config: this.store.getConfig() });
+    return cloneConfig(updated);
+  }
+
+  removeBookmark(bookmarkId: string): boolean {
+    const cfg = this.store.getConfig();
+    const { nextBookmarks, removed } = deleteBookmark(cfg.bookmarks, bookmarkId);
+    if (!removed) return false;
+    const nextActive = cfg.activeBookmarkId === bookmarkId ? undefined : cfg.activeBookmarkId;
+    this.store.setBookmarks(nextBookmarks, nextActive);
+    const bmEvent = {
+      bookmarks: this.getBookmarks(),
+      activeBookmarkId: nextActive ?? null,
+    };
+    this.events.emit('bookmarkChange', bmEvent);
+    this.onBookmarkChange?.(bmEvent);
+    this.events.emit('change', { config: this.store.getConfig() });
+    return true;
   }
 
   exportConfig(): DeckConfig {
@@ -1193,6 +1405,11 @@ export class PallattuDeck {
     const nextActions = cfg.actions
       ? cfg.actions.filter((a) => a.targetPageId !== pageId)
       : undefined;
+    const nextBookmarks = cfg.bookmarks
+      ? cfg.bookmarks.map((bm) =>
+          bm.activePageId === pageId ? { ...bm, activePageId: null } : bm
+        )
+      : undefined;
     this.navigationStack = this.navigationStack.filter(
       (entry) => entry.toPageId !== pageId && entry.fromPageId !== pageId
     );
@@ -1203,6 +1420,7 @@ export class PallattuDeck {
         activePageId: nextActive,
         widgets: nextWidgets,
         ...(nextActions !== undefined ? { actions: nextActions } : {}),
+        ...(nextBookmarks !== undefined ? { bookmarks: nextBookmarks } : {}),
       },
       true
     );
@@ -1301,6 +1519,10 @@ export class PallattuDeck {
 
     if (this.toolbarEl) {
       this.renderToolbar(config, mode);
+    }
+
+    if (this.bookmarkBarEl) {
+      this.renderBookmarkBar(config, mode);
     }
 
     if (this.pageTabsEl) {
@@ -1444,6 +1666,120 @@ export class PallattuDeck {
       addBtn.textContent = '+ Page';
       addBtn.addEventListener('click', () => this.addPage(`Page ${pages.length + 1}`));
       this.pageTabsEl.appendChild(addBtn);
+    }
+  }
+
+  private renderBookmarkBar(config: DeckConfig, mode: DeckMode): void {
+    if (!this.bookmarkBarEl) return;
+    const bookmarks = config.bookmarks ?? [];
+    if (bookmarks.length === 0 && mode !== 'edit') {
+      this.bookmarkBarEl.style.display = 'none';
+      this.bookmarkBarEl.innerHTML = '';
+      return;
+    }
+
+    this.bookmarkBarEl.style.display = 'flex';
+    this.bookmarkBarEl.innerHTML = '';
+
+    const label = document.createElement('span');
+    label.className = 'pd-bookmark-label';
+    label.textContent = 'Views';
+    this.bookmarkBarEl.appendChild(label);
+
+    const list = document.createElement('div');
+    list.className = 'pd-bookmark-list';
+    for (const bm of bookmarks) {
+      const itemWrap = document.createElement('div');
+      itemWrap.className = 'pd-bookmark-item';
+
+      const isActive = config.activeBookmarkId === bm.id;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = isActive ? 'pd-btn pd-bookmark-pill pd-bookmark-pill-active' : 'pd-btn pd-bookmark-pill';
+      btn.setAttribute('data-pd-bookmark-id', bm.id);
+      btn.setAttribute('aria-pressed', String(isActive));
+      if (bm.description) btn.title = bm.description;
+      btn.textContent = bm.name;
+      btn.addEventListener('click', () => {
+        this.applyBookmark(bm.id);
+      });
+      itemWrap.appendChild(btn);
+
+      if (mode === 'edit') {
+        const rmBtn = document.createElement('button');
+        rmBtn.type = 'button';
+        rmBtn.className = 'pd-btn-mini';
+        rmBtn.setAttribute('data-pd-bookmark-remove', bm.id);
+        rmBtn.setAttribute('aria-label', `Remove view ${bm.name}`);
+        rmBtn.textContent = '×';
+        rmBtn.addEventListener('click', () => {
+          this.removeBookmark(bm.id);
+        });
+        itemWrap.appendChild(rmBtn);
+      }
+
+      list.appendChild(itemWrap);
+    }
+    this.bookmarkBarEl.appendChild(list);
+
+    if (this.bookmarkFormOpen) {
+      const form = document.createElement('div');
+      form.className = 'pd-bookmark-form';
+
+      const nameInput = document.createElement('input');
+      nameInput.type = 'text';
+      nameInput.className = 'pd-input pd-bookmark-input';
+      nameInput.placeholder = 'View name (e.g. Q3 Exceptions)';
+      nameInput.setAttribute('data-pd-bookmark-name-input', 'true');
+      nameInput.setAttribute('aria-label', 'New bookmark view name');
+
+      const confirmBtn = document.createElement('button');
+      confirmBtn.type = 'button';
+      confirmBtn.className = 'pd-btn pd-btn-primary pd-bookmark-save-btn';
+      confirmBtn.setAttribute('data-pd-bookmark-save-confirm', 'true');
+      confirmBtn.textContent = 'Save View';
+      const commitSave = () => {
+        const name = nameInput.value.trim();
+        if (!name) return;
+        this.saveBookmark({ name });
+      };
+      confirmBtn.addEventListener('click', commitSave);
+      nameInput.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Enter') {
+          ev.preventDefault();
+          commitSave();
+        } else if (ev.key === 'Escape') {
+          ev.preventDefault();
+          this.bookmarkFormOpen = false;
+          this.renderBookmarkBar(this.store.getConfig(), this.store.getMode());
+        }
+      });
+
+      const cancelBtn = document.createElement('button');
+      cancelBtn.type = 'button';
+      cancelBtn.className = 'pd-btn-mini';
+      cancelBtn.textContent = 'Cancel';
+      cancelBtn.addEventListener('click', () => {
+        this.bookmarkFormOpen = false;
+        this.renderBookmarkBar(this.store.getConfig(), this.store.getMode());
+      });
+
+      form.append(nameInput, confirmBtn, cancelBtn);
+      this.bookmarkBarEl.appendChild(form);
+    } else {
+      const saveToggle = document.createElement('button');
+      saveToggle.type = 'button';
+      saveToggle.className = 'pd-btn-mini pd-bookmark-save-toggle';
+      saveToggle.setAttribute('data-pd-bookmark-save-toggle', 'true');
+      saveToggle.textContent = '+ Save View';
+      saveToggle.addEventListener('click', () => {
+        this.bookmarkFormOpen = true;
+        this.renderBookmarkBar(this.store.getConfig(), this.store.getMode());
+        this.bookmarkBarEl
+          ?.querySelector<HTMLInputElement>('[data-pd-bookmark-name-input="true"]')
+          ?.focus();
+      });
+      this.bookmarkBarEl.appendChild(saveToggle);
     }
   }
 
@@ -1655,6 +1991,10 @@ export class PallattuDeck {
 
     for (const [id, mounted] of this.mountedWidgets.entries()) {
       if (!nextIds.has(id)) {
+        const snapshot = sanitizeWidgetState(mounted.instance?.getState?.());
+        if (snapshot) {
+          this.widgetStates.set(id, snapshot);
+        }
         mounted.instance?.destroy?.();
         mounted.cardEl.remove();
         this.mountedWidgets.delete(id);
@@ -1897,6 +2237,10 @@ export class PallattuDeck {
             },
           });
           instance = result ?? null;
+          const savedWidgetState = this.widgetStates.get(widget.id);
+          if (savedWidgetState && instance?.setState) {
+            instance.setState(cloneConfig(savedWidgetState));
+          }
         } catch (err) {
           const msg = err instanceof Error ? err.message : String(err);
           const errBox = document.createElement('div');

@@ -9,6 +9,14 @@ export {
   resolveMatchingActions,
 } from './core/actions.js';
 export {
+  captureBookmarkSnapshot,
+  computeBookmarkApplication,
+  deleteBookmark,
+  resolveBookmarkScope,
+  sanitizeWidgetState,
+  upsertBookmark,
+} from './core/bookmarks.js';
+export {
   DECK_CONFIG_VERSION,
   DEFAULT_LAYOUT,
   cloneConfig,
@@ -75,6 +83,8 @@ export type {
   DeckActionParameterMapping,
   DeckActionResetBehavior,
   DeckActionTrigger,
+  DeckBookmarkConfig,
+  DeckBookmarkScope,
   DeckComment,
   DeckConfig,
   DeckDensity,

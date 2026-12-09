@@ -1,6 +1,7 @@
 import { cloneConfig } from './config.js';
 import type {
   DeckActionConfig,
+  DeckBookmarkConfig,
   DeckConfig,
   DeckMode,
   FilterControlConfig,
@@ -362,6 +363,36 @@ export class DeckStore {
     };
     this.notify();
     return true;
+  }
+
+  setBookmarks(bookmarks: DeckBookmarkConfig[], activeBookmarkId?: string): void {
+    this.pushHistory();
+    this.state = {
+      ...this.state,
+      config: {
+        ...this.state.config,
+        bookmarks: cloneConfig(bookmarks),
+        ...(activeBookmarkId ? { activeBookmarkId } : { activeBookmarkId: undefined }),
+      },
+    };
+    this.notify();
+  }
+
+  applyBookmarkState(
+    activePageId: string | null,
+    filters: FilterRule[],
+    activeBookmarkId: string | undefined
+  ): void {
+    this.state = {
+      ...this.state,
+      config: {
+        ...this.state.config,
+        ...(activePageId !== null ? { activePageId } : {}),
+        filters: cloneConfig(filters),
+        ...(activeBookmarkId ? { activeBookmarkId } : { activeBookmarkId: undefined }),
+      },
+    };
+    this.notify();
   }
 
   addFilterControl(control: FilterControlConfig): void {

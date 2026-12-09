@@ -3,11 +3,12 @@ import {
   PallattuChart,
   type ChartOptions,
   type ChartSeries,
+  type ChartState,
   type ChartType,
   type ValueFormatSpec,
 } from '@pallattu/charts';
 import { pivotRows } from '@pallattu/data';
-import { PallattuTable, type TableColumn } from '@pallattu/table';
+import { PallattuTable, type TableColumn, type TableState } from '@pallattu/table';
 import type { DatasetRow, WidgetConfig, WidgetContext, WidgetDefinition } from '../core/types.js';
 import { AsyncWidgetLoader } from './async-loader.js';
 
@@ -232,6 +233,7 @@ export const chartWidgetDefinition: WidgetDefinition = {
 
     const initialRows = loader.load(ctx.widget);
     chart = new PallattuChart(ctx.container, buildChartOptions(ctx, ctx.widget, initialRows));
+    const baselineState = chart.getState();
 
     const actions = document.createElement('div');
     actions.className = 'pd-chart-export-bar';
@@ -267,6 +269,15 @@ export const chartWidgetDefinition: WidgetDefinition = {
       },
       resize() {
         chart?.resize();
+      },
+      getState() {
+        return chart ? (chart.getState() as unknown as Record<string, unknown>) : undefined;
+      },
+      setState(state) {
+        chart?.setState(state as Partial<ChartState>);
+      },
+      resetState() {
+        chart?.setState(baselineState);
       },
       destroy() {
         loader.destroy();
@@ -352,6 +363,7 @@ export const tableWidgetDefinition: WidgetDefinition = {
 
     const initialRows = loader.load(ctx.widget);
     table = new PallattuTable(ctx.container, makeOptions(ctx.widget, initialRows));
+    const baselineState = table.getState();
 
     return {
       update(nextWidget) {
@@ -362,6 +374,15 @@ export const tableWidgetDefinition: WidgetDefinition = {
       },
       resize() {
         table?.resize();
+      },
+      getState() {
+        return table ? (table.getState() as unknown as Record<string, unknown>) : undefined;
+      },
+      setState(state) {
+        table?.setState(state as Partial<TableState>);
+      },
+      resetState() {
+        table?.setState(baselineState);
       },
       destroy() {
         loader.destroy();

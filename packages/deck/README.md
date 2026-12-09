@@ -119,7 +119,7 @@ Add widgets in Edit mode and use **Save** in the toolbar. Reload the page to reo
 
 - Drag-and-drop and keyboard-accessible responsive grid layout (`Enter` to edit, Arrow keys to move, `Shift+Arrow` to resize, `Delete` to remove) with atomic Undo/Redo
 - Built-in Chart, KPI, Data Table, and Text widgets plus `registerWidget()` for custom plugins
-- Global Filter Bar, interactive cross-filtering, and configurable dashboard actions / page drill paths with parameter mapping, filter scoping, and origin-restoring back navigation
+- Global Filter Bar, interactive cross-filtering, configurable dashboard actions / page drill paths, and named views & bookmarks (persisting active page, filters, and widget component states across reloads)
 - Sticky Widget Settings inspector drawer in Edit mode with focus restoration
 - Validated JSON configuration export and import (`exportConfig`, `exportConfigJSON`, `loadConfig`)
 - Shareable URL hash helpers (`encodeConfigToHash` / `decodeConfigFromHash`) and `<pallattu-deck>` Web Component

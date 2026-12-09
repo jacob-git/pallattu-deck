@@ -236,6 +236,28 @@ export interface DeckActionExecutedEvent {
   navigationDepth: number;
 }
 
+export interface DeckBookmarkScope {
+  /** Include activePageId in this bookmark (default true). */
+  includePage?: boolean;
+  /** Include active filters (filter bar, cross-filters, drill filters) (default true). */
+  includeFilters?: boolean;
+  /** Include widget component states (chart viewport/hiddenSeries/selection, table search/sorts/column filters/visibility) (default true). */
+  includeWidgetStates?: boolean;
+}
+
+export interface DeckBookmarkConfig {
+  id: string;
+  name: string;
+  description?: string;
+  activePageId?: string | null;
+  filters: FilterRule[];
+  /** JSON-serializable widget state snapshots keyed by widget ID (ChartState, TableState, or custom widget state). */
+  widgetStates?: Record<string, Record<string, unknown>>;
+  scope?: DeckBookmarkScope;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
 export interface DeckConfig {
   version: 1;
   id: string;
@@ -248,6 +270,8 @@ export interface DeckConfig {
   filters: FilterRule[];
   filterControls?: FilterControlConfig[];
   actions?: DeckActionConfig[];
+  bookmarks?: DeckBookmarkConfig[];
+  activeBookmarkId?: string;
   relationships?: DatasetRelationship[];
   comments?: DeckComment[];
   theme?: DeckTheme;
@@ -289,6 +313,9 @@ export interface WidgetInstance {
   update?: (widget: WidgetConfig, mode: DeckMode) => void;
   resize?: () => void;
   destroy?: () => void;
+  getState?: () => Record<string, unknown> | undefined;
+  setState?: (state: Record<string, unknown>) => void;
+  resetState?: () => void;
 }
 
 export interface WidgetDefinition {
@@ -324,6 +351,10 @@ export interface DeckOptions {
   ) => void | DeckSaveResult | Promise<void | DeckSaveResult>;
   onDrillThrough?: (event: DeckDrillThroughEvent) => void;
   onActionExecuted?: (event: DeckActionExecutedEvent) => void;
+  onBookmarkChange?: (event: {
+    bookmarks: DeckBookmarkConfig[];
+    activeBookmarkId: string | null;
+  }) => void;
 }
 
 export interface DeckEventMap {
@@ -337,6 +368,7 @@ export interface DeckEventMap {
   drillThrough: DeckDrillThroughEvent;
   actionExecuted: DeckActionExecutedEvent;
   navigationChange: { stack: DeckNavigationEntry[]; activePageId: string | null };
+  bookmarkChange: { bookmarks: DeckBookmarkConfig[]; activeBookmarkId: string | null };
   save: { config: DeckConfig };
 }
 

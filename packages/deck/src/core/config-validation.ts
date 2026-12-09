@@ -1202,5 +1202,93 @@ export function validateDeckConfig(input: unknown): ValidationResult {
     }
   }
 
+  const validPageIdsForBookmarks = Array.isArray(input.pages)
+    ? new Set(
+        input.pages
+          .filter((p): p is { id: string } => isPlainObject(p) && isNonEmptyString(p.id))
+          .map((p) => p.id)
+      )
+    : null;
+  const seenBookmarkIds = new Set<string>();
+
+  if (input.bookmarks !== undefined) {
+    if (!Array.isArray(input.bookmarks)) {
+      errors.push('bookmarks: must be an array if provided.');
+    } else {
+      input.bookmarks.forEach((bm, idx) => {
+        const bPath = `bookmarks[${idx}]`;
+        if (!isPlainObject(bm)) {
+          errors.push(`${bPath}: must be an object.`);
+          return;
+        }
+        if (!isNonEmptyString(bm.id)) {
+          errors.push(`${bPath}.id: must be a non-empty string.`);
+        } else if (seenBookmarkIds.has(bm.id)) {
+          errors.push(`${bPath}.id: duplicate bookmark id "${bm.id}".`);
+        } else {
+          seenBookmarkIds.add(bm.id);
+        }
+        if (!isNonEmptyString(bm.name)) {
+          errors.push(`${bPath}.name: must be a non-empty string.`);
+        }
+        if (bm.description !== undefined && typeof bm.description !== 'string') {
+          errors.push(`${bPath}.description: must be a string.`);
+        }
+        if (bm.createdAt !== undefined && typeof bm.createdAt !== 'string') {
+          errors.push(`${bPath}.createdAt: must be a string.`);
+        }
+        if (bm.updatedAt !== undefined && typeof bm.updatedAt !== 'string') {
+          errors.push(`${bPath}.updatedAt: must be a string.`);
+        }
+        if (bm.activePageId !== undefined && bm.activePageId !== null) {
+          if (!isNonEmptyString(bm.activePageId)) {
+            errors.push(`${bPath}.activePageId: must be null or a non-empty string.`);
+          } else if (validPageIdsForBookmarks && !validPageIdsForBookmarks.has(bm.activePageId)) {
+            errors.push(`${bPath}.activePageId: unknown page id "${bm.activePageId}".`);
+          }
+        }
+        if (!Array.isArray(bm.filters)) {
+          errors.push(`${bPath}.filters: must be an array.`);
+        } else {
+          bm.filters.forEach((rule, rIdx) => {
+            validateFilterRule(rule, `${bPath}.filters[${rIdx}]`, errors);
+          });
+        }
+        if (bm.widgetStates !== undefined) {
+          if (!isPlainObject(bm.widgetStates)) {
+            errors.push(`${bPath}.widgetStates: must be a plain object.`);
+          } else {
+            for (const [wId, wState] of Object.entries(bm.widgetStates)) {
+              if (!isNonEmptyString(wId)) {
+                errors.push(`${bPath}.widgetStates: widget id keys must be non-empty strings.`);
+              } else if (!isPlainObject(wState)) {
+                errors.push(`${bPath}.widgetStates.${wId}: must be an object.`);
+              }
+            }
+          }
+        }
+        if (bm.scope !== undefined) {
+          if (!isPlainObject(bm.scope)) {
+            errors.push(`${bPath}.scope: must be an object.`);
+          } else {
+            for (const key of ['includePage', 'includeFilters', 'includeWidgetStates']) {
+              if (bm.scope[key] !== undefined && typeof bm.scope[key] !== 'boolean') {
+                errors.push(`${bPath}.scope.${key}: must be a boolean.`);
+              }
+            }
+          }
+        }
+      });
+    }
+  }
+
+  if (input.activeBookmarkId !== undefined) {
+    if (!isNonEmptyString(input.activeBookmarkId)) {
+      errors.push('activeBookmarkId: must be a non-empty string if provided.');
+    } else if (Array.isArray(input.bookmarks) && !seenBookmarkIds.has(input.activeBookmarkId)) {
+      errors.push(`activeBookmarkId: unknown bookmark id "${input.activeBookmarkId}".`);
+    }
+  }
+
   return { valid: errors.length === 0, errors };
 }
