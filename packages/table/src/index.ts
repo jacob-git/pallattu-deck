@@ -30,6 +30,7 @@ export {
   getTableCellValue,
   matchesColumnFilter,
 } from './row-model.js';
+export { computeTablePivot, type TablePivotResult } from './pivot-engine.js';
 export { PallattuTable } from './table.js';
 export {
   PallattuTableElement,
@@ -67,6 +68,9 @@ export type {
   TablePaginationInfo,
   TablePaginationOptions,
   TablePinPosition,
+  TablePivotAggFunc,
+  TablePivotConfig,
+  TablePivotValueConfig,
   TableRangeData,
   TableRemoteBlockRequest,
   TableRemoteBlockResult,

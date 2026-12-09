@@ -369,12 +369,19 @@ export function renderTableViewport(ctx: TableViewportContext): void {
     if (ctx.options.selectable) {
       rowEl.setAttribute('aria-selected', String(isSelected));
     }
+    const isPivotSubtotal = Boolean(row.__ptPivotSubtotal);
+    if (isPivotSubtotal) {
+      rowEl.dataset.ptPivotSubtotal = 'true';
+      rowEl.style.fontWeight = '600';
+    }
     const isFocused = i === ctx.focusedDisplayIndex;
     const rowBg = isSelected
       ? 'color-mix(in srgb, var(--pd-accent, #2563eb) 12%, var(--pd-surface, #ffffff))'
-      : i % 2 === 1
-        ? 'color-mix(in srgb, var(--pd-surface-subtle, #f1f5f9) 45%, var(--pd-surface, #ffffff))'
-        : 'var(--pd-surface, #ffffff)';
+      : isPivotSubtotal
+        ? 'var(--pd-surface-subtle, #f1f5f9)'
+        : i % 2 === 1
+          ? 'color-mix(in srgb, var(--pd-surface-subtle, #f1f5f9) 45%, var(--pd-surface, #ffffff))'
+          : 'var(--pd-surface, #ffffff)';
     rowEl.style.background = rowBg;
     if (isFocused) {
       rowEl.dataset.ptRowFocused = 'true';

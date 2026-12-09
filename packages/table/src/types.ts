@@ -251,6 +251,23 @@ export interface TableSelectionDescriptor {
   selectedCount: number;
 }
 
+export type TablePivotAggFunc = 'sum' | 'avg' | 'min' | 'max' | 'count' | 'countDistinct';
+
+export interface TablePivotValueConfig {
+  field: string;
+  aggFunc: TablePivotAggFunc;
+  label?: string;
+}
+
+export interface TablePivotConfig {
+  enabled: boolean;
+  rowFields: string[];
+  columnFields: string[];
+  values: TablePivotValueConfig[];
+  showRowTotals?: boolean;
+  showGrandTotals?: boolean;
+}
+
 export interface TableCalculatedColumn {
   key: string;
   label?: string;
@@ -280,6 +297,7 @@ export interface TableState {
   focusedRowKey: string | null;
   collapsedGroups: string[];
   groupBy?: string | string[];
+  pivot?: TablePivotConfig | null;
 }
 
 export interface TableRowTransaction {
@@ -420,6 +438,10 @@ export interface TableOptions {
   calculatedColumns?: TableCalculatedColumn[];
   /** Show a formula editor in the toolbar of a local table. */
   editableCalculatedColumns?: boolean;
+  /** Initial or controlled interactive pivot configuration for local rows. */
+  pivot?: TablePivotConfig;
+  /** Show the interactive Pivot field panel button in the toolbar for local rows. */
+  pivotable?: boolean;
   /**
    * Shows a find-in-results bar. Matches highlight within the current filtered rows and visible columns.
    * For remote sources only loaded rows are searched.
@@ -462,6 +484,7 @@ export interface TableOptions {
   onCellEdit?: (changes: TableCellChange[]) => void;
   onEditError?: (error: Error, changes: TableCellChange[]) => void;
   onCellSelectionChange?: (summary: TableSelectionSummary, range: TableCellCoords[]) => void;
+  onPivotChange?: (pivot: TablePivotConfig | null) => void;
   onExplainSubtotal?: (ctx: {
     groupField: string;
     groupValue: unknown;

@@ -30,6 +30,7 @@ export interface TableHeaderContext {
   excludedRowKeys?: Set<string>;
   sorts: TableSort[];
   columnFilterValues: Map<string, TableColumnFilter>;
+  pivotActive?: boolean;
   getColumnWidth: (col: TableColumn) => number;
   onColumnResize: (colKey: string, nextWidth: number) => void;
   onToggleSelectAll: (checked: boolean) => void;
@@ -313,7 +314,7 @@ export function renderTableHeader(ctx: TableHeaderContext): void {
 export function renderTableColumnFilters(ctx: TableHeaderContext): void {
   const trailingFlex = trailingColumnFlex(ctx);
   ctx.filterRowEl.innerHTML = '';
-  if (!ctx.options.columnFilters) {
+  if (!ctx.options.columnFilters || ctx.pivotActive) {
     ctx.filterRowEl.style.display = 'none';
     return;
   }

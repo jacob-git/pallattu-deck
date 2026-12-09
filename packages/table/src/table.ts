@@ -6,6 +6,13 @@ import { toXlsx } from './xlsx.js';
 import { formatTableCellValue, withTableLocale } from './format.js';
 import { resolveTableMessages, type ResolvedTableMessages } from './messages.js';
 import {
+  PIVOT_KEY_FIELD,
+  PIVOT_SUBTOTAL_FIELD,
+  computeTablePivot,
+  type TablePivotResult,
+} from './pivot-engine.js';
+import { normalizePivotConfig, renderPivotPanel } from './pivot-panel.js';
+import {
   EditHistoryStack,
   applyChangesToRows,
   computeSelectionSummary,
@@ -50,6 +57,7 @@ import type {
   TableOptions,
   TablePaginationInfo,
   TablePinPosition,
+  TablePivotConfig,
   TableRangeData,
   TableRemoteGroupRow,
   TableRow,
@@ -113,6 +121,12 @@ export class PallattuTable {
 
   private rootEl: HTMLElement;
   private controlsEl: HTMLElement;
+  private pivotPanelEl: HTMLElement;
+  private pivotConfig: TablePivotConfig | null = null;
+  private pivotPanelOpen = false;
+  private pivotResult: TablePivotResult | null = null;
+  private filteredSourceRows: TableRow[] = [];
+  private pivotLiveStatus = '';
   private searchInputEl: HTMLInputElement | null = null;
   private findQuery = '';
   private findMatches: Array<{ rowKey: string; columnKey: string; displayIndex: number }> = [];
@@ -164,6 +178,9 @@ export class PallattuTable {
     this.messages = resolveTableMessages(options.messages);
     this.groupBy = options.groupBy;
     this.calculatedColumns = structuredClone(options.calculatedColumns ?? []);
+    if (options.pivot) {
+      this.pivotConfig = normalizePivotConfig(options.pivot);
+    }
     this.resolveColumns();
     this.columnOrder = this.columns.map((c) => c.key);
     for (const col of this.columns) {
@@ -198,6 +215,9 @@ export class PallattuTable {
     this.controlsEl.style.flexWrap = 'wrap';
     this.controlsEl.style.gap = '8px';
     this.controlsEl.style.paddingBottom = '8px';
+
+    this.pivotPanelEl = document.createElement('div');
+    this.pivotPanelEl.style.display = 'none';
 
     this.countEl = document.createElement('span');
     this.countEl.style.fontSize = '12px';
@@ -364,6 +384,7 @@ export class PallattuTable {
     this.pinnedRecordsEl.style.cssText = 'max-height:35%;overflow:auto';
     this.rootEl.append(
       this.controlsEl,
+      this.pivotPanelEl,
       this.draftBarEl,
       this.editBannerEl,
       this.remoteBannerEl,
@@ -401,6 +422,9 @@ export class PallattuTable {
     if (nextOptions.groupBy !== this.options.groupBy) this.groupBy = nextOptions.groupBy;
     if (nextOptions.calculatedColumns !== this.options.calculatedColumns) {
       this.calculatedColumns = structuredClone(nextOptions.calculatedColumns ?? []);
+    }
+    if (nextOptions.pivot !== this.options.pivot) {
+      this.pivotConfig = nextOptions.pivot ? normalizePivotConfig(nextOptions.pivot) : null;
     }
     this.options = nextOptions;
     this.messages = resolveTableMessages(nextOptions.messages);
@@ -566,7 +590,33 @@ export class PallattuTable {
       focusedRowKey: this.focusedRowKey,
       collapsedGroups: [...this.collapsedGroups],
       ...(this.groupBy !== undefined ? { groupBy: this.groupBy } : {}),
+      ...(this.pivotConfig ? { pivot: normalizePivotConfig(this.pivotConfig) } : {}),
     };
+  }
+
+  getPivotConfig(): TablePivotConfig | null {
+    return this.pivotConfig ? normalizePivotConfig(this.pivotConfig) : null;
+  }
+
+  isPivotActive(): boolean {
+    return Boolean(!this.remoteModel && this.pivotConfig?.enabled);
+  }
+
+  setPivotConfig(config: TablePivotConfig | null): void {
+    const next = config ? normalizePivotConfig(config) : null;
+    this.pivotConfig = next;
+    if (!next?.enabled) {
+      this.pivotResult = null;
+    }
+    this.currentPage = 0;
+    this.scrollerEl.scrollTop = 0;
+    this.buildControls();
+    this.recomputeRows();
+    this.renderHeader();
+    this.renderVisibleRows();
+    this.renderTotalsRow();
+    this.options.onPivotChange?.(next ? normalizePivotConfig(next) : null);
+    this.emitStateChange();
   }
 
   setState(patch: Partial<TableState>): void {
@@ -689,7 +739,8 @@ export class PallattuTable {
     const fixed = visible.filter(col => this.pinnedColumns.has(col.key));
     const available = fixed.reduce((width, col) => width - this.getColumnWidth(col),
       this.scrollerEl.clientWidth - this.selectColWidth);
-    this.applyColumnWidths(fitViewportWidths(visible.filter(col => !this.pinnedColumns.has(col.key)),
+    const activePins = this.getLayoutPins();
+    this.applyColumnWidths(fitViewportWidths(visible.filter(col => !activePins.has(col.key)),
       col => this.getColumnWidth(col), available));
   }
 
@@ -967,12 +1018,15 @@ export class PallattuTable {
 
   exportXlsx(options?: TableXlsxExportOptions): Uint8Array {
     const scope = options?.scope ?? 'filtered';
-    const rows =
+    const baseRows =
       scope === 'selected'
         ? this.getSelectedRows()
         : scope === 'all'
           ? this.options.rows
           : this.processedRows;
+    const rows = this.isPivotActive()
+      ? baseRows.filter((row) => !row[PIVOT_SUBTOTAL_FIELD])
+      : baseRows;
     return toXlsx(rows, this.getVisibleColumns(), {
       sheetName: options?.sheetName ?? this.messages.exportTitle,
       includeTotals: options?.includeTotals ?? Boolean(this.options.pinnedTotals),
@@ -1279,6 +1333,7 @@ export class PallattuTable {
   }
 
   startCellEdit(rowKey: string, columnKey: string): boolean {
+    if (this.isPivotActive()) return false;
     const col = this.columns.find((c) => c.key === columnKey);
     const rowEntry = this.findDataRowByKey(rowKey);
     if (!col || !rowEntry) return false;
@@ -2021,6 +2076,12 @@ export class PallattuTable {
     if ('groupBy' in patch) {
       this.groupBy = patch.groupBy;
     }
+    if ('pivot' in patch) {
+      this.pivotConfig = patch.pivot ? normalizePivotConfig(patch.pivot) : null;
+      if (!this.pivotConfig?.enabled) {
+        this.pivotResult = null;
+      }
+    }
     if (notify) {
       this.emitStateChange();
     }
@@ -2060,6 +2121,14 @@ export class PallattuTable {
     if (this.activeCell && removed.has(this.activeCell.columnKey)) this.activeCell = null;
     if (this.rangeAnchor && removed.has(this.rangeAnchor.columnKey)) this.rangeAnchor = null;
     this.cellRanges = this.cellRanges.filter((range) => !removed.has(range.start.columnKey) && !removed.has(range.end.columnKey));
+    if (this.pivotConfig) {
+      this.pivotConfig = {
+        ...this.pivotConfig,
+        rowFields: this.pivotConfig.rowFields.filter((key) => !removed.has(key)),
+        columnFields: this.pivotConfig.columnFields.filter((key) => !removed.has(key)),
+        values: this.pivotConfig.values.filter((v) => !removed.has(v.field)),
+      };
+    }
   }
 
   private syncColumnOrderWithColumns(): void {
@@ -2171,7 +2240,23 @@ export class PallattuTable {
     return Math.max(2, this.options.overscan ?? 8);
   }
 
+  private getDisplayRowKey(row: TableRow, fallbackIndex: number): string {
+    if (this.isPivotActive() && typeof row[PIVOT_KEY_FIELD] === 'string') {
+      return row[PIVOT_KEY_FIELD] as string;
+    }
+    return getTableRowKey(this.options, row, fallbackIndex);
+  }
+
   private getVisibleColumns(): TableColumn[] {
+    if (this.isPivotActive() && this.pivotResult) {
+      return this.options.dir === 'rtl'
+        ? [
+            ...this.pivotResult.columns.filter((c) => c.pinned === 'right').reverse(),
+            ...this.pivotResult.columns.filter((c) => !c.pinned),
+            ...this.pivotResult.columns.filter((c) => c.pinned === 'left').reverse(),
+          ]
+        : this.pivotResult.columns;
+    }
     const byKey = new Map(this.columns.map((c) => [c.key, c]));
     const ordered: TableColumn[] = [];
     for (const key of this.columnOrder) {
@@ -2189,6 +2274,21 @@ export class PallattuTable {
   }
 
   private getLayoutPins(): ReadonlyMap<string, 'left' | 'right'> {
+    if (this.isPivotActive() && this.pivotResult) {
+      const pins = new Map<string, 'left' | 'right'>();
+      for (const col of this.pivotResult.columns) {
+        if (col.pinned === 'left' || col.pinned === 'right') {
+          const resolved =
+            this.options.dir === 'rtl'
+              ? col.pinned === 'left'
+                ? 'right'
+                : 'left'
+              : col.pinned;
+          pins.set(col.key, resolved);
+        }
+      }
+      return pins;
+    }
     if (this.options.dir !== 'rtl') return this.pinnedColumns;
     return new Map([...this.pinnedColumns].map(([key, pin]) => [key, pin === 'left' ? 'right' : 'left']));
   }
@@ -2439,6 +2539,26 @@ export class PallattuTable {
       right.appendChild(details);
     }
 
+    if (this.options.pivotable && !this.remoteModel) {
+      const pivotBtn = document.createElement('button');
+      pivotBtn.type = 'button';
+      pivotBtn.className = 'pd-btn';
+      pivotBtn.dataset.ptPivotToggle = 'true';
+      pivotBtn.setAttribute('aria-expanded', String(this.pivotPanelOpen));
+      pivotBtn.textContent = this.messages.pivotToggle;
+      if (this.isPivotActive()) {
+        pivotBtn.style.borderColor = 'var(--pd-accent, #2563eb)';
+        pivotBtn.style.color = 'var(--pd-accent, #2563eb)';
+      }
+      pivotBtn.addEventListener('click', () => {
+        this.pivotPanelOpen = !this.pivotPanelOpen;
+        pivotBtn.setAttribute('aria-expanded', String(this.pivotPanelOpen));
+        this.syncPivotPanel();
+        pivotBtn.focus();
+      });
+      right.append(pivotBtn);
+    }
+
     if (this.options.editableCalculatedColumns && !this.options.remoteRowSource) {
       const button = document.createElement('button');
       button.type = 'button';
@@ -2465,6 +2585,33 @@ export class PallattuTable {
     }
 
     this.controlsEl.appendChild(right);
+    this.syncPivotPanel();
+  }
+
+  private syncPivotPanel(): void {
+    if (!this.options.pivotable || this.remoteModel || !this.pivotPanelOpen) {
+      this.pivotPanelEl.style.display = 'none';
+      return;
+    }
+    const current = this.pivotConfig ?? {
+      enabled: false,
+      rowFields: [],
+      columnFields: [],
+      values: [],
+      showRowTotals: true,
+      showGrandTotals: true,
+    };
+    renderPivotPanel({
+      container: this.pivotPanelEl,
+      sourceColumns: this.columns,
+      config: current,
+      messages: this.messages,
+      statusText: this.pivotLiveStatus,
+      onChange: (next, announcement) => {
+        this.pivotLiveStatus = announcement;
+        this.setPivotConfig(next);
+      },
+    });
   }
 
   private downloadCsv(): void {
@@ -2730,16 +2877,45 @@ export class PallattuTable {
       this.syncRemoteView();
       return;
     }
-    const { processedRows, columnMaxValues } = processTableRows(
-      this.getOrderedLocalRows(),
-      this.columns,
-      this.searchQuery,
-      this.columnFilterValues,
-      this.sorts,
-      this.filterExpression
-    );
-    this.processedRows = processedRows;
-    this.columnMaxValues = columnMaxValues;
+    if (this.isPivotActive() && this.pivotConfig) {
+      const filtered = processTableRows(
+        this.getOrderedLocalRows(),
+        this.columns,
+        this.searchQuery,
+        this.columnFilterValues,
+        [],
+        this.filterExpression
+      );
+      this.filteredSourceRows = filtered.processedRows;
+      this.pivotResult = computeTablePivot(
+        this.filteredSourceRows,
+        this.columns,
+        this.pivotConfig,
+        this.sorts,
+        this.messages,
+        this.options.locale
+      );
+      this.processedRows = this.pivotResult.rows;
+      this.columnMaxValues = new Map();
+      this.pivotLiveStatus = this.messages.pivotStatusEnabled(
+        this.pivotResult.dataRowCount,
+        this.pivotResult.columns.length
+      );
+      if (this.pivotPanelOpen) this.syncPivotPanel();
+    } else {
+      this.pivotResult = null;
+      const { processedRows, columnMaxValues } = processTableRows(
+        this.getOrderedLocalRows(),
+        this.columns,
+        this.searchQuery,
+        this.columnFilterValues,
+        this.sorts,
+        this.filterExpression
+      );
+      this.filteredSourceRows = processedRows;
+      this.processedRows = processedRows;
+      this.columnMaxValues = columnMaxValues;
+    }
     this.rebuildDisplayRows();
     this.syncFocusedIndexFromKey();
     this.updateCountText();
@@ -2764,7 +2940,7 @@ export class PallattuTable {
     const idx = this.displayRows.findIndex(
       (entry) =>
         entry.kind === 'data' &&
-        getTableRowKey(this.options, entry.row, entry.dataIndex) === this.focusedRowKey
+        this.getDisplayRowKey(entry.row, entry.dataIndex) === this.focusedRowKey
     );
     this.focusedDisplayIndex = idx;
   }
@@ -2772,9 +2948,11 @@ export class PallattuTable {
   private updateCountText(): void {
     const baseText = this.remoteModel
       ? this.messages.rowCount(this.formatCount(this.remoteModel.getTotalRows()))
-      : this.processedRows.length === this.options.rows.length
-        ? this.messages.rowCount(this.formatCount(this.processedRows.length))
-        : this.messages.filteredRowCount(this.formatCount(this.processedRows.length), this.formatCount(this.options.rows.length));
+      : this.isPivotActive()
+        ? this.messages.rowCount(this.formatCount(this.pivotResult?.dataRowCount ?? this.processedRows.length))
+        : this.processedRows.length === this.options.rows.length
+          ? this.messages.rowCount(this.formatCount(this.processedRows.length))
+          : this.messages.filteredRowCount(this.formatCount(this.processedRows.length), this.formatCount(this.options.rows.length));
     const selectedCount = this.getSelectedCount();
     if (this.options.selectable && selectedCount > 0) {
       if (this.selectionMode === 'allMatching' && this.excludedRowKeys.size > 0) {
@@ -2805,14 +2983,14 @@ export class PallattuTable {
 
     this.displayRows = buildDisplayRows(
       rowsForDisplay,
-      this.columns,
-      this.groupBy,
+      this.getVisibleColumns(),
+      this.isPivotActive() ? undefined : this.groupBy,
       this.collapsedGroups,
       sourceIndexMap,
       {
-        treeData: this.options.treeData,
+        treeData: this.isPivotActive() ? undefined : this.options.treeData,
         expandedDetailKeys: this.expandedDetailKeys,
-        getRowKey: (row, idx) => getTableRowKey(this.options, row, idx),
+        getRowKey: (row, idx) => this.getDisplayRowKey(row, idx),
         emptyGroupLabel: this.messages.emptyGroup,
       }
     );
@@ -2838,7 +3016,11 @@ export class PallattuTable {
 
   private renderTotalsRow(): void {
     this.totalsEl.innerHTML = '';
-    if (!this.options.pinnedTotals) {
+    const pivotActive = this.isPivotActive();
+    const showTotals = pivotActive
+      ? this.pivotConfig?.showGrandTotals !== false
+      : Boolean(this.options.pinnedTotals);
+    if (!showTotals) {
       this.totalsEl.style.display = 'none';
       return;
     }
@@ -2848,8 +3030,15 @@ export class PallattuTable {
       return;
     }
     const visibleCols = this.getVisibleColumns();
-    const totals = remoteAggs ?? computeColumnTotals(this.processedRows, visibleCols);
-    const totalCount = this.remoteModel ? this.remoteModel.getTotalRows() : this.processedRows.length;
+    const totals = pivotActive && this.pivotResult
+      ? this.pivotResult.grandTotals
+      : remoteAggs ?? computeColumnTotals(this.processedRows, visibleCols);
+    const totalCount = this.remoteModel
+      ? this.remoteModel.getTotalRows()
+      : pivotActive && this.pivotResult
+        ? this.pivotResult.dataRowCount
+        : this.processedRows.length;
+    const activePins = this.getLayoutPins();
     this.totalsEl.style.display = 'flex';
     this.totalsEl.style.minWidth = `${Math.max(this.getTotalWidth(), this.scrollerEl.clientWidth)}px`;
 
@@ -2869,7 +3058,7 @@ export class PallattuTable {
       cell.style.width = `${w}px`;
       cell.style.minWidth = `${w}px`;
       cell.style.boxSizing = 'border-box';
-      cell.style.flex = idx === visibleCols.length - 1 && !this.pinnedColumns.has(col.key) && col.maxWidth === undefined ? '1 0 auto' : '0 0 auto';
+      cell.style.flex = idx === visibleCols.length - 1 && !activePins.has(col.key) && col.maxWidth === undefined ? '1 0 auto' : '0 0 auto';
       cell.style.padding = '0 10px';
       cell.style.overflow = 'hidden';
       cell.style.textOverflow = 'ellipsis';
@@ -3039,6 +3228,7 @@ export class PallattuTable {
       excludedRowKeys: this.excludedRowKeys,
       sorts: this.sorts,
       columnFilterValues: this.columnFilterValues,
+      pivotActive: this.isPivotActive(),
       getColumnWidth: (col) => this.getColumnWidth(col),
       onColumnResize: (colKey, nextWidth) => this.setColumnWidth(colKey, nextWidth),
       onToggleSelectAll: (checked) => {
@@ -3054,7 +3244,7 @@ export class PallattuTable {
         this.excludedRowKeys.clear();
         if (checked) {
           this.processedRows.forEach((row, idx) =>
-            this.selectedRowKeys.add(getTableRowKey(this.options, row, idx))
+            this.selectedRowKeys.add(this.getDisplayRowKey(row, idx))
           );
         } else {
           this.selectedRowKeys.clear();
@@ -3490,7 +3680,7 @@ export class PallattuTable {
       overscan: this.overscan,
       selectColWidth: this.selectColWidth,
       getColumnWidth: (col) => this.getColumnWidth(col),
-      getRowKey: (row, idx) => getTableRowKey(this.options, row, idx),
+      getRowKey: (row, idx) => this.getDisplayRowKey(row, idx),
       registerCleanup: (fn) => this.activeCellCleanups.push(fn),
       onToggleGroup: (groupKey) => this.toggleGroup(groupKey),
       onToggleRowSelect: (rowKey, checked) => {
@@ -3498,7 +3688,7 @@ export class PallattuTable {
       },
       onRowActivate: (displayIndex, row, dataIndex) => {
         this.focusedDisplayIndex = displayIndex;
-        this.focusedRowKey = getTableRowKey(this.options, row, dataIndex);
+        this.focusedRowKey = this.getDisplayRowKey(row, dataIndex);
         this.options.onRowClick?.(row, dataIndex);
         this.renderVisibleRows();
         this.emitStateChange();

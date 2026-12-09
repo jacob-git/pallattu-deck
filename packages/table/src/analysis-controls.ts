@@ -146,6 +146,13 @@ export function mountTableAnalysisControls(host: HTMLElement, table: PallattuTab
     ]);
     const groups = typeof state.groupBy === 'string' ? [state.groupBy] : state.groupBy ?? [];
     const used = [...groups, ...state.sorts.map(sort => sort.key), ...Object.keys(state.columnFilters)];
+    if (state.pivot) {
+      used.push(
+        ...state.pivot.rowFields,
+        ...state.pivot.columnFields,
+        ...state.pivot.values.map(v => v.field)
+      );
+    }
     function check(node: TableFilterExpression) {
       if ('join' in node) node.conditions.forEach(check);
       else used.push(node.field);
@@ -153,7 +160,7 @@ export function mountTableAnalysisControls(host: HTMLElement, table: PallattuTab
     if (state.filterExpression) check(state.filterExpression);
     const missing = used.find(key => !keys.has(key));
     if (missing) throw new Error(messages.missingViewField(missing));
-    table.setState({ ...structuredClone(state), calculatedColumns, groupBy: state.groupBy, pinnedRowKeys: state.pinnedRowKeys ?? [], rowOrder: state.rowOrder ?? [], filterExpression: state.filterExpression ?? null });
+    table.setState({ ...structuredClone(state), calculatedColumns, groupBy: state.groupBy, pinnedRowKeys: state.pinnedRowKeys ?? [], rowOrder: state.rowOrder ?? [], filterExpression: state.filterExpression ?? null, pivot: state.pivot ?? null });
   }
   function run(action: () => void) {
     try { action(); } catch (err) { notice.textContent = err instanceof Error ? err.message : String(err); }

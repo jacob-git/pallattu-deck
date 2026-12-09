@@ -195,6 +195,7 @@ With the grid focused, use the arrow keys to reach a group and Enter or Space to
 - Host-controlled async commit hooks (`onBeforeEditCommit`), rollback and retry on failed saves (`retryLastFailedEdit`), and separate edit undo/redo (`undoEdit`, `redoEdit`)
 - Cell and range selection, TSV clipboard copy/paste (`copySelectionToTsv`, `pasteTsv`), `fillDown`, and selection summaries (`getSelectionSummary`)
 - Row selection checkboxes, inline data bars, threshold color rules, and CSV export
+- Interactive Pivot Mode (`pivotable: true` / `setPivotConfig()`) with row dimensions, column dimensions, value aggregations (`sum`, `avg`, `min`, `max`, `count`, `countDistinct`), multi-level subtotals, swap action, `TableState.pivot` persistence, and grand totals computed directly over filtered source rows (unlike `@pallattu/data`'s `pivotRows()` chart-series helper, Table Pivot Mode shapes interactive grid columns, subtotals, and totals inside the standalone table)
 - Adapts to `--pd-surface`, `--pd-surface-subtle`, `--pd-border`, `--pd-text`, and `--pd-text-muted` tokens with standalone defaults
 
 ## Standalone Web Component (`<pallattu-table>`)

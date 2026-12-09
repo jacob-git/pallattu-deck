@@ -3426,6 +3426,54 @@ function initStandaloneTable(): void {
     });
   }
 
+  // Interactive Revenue Pivot showcase
+  const pivotHost = document.getElementById('standalone-pivot-table');
+  if (pivotHost) {
+    const pivotRows = [
+      { id: 'pv1', region: 'North', quarter: 'Q1', category: 'Hardware', revenue: 12000, profit: 3600 },
+      { id: 'pv2', region: 'North', quarter: 'Q1', category: 'Services', revenue: 8000, profit: 4000 },
+      { id: 'pv3', region: 'North', quarter: 'Q2', category: 'Hardware', revenue: 15000, profit: 4500 },
+      { id: 'pv4', region: 'South', quarter: 'Q1', category: 'Hardware', revenue: 10000, profit: 2000 },
+      { id: 'pv5', region: 'South', quarter: 'Q2', category: 'Services', revenue: 20000, profit: 10000 },
+    ];
+    const pivotTable = new PallattuTable(pivotHost, {
+      rows: pivotRows,
+      rowKey: 'id',
+      pivotable: true,
+      editableCalculatedColumns: true,
+      pinnedTotals: true,
+      columnFilters: true,
+      searchable: true,
+      exportable: true,
+      calculatedColumns: [
+        {
+          key: 'margin',
+          label: 'Margin',
+          formula: 'profit / revenue',
+          valueFormat: { type: 'percent', decimals: 1 },
+          width: 110,
+          align: 'right',
+        },
+      ],
+      columns: [
+        { key: 'id', label: 'ID', width: 80 },
+        { key: 'region', label: 'Region', width: 120 },
+        { key: 'quarter', label: 'Quarter', width: 100 },
+        { key: 'category', label: 'Category', width: 120 },
+        { key: 'revenue', label: 'Revenue', width: 120, align: 'right', valueFormat: 'currency', aggFunc: 'sum' },
+        { key: 'profit', label: 'Profit', width: 120, align: 'right', valueFormat: 'currency', aggFunc: 'sum' },
+      ],
+    });
+    const pivotAnalysisHost = document.getElementById('pivot-analysis-controls');
+    if (pivotAnalysisHost) {
+      const storageKey = 'pallattu-pivot-named-views-v1';
+      mountTableAnalysisControls(pivotAnalysisHost, pivotTable, {
+        load: () => JSON.parse(localStorage.getItem(storageKey) ?? '[]'),
+        save: views => localStorage.setItem(storageKey, JSON.stringify(views)),
+      });
+    }
+  }
+
   // Automatic Row Height, Wrapped Text, Detail Panel & Cell Spanning showcase
   const spanningHost = document.getElementById('standalone-spanning-table');
   if (spanningHost) {

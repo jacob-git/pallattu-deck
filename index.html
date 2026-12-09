@@ -1605,6 +1605,7 @@
             <button type="button" class="sidebar-item" data-tab-jump="table" data-scroll-target="standalone-remote-table">100K Remote Row Model</button>
             <button type="button" class="sidebar-item" data-tab-jump="table" data-scroll-target="standalone-custom-table">Renderers &amp; Validation</button>
             <button type="button" class="sidebar-item" data-tab-jump="table" data-scroll-target="standalone-derived-table">Derived Margin &amp; Aggregates</button>
+            <button type="button" class="sidebar-item" data-tab-jump="table" data-scroll-target="standalone-pivot-table">Interactive Revenue Pivot</button>
             <button type="button" class="sidebar-item" data-tab-jump="table" data-scroll-target="standalone-spanning-table">Auto Height &amp; Cell Spanning</button>
             <button type="button" class="sidebar-item" data-tab-jump="table" data-scroll-target="standalone-range-chart-table">Chart from Selected Range</button>
 
@@ -2764,6 +2765,19 @@ const chart = new PallattuChart(document.querySelector('#chart')!, {
             <p class="demo-card-subtitle">Defines <code>margin</code> once via <code>valueGetter</code>, then sorts, filters, totals, and exports it. Compare <strong>Weighted Margin (33.1%)</strong> against <strong>Row-Avg Margin (50.0%)</strong> and <strong>Distinct Accounts (2)</strong> ignoring nulls and zero-revenue rows.</p>
             <div id="derived-analysis-controls"></div>
             <div id="standalone-derived-table" class="demo-table-box-sm"></div>
+          </div>
+
+          <div class="demo-card">
+            <div class="demo-card-header">
+              <h2>Interactive Revenue Pivot</h2>
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                <span class="badge">pivotable + named views</span>
+                <button type="button" class="demo-btn" data-doc="table-filtering-export-api">Analysis &amp; Views →</button>
+              </div>
+            </div>
+            <p class="demo-card-subtitle">Open <strong>Pivot</strong> in the toolbar to group by Region, pivot by Quarter, swap dimensions, change aggregations, filter across columns, and save/reopen named pivot views.</p>
+            <div id="pivot-analysis-controls"></div>
+            <div id="standalone-pivot-table" class="demo-table-box-sm"></div>
           </div>
 
           <div class="demo-card">

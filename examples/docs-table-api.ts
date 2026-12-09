@@ -47,6 +47,14 @@ export const TABLE_API_PAGES: DocPage[] = [
         ],
       },
       {
+        id: 'table-pivot-mode',
+        heading: 'Interactive pivot mode vs data pivot helper',
+        paragraphs: [
+          'Enable pivotable: true on a local PallattuTable (or pass an initial pivot config and call setPivotConfig) to open the inline Pivot panel from the toolbar. Users can assign row dimensions, column dimensions, and value measures (sum, avg, min, max, count, countDistinct), swap rows and columns, toggle row/grand totals, sort pivoted columns, and save/reopen pivot configurations inside TableState and named views.',
+          'Every pivot cell, parent subtotal, and grand total is aggregated directly from the filtered local source rows (never by averaging already-aggregated cells). By contrast, @pallattu/data exports pivotRows(), a pure series-shaping helper used by Charts and Studio to turn long rows into wide chart series before rendering.',
+        ],
+      },
+      {
         id: 'table-calculated-columns',
         heading: 'Calculated columns',
         paragraphs: [
