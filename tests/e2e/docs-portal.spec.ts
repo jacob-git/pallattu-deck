@@ -78,15 +78,26 @@ test.describe('Docs Portal, Interactive Theme Builder, and Quick Search', () => 
     const chartsGroup = page.locator('.sidebar-group[data-doc-group="charts-api"]');
     const studioGroup = page.locator('.sidebar-group[data-doc-group="studio-api"]');
 
-    // All API submenus start collapsed
-    await expect(tableGroup).not.toHaveClass(/open/);
-    await expect(chartsGroup).not.toHaveClass(/open/);
+    // Deck homepage renders only Deck sidebar items and Deck install pill by default
+    await expect(page.locator('[data-hero-product="studio"]')).toBeVisible();
+    await expect(page.locator('[data-hero-product="table"]')).toBeHidden();
+    await expect(page.locator('#install-pill-cmd')).toHaveText('npm i @pallattu/deck');
+    await expect(page.locator('.sidebar-product-panel[data-sidebar-product="studio"]')).toBeVisible();
+    await expect(page.locator('.sidebar-product-panel[data-sidebar-product="table"]')).toBeHidden();
     await expect(studioGroup).not.toHaveClass(/open/);
+
+    // Switch to Table in top nav -> dedicated Table homepage, Table sidebar, and @pallattu/table install pill
+    await page.locator('[data-product-nav="table"]').click();
+    await expect(page.locator('[data-hero-product="table"]')).toBeVisible();
+    await expect(page.locator('[data-hero-product="studio"]')).toBeHidden();
+    await expect(page.locator('#install-pill-cmd')).toHaveText('npm i @pallattu/table');
+    await expect(page.locator('.sidebar-product-panel[data-sidebar-product="table"]')).toBeVisible();
+    await expect(page.locator('.sidebar-product-panel[data-sidebar-product="studio"]')).toBeHidden();
+    await expect(tableGroup).not.toHaveClass(/open/);
 
     // Open Table API -> expands Table submenu and shows TS + React code tabs
     await page.locator('[data-doc="table-api"]').click();
     await expect(tableGroup).toHaveClass(/open/);
-    await expect(chartsGroup).not.toHaveClass(/open/);
     await expect(page.locator('#docs-content-root h2')).toHaveText('Table API (@pallattu/table)');
     await page.locator('.docs-code-tab', { hasText: 'React' }).click();
     await expect(page.locator('.docs-code-block pre').first()).toContainText('@pallattu/react/table');
@@ -96,17 +107,20 @@ test.describe('Docs Portal, Interactive Theme Builder, and Quick Search', () => 
     await expect(page.locator('#docs-content-root h2')).toHaveText('Columns API');
     await expect(page.locator('#docs-content-root .docs-breadcrumb')).toContainText('Table API');
 
-    // Open Charts API -> collapses Table submenu, expands Charts submenu
+    // Switch to Charts in top nav -> dedicated Charts homepage & Charts API submenu
+    await page.locator('[data-product-nav="charts"]').click();
+    await expect(page.locator('[data-hero-product="charts"]')).toBeVisible();
+    await expect(page.locator('#install-pill-cmd')).toHaveText('npm i @pallattu/charts');
     await page.locator('[data-doc="charts-api"]').click();
-    await expect(tableGroup).not.toHaveClass(/open/);
     await expect(chartsGroup).toHaveClass(/open/);
     await page.locator('[data-doc="charts-axes-api"]').click();
     await expect(page.locator('#docs-content-root h2')).toHaveText('Axes, Scales & Formatting API');
 
-    // Deep link directly into Studio Modeling & Widgets subpage
+    // Deep link directly into Studio Modeling & Widgets subpage auto-switches active product to Deck
     await page.goto(`${DEV_BASE}#docs/studio-modeling-widgets-api`);
+    await expect(page.locator('body')).toHaveAttribute('data-product', 'studio');
+    await expect(page.locator('#install-pill-cmd')).toHaveText('npm i @pallattu/deck');
     await expect(studioGroup).toHaveClass(/open/);
-    await expect(chartsGroup).not.toHaveClass(/open/);
     await expect(page.locator('#docs-content-root h2')).toHaveText(
       'Semantic Modeling, Async Sources & Custom Widgets'
     );
@@ -213,6 +227,8 @@ test.describe('Docs Portal, Interactive Theme Builder, and Quick Search', () => 
     );
 
     // 4. Table: 100K remote row model honors global sort and shows request payload
+    await page.locator('[data-product-nav="table"]').click();
+    await expect(page.locator('[data-hero-product="table"]')).toBeVisible();
     await page.locator('[data-scroll-target="standalone-remote-table"]').click();
     await expect(page.locator('#remote-request-preview')).toContainText('100,000 total matches');
     await page.locator('#standalone-remote-table [role="columnheader"]', { hasText: 'Amount' }).click();

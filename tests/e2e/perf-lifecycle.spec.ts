@@ -7,7 +7,7 @@ test.describe('Performance baselines and lifecycle hygiene', () => {
     await page.goto('http://127.0.0.1:4173/');
 
     const tInit0 = Date.now();
-    await page.getByRole('button', { name: '50K Row Table' }).click();
+    await page.locator('[data-product-nav="table"]').click();
     const bigTable = page.locator('#standalone-table');
     await expect(bigTable).toContainText('50,000 rows');
     const init50kMs = Date.now() - tInit0;
@@ -42,7 +42,7 @@ test.describe('Performance baselines and lifecycle hygiene', () => {
     const filter50kMs = Date.now() - tFilter0;
 
     // Multi-widget dashboard cross-filtering latency (7 widgets)
-    await page.getByRole('button', { name: 'Sales Analytics' }).click();
+    await page.locator('[data-product-nav="studio"]').click();
     const tCross0 = Date.now();
     await page.locator('[data-widget-id="chart-region"] svg rect[role="button"]').first().click();
     await expect(page.locator('[data-widget-id="kpi-revenue"]')).toContainText('$235,800');

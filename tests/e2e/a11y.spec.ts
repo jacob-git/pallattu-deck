@@ -23,8 +23,8 @@ test.describe('P2 Accessibility semantics and keyboard validation', () => {
     await expect(firstDataRow).toHaveAttribute('aria-selected', 'false');
     expect(await firstDataRow.locator('[role="gridcell"]').count()).toBe(9);
 
-    // 50K-row table: keyboard Home/End + group toggle via Enter
-    await page.getByRole('button', { name: '50K Row Table' }).click();
+    // 50K-row table: switch to Table product, keyboard Home/End + group toggle via Enter
+    await page.locator('[data-product-nav="table"]').click();
     await page.locator('#chk-group-region').check();
     const bigGrid = page.locator('#standalone-table [role="grid"]');
     const firstGroupRow = bigGrid.locator('.pt-table-viewport [role="row"][aria-expanded]').first();

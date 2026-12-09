@@ -28,8 +28,8 @@ test.describe('DOM & UI component coverage', () => {
     await bar.hover();
     await expect(page.locator('[data-widget-id="chart-region"] .pc-chart-tooltip')).toBeVisible();
 
-    // Switch to Standalone Charts tab
-    await page.getByRole('button', { name: 'Standalone Charts' }).click();
+    // Switch to Charts product in top nav
+    await page.locator('[data-product-nav="charts"]').click();
     await expect(page.locator('#standalone-stacked svg rect').first()).toBeVisible();
     await expect(page.locator('#standalone-horizontal svg rect').first()).toBeVisible();
     await expect(page.locator('#standalone-scatter svg circle').first()).toBeVisible();
@@ -72,8 +72,8 @@ test.describe('DOM & UI component coverage', () => {
     await expect(orderTable).toContainText('18 selected');
     await orderTable.getByLabel('Select all rows').uncheck();
 
-    // Switch to 50K Row Table tab
-    await page.getByRole('button', { name: '50K Row Table' }).click();
+    // Switch to Table product in top nav
+    await page.locator('[data-product-nav="table"]').click();
     const bigTable = page.locator('#standalone-table');
     await expect(bigTable).toContainText('50,000 rows');
 
@@ -115,7 +115,7 @@ test.describe('DOM & UI component coverage', () => {
     const errors = trackConsoleErrors(page);
     await page.goto('http://127.0.0.1:4173/');
 
-    await page.getByRole('button', { name: 'Standalone Layout' }).click();
+    await page.locator('[data-product-nav="layout"]').click();
     const firstHandle = page.locator('#standalone-layout [data-pd-drag-handle]').first();
     await expect(firstHandle).toBeVisible();
 

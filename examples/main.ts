@@ -61,10 +61,29 @@ function showToast(message: string): void {
   }, 2400);
 }
 
+type SiteProduct = 'studio' | 'table' | 'charts' | 'layout';
+
+const PRODUCT_INSTALL_COMMANDS: Record<SiteProduct, string> = {
+  studio: 'npm i @pallattu/deck',
+  table: 'npm i @pallattu/table',
+  charts: 'npm i @pallattu/charts',
+  layout: 'npm i @pallattu/layout',
+};
+
+let activeProduct: SiteProduct = 'studio';
+let activeInstallCommand = PRODUCT_INSTALL_COMMANDS.studio;
+
+function getProductForDoc(docId: string): SiteProduct | null {
+  if (docId.startsWith('table-')) return 'table';
+  if (docId.startsWith('charts-')) return 'charts';
+  if (docId.startsWith('studio-')) return 'studio';
+  return null;
+}
+
 // Copy install pill
 document.getElementById('btn-copy-install')?.addEventListener('click', async () => {
   try {
-    await navigator.clipboard.writeText('npm i @pallattu/deck');
+    await navigator.clipboard.writeText(activeInstallCommand);
   } catch {
     // Ignore clipboard restrictions in non-HTTPS contexts
   }
@@ -3763,6 +3782,36 @@ const studioPageCrumb = document.getElementById('studio-page-crumb');
 const studioPageTitle = document.getElementById('studio-page-title');
 const studioPageDesc = document.getElementById('studio-page-desc');
 
+const productNavButtons = document.querySelectorAll<HTMLButtonElement>('[data-product-nav]');
+const productHomeButtons = document.querySelectorAll<HTMLButtonElement>('[data-product-home]');
+const docShortcutButtons = document.querySelectorAll<HTMLButtonElement>('[data-doc-shortcut]');
+const installPillCmdEl = document.getElementById('install-pill-cmd');
+
+function syncSidebarOverviewHighlight(): void {
+  const isHomeView =
+    !document.body.classList.contains('docs-mode') &&
+    !document.body.classList.contains('studio-subpage-mode') &&
+    !document.body.classList.contains('example-focus-mode');
+  productHomeButtons.forEach((b) => {
+    b.classList.toggle('active', isHomeView && b.dataset.productHome === activeProduct);
+  });
+}
+
+function setActiveProduct(product: SiteProduct): void {
+  activeProduct = product;
+  document.body.dataset.product = product;
+  activeInstallCommand = PRODUCT_INSTALL_COMMANDS[product];
+  if (installPillCmdEl) {
+    installPillCmdEl.textContent = activeInstallCommand;
+  }
+  productNavButtons.forEach((b) => {
+    const match = b.dataset.productNav === product;
+    b.classList.toggle('active', match);
+    b.setAttribute('aria-current', match ? 'page' : 'false');
+  });
+  syncSidebarOverviewHighlight();
+}
+
 function syncStudioSubpageHeader(templateId: string): void {
   const meta = STUDIO_TEMPLATES_META[templateId] ?? STUDIO_TEMPLATES_META.default!;
   if (studioPageCrumb) studioPageCrumb.textContent = `Studio / ${meta.title}`;
@@ -3778,6 +3827,7 @@ function activateStudioTemplatePage(templateId: string): void {
   document.body.classList.remove('docs-mode', 'subpage-mode');
   clearExampleFocus();
   document.body.classList.add('studio-subpage-mode');
+  setActiveProduct('studio');
   tabButtons.forEach((b) => b.classList.remove('active'));
   docButtons.forEach((b) => b.classList.remove('active'));
   tabPanels.forEach((p) => p.classList.toggle('active', p.id === 'tab-studio'));
@@ -3803,24 +3853,36 @@ studioBackHomeBtn?.addEventListener('click', () => {
   if (window.location.hash.startsWith('#studio/')) {
     window.history.replaceState(null, '', window.location.pathname + window.location.search);
   }
-  activateTab('studio');
+  activateTab('studio', false);
   window.scrollTo({ top: 0, behavior: 'smooth' });
 });
 
-function activateTab(target: string): void {
+function activateTab(target: string, updateHash = true): void {
+  const product = (target === 'foundations' ? 'layout' : target) as SiteProduct;
   document.body.classList.remove('docs-mode', 'studio-subpage-mode');
-  document.body.classList.toggle('subpage-mode', target !== 'studio');
+  document.body.classList.toggle('subpage-mode', product !== 'studio');
   clearExampleFocus();
-  tabButtons.forEach((b) => b.classList.toggle('active', b.dataset.tab === target));
+  setActiveProduct(product);
+  tabButtons.forEach((b) => b.classList.toggle('active', b.dataset.tab === product));
   templateJumpButtons.forEach((b) => b.classList.remove('active'));
   docButtons.forEach((b) => b.classList.remove('active'));
-  tabPanels.forEach((p) => p.classList.toggle('active', p.id === `tab-${target}`));
-  if (target === 'charts') {
+  tabPanels.forEach((p) => p.classList.toggle('active', p.id === `tab-${product}`));
+  if (product === 'charts') {
     initStandaloneCharts();
     setChartsMenuOpen(true);
   }
-  if (target === 'table') initStandaloneTable();
-  if (target === 'layout') initStandaloneLayout();
+  if (product === 'table') initStandaloneTable();
+  if (product === 'layout') initStandaloneLayout();
+  if (updateHash && !window.location.hash.startsWith('#deck=')) {
+    if (product === 'studio') {
+      if (window.location.hash) {
+        window.history.replaceState(null, '', window.location.pathname + window.location.search);
+      }
+    } else {
+      window.history.replaceState(null, '', `#${product}`);
+    }
+  }
+  window.scrollTo({ top: 0 });
   closeMobileSidebar();
   requestAnimationFrame(() => {
     mountedDemoCharts.forEach((c) => c.resize());
@@ -3829,27 +3891,30 @@ function activateTab(target: string): void {
 }
 
 function activateExamplePage(tab: string, targetId: string, label?: string): void {
+  const product = tab as SiteProduct;
   document.body.classList.remove('docs-mode', 'studio-subpage-mode');
   clearExampleFocus();
-  tabButtons.forEach((b) => b.classList.remove('active'));
+  setActiveProduct(product);
+  tabButtons.forEach((b) => b.classList.toggle('active', b.dataset.tab === product));
   templateJumpButtons.forEach((b) => b.classList.remove('active'));
   docButtons.forEach((b) => b.classList.remove('active'));
-  tabPanels.forEach((p) => p.classList.toggle('active', p.id === `tab-${tab}`));
-  if (tab === 'charts') {
+  tabPanels.forEach((p) => p.classList.toggle('active', p.id === `tab-${product}`));
+  if (product === 'charts') {
     initStandaloneCharts();
     setChartsMenuOpen(true);
   }
-  if (tab === 'table') initStandaloneTable();
-  if (tab === 'layout') initStandaloneLayout();
+  if (product === 'table') initStandaloneTable();
+  if (product === 'layout') initStandaloneLayout();
 
   const targetEl = document.getElementById(targetId);
   const card = targetEl?.closest<HTMLElement>('.demo-card');
   if (card) {
     document.body.classList.add('example-focus-mode');
+    syncSidebarOverviewHighlight();
     card.classList.add('focused-example');
-    activeFocusParentTab = tab;
+    activeFocusParentTab = product;
     jumpButtons.forEach((b) => b.classList.toggle('active', b.dataset.scrollTarget === targetId));
-    const sectionName = tab === 'charts' ? 'Charts' : tab === 'table' ? 'Data Grid' : 'Layout';
+    const sectionName = product === 'charts' ? 'Charts' : product === 'table' ? 'Data Grid' : 'Layout';
     if (backToGalleryBtn) {
       backToGalleryBtn.textContent = `← All ${sectionName} Examples`;
     }
@@ -3874,7 +3939,7 @@ backToGalleryBtn?.addEventListener('click', () => {
   if (window.location.hash.startsWith('#example/')) {
     window.history.replaceState(null, '', window.location.pathname + window.location.search);
   }
-  activateTab(parent);
+  activateTab(parent, parent !== 'studio');
 });
 
 const docGroups = document.querySelectorAll<HTMLElement>('.sidebar-group[data-doc-group]');
@@ -3889,10 +3954,15 @@ function syncDocSidebarGroups(docId: string): void {
 }
 
 function activateDoc(docId: string, sectionId?: string): void {
+  const mappedProduct = getProductForDoc(docId);
   clearExampleFocus();
   document.body.classList.remove('studio-subpage-mode');
   document.body.classList.add('docs-mode');
-  tabButtons.forEach((b) => b.classList.remove('active'));
+  if (mappedProduct) {
+    setActiveProduct(mappedProduct);
+  } else {
+    syncSidebarOverviewHighlight();
+  }
   templateJumpButtons.forEach((b) => b.classList.remove('active'));
   docButtons.forEach((b) => b.classList.toggle('active', b.dataset.doc === docId));
   syncDocSidebarGroups(docId);
@@ -3920,23 +3990,24 @@ docButtons.forEach((btn) => {
   });
 });
 
-// Restore doc, studio template, or focused example page if URL hash is #docs/<id>, #studio/<id>, or #example/<id>
+// Restore doc, studio template, product tab, or focused example page from URL hash
 function syncDocFromHash(): void {
-  if (window.location.hash.startsWith('#docs/')) {
-    const docId = window.location.hash.slice('#docs/'.length);
+  const hash = window.location.hash;
+  if (hash.startsWith('#docs/')) {
+    const docId = hash.slice('#docs/'.length);
     if (DOC_PAGES.some((p) => p.id === docId)) {
       activateDoc(docId);
     }
-  } else if (window.location.hash.startsWith('#studio/')) {
-    const tplId = window.location.hash.slice('#studio/'.length);
+  } else if (hash.startsWith('#studio/')) {
+    const tplId = hash.slice('#studio/'.length);
     if (tplId in STUDIO_TEMPLATES_META) {
       activateStudioTemplatePage(tplId);
     }
-  } else if (window.location.hash.startsWith('#question=')) {
+  } else if (hash.startsWith('#question=')) {
     activateStudioTemplatePage('explain-number');
-    deck.openSavedQuestion(window.location.hash);
-  } else if (window.location.hash.startsWith('#example/')) {
-    const targetId = window.location.hash.slice('#example/'.length);
+    deck.openSavedQuestion(hash);
+  } else if (hash.startsWith('#example/')) {
+    const targetId = hash.slice('#example/'.length);
     const matchingBtn = Array.from(jumpButtons).find(
       (b) => b.dataset.scrollTarget === targetId
     );
@@ -3947,6 +4018,10 @@ function syncDocFromHash(): void {
         matchingBtn.textContent?.trim()
       );
     }
+  } else if (hash === '#table' || hash === '#charts' || hash === '#layout' || hash === '#foundations') {
+    activateTab(hash.slice(1), false);
+  } else if (hash === '' || hash === '#studio') {
+    setActiveProduct('studio');
   }
 }
 syncDocFromHash();
@@ -4181,6 +4256,38 @@ document.querySelectorAll<HTMLElement>('[data-home-explain-8pct="true"]').forEac
   btn.addEventListener('click', () => {
     activateStudioTemplatePage('explain-number');
     deck.explainWidgetMetric('explain-kpi-8pct', { triggerEl: btn });
+  });
+});
+
+// Sidebar product overview buttons & shortcuts
+productHomeButtons.forEach((btn) => {
+  btn.addEventListener('click', () => {
+    activateTab(btn.dataset.productHome!);
+  });
+});
+
+docShortcutButtons.forEach((btn) => {
+  btn.addEventListener('click', () => {
+    activateDoc(btn.dataset.docShortcut!);
+  });
+});
+
+document.querySelectorAll<HTMLElement>('[data-hero-doc]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    activateDoc(btn.dataset.heroDoc!);
+  });
+});
+
+document.querySelectorAll<HTMLElement>('[data-hero-template]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    activateStudioTemplatePage(btn.dataset.heroTemplate!);
+  });
+});
+
+document.querySelectorAll<HTMLElement>('[data-hero-scroll]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const id = btn.dataset.heroScroll!;
+    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
 });
 

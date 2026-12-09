@@ -69,14 +69,49 @@
         border-bottom: 1px solid var(--border);
       }
       .site-nav-inner {
-        max-width: 1320px;
+        max-width: 1360px;
         margin: 0 auto;
-        padding: 12px 24px;
+        padding: 10px 24px;
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 16px;
+        gap: 14px;
         flex-wrap: wrap;
+      }
+      .nav-left {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        flex-wrap: wrap;
+      }
+      .top-product-nav {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 3px;
+        border-radius: 10px;
+        background: var(--bg-subtle);
+        border: 1px solid var(--border);
+      }
+      .top-nav-tab {
+        appearance: none;
+        border: none;
+        background: transparent;
+        color: var(--text-muted);
+        padding: 6px 13px;
+        border-radius: 7px;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+      }
+      .top-nav-tab:hover:not(.active) {
+        color: var(--text);
+      }
+      .top-nav-tab.active {
+        background: var(--bg-elevated);
+        color: var(--accent);
+        box-shadow: var(--shadow-sm);
       }
       .brand {
         display: inline-flex;
@@ -173,6 +208,24 @@
         display: flex;
         flex-direction: column;
         gap: 3px;
+      }
+      .sidebar-product-panel {
+        display: none;
+        flex-direction: column;
+        gap: 3px;
+      }
+      body[data-product="studio"] .sidebar-product-panel[data-sidebar-product="studio"],
+      body[data-product="table"] .sidebar-product-panel[data-sidebar-product="table"],
+      body[data-product="charts"] .sidebar-product-panel[data-sidebar-product="charts"],
+      body[data-product="layout"] .sidebar-product-panel[data-sidebar-product="layout"] {
+        display: flex;
+      }
+      .sidebar-shared-docs {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+        padding-top: 10px;
+        border-top: 1px solid var(--border);
       }
       .sidebar-heading {
         font-size: 11px;
@@ -345,11 +398,37 @@
         }
       }
 
-      /* Hero band (world-class landing section) */
+      /* Hero band (dedicated per-product homepage) */
       .hero {
-        max-width: 1240px;
-        margin: 0 auto;
-        padding: 36px 24px 20px;
+        max-width: 1272px;
+        margin: 20px 24px 10px;
+        padding: 34px 32px 28px;
+        border-radius: 16px;
+        border: 1px solid var(--border);
+        background:
+          radial-gradient(900px 320px at 90% -10%, color-mix(in srgb, var(--accent) 13%, transparent), transparent 65%),
+          var(--bg-elevated);
+        box-shadow: var(--shadow-sm);
+      }
+      @media (min-width: 1368px) {
+        .hero {
+          margin: 20px auto 10px;
+        }
+      }
+      @media (max-width: 720px) {
+        .hero {
+          margin: 14px 12px 8px;
+          padding: 22px 18px 20px;
+        }
+      }
+      .hero-product-panel {
+        display: none;
+      }
+      body[data-product="studio"] .hero-product-panel[data-hero-product="studio"],
+      body[data-product="table"] .hero-product-panel[data-hero-product="table"],
+      body[data-product="charts"] .hero-product-panel[data-hero-product="charts"],
+      body[data-product="layout"] .hero-product-panel[data-hero-product="layout"] {
+        display: block;
       }
       .home-hero-top {
         display: flex;
@@ -357,10 +436,10 @@
         justify-content: space-between;
         gap: 28px;
         flex-wrap: wrap;
-        margin-bottom: 26px;
+        margin-bottom: 24px;
       }
       .hero-copy {
-        max-width: 680px;
+        max-width: 690px;
       }
       .hero-eyebrow {
         display: inline-flex;
@@ -376,15 +455,30 @@
       }
       .hero h1 {
         margin: 0 0 10px;
-        font-size: clamp(28px, 3.6vw, 42px);
-        line-height: 1.12;
-        letter-spacing: -0.03em;
+        font-size: clamp(28px, 3.5vw, 44px);
+        line-height: 1.1;
+        letter-spacing: -0.035em;
       }
       .hero p {
-        margin: 0 0 18px;
+        margin: 0 0 16px;
         font-size: 15.5px;
         line-height: 1.6;
         color: var(--text-muted);
+      }
+      .hero-frameworks {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-bottom: 18px;
+      }
+      .hero-fw-badge {
+        font-size: 11px;
+        font-weight: 600;
+        color: var(--text-muted);
+        background: var(--bg-subtle);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        padding: 3px 9px;
       }
       .hero-ctas {
         display: flex;
@@ -952,8 +1046,9 @@
       /* Documentation portal & subpages */
       body.docs-mode .hero,
       body.docs-mode #studio-live-anchor,
-      body.subpage-mode .hero,
-      body.subpage-mode #studio-live-anchor,
+      body.docs-mode .playground-bar,
+      body:not([data-product="studio"]) #studio-live-anchor,
+      body:not([data-product="studio"]) .playground-bar,
       body.studio-subpage-mode .hero,
       body.studio-subpage-mode #studio-live-anchor,
       body.example-focus-mode .hero,
@@ -962,7 +1057,6 @@
         display: none;
       }
       body.docs-mode .playground-shell,
-      body.subpage-mode .playground-shell,
       body.studio-subpage-mode .playground-shell,
       body.example-focus-mode .playground-shell {
         padding-top: 24px;
@@ -1414,10 +1508,10 @@
       }
     </style>
   </head>
-  <body>
+  <body data-product="studio">
     <header class="site-nav">
       <div class="site-nav-inner">
-        <div style="display:flex;align-items:center;gap:10px;">
+        <div class="nav-left">
           <button id="btn-toggle-sidebar" class="sidebar-toggle-btn" type="button" aria-label="Toggle sidebar navigation" aria-expanded="true" title="Toggle sidebar">☰</button>
           <a class="brand" href="#">
             <span class="brand-mark">P</span>
@@ -1426,6 +1520,12 @@
               <span class="brand-sub">Open-Source Analytics & Data Grid Suite</span>
             </span>
           </a>
+          <nav class="top-product-nav" aria-label="Products">
+            <button type="button" class="top-nav-tab active" data-product-nav="studio" data-tab="studio">Deck</button>
+            <button type="button" class="top-nav-tab" data-product-nav="table" data-tab="table">Table</button>
+            <button type="button" class="top-nav-tab" data-product-nav="charts" data-tab="charts">Charts</button>
+            <button type="button" class="top-nav-tab" data-product-nav="layout" data-tab="layout">Foundations</button>
+          </nav>
         </div>
         <div class="nav-right">
           <button id="btn-quick-search" class="search-trigger" type="button" aria-label="Search docs and demos">
@@ -1433,7 +1533,7 @@
             <kbd>⌘K</kbd>
           </button>
           <button id="btn-copy-install" class="install-pill" type="button" title="Copy install command">
-            <span>npm i @pallattu/deck</span>
+            <span id="install-pill-cmd">npm i @pallattu/deck</span>
             <span id="copy-install-status" style="color:var(--accent);font-weight:700;">Copy</span>
           </button>
           <a class="nav-link" href="https://github.com/jacob-git/pallattu-deck" target="_blank" rel="noreferrer">GitHub</a>
@@ -1450,222 +1550,528 @@
 
     <div class="app-frame">
       <aside id="app-sidebar" class="sidebar" aria-label="Product navigation">
-        <div class="sidebar-section" role="tablist" aria-label="Product demos">
-          <div class="sidebar-heading"><span>Studio</span><code>@pallattu/deck</code></div>
-          <button type="button" class="sidebar-item" data-template-jump="default">Sales Analytics</button>
-          <button type="button" class="sidebar-item" data-template-jump="returns-finished">Order Returns &amp; Joins</button>
-          <button type="button" class="sidebar-item" data-template-jump="windows-yoy">Quarterly Growth (YoY)</button>
-          <button type="button" class="sidebar-item" data-template-jump="quarterly-drill">Quarterly Drill Path</button>
-          <button type="button" class="sidebar-item" data-template-jump="named-views">Named Views &amp; Bookmarks</button>
-          <button type="button" class="sidebar-item" data-template-jump="parameters">Parameters &amp; Conditional Views</button>
-          <button type="button" class="sidebar-item" data-template-jump="page-composition">Page Composition &amp; Print</button>
-          <button type="button" class="sidebar-item" data-template-jump="explain-number">Explain This Number (8% Returns)</button>
-          <button type="button" class="sidebar-item" data-template-jump="executive-kpi">Executive KPI Overview</button>
-          <button type="button" class="sidebar-item" data-template-jump="analytics-grid">Multi-Page Analytics</button>
-          <button type="button" class="sidebar-item" data-template-jump="blank">Blank Canvas</button>
+        <div class="sidebar-section" role="navigation" aria-label="Product sidebar">
+          <!-- Deck (Studio) Scoped Sidebar -->
+          <div class="sidebar-product-panel" data-sidebar-product="studio">
+            <div class="sidebar-heading"><span>Pallattu Deck</span><code>@pallattu/deck</code></div>
+            <button type="button" class="sidebar-item active" data-product-home="studio">Deck Overview</button>
 
-          <div class="sidebar-heading" style="margin-top:12px;"><span>Charts</span><code>@pallattu/charts</code></div>
-          <button type="button" class="sidebar-item" data-tab="charts">All Standalone Charts</button>
-          <div class="sidebar-group" data-chart-group="charts">
-            <button type="button" class="sidebar-item sidebar-group-toggle" id="btn-charts-menu-toggle" aria-expanded="false">
-              <span>Chart Types (21)</span>
-              <span class="sidebar-chevron" aria-hidden="true">▸</span>
-            </button>
-            <div class="sidebar-sublist" role="group" aria-label="All 21 chart types">
-              <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-bar">Bar Chart</button>
-              <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-stacked">Stacked Bar</button>
-              <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-normalized">Normalized Stack (+/-)</button>
-              <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-horizontal">Horizontal Bar</button>
-              <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-dense">Line (10K Downsample)</button>
-              <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-area">Area Chart</button>
-              <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-stacked-area">Stacked Area</button>
-              <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-stacked-area">100% Stacked Area</button>
-              <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-explorer">Combo &amp; Linked Sync</button>
-              <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-pie">Pie Chart</button>
-              <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-donut">Donut Chart</button>
-              <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-scatter">Scatter + Trendline</button>
-              <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-bubble">Bubble (sizeField)</button>
-              <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-histogram">Histogram</button>
-              <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-boxplot">Box Plot</button>
-              <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-heatmap">Heatmap</button>
-              <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-waterfall">Waterfall</button>
-              <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-funnel">Funnel</button>
-              <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-treemap">Treemap</button>
-              <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-bullet">Bullet Chart</button>
-              <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-kpi">KPI Card</button>
-            </div>
-          </div>
-          <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-series-styling">Series Styling &amp; Labels</button>
-          <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-small-multiples">Small Multiples</button>
-          <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-intervals">Intervals &amp; Error Bars</button>
-          <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-point-selection">Point Selection &amp; Lasso</button>
-          <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-incremental">Incremental Updates</button>
+            <div class="sidebar-heading" style="margin-top:10px;"><span>Studio Demos</span><code>Templates</code></div>
+            <button type="button" class="sidebar-item" data-template-jump="default">Sales Analytics</button>
+            <button type="button" class="sidebar-item" data-template-jump="returns-finished">Order Returns &amp; Joins</button>
+            <button type="button" class="sidebar-item" data-template-jump="windows-yoy">Quarterly Growth (YoY)</button>
+            <button type="button" class="sidebar-item" data-template-jump="quarterly-drill">Quarterly Drill Path</button>
+            <button type="button" class="sidebar-item" data-template-jump="named-views">Named Views &amp; Bookmarks</button>
+            <button type="button" class="sidebar-item" data-template-jump="parameters">Parameters &amp; Conditional Views</button>
+            <button type="button" class="sidebar-item" data-template-jump="page-composition">Page Composition &amp; Print</button>
+            <button type="button" class="sidebar-item" data-template-jump="explain-number">Explain This Number (8% Returns)</button>
+            <button type="button" class="sidebar-item" data-template-jump="executive-kpi">Executive KPI Overview</button>
+            <button type="button" class="sidebar-item" data-template-jump="analytics-grid">Multi-Page Analytics</button>
+            <button type="button" class="sidebar-item" data-template-jump="blank">Blank Canvas</button>
 
-          <div class="sidebar-heading" style="margin-top:12px;"><span>Data Grid</span><code>@pallattu/table</code></div>
-          <button type="button" class="sidebar-item" data-tab="table">All Data Grid Demos</button>
-          <button type="button" class="sidebar-item" data-tab-jump="table" data-scroll-target="standalone-table">50K Row Table</button>
-          <button type="button" class="sidebar-item" data-tab-jump="table" data-scroll-target="standalone-tree-table">Tree &amp; Detail Rows</button>
-          <button type="button" class="sidebar-item" data-tab-jump="table" data-scroll-target="standalone-wide-table">120-Col Virtualization</button>
-          <button type="button" class="sidebar-item" data-tab-jump="table" data-scroll-target="standalone-grouped-table">Multi-Level Grouping</button>
-          <button type="button" class="sidebar-item" data-tab-jump="table" data-scroll-target="standalone-stream-table">Live Streaming &amp; Density</button>
-          <button type="button" class="sidebar-item" data-tab-jump="table" data-scroll-target="standalone-remote-table">100K Remote Row Model</button>
-          <button type="button" class="sidebar-item" data-tab-jump="table" data-scroll-target="standalone-custom-table">Renderers &amp; Validation</button>
-          <button type="button" class="sidebar-item" data-tab-jump="table" data-scroll-target="standalone-derived-table">Derived Margin &amp; Aggregates</button>
-          <button type="button" class="sidebar-item" data-tab-jump="table" data-scroll-target="standalone-spanning-table">Auto Height &amp; Cell Spanning</button>
-          <button type="button" class="sidebar-item" data-tab-jump="table" data-scroll-target="standalone-range-chart-table">Chart from Selected Range</button>
-
-          <div class="sidebar-heading" style="margin-top:12px;"><span>Foundations</span><code>@pallattu/layout</code></div>
-          <button type="button" class="sidebar-item" data-tab="layout">Standalone Layout</button>
-
-          <div class="sidebar-heading" style="margin-top:14px;"><span>Documentation</span><code>Guides &amp; API</code></div>
-          <button type="button" class="sidebar-item" data-doc="getting-started">Getting Started</button>
-
-          <div class="sidebar-group" data-doc-group="table-api">
-            <button type="button" class="sidebar-item sidebar-group-toggle" data-doc="table-api" aria-expanded="false">
-              <span>Table API</span>
-              <span class="sidebar-chevron" aria-hidden="true">▸</span>
-            </button>
-            <div class="sidebar-sublist" role="group" aria-label="Table API sections">
-              <button type="button" class="sidebar-item" data-doc="table-columns-api">Columns API</button>
-              <button type="button" class="sidebar-item" data-doc="table-rows-api">Rows &amp; Data Model</button>
-              <button type="button" class="sidebar-item" data-doc="table-editing-api">Editing &amp; Clipboard</button>
-              <button type="button" class="sidebar-item" data-doc="table-filtering-export-api">Filtering, Menus &amp; Export</button>
+            <div class="sidebar-heading" style="margin-top:12px;"><span>Deck Reference</span><code>Studio API</code></div>
+            <div class="sidebar-group" data-doc-group="studio-api">
+              <button type="button" class="sidebar-item sidebar-group-toggle" data-doc="studio-api" aria-expanded="false">
+                <span>Studio API</span>
+                <span class="sidebar-chevron" aria-hidden="true">▸</span>
+              </button>
+              <div class="sidebar-sublist" role="group" aria-label="Studio API sections">
+                <button type="button" class="sidebar-item" data-doc="studio-config-persistence-api">Config, Pages &amp; Saving</button>
+                <button type="button" class="sidebar-item" data-doc="studio-modeling-widgets-api">Modeling &amp; Widgets</button>
+              </div>
             </div>
           </div>
 
-          <div class="sidebar-group" data-doc-group="charts-api">
-            <button type="button" class="sidebar-item sidebar-group-toggle" data-doc="charts-api" aria-expanded="false">
-              <span>Charts API</span>
-              <span class="sidebar-chevron" aria-hidden="true">▸</span>
-            </button>
-            <div class="sidebar-sublist" role="group" aria-label="Charts API sections">
-              <button type="button" class="sidebar-item" data-doc="charts-series-api">Data &amp; Series</button>
-              <button type="button" class="sidebar-item" data-doc="charts-axes-api">Axes, Scales &amp; Format</button>
-              <button type="button" class="sidebar-item" data-doc="charts-interactivity-api">Zoom, Brush &amp; Sync</button>
-              <button type="button" class="sidebar-item" data-doc="charts-annotations-export-api">Annotations &amp; Export</button>
+          <!-- Table Scoped Sidebar -->
+          <div class="sidebar-product-panel" data-sidebar-product="table">
+            <div class="sidebar-heading"><span>Data Grid</span><code>@pallattu/table</code></div>
+            <button type="button" class="sidebar-item" data-product-home="table">Table Overview</button>
+
+            <div class="sidebar-heading" style="margin-top:10px;"><span>Interactive Examples</span><code>Zero Deps</code></div>
+            <button type="button" class="sidebar-item" data-tab-jump="table" data-scroll-target="standalone-table">50K Row Table</button>
+            <button type="button" class="sidebar-item" data-tab-jump="table" data-scroll-target="standalone-tree-table">Tree &amp; Detail Rows</button>
+            <button type="button" class="sidebar-item" data-tab-jump="table" data-scroll-target="standalone-wide-table">120-Col Virtualization</button>
+            <button type="button" class="sidebar-item" data-tab-jump="table" data-scroll-target="standalone-grouped-table">Multi-Level Grouping</button>
+            <button type="button" class="sidebar-item" data-tab-jump="table" data-scroll-target="standalone-stream-table">Live Streaming &amp; Density</button>
+            <button type="button" class="sidebar-item" data-tab-jump="table" data-scroll-target="standalone-remote-table">100K Remote Row Model</button>
+            <button type="button" class="sidebar-item" data-tab-jump="table" data-scroll-target="standalone-custom-table">Renderers &amp; Validation</button>
+            <button type="button" class="sidebar-item" data-tab-jump="table" data-scroll-target="standalone-derived-table">Derived Margin &amp; Aggregates</button>
+            <button type="button" class="sidebar-item" data-tab-jump="table" data-scroll-target="standalone-spanning-table">Auto Height &amp; Cell Spanning</button>
+            <button type="button" class="sidebar-item" data-tab-jump="table" data-scroll-target="standalone-range-chart-table">Chart from Selected Range</button>
+
+            <div class="sidebar-heading" style="margin-top:12px;"><span>Table Documentation</span><code>API Guide</code></div>
+            <div class="sidebar-group" data-doc-group="table-api">
+              <button type="button" class="sidebar-item sidebar-group-toggle" data-doc="table-api" aria-expanded="false">
+                <span>Table API</span>
+                <span class="sidebar-chevron" aria-hidden="true">▸</span>
+              </button>
+              <div class="sidebar-sublist" role="group" aria-label="Table API sections">
+                <button type="button" class="sidebar-item" data-doc="table-columns-api">Columns API</button>
+                <button type="button" class="sidebar-item" data-doc="table-rows-api">Rows &amp; Data Model</button>
+                <button type="button" class="sidebar-item" data-doc="table-editing-api">Editing &amp; Clipboard</button>
+                <button type="button" class="sidebar-item" data-doc="table-filtering-export-api">Filtering, Menus &amp; Export</button>
+              </div>
             </div>
           </div>
 
-          <div class="sidebar-group" data-doc-group="studio-api">
-            <button type="button" class="sidebar-item sidebar-group-toggle" data-doc="studio-api" aria-expanded="false">
-              <span>Studio API</span>
-              <span class="sidebar-chevron" aria-hidden="true">▸</span>
-            </button>
-            <div class="sidebar-sublist" role="group" aria-label="Studio API sections">
-              <button type="button" class="sidebar-item" data-doc="studio-config-persistence-api">Config, Pages &amp; Saving</button>
-              <button type="button" class="sidebar-item" data-doc="studio-modeling-widgets-api">Modeling &amp; Widgets</button>
+          <!-- Charts Scoped Sidebar -->
+          <div class="sidebar-product-panel" data-sidebar-product="charts">
+            <div class="sidebar-heading"><span>Charts &amp; KPIs</span><code>@pallattu/charts</code></div>
+            <button type="button" class="sidebar-item" data-product-home="charts">Charts Overview</button>
+
+            <div class="sidebar-heading" style="margin-top:10px;"><span>Visualizations</span><code>21 SVG Families</code></div>
+            <div class="sidebar-group" data-chart-group="charts">
+              <button type="button" class="sidebar-item sidebar-group-toggle" id="btn-charts-menu-toggle" aria-expanded="false">
+                <span>Chart Types (21)</span>
+                <span class="sidebar-chevron" aria-hidden="true">▸</span>
+              </button>
+              <div class="sidebar-sublist" role="group" aria-label="All 21 chart types">
+                <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-bar">Bar Chart</button>
+                <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-stacked">Stacked Bar</button>
+                <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-normalized">Normalized Stack (+/-)</button>
+                <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-horizontal">Horizontal Bar</button>
+                <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-dense">Line (10K Downsample)</button>
+                <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-area">Area Chart</button>
+                <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-stacked-area">Stacked Area</button>
+                <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-stacked-area">100% Stacked Area</button>
+                <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-explorer">Combo &amp; Linked Sync</button>
+                <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-pie">Pie Chart</button>
+                <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-donut">Donut Chart</button>
+                <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-scatter">Scatter + Trendline</button>
+                <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-bubble">Bubble (sizeField)</button>
+                <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-histogram">Histogram</button>
+                <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-boxplot">Box Plot</button>
+                <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-heatmap">Heatmap</button>
+                <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-waterfall">Waterfall</button>
+                <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-funnel">Funnel</button>
+                <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-treemap">Treemap</button>
+                <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-bullet">Bullet Chart</button>
+                <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-kpi">KPI Card</button>
+              </div>
+            </div>
+            <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-series-styling">Series Styling &amp; Labels</button>
+            <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-small-multiples">Small Multiples</button>
+            <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-intervals">Intervals &amp; Error Bars</button>
+            <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-point-selection">Point Selection &amp; Lasso</button>
+            <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-incremental">Incremental Updates</button>
+
+            <div class="sidebar-heading" style="margin-top:12px;"><span>Charts Documentation</span><code>API Guide</code></div>
+            <div class="sidebar-group" data-doc-group="charts-api">
+              <button type="button" class="sidebar-item sidebar-group-toggle" data-doc="charts-api" aria-expanded="false">
+                <span>Charts API</span>
+                <span class="sidebar-chevron" aria-hidden="true">▸</span>
+              </button>
+              <div class="sidebar-sublist" role="group" aria-label="Charts API sections">
+                <button type="button" class="sidebar-item" data-doc="charts-series-api">Data &amp; Series</button>
+                <button type="button" class="sidebar-item" data-doc="charts-axes-api">Axes, Scales &amp; Format</button>
+                <button type="button" class="sidebar-item" data-doc="charts-interactivity-api">Zoom, Brush &amp; Sync</button>
+                <button type="button" class="sidebar-item" data-doc="charts-annotations-export-api">Annotations &amp; Export</button>
+              </div>
             </div>
           </div>
 
-          <button type="button" class="sidebar-item" data-doc="theming-api">Theming &amp; Builder</button>
-          <button type="button" class="sidebar-item" data-doc="matrix">Capability Matrix</button>
-          <button type="button" class="sidebar-item" data-doc="security-csp">Security, CSP &amp; Diagnostics</button>
+          <!-- Foundations (Layout & Data) Scoped Sidebar -->
+          <div class="sidebar-product-panel" data-sidebar-product="layout">
+            <div class="sidebar-heading"><span>Foundations</span><code>layout + data</code></div>
+            <button type="button" class="sidebar-item" data-product-home="layout">Foundations Overview</button>
+
+            <div class="sidebar-heading" style="margin-top:10px;"><span>Interactive Primitives</span><code>Zero Deps</code></div>
+            <button type="button" class="sidebar-item" data-tab-jump="layout" data-scroll-target="standalone-layout">Grid Drag &amp; Resize</button>
+
+            <div class="sidebar-heading" style="margin-top:12px;"><span>Engine Reference</span><code>Guides</code></div>
+            <button type="button" class="sidebar-item" data-doc-shortcut="studio-modeling-widgets-api">Semantic Engine &amp; Joins</button>
+            <button type="button" class="sidebar-item" data-doc-shortcut="studio-config-persistence-api">Explain Lineage &amp; State</button>
+          </div>
+
+          <!-- Shared Guides -->
+          <div class="sidebar-shared-docs">
+            <div class="sidebar-heading"><span>Platform Guides</span><code>All Products</code></div>
+            <button type="button" class="sidebar-item" data-doc="getting-started">Getting Started</button>
+            <button type="button" class="sidebar-item" data-doc="theming-api">Theming &amp; Builder</button>
+            <button type="button" class="sidebar-item" data-doc="matrix">Capability Matrix</button>
+            <button type="button" class="sidebar-item" data-doc="security-csp">Security, CSP &amp; Diagnostics</button>
+          </div>
         </div>
 
         <div class="sidebar-footer">
-          <strong>Zero runtime dependencies</strong> on all foundation packages. Native SVG, DOM, Pointer Events, and ResizeObserver.
+          <strong>Zero third-party UI dependencies.</strong> Native DOM, SVG, Pointer Events, ResizeObserver, and CSS Grid.
         </div>
       </aside>
       <div id="sidebar-backdrop" class="sidebar-backdrop"></div>
 
       <main class="main-content">
         <section class="hero">
-          <div class="home-hero-top">
-            <div class="hero-copy">
-              <span class="hero-eyebrow">v0.7.0 on npm · Zero Runtime Dependencies · TypeScript, React, Vue &amp; Angular</span>
-              <h1>Embeddable Data Grid, Native SVG Charts, and Dashboard Studio</h1>
-              <p>
-                Build fast, user-editable analytics inside your own web app. Adopt <strong>@pallattu/table</strong> or <strong>@pallattu/charts</strong> completely standalone with zero dependencies, or compose multi-page dashboards with <strong>@pallattu/deck</strong>, <strong>@pallattu/react</strong>, <strong>@pallattu/vue</strong>, and <strong>@pallattu/angular</strong>.
-              </p>
-              <div class="hero-ctas">
-                <button type="button" class="cta-primary" data-home-action="studio">Try Live Studio ↓</button>
-                <button type="button" class="cta-secondary" data-home-explain-8pct="true">8.0% Return Rate -> Explain this number</button>
-                <button type="button" class="cta-secondary" data-home-action="docs">Get Started</button>
-                <button type="button" class="cta-secondary" data-home-action="theme-builder">Theme Builder</button>
+          <!-- Deck (Studio) Dedicated Homepage Hero -->
+          <div class="hero-product-panel" data-hero-product="studio">
+            <div class="home-hero-top">
+              <div class="hero-copy">
+                <span class="hero-eyebrow">v0.7.0 on npm · @pallattu/deck · Embeddable Analytics &amp; Report Studio</span>
+                <h1>User-Editable Dashboards Built to Live Inside Your App</h1>
+                <p>
+                  Compose interactive KPIs, native SVG charts, virtualized tables, typed parameters, semantic joins, and metric lineage in a customizable 12-column Studio canvas with full JSON ownership and zero third-party UI dependencies.
+                </p>
+                <div class="hero-frameworks">
+                  <span class="hero-fw-badge">TypeScript</span>
+                  <span class="hero-fw-badge">@pallattu/react</span>
+                  <span class="hero-fw-badge">@pallattu/vue</span>
+                  <span class="hero-fw-badge">@pallattu/angular</span>
+                  <span class="hero-fw-badge">&lt;pallattu-deck&gt;</span>
+                </div>
+                <div class="hero-ctas">
+                  <button type="button" class="cta-primary" data-home-action="studio">Try Live Studio ↓</button>
+                  <button type="button" class="cta-secondary" data-home-explain-8pct="true">8.0% Return Rate -&gt; Explain this number</button>
+                  <button type="button" class="cta-secondary" data-hero-doc="studio-api">Studio API</button>
+                  <button type="button" class="cta-secondary" data-home-action="theme-builder">Theme Builder</button>
+                </div>
+              </div>
+              <div class="hero-metrics">
+                <div class="metric-chip">
+                  <div class="metric-val">4 ms</div>
+                  <div class="metric-lbl">24-widget mount</div>
+                </div>
+                <div class="metric-chip">
+                  <div class="metric-val">12-col</div>
+                  <div class="metric-lbl">Responsive grid + print</div>
+                </div>
+                <div class="metric-chip">
+                  <div class="metric-val">0 3rd-party</div>
+                  <div class="metric-lbl">External UI deps</div>
+                </div>
               </div>
             </div>
-            <div class="hero-metrics">
-              <div class="metric-chip">
-                <div class="metric-val">0 deps</div>
-                <div class="metric-lbl">Foundation packages</div>
-              </div>
-              <div class="metric-chip">
-                <div class="metric-val">50,000+</div>
-                <div class="metric-lbl">Virtualized rows</div>
-              </div>
-              <div class="metric-chip">
-                <div class="metric-val">16 types</div>
-                <div class="metric-lbl">Native SVG charts</div>
-              </div>
+
+            <div class="product-cards">
+              <article class="product-card">
+                <div>
+                  <div class="product-card-top">
+                    <h2>Explain Every Number</h2>
+                    <span class="product-pkg">Lineage</span>
+                  </div>
+                  <p style="margin-top:8px;">
+                    Click any KPI, chart point, or subtotal to inspect numerator and denominator records, deduplicate multi-entry returns, reconcile splits, and share row-free question hashes.
+                  </p>
+                </div>
+                <div class="product-card-footer">
+                  <span class="product-stat">Host detail callbacks</span>
+                  <button type="button" class="product-link-btn" data-hero-template="explain-number">Open 8.0% Walkthrough →</button>
+                </div>
+              </article>
+
+              <article class="product-card">
+                <div>
+                  <div class="product-card-top">
+                    <h2>Typed Parameters &amp; Joins</h2>
+                    <span class="product-pkg">Modeling</span>
+                  </div>
+                  <p style="margin-top:8px;">
+                    Switch metrics across widgets, bind target lines via expressions, run window calculations, and define cross-widget drill paths with undo/redo snapshots.
+                  </p>
+                </div>
+                <div class="product-card-footer">
+                  <span class="product-stat">Live reactivity</span>
+                  <button type="button" class="product-link-btn" data-hero-template="parameters">Open Parameters Demo →</button>
+                </div>
+              </article>
+
+              <article class="product-card">
+                <div>
+                  <div class="product-card-top">
+                    <h2>Composed &amp; Paginated Print</h2>
+                    <span class="product-pkg">Publishing</span>
+                  </div>
+                  <p style="margin-top:8px;">
+                    Organize reports into collapsible sections, preview custom mobile stack order without altering desktop layout, and export paginated A4/Letter output.
+                  </p>
+                </div>
+                <div class="product-card-footer">
+                  <span class="product-stat">Print preview</span>
+                  <button type="button" class="product-link-btn" data-hero-template="page-composition">Open Composition Demo →</button>
+                </div>
+              </article>
             </div>
           </div>
 
-          <div class="product-cards">
-            <article class="product-card">
-              <div>
-                <div class="product-card-top">
-                  <h2>Data Grid</h2>
-                  <span class="product-pkg">@pallattu/table</span>
-                </div>
-                <p style="margin-top:8px;">
-                  Row &amp; 120-column virtualization, inline editing with undo/rollback, multi-level grouping, tree/detail rows, streaming updates, and async remote block loading.
+          <!-- Table Dedicated Homepage Hero -->
+          <div class="hero-product-panel" data-hero-product="table">
+            <div class="home-hero-top">
+              <div class="hero-copy">
+                <span class="hero-eyebrow">Zero Runtime Dependencies · @pallattu/table · Standalone Data Grid</span>
+                <h1>High-Throughput Virtualized Data Grid Built on Native DOM</h1>
+                <p>
+                  Render 50,000+ rows and 120 pinned columns cleanly with inline editing, undo/rollback, multi-level grouping, tree &amp; detail rows, streaming transactions, and remote 100K block loading without importing Studio CSS.
                 </p>
+                <div class="hero-frameworks">
+                  <span class="hero-fw-badge">Vanilla TS</span>
+                  <span class="hero-fw-badge">@pallattu/react/table</span>
+                  <span class="hero-fw-badge">@pallattu/vue/table</span>
+                  <span class="hero-fw-badge">@pallattu/angular/table</span>
+                  <span class="hero-fw-badge">&lt;pallattu-table&gt;</span>
+                </div>
+                <div class="hero-ctas">
+                  <button type="button" class="cta-primary" data-hero-scroll="standalone-table">Explore 50K Grid ↓</button>
+                  <button type="button" class="cta-secondary" data-hero-doc="table-api">Table API Guide</button>
+                  <button type="button" class="cta-secondary" data-hero-scroll="standalone-remote-table">100K Remote Model</button>
+                </div>
               </div>
-              <div class="product-card-footer">
-                <span class="product-stat">24.2 kB gzip · 0 deps</span>
-                <button type="button" class="product-link-btn" data-home-action="table">Explore Data Grid →</button>
+              <div class="hero-metrics">
+                <div class="metric-chip">
+                  <div class="metric-val">50,000+</div>
+                  <div class="metric-lbl">Rows in ~140 ms</div>
+                </div>
+                <div class="metric-chip">
+                  <div class="metric-val">120 cols</div>
+                  <div class="metric-lbl">Horizontal virtualization</div>
+                </div>
+                <div class="metric-chip">
+                  <div class="metric-val">0 deps</div>
+                  <div class="metric-lbl">~49 kB gzip ESM</div>
+                </div>
               </div>
-            </article>
+            </div>
 
-            <article class="product-card">
-              <div>
-                <div class="product-card-top">
-                  <h2>Charts &amp; KPIs</h2>
-                  <span class="product-pkg">@pallattu/charts</span>
+            <div class="product-cards">
+              <article class="product-card">
+                <div>
+                  <div class="product-card-top">
+                    <h2>Edit &amp; Named Views</h2>
+                    <span class="product-pkg">Workflow</span>
+                  </div>
+                  <p style="margin-top:8px;">
+                    Cell editors with async validation, range fill, clipboard TSV copy/paste, manual row drag-reorder, pinned records, and host-persisted column views.
+                  </p>
                 </div>
-                <p style="margin-top:8px;">
-                  21 native SVG families (combo, stacked area, funnel, treemap, bullet, waterfall, heatmap, scatter), zoom/pan, range navigator, 10K-point downsampling, and standalone SVG/PNG export.
-                </p>
-              </div>
-              <div class="product-card-footer">
-                <span class="product-stat">24.1 kB gzip · 0 deps</span>
-                <button type="button" class="product-link-btn" data-home-action="charts">Explore Charts →</button>
-              </div>
-            </article>
+                <div class="product-card-footer">
+                  <span class="product-stat">Undo &amp; rollback</span>
+                  <button type="button" class="product-link-btn" data-hero-scroll="standalone-custom-table">Open Editor Demo →</button>
+                </div>
+              </article>
 
-            <article class="product-card">
-              <div>
-                <div class="product-card-top">
-                  <h2>Dashboard Studio</h2>
-                  <span class="product-pkg">@pallattu/deck</span>
+              <article class="product-card">
+                <div>
+                  <div class="product-card-top">
+                    <h2>Tree, Grouping &amp; Detail</h2>
+                    <span class="product-pkg">Hierarchy</span>
+                  </div>
+                  <p style="margin-top:8px;">
+                    Multi-level row grouping with clickable subtotal explanation hooks, expandable detail panels, cell spanning, and pinned summary rows.
+                  </p>
                 </div>
-                <p style="margin-top:8px;">
-                  Drag/resize 12-col grid, multi-page reports, starter templates, semantic joins &amp; scoped cross-filtering, custom themes, comments, Web Component, and React wrapper.
-                </p>
-              </div>
-              <div class="product-card-footer">
-                <span class="product-stat">28.9 kB gzip · + React 0.9 kB</span>
-                <button type="button" class="product-link-btn" data-home-action="studio">Interactive Demo ↓</button>
-              </div>
-            </article>
+                <div class="product-card-footer">
+                  <span class="product-stat">ARIA grid navigation</span>
+                  <button type="button" class="product-link-btn" data-hero-scroll="standalone-grouped-table">Open Grouping Demo →</button>
+                </div>
+              </article>
+
+              <article class="product-card">
+                <div>
+                  <div class="product-card-top">
+                    <h2>Remote 100K &amp; Streaming</h2>
+                    <span class="product-pkg">Scale</span>
+                  </div>
+                  <p style="margin-top:8px;">
+                    LRU block cache with server-side sort, filter, lazy group expansion, stale-reply cancellation, and live incremental row transactions.
+                  </p>
+                </div>
+                <div class="product-card-footer">
+                  <span class="product-stat">Abortable fetches</span>
+                  <button type="button" class="product-link-btn" data-hero-scroll="standalone-remote-table">Open Remote 100K →</button>
+                </div>
+              </article>
+            </div>
           </div>
 
-          <div class="pillars-strip">
+          <!-- Charts Dedicated Homepage Hero -->
+          <div class="hero-product-panel" data-hero-product="charts">
+            <div class="home-hero-top">
+              <div class="hero-copy">
+                <span class="hero-eyebrow">Zero Runtime Dependencies · @pallattu/charts · Native SVG Toolkit</span>
+                <h1>21 Native SVG Chart Families with Built-In Exploration</h1>
+                <p>
+                  Crisp, responsive SVG visualizations and KPI cards built from scratch. Supports LTTB downsampling for 10,000+ points, zoom/pan, brush lasso, small multiples, error bars, and pure SVG/PNG export.
+                </p>
+                <div class="hero-frameworks">
+                  <span class="hero-fw-badge">Vanilla TS</span>
+                  <span class="hero-fw-badge">@pallattu/react/charts</span>
+                  <span class="hero-fw-badge">@pallattu/vue/charts</span>
+                  <span class="hero-fw-badge">@pallattu/angular/charts</span>
+                  <span class="hero-fw-badge">&lt;pallattu-chart&gt;</span>
+                </div>
+                <div class="hero-ctas">
+                  <button type="button" class="cta-primary" data-hero-scroll="standalone-explorer">Explore Interactive Charts ↓</button>
+                  <button type="button" class="cta-secondary" data-hero-doc="charts-api">Charts API Guide</button>
+                  <button type="button" class="cta-secondary" data-hero-scroll="standalone-dense">10K Downsample</button>
+                </div>
+              </div>
+              <div class="hero-metrics">
+                <div class="metric-chip">
+                  <div class="metric-val">21 types</div>
+                  <div class="metric-lbl">Cartesian to Treemap</div>
+                </div>
+                <div class="metric-chip">
+                  <div class="metric-val">~5 ms</div>
+                  <div class="metric-lbl">10K LTTB downsample</div>
+                </div>
+                <div class="metric-chip">
+                  <div class="metric-val">0 deps</div>
+                  <div class="metric-lbl">Vector SVG &amp; PNG export</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="product-cards">
+              <article class="product-card">
+                <div>
+                  <div class="product-card-top">
+                    <h2>21 Chart Families</h2>
+                    <span class="product-pkg">SVG</span>
+                  </div>
+                  <p style="margin-top:8px;">
+                    Bar, line, area, stacked and normalized variants, combo dual-axis, pie/donut, scatter with trendlines, bubble, histogram, box plot, heatmap, waterfall, funnel, treemap, bullet, and KPI cards.
+                  </p>
+                </div>
+                <div class="product-card-footer">
+                  <span class="product-stat">Dynamic margins</span>
+                  <button type="button" class="product-link-btn" data-hero-scroll="standalone-waterfall">Inspect Waterfall →</button>
+                </div>
+              </article>
+
+              <article class="product-card">
+                <div>
+                  <div class="product-card-top">
+                    <h2>Zoom, Brush &amp; Grid Sync</h2>
+                    <span class="product-pkg">Interactive</span>
+                  </div>
+                  <p style="margin-top:8px;">
+                    Keyboard-navigable data marks, crosshair with shared multi-series tooltips, range navigator, lasso selection, and bidirectional sync with standalone tables.
+                  </p>
+                </div>
+                <div class="product-card-footer">
+                  <span class="product-stat">WCAG 2.2 AA focus</span>
+                  <button type="button" class="product-link-btn" data-hero-scroll="standalone-point-selection">Point Selection Demo →</button>
+                </div>
+              </article>
+
+              <article class="product-card">
+                <div>
+                  <div class="product-card-top">
+                    <h2>Small Multiples &amp; Annotations</h2>
+                    <span class="product-pkg">Analytical</span>
+                  </div>
+                  <p style="margin-top:8px;">
+                    Faceted small multiples, confidence bands and asymmetric error intervals, pattern/marker colorblind-safe series, and self-contained SVG/PNG image downloads.
+                  </p>
+                </div>
+                <div class="product-card-footer">
+                  <span class="product-stat">Streaming updates</span>
+                  <button type="button" class="product-link-btn" data-hero-scroll="standalone-small-multiples">Small Multiples Demo →</button>
+                </div>
+              </article>
+            </div>
+          </div>
+
+          <!-- Foundations (Layout & Data) Dedicated Homepage Hero -->
+          <div class="hero-product-panel" data-hero-product="layout">
+            <div class="home-hero-top">
+              <div class="hero-copy">
+                <span class="hero-eyebrow">Zero Runtime Dependencies · @pallattu/layout &amp; @pallattu/data</span>
+                <h1>Lightweight Layout Math &amp; Semantic Data Engine</h1>
+                <p>
+                  Power custom workspaces or pre-process data directly in the browser or Node SSR. Combine Pointer Events drag/resize grid compaction with pure joins, window functions, CSV parsing, and metric lineage.
+                </p>
+                <div class="hero-frameworks">
+                  <span class="hero-fw-badge">@pallattu/layout (~2.8 kB gzip)</span>
+                  <span class="hero-fw-badge">@pallattu/data (~10.8 kB gzip)</span>
+                  <span class="hero-fw-badge">Zero DOM / Node SSR Ready</span>
+                </div>
+                <div class="hero-ctas">
+                  <button type="button" class="cta-primary" data-hero-scroll="standalone-layout">Try Grid Interaction ↓</button>
+                  <button type="button" class="cta-secondary" data-hero-doc="studio-modeling-widgets-api">Modeling &amp; Query Docs</button>
+                  <button type="button" class="cta-secondary" data-hero-doc="matrix">Capability Matrix</button>
+                </div>
+              </div>
+              <div class="hero-metrics">
+                <div class="metric-chip">
+                  <div class="metric-val">2.8 kB</div>
+                  <div class="metric-lbl">Layout engine gzip</div>
+                </div>
+                <div class="metric-chip">
+                  <div class="metric-val">10.8 kB</div>
+                  <div class="metric-lbl">Data engine gzip</div>
+                </div>
+                <div class="metric-chip">
+                  <div class="metric-val">0 deps</div>
+                  <div class="metric-lbl">Browser &amp; Node safe</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="product-cards">
+              <article class="product-card">
+                <div>
+                  <div class="product-card-top">
+                    <h2>Grid Math &amp; Pointer Events</h2>
+                    <span class="product-pkg">@pallattu/layout</span>
+                  </div>
+                  <p style="margin-top:8px;">
+                    Collision resolution, vertical compaction, responsive column reflow, and Pointer Events drag/resize controllers with live preview and atomic commits.
+                  </p>
+                </div>
+                <div class="product-card-footer">
+                  <span class="product-stat">Touch &amp; keyboard</span>
+                  <button type="button" class="product-link-btn" data-hero-scroll="standalone-layout">Drag &amp; Resize Demo →</button>
+                </div>
+              </article>
+
+              <article class="product-card">
+                <div>
+                  <div class="product-card-top">
+                    <h2>Joins, Windows &amp; Pivots</h2>
+                    <span class="product-pkg">@pallattu/data</span>
+                  </div>
+                  <p style="margin-top:8px;">
+                    One-to-many joins, conditional distinct counts (`countDistinct` with `whereField`), rolling averages, YoY periods, computed fields, and CSV import/export.
+                  </p>
+                </div>
+                <div class="product-card-footer">
+                  <span class="product-stat">Strict TS queries</span>
+                  <button type="button" class="product-link-btn" data-hero-doc="studio-modeling-widgets-api">Modeling Docs →</button>
+                </div>
+              </article>
+
+              <article class="product-card">
+                <div>
+                  <div class="product-card-top">
+                    <h2>Metric Lineage &amp; Questions</h2>
+                    <span class="product-pkg">Explain Engine</span>
+                  </div>
+                  <p style="margin-top:8px;">
+                    Trace aggregates and ratios back to numerator/denominator inputs, report duplicate deduplication, reconcile split totals, and serialize row-free question hashes.
+                  </p>
+                </div>
+                <div class="product-card-footer">
+                  <span class="product-stat">Live &amp; snapshot modes</span>
+                  <button type="button" class="product-link-btn" data-hero-template="explain-number">See 8.0% Trace →</button>
+                </div>
+              </article>
+            </div>
+          </div>
+
+          <div class="pillars-strip" style="margin-top:4px;">
             <div class="pillar-item">
-              <div class="pillar-title">Zero External Dependencies</div>
-              <div class="pillar-desc">Built on native DOM, SVG, Pointer Events, ResizeObserver, and CSS Grid.</div>
+              <div class="pillar-title">Zero External UI Dependencies</div>
+              <div class="pillar-desc">Built from scratch with native DOM, SVG, Pointer Events, ResizeObserver, and CSS Grid.</div>
             </div>
             <div class="pillar-item">
-              <div class="pillar-title">Verified Browser Speed</div>
-              <div class="pillar-desc">~130ms for 50K rows, 4ms for 24 studio widgets, 3ms for 10K chart points.</div>
+              <div class="pillar-title">Independent or Unified</div>
+              <div class="pillar-desc">Adopt `@pallattu/table` or `@pallattu/charts` standalone, or compose them inside `@pallattu/deck`.</div>
             </div>
             <div class="pillar-item">
               <div class="pillar-title">White-Label &amp; Global</div>
-              <div class="pillar-desc">Custom brand themes, chart palettes, density presets, i18n, and RTL built in.</div>
+              <div class="pillar-desc">Custom brand themes, palettes, density presets, localization, RTL, and WCAG 2.2 AA accessibility.</div>
             </div>
             <div class="pillar-item">
-              <div class="pillar-title">Any Framework or None</div>
-              <div class="pillar-desc">Vanilla TypeScript, SSR-safe ESM/UMD, &lt;pallattu-deck&gt;, @pallattu/react, @pallattu/vue, and @pallattu/angular.</div>
+              <div class="pillar-title">Every Framework or None</div>
+              <div class="pillar-desc">Vanilla TS, Web Components, `@pallattu/react`, `@pallattu/vue`, and `@pallattu/angular`.</div>
             </div>
           </div>
         </section>
