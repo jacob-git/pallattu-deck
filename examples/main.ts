@@ -3700,19 +3700,6 @@ function clearExampleFocus(): void {
   activeFocusParentTab = null;
 }
 
-const chartsGroup = document.querySelector<HTMLElement>('.sidebar-group[data-chart-group="charts"]');
-const chartsMenuToggle = document.getElementById('btn-charts-menu-toggle');
-
-function setChartsMenuOpen(open: boolean): void {
-  chartsGroup?.classList.toggle('open', open);
-  chartsMenuToggle?.setAttribute('aria-expanded', String(open));
-}
-
-chartsMenuToggle?.addEventListener('click', () => {
-  const isOpen = chartsGroup?.classList.contains('open') ?? false;
-  setChartsMenuOpen(!isOpen);
-});
-
 const STUDIO_TEMPLATES_META: Record<string, { title: string; description: string }> = {
   default: {
     title: 'Sales Analytics',
@@ -3867,10 +3854,7 @@ function activateTab(target: string, updateHash = true): void {
   templateJumpButtons.forEach((b) => b.classList.remove('active'));
   docButtons.forEach((b) => b.classList.remove('active'));
   tabPanels.forEach((p) => p.classList.toggle('active', p.id === `tab-${product}`));
-  if (product === 'charts') {
-    initStandaloneCharts();
-    setChartsMenuOpen(true);
-  }
+  if (product === 'charts') initStandaloneCharts();
   if (product === 'table') initStandaloneTable();
   if (product === 'layout') initStandaloneLayout();
   if (updateHash && !window.location.hash.startsWith('#deck=')) {
@@ -3899,10 +3883,7 @@ function activateExamplePage(tab: string, targetId: string, label?: string): voi
   templateJumpButtons.forEach((b) => b.classList.remove('active'));
   docButtons.forEach((b) => b.classList.remove('active'));
   tabPanels.forEach((p) => p.classList.toggle('active', p.id === `tab-${product}`));
-  if (product === 'charts') {
-    initStandaloneCharts();
-    setChartsMenuOpen(true);
-  }
+  if (product === 'charts') initStandaloneCharts();
   if (product === 'table') initStandaloneTable();
   if (product === 'layout') initStandaloneLayout();
 

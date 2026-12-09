@@ -783,15 +783,67 @@
         }
       }
 
+      .chart-quick-pills {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin: 14px 0 18px;
+      }
+      .chart-quick-pill {
+        appearance: none;
+        border: 1px solid var(--border);
+        background: var(--bg-subtle);
+        color: var(--text-muted);
+        font-size: 12px;
+        font-weight: 600;
+        padding: 5px 11px;
+        border-radius: 999px;
+        cursor: pointer;
+        transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+      }
+      .chart-quick-pill:hover {
+        border-color: var(--accent);
+        color: var(--accent);
+        background: var(--bg-elevated);
+      }
+      .gallery-section-head {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+        padding: 10px 2px 2px;
+        border-bottom: 1px solid var(--border);
+      }
+      .gallery-section-head h3 {
+        margin: 0 0 6px;
+        font-size: 15px;
+        font-weight: 700;
+        letter-spacing: -0.015em;
+      }
+      .gallery-section-head span {
+        margin-bottom: 6px;
+        font-size: 12px;
+        color: var(--text-muted);
+      }
+      .sidebar-charts-list {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
       .demo-card {
         background: var(--bg-elevated);
         border: 1px solid var(--border);
-        border-radius: var(--radius);
-        padding: 16px 18px;
+        border-radius: 14px;
+        padding: 18px 20px;
         display: flex;
         flex-direction: column;
-        gap: 10px;
+        gap: 12px;
         box-shadow: var(--shadow-sm);
+        transition: border-color 0.15s ease;
+      }
+      .demo-card:hover {
+        border-color: color-mix(in srgb, var(--accent) 40%, var(--border));
       }
       .demo-card-header {
         display: flex;
@@ -1053,7 +1105,8 @@
       body.studio-subpage-mode #studio-live-anchor,
       body.example-focus-mode .hero,
       body.example-focus-mode #studio-live-anchor,
-      body.example-focus-mode .playground-bar {
+      body.example-focus-mode .playground-bar,
+      body.example-focus-mode .gallery-section-head {
         display: none;
       }
       body.docs-mode .playground-shell,
@@ -1619,36 +1672,32 @@
             <div class="sidebar-heading"><span>Charts &amp; KPIs</span><code>@pallattu/charts</code></div>
             <button type="button" class="sidebar-item" data-product-home="charts">Charts Overview</button>
 
-            <div class="sidebar-heading" style="margin-top:10px;"><span>Visualizations</span><code>21 SVG Families</code></div>
-            <div class="sidebar-group" data-chart-group="charts">
-              <button type="button" class="sidebar-item sidebar-group-toggle" id="btn-charts-menu-toggle" aria-expanded="false">
-                <span>Chart Types (21)</span>
-                <span class="sidebar-chevron" aria-hidden="true">▸</span>
-              </button>
-              <div class="sidebar-sublist" role="group" aria-label="All 21 chart types">
-                <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-bar">Bar Chart</button>
-                <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-stacked">Stacked Bar</button>
-                <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-normalized">Normalized Stack (+/-)</button>
-                <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-horizontal">Horizontal Bar</button>
-                <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-dense">Line (10K Downsample)</button>
-                <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-area">Area Chart</button>
-                <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-stacked-area">Stacked Area</button>
-                <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-stacked-area">100% Stacked Area</button>
-                <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-explorer">Combo &amp; Linked Sync</button>
-                <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-pie">Pie Chart</button>
-                <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-donut">Donut Chart</button>
-                <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-scatter">Scatter + Trendline</button>
-                <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-bubble">Bubble (sizeField)</button>
-                <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-histogram">Histogram</button>
-                <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-boxplot">Box Plot</button>
-                <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-heatmap">Heatmap</button>
-                <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-waterfall">Waterfall</button>
-                <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-funnel">Funnel</button>
-                <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-treemap">Treemap</button>
-                <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-bullet">Bullet Chart</button>
-                <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-kpi">KPI Card</button>
-              </div>
+            <div class="sidebar-heading" style="margin-top:10px;"><span>Charts</span><code>21 SVG Types</code></div>
+            <div class="sidebar-charts-list" data-charts-list="true" role="group" aria-label="All 21 SVG charts">
+              <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-bar">Bar Chart</button>
+              <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-stacked">Stacked Bar</button>
+              <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-normalized">Normalized Stack (+/-)</button>
+              <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-horizontal">Horizontal Bar</button>
+              <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-dense">Line (10K Downsample)</button>
+              <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-area">Area Chart</button>
+              <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-stacked-area">Stacked Area</button>
+              <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-stacked-area">100% Stacked Area</button>
+              <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-explorer">Combo &amp; Linked Sync</button>
+              <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-pie">Pie Chart</button>
+              <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-donut">Donut Chart</button>
+              <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-scatter">Scatter + Trendline</button>
+              <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-bubble">Bubble (sizeField)</button>
+              <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-histogram">Histogram</button>
+              <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-boxplot">Box Plot</button>
+              <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-heatmap">Heatmap</button>
+              <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-waterfall">Waterfall</button>
+              <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-funnel">Funnel</button>
+              <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-treemap">Treemap</button>
+              <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-bullet">Bullet Chart</button>
+              <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-kpi">KPI Card</button>
             </div>
+
+            <div class="sidebar-heading" style="margin-top:10px;"><span>Interactive Features</span><code>Controls</code></div>
             <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-series-styling">Series Styling &amp; Labels</button>
             <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-small-multiples">Small Multiples</button>
             <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-intervals">Intervals &amp; Error Bars</button>
@@ -1918,6 +1967,20 @@
               </div>
             </div>
 
+            <div class="chart-quick-pills" aria-label="Quick jump to chart families">
+              <button type="button" class="chart-quick-pill" data-hero-scroll="standalone-explorer">Combo &amp; Linked Sync</button>
+              <button type="button" class="chart-quick-pill" data-hero-scroll="standalone-bar">Bar</button>
+              <button type="button" class="chart-quick-pill" data-hero-scroll="standalone-stacked">Stacked Bar</button>
+              <button type="button" class="chart-quick-pill" data-hero-scroll="standalone-dense">Line (10K Downsample)</button>
+              <button type="button" class="chart-quick-pill" data-hero-scroll="standalone-waterfall">Waterfall</button>
+              <button type="button" class="chart-quick-pill" data-hero-scroll="standalone-funnel">Funnel</button>
+              <button type="button" class="chart-quick-pill" data-hero-scroll="standalone-treemap">Treemap</button>
+              <button type="button" class="chart-quick-pill" data-hero-scroll="standalone-heatmap">Heatmap</button>
+              <button type="button" class="chart-quick-pill" data-hero-scroll="standalone-boxplot">Box Plot</button>
+              <button type="button" class="chart-quick-pill" data-hero-scroll="standalone-bullet">Bullet</button>
+              <button type="button" class="chart-quick-pill" data-hero-scroll="standalone-small-multiples">Small Multiples</button>
+            </div>
+
             <div class="product-cards">
               <article class="product-card">
                 <div>
@@ -2167,6 +2230,10 @@
 
       <!-- TAB 2: STANDALONE CHARTS GALLERY -->
       <section id="tab-charts" class="tab-panel">
+        <div class="gallery-section-head">
+          <h3>Flagship Interactive Workflows</h3>
+          <span>Zoom, brush sync, small multiples, error intervals, lasso selection, and streaming updates</span>
+        </div>
         <div class="demo-card">
           <div class="demo-card-header">
             <div>
@@ -2475,6 +2542,11 @@
           </div>
           <div id="standalone-bullet" class="demo-chart-box" style="height:310px;"></div>
           <div id="bullet-summary" style="margin-top:10px;padding:10px 12px;border-radius:8px;border:1px solid var(--pd-border, #e2e8f0);background:var(--pd-surface-subtle, rgba(148,163,184,0.08));font-size:12px;"></div>
+        </div>
+
+        <div class="gallery-section-head">
+          <h3>All 21 Native SVG Chart Families</h3>
+          <span>Each card runs standalone via @pallattu/charts with SVG/PNG export and accessible keyboard focus</span>
         </div>
 
         <div class="standalone-grid">
