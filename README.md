@@ -21,6 +21,17 @@ The standalone Table includes pinned records, manual row ordering, column fittin
 
 Live Docs, Interactive Theme Builder, and Playground: https://deck.pallattu.dev
 
+Architecture write-up and benchmarks: https://jacobpallattu.com/article/pallattu-deck
+
+## Try in StackBlitz
+
+Open a runnable starter directly in the browser without cloning the repo:
+
+- [Vanilla TypeScript Studio (`@pallattu/deck`)](https://stackblitz.com/github/jacob-git/pallattu-deck/tree/main/starters/vanilla-ts)
+- [React Table + Charts (`@pallattu/react`)](https://stackblitz.com/github/jacob-git/pallattu-deck/tree/main/starters/react)
+- [Vue 3 Table + Charts (`@pallattu/vue`)](https://stackblitz.com/github/jacob-git/pallattu-deck/tree/main/starters/vue)
+- [Angular Standalone Table + Charts (`@pallattu/angular`)](https://stackblitz.com/github/jacob-git/pallattu-deck/tree/main/starters/angular)
+
 ## React Quick Start
 
 In an existing React 18 or newer app, install `@pallattu/react` and the product you want to embed. Each product has its own React import.
