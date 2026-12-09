@@ -8,21 +8,27 @@
   ],
   "scripts": {
     "dev": "vite",
-    "build": "npm run build -w @pallattu/data && npm run build -w @pallattu/layout && npm run build -w @pallattu/charts && npm run build -w @pallattu/table && npm run build -w @pallattu/deck && npm run build -w @pallattu/react",
+    "build": "npm run build -w @pallattu/data && npm run build -w @pallattu/layout && npm run build -w @pallattu/charts && npm run build -w @pallattu/table && npm run build -w @pallattu/deck && npm run build -w @pallattu/react && npm run build -w @pallattu/vue && npm run build -w @pallattu/angular",
     "build:demo": "vite build --base=./ --outDir dist-demo",
-    "typecheck": "npm run typecheck -w @pallattu/data && npm run typecheck -w @pallattu/layout && npm run typecheck -w @pallattu/charts && npm run typecheck -w @pallattu/table && npm run typecheck -w @pallattu/deck && npm run typecheck -w @pallattu/react",
+    "typecheck": "npm run typecheck -w @pallattu/data && npm run typecheck -w @pallattu/layout && npm run typecheck -w @pallattu/charts && npm run typecheck -w @pallattu/table && npm run typecheck -w @pallattu/deck && npm run typecheck -w @pallattu/react && npm run typecheck -w @pallattu/vue && npm run typecheck -w @pallattu/angular",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "verify:packages": "node scripts/verify-packed-consumer.mjs"
   },
   "devDependencies": {
+    "@angular/compiler": "^20.3.16",
+    "@angular/compiler-cli": "^20.3.16",
+    "@angular/core": "^20.3.16",
     "@playwright/test": "^1.65.2",
     "@types/react": "^19.3.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "rxjs": "^7.8.2",
     "typescript": "^5.8.0",
     "vite": "^6.2.0",
-    "vitest": "4.1.12"
+    "vitest": "4.1.12",
+    "vue": "^3.5.47",
+    "zone.js": "^0.15.1"
   }
 }

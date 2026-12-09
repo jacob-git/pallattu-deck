@@ -14,6 +14,8 @@ The standalone Table includes pinned records, manual row ordering, column fittin
 | `@pallattu/charts` | Standalone native SVG charts (21 chart families including combo, stacked area, funnel, treemap, bullet, waterfall, heatmap, box plot, histogram, bubble, scatter, KPI cards; zoom/pan, range navigator, downsampling, annotations, SVG/PNG export) | None (`{}`) |
 | `@pallattu/deck` | Embeddable dashboard studio composing tables, charts, multi-page reports, templates, semantic joins, scoped cross-filters, custom themes, diagnostics, comments, NL authoring adapter, async sources, and `<pallattu-deck>` Web Component | `@pallattu/*` workspace packages only |
 | `@pallattu/react` | Optional thin React wrappers (`PallattuTableView`, `PallattuChartView`, `PallattuDeckView`) with forwarded instance refs, Strict Mode cleanup, and SSR support | `@pallattu/*` + `react >= 18` peer |
+| `@pallattu/vue` | Optional thin Vue 3 wrappers (`PallattuTableView`, `PallattuChartView`, `PallattuDeckView`) with independent subpath imports, instance access, and SSR support | `@pallattu/*` + `vue >= 3.3` peer |
+| `@pallattu/angular` | Optional thin standalone Angular wrappers (`PallattuTableComponent`, `PallattuChartComponent`, `PallattuDeckComponent`) with `NgZone.runOutsideAngular` isolation and independent subpath imports | `@pallattu/*` + `@angular/core >= 17` peer |
 | `@pallattu/data` | Standalone data engine (schema inference, filtering, grouping, aggregations, sorting, pivoting, calculated expressions, relationships, measures, CSV parser, async adapter) | None (`{}`) |
 | `@pallattu/layout` | Standalone responsive grid layout math (collision resolution, vertical compaction, breakpoints) and Pointer Events drag/resize controller | None (`{}`) |
 

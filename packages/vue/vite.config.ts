@@ -1,0 +1,22 @@
+import { defineConfig } from 'vite';
+import { resolve } from 'node:path';
+
+export default defineConfig({
+  build: {
+    lib: {
+      entry: {
+        index: resolve(__dirname, 'src/index.ts'),
+        table: resolve(__dirname, 'src/table.ts'),
+        charts: resolve(__dirname, 'src/charts.ts'),
+        deck: resolve(__dirname, 'src/deck.ts'),
+      },
+      formats: ['es', 'cjs'],
+      fileName: (format, entryName) => (format === 'es' ? `${entryName}.es.js` : `${entryName}.cjs`),
+    },
+    rollupOptions: {
+      external: ['vue', '@pallattu/charts', '@pallattu/table', '@pallattu/deck'],
+    },
+    sourcemap: true,
+    emptyOutDir: true,
+  },
+});

@@ -17,7 +17,7 @@ Keep the foundation packages free of runtime dependencies and implement runtime 
 
 - **No third-party runtime components:** Never introduce third-party grid, drag-and-drop, charting, data table, or UI component libraries. Every runtime feature must be built from scratch using native browser APIs (DOM, Pointer Events, ResizeObserver, SVG, CSS Grid).
 - **Zero runtime dependencies on foundation packages:** `@pallattu/data`, `@pallattu/layout`, `@pallattu/charts`, and `@pallattu/table` must each keep `"dependencies": {}`.
-- **Dev tooling:** Limited to `typescript`, `vite`, `vitest`, `@playwright/test`, and React testing/build dev dependencies (`react`, `react-dom`, `@types/react` for `@pallattu/react`) at the workspace root. Confirm with the maintainer before adding any new external dependency (runtime or dev).
+- **Dev tooling:** Limited to `typescript`, `vite`, `vitest`, `@playwright/test`, React (`react`, `react-dom`, `@types/react`), Vue (`vue`), and Angular (`@angular/core`, `@angular/compiler`, `@angular/compiler-cli`, `rxjs`, `zone.js`) testing/build dev dependencies at the workspace root. Confirm with the maintainer before adding any new external dependency (runtime or dev).
 
 ## Monorepo Architecture & Package Boundaries
 
@@ -30,7 +30,9 @@ packages/
 ├── charts/   # @pallattu/charts: native SVG charts (21 chart families) & KPI cards
 ├── table/    # @pallattu/table: virtualized data table, editing, grouping, tree/detail rows, remote row model, CSV export
 ├── deck/     # @pallattu/deck: dashboard controller, store, save coordinator, config schema, widget adapters, builder UI, Web Component
-└── react/    # @pallattu/react: optional thin React wrappers (peerDependency: react >= 18)
+├── react/    # @pallattu/react: optional thin React wrappers (peerDependency: react >= 18)
+├── vue/      # @pallattu/vue: optional thin Vue 3 wrappers (peerDependency: vue >= 3.3)
+└── angular/  # @pallattu/angular: optional thin standalone Angular wrappers (peerDependency: @angular/core >= 17)
 ```
 
 - **Strict isolation rule:** `data`, `layout`, `charts`, and `table` must never import from `@pallattu/deck`.

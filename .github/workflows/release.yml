@@ -41,7 +41,7 @@ jobs:
           node -e '
             const fs = require("node:fs");
             const expected = process.argv[1];
-            for (const dir of ["data", "layout", "charts", "table", "deck", "react"]) {
+            for (const dir of ["data", "layout", "charts", "table", "deck", "react", "vue", "angular"]) {
               const pkg = JSON.parse(fs.readFileSync(`packages/${dir}/package.json`, "utf8"));
               if (pkg.version !== expected) {
                 throw new Error(`${pkg.name} version ${pkg.version} does not match tag ${expected}`);
@@ -57,6 +57,8 @@ jobs:
           npm publish --dry-run -w @pallattu/table
           npm publish --dry-run -w @pallattu/deck
           npm publish --dry-run -w @pallattu/react
+          npm publish --dry-run -w @pallattu/vue
+          npm publish --dry-run -w @pallattu/angular
 
       - name: Publish packages in dependency order
         if: github.event_name == 'push' || inputs.dry_run == false
@@ -69,3 +71,5 @@ jobs:
           npm publish --provenance --access public -w @pallattu/table
           npm publish --provenance --access public -w @pallattu/deck
           npm publish --provenance --access public -w @pallattu/react
+          npm publish --provenance --access public -w @pallattu/vue
+          npm publish --provenance --access public -w @pallattu/angular

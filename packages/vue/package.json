@@ -1,0 +1,69 @@
+{
+  "name": "@pallattu/vue",
+  "version": "0.6.0",
+  "description": "Optional thin Vue 3 wrappers for @pallattu/table, @pallattu/charts, and @pallattu/deck with independent subpath entry points",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.es.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.es.js",
+      "require": "./dist/index.cjs"
+    },
+    "./table": {
+      "types": "./dist/table.d.ts",
+      "import": "./dist/table.es.js",
+      "require": "./dist/table.cjs"
+    },
+    "./charts": {
+      "types": "./dist/charts.d.ts",
+      "import": "./dist/charts.es.js",
+      "require": "./dist/charts.cjs"
+    },
+    "./deck": {
+      "types": "./dist/deck.d.ts",
+      "import": "./dist/deck.es.js",
+      "require": "./dist/deck.cjs"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jacob-git/pallattu-deck.git",
+    "directory": "packages/vue"
+  },
+  "homepage": "https://github.com/jacob-git/pallattu-deck#readme",
+  "bugs": "https://github.com/jacob-git/pallattu-deck/issues",
+  "scripts": {
+    "build": "vite build && tsc --emitDeclarationOnly --declarationDir dist",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {},
+  "peerDependencies": {
+    "vue": ">=3.3.0",
+    "@pallattu/table": ">=0.6.0",
+    "@pallattu/charts": ">=0.6.0",
+    "@pallattu/deck": ">=0.6.0"
+  },
+  "peerDependenciesMeta": {
+    "@pallattu/table": {
+      "optional": true
+    },
+    "@pallattu/charts": {
+      "optional": true
+    },
+    "@pallattu/deck": {
+      "optional": true
+    }
+  }
+}

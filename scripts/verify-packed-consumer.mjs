@@ -27,6 +27,8 @@ const PACKAGES = [
   { dir: 'packages/table', name: '@pallattu/table', foundation: true },
   { dir: 'packages/deck', name: '@pallattu/deck', foundation: false },
   { dir: 'packages/react', name: '@pallattu/react', foundation: false },
+  { dir: 'packages/vue', name: '@pallattu/vue', foundation: false },
+  { dir: 'packages/angular', name: '@pallattu/angular', foundation: false },
 ];
 
 function run(cmd, args, cwd) {
@@ -476,15 +478,22 @@ async function main() {
       );
     }
 
-    const esPath = join(pkgDir, 'dist', 'index.es.js');
+    const esPath =
+      pkg.name === '@pallattu/angular'
+        ? join(pkgDir, 'dist', 'index.js')
+        : join(pkgDir, 'dist', 'index.es.js');
     const umdPath =
-      pkg.name === '@pallattu/react'
+      pkg.name === '@pallattu/react' || pkg.name === '@pallattu/vue'
         ? join(pkgDir, 'dist', 'index.cjs')
-        : join(pkgDir, 'dist', 'index.umd.cjs');
+        : pkg.name === '@pallattu/angular'
+          ? null
+          : join(pkgDir, 'dist', 'index.umd.cjs');
     const dtsPath = join(pkgDir, 'dist', 'index.d.ts');
     const licensePath = join(pkgDir, 'LICENSE');
-    assert(existsSync(esPath), `${pkg.name} missing dist/index.es.js (run npm run build first)`);
-    assert(existsSync(umdPath), `${pkg.name} missing CJS/UMD bundle: ${umdPath}`);
+    assert(existsSync(esPath), `${pkg.name} missing ESM entry bundle: ${esPath} (run npm run build first)`);
+    if (umdPath) {
+      assert(existsSync(umdPath), `${pkg.name} missing CJS/UMD bundle: ${umdPath}`);
+    }
     assert(existsSync(dtsPath), `${pkg.name} missing dist/index.d.ts`);
     assert(existsSync(licensePath), `${pkg.name} missing bundled LICENSE file`);
     assert(
@@ -500,25 +509,34 @@ async function main() {
         );
       }
     }
-    if (pkg.name === '@pallattu/react') {
+    if (pkg.name === '@pallattu/react' || pkg.name === '@pallattu/vue') {
       assert(
         Object.keys(manifest.dependencies ?? {}).length === 0,
-        '@pallattu/react must keep runtime dependencies empty so table/charts/deck can be installed independently'
+        `${pkg.name} must keep runtime dependencies empty so table/charts/deck can be installed independently`
       );
       for (const sub of ['table.es.js', 'charts.es.js', 'deck.es.js', 'table.d.ts', 'charts.d.ts', 'deck.d.ts']) {
-        assert(existsSync(join(pkgDir, 'dist', sub)), `@pallattu/react missing subpath build artifact dist/${sub}`);
+        assert(existsSync(join(pkgDir, 'dist', sub)), `${pkg.name} missing subpath build artifact dist/${sub}`);
+      }
+    }
+    if (pkg.name === '@pallattu/angular') {
+      assert(
+        Object.keys(manifest.dependencies ?? {}).length === 0,
+        '@pallattu/angular must keep runtime dependencies empty so table/charts/deck can be installed independently'
+      );
+      for (const sub of ['table.js', 'charts.js', 'deck.js', 'table.d.ts', 'charts.d.ts', 'deck.d.ts']) {
+        assert(existsSync(join(pkgDir, 'dist', sub)), `@pallattu/angular missing subpath build artifact dist/${sub}`);
       }
     }
 
     const esSize = measureFile(esPath);
-    const umdSize = measureFile(umdPath);
+    const umdSize = umdPath ? measureFile(umdPath) : null;
     const cssPath = join(pkgDir, 'dist', 'pallattu-deck.css');
     const cssSize = existsSync(cssPath) ? measureFile(cssPath) : null;
 
     bundleBaseline.push({
       package: pkg.name,
       esm: `${formatKb(esSize.raw)} (${formatKb(esSize.gzip)} gzip)`,
-      umd: `${formatKb(umdSize.raw)} (${formatKb(umdSize.gzip)} gzip)`,
+      umd: umdSize ? `${formatKb(umdSize.raw)} (${formatKb(umdSize.gzip)} gzip)` : '-',
       css: cssSize ? `${formatKb(cssSize.raw)} (${formatKb(cssSize.gzip)} gzip)` : '-',
     });
 
@@ -879,7 +897,248 @@ if (typeof PallattuTableView !== 'object' || typeof PallattuChartView !== 'objec
   );
   run(process.execPath, ['consumer-esm.mjs'], reactDir);
 
-  console.log('[6/6] All 6 packed-package consumer checks passed!');
+  // 6. Independent @pallattu/vue and @pallattu/angular packed consumers
+  console.log('[6/7] Verifying independent @pallattu/vue packed consumers (table-only, charts-only, studio)...');
+
+  const linkVuePeers = (dir) => {
+    for (const peer of ['vue', '@vue']) {
+      const src = join(ROOT, 'node_modules', peer);
+      const dest = join(dir, 'node_modules', peer);
+      if (existsSync(src) && !existsSync(dest)) {
+        symlinkSync(src, dest, 'dir');
+      }
+    }
+  };
+
+  const vueTableDir = join(consumersDir, 'vue-table-only');
+  mkdirSync(vueTableDir, { recursive: true });
+  writeFileSync(
+    join(vueTableDir, 'package.json'),
+    JSON.stringify({ name: 'vue-table-only', private: true, type: 'module' }, null, 2)
+  );
+  run(
+    'npm',
+    ['install', '--no-audit', '--no-fund', '--legacy-peer-deps', packed['@pallattu/table'], packed['@pallattu/vue']],
+    vueTableDir
+  );
+  for (const forbidden of ['deck', 'charts', 'data', 'layout']) {
+    assert(
+      !existsSync(join(vueTableDir, 'node_modules', '@pallattu', forbidden)),
+      `Table-only Vue consumer must not install @pallattu/${forbidden}`
+    );
+  }
+  linkVuePeers(vueTableDir);
+  writeFileSync(
+    join(vueTableDir, 'consumer.mjs'),
+    `import { createSSRApp, h } from 'vue';
+import { renderToString } from 'vue/server-renderer';
+import { PallattuTableView } from '@pallattu/vue/table';
+const html = await renderToString(createSSRApp({ render: () => h(PallattuTableView, { options: { rows: [{ id: '1' }] }, className: 'isolated-vue-table' }) }));
+if (!html.includes('isolated-vue-table')) throw new Error('Isolated @pallattu/vue/table SSR failed');
+`
+  );
+  run(process.execPath, ['consumer.mjs'], vueTableDir);
+
+  const vueChartsDir = join(consumersDir, 'vue-charts-only');
+  mkdirSync(vueChartsDir, { recursive: true });
+  writeFileSync(
+    join(vueChartsDir, 'package.json'),
+    JSON.stringify({ name: 'vue-charts-only', private: true, type: 'module' }, null, 2)
+  );
+  run(
+    'npm',
+    ['install', '--no-audit', '--no-fund', '--legacy-peer-deps', packed['@pallattu/charts'], packed['@pallattu/vue']],
+    vueChartsDir
+  );
+  for (const forbidden of ['deck', 'table', 'data', 'layout']) {
+    assert(
+      !existsSync(join(vueChartsDir, 'node_modules', '@pallattu', forbidden)),
+      `Charts-only Vue consumer must not install @pallattu/${forbidden}`
+    );
+  }
+  linkVuePeers(vueChartsDir);
+  writeFileSync(
+    join(vueChartsDir, 'consumer.mjs'),
+    `import { createSSRApp, h } from 'vue';
+import { renderToString } from 'vue/server-renderer';
+import { PallattuChartView } from '@pallattu/vue/charts';
+const html = await renderToString(createSSRApp({ render: () => h(PallattuChartView, { options: { type: 'bar', xField: 'x', yField: 'y', data: [{ x: 'A', y: 1 }] }, className: 'isolated-vue-chart' }) }));
+if (!html.includes('isolated-vue-chart')) throw new Error('Isolated @pallattu/vue/charts SSR failed');
+`
+  );
+  run(process.execPath, ['consumer.mjs'], vueChartsDir);
+
+  const vueStudioDir = join(consumersDir, 'vue-consumer');
+  mkdirSync(vueStudioDir, { recursive: true });
+  writeFileSync(
+    join(vueStudioDir, 'package.json'),
+    JSON.stringify({ name: 'vue-consumer', private: true, type: 'module' }, null, 2)
+  );
+  run(
+    'npm',
+    [
+      'install',
+      '--no-audit',
+      '--no-fund',
+      '--legacy-peer-deps',
+      packed['@pallattu/data'],
+      packed['@pallattu/layout'],
+      packed['@pallattu/charts'],
+      packed['@pallattu/table'],
+      packed['@pallattu/deck'],
+      packed['@pallattu/vue'],
+    ],
+    vueStudioDir
+  );
+  linkVuePeers(vueStudioDir);
+  writeFileSync(
+    join(vueStudioDir, 'consumer.mjs'),
+    `import { createSSRApp, h } from 'vue';
+import { renderToString } from 'vue/server-renderer';
+import { PallattuDeckView } from '@pallattu/vue/deck';
+import { PallattuTableView, PallattuChartView } from '@pallattu/vue';
+const html = await renderToString(createSSRApp({ render: () => h(PallattuDeckView, { mode: 'view', theme: 'light', className: 'packed-vue-deck' }) }));
+if (!html.includes('packed-vue-deck')) throw new Error('Packed @pallattu/vue/deck SSR failed');
+if (!PallattuTableView || !PallattuChartView) throw new Error('Root @pallattu/vue exports missing');
+`
+  );
+  run(process.execPath, ['consumer.mjs'], vueStudioDir);
+
+  console.log('[7/7] Verifying independent @pallattu/angular packed consumers (table-only, charts-only, studio)...');
+
+  const linkAngularPeers = (dir) => {
+    for (const peer of ['@angular', 'rxjs', 'zone.js']) {
+      const src = join(ROOT, 'node_modules', peer);
+      const dest = join(dir, 'node_modules', peer);
+      if (existsSync(src) && !existsSync(dest)) {
+        symlinkSync(src, dest, 'dir');
+      }
+    }
+  };
+
+  const ngTableDir = join(consumersDir, 'angular-table-only');
+  mkdirSync(ngTableDir, { recursive: true });
+  writeFileSync(
+    join(ngTableDir, 'package.json'),
+    JSON.stringify({ name: 'angular-table-only', private: true, type: 'module' }, null, 2)
+  );
+  run(
+    'npm',
+    ['install', '--no-audit', '--no-fund', '--legacy-peer-deps', packed['@pallattu/table'], packed['@pallattu/angular']],
+    ngTableDir
+  );
+  for (const forbidden of ['deck', 'charts', 'data', 'layout']) {
+    assert(
+      !existsSync(join(ngTableDir, 'node_modules', '@pallattu', forbidden)),
+      `Table-only Angular consumer must not install @pallattu/${forbidden}`
+    );
+  }
+  linkAngularPeers(ngTableDir);
+  writeConsumerTsConfig(ngTableDir);
+  writeFileSync(
+    join(ngTableDir, 'consumer.ts'),
+    `import { PallattuTableComponent } from '@pallattu/angular/table';
+const check = PallattuTableComponent;
+void check;
+`
+  );
+  run(TSC_BIN, ['-p', join(ngTableDir, 'tsconfig.json')], ngTableDir);
+  writeFileSync(
+    join(ngTableDir, 'consumer.mjs'),
+    `import '@angular/compiler';
+import { PallattuTableComponent } from '@pallattu/angular/table';
+if (!PallattuTableComponent || !('ɵcmp' in PallattuTableComponent)) {
+  throw new Error('Isolated @pallattu/angular/table missing Ivy ɵcmp definition');
+}
+`
+  );
+  run(process.execPath, ['consumer.mjs'], ngTableDir);
+
+  const ngChartsDir = join(consumersDir, 'angular-charts-only');
+  mkdirSync(ngChartsDir, { recursive: true });
+  writeFileSync(
+    join(ngChartsDir, 'package.json'),
+    JSON.stringify({ name: 'angular-charts-only', private: true, type: 'module' }, null, 2)
+  );
+  run(
+    'npm',
+    ['install', '--no-audit', '--no-fund', '--legacy-peer-deps', packed['@pallattu/charts'], packed['@pallattu/angular']],
+    ngChartsDir
+  );
+  for (const forbidden of ['deck', 'table', 'data', 'layout']) {
+    assert(
+      !existsSync(join(ngChartsDir, 'node_modules', '@pallattu', forbidden)),
+      `Charts-only Angular consumer must not install @pallattu/${forbidden}`
+    );
+  }
+  linkAngularPeers(ngChartsDir);
+  writeConsumerTsConfig(ngChartsDir);
+  writeFileSync(
+    join(ngChartsDir, 'consumer.ts'),
+    `import { PallattuChartComponent } from '@pallattu/angular/charts';
+const check = PallattuChartComponent;
+void check;
+`
+  );
+  run(TSC_BIN, ['-p', join(ngChartsDir, 'tsconfig.json')], ngChartsDir);
+  writeFileSync(
+    join(ngChartsDir, 'consumer.mjs'),
+    `import '@angular/compiler';
+import { PallattuChartComponent } from '@pallattu/angular/charts';
+if (!PallattuChartComponent || !('ɵcmp' in PallattuChartComponent)) {
+  throw new Error('Isolated @pallattu/angular/charts missing Ivy ɵcmp definition');
+}
+`
+  );
+  run(process.execPath, ['consumer.mjs'], ngChartsDir);
+
+  const ngStudioDir = join(consumersDir, 'angular-consumer');
+  mkdirSync(ngStudioDir, { recursive: true });
+  writeFileSync(
+    join(ngStudioDir, 'package.json'),
+    JSON.stringify({ name: 'angular-consumer', private: true, type: 'module' }, null, 2)
+  );
+  run(
+    'npm',
+    [
+      'install',
+      '--no-audit',
+      '--no-fund',
+      '--legacy-peer-deps',
+      packed['@pallattu/data'],
+      packed['@pallattu/layout'],
+      packed['@pallattu/charts'],
+      packed['@pallattu/table'],
+      packed['@pallattu/deck'],
+      packed['@pallattu/angular'],
+    ],
+    ngStudioDir
+  );
+  linkAngularPeers(ngStudioDir);
+  writeConsumerTsConfig(ngStudioDir);
+  writeFileSync(
+    join(ngStudioDir, 'consumer.ts'),
+    `import { PallattuDeckComponent } from '@pallattu/angular/deck';
+import { PallattuTableComponent, PallattuChartComponent } from '@pallattu/angular';
+void [PallattuDeckComponent, PallattuTableComponent, PallattuChartComponent];
+`
+  );
+  run(TSC_BIN, ['-p', join(ngStudioDir, 'tsconfig.json')], ngStudioDir);
+  writeFileSync(
+    join(ngStudioDir, 'consumer.mjs'),
+    `import '@angular/compiler';
+import { PallattuDeckComponent } from '@pallattu/angular/deck';
+import { PallattuTableComponent, PallattuChartComponent } from '@pallattu/angular';
+for (const cmp of [PallattuDeckComponent, PallattuTableComponent, PallattuChartComponent]) {
+  if (!cmp || !('ɵcmp' in cmp) || !('ɵfac' in cmp)) {
+    throw new Error('Packed @pallattu/angular component missing Ivy metadata');
+  }
+}
+`
+  );
+  run(process.execPath, ['consumer.mjs'], ngStudioDir);
+
+  console.log('All packed-package consumer checks passed (table, charts, studio, react, vue, angular)!');
 
   if (serveMode) {
     const harnessDir = buildBrowserHarness(consumersDir);
