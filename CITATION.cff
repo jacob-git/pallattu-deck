@@ -6,7 +6,7 @@ authors:
   - given-names: "Jacob"
     family-names: "George"
 repository-code: "https://github.com/jacob-git/pallattu-deck"
-url: "https://jacob-git.github.io/pallattu-deck/"
+url: "https://deck.pallattu.dev"
 license: "MIT"
 version: "0.7.0"
 date-released: "2026-12-08"

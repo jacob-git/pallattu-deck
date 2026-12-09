@@ -19,7 +19,7 @@ The standalone Table includes pinned records, manual row ordering, column fittin
 | `@pallattu/data` | Standalone data engine (schema inference, filtering, grouping, aggregations, sorting, pivoting, calculated expressions, relationships, measures, CSV parser, async adapter) | None (`{}`) |
 | `@pallattu/layout` | Standalone responsive grid layout math (collision resolution, vertical compaction, breakpoints) and Pointer Events drag/resize controller | None (`{}`) |
 
-Live Docs, Interactive Theme Builder, and Playground: https://jacob-git.github.io/pallattu-deck/
+Live Docs, Interactive Theme Builder, and Playground: https://deck.pallattu.dev
 
 ## React Quick Start
 

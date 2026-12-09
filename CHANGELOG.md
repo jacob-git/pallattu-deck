@@ -2,15 +2,60 @@
 
 All notable changes to the Pallattu Deck monorepo are documented in this file.
 
-## [0.1.0] - Unreleased
+## [0.7.1] - 2026-12-08
 
-Initial release of the Pallattu product family: `@pallattu/data`, `@pallattu/layout`, `@pallattu/charts`, `@pallattu/table`, and `@pallattu/deck`.
+- Split the playground and documentation portal into product-scoped entry pages (`Deck`, `Table`, `Charts`, `Foundations`) with flattened sidebar navigation.
+- Updated repository, package homepage, and citation URLs to `https://deck.pallattu.dev`.
+- Added [CITATION.cff](CITATION.cff), `"author": "Jacob George"` across all workspace manifests, and updated MIT copyright notices across root and package `LICENSE` files.
+- Updated Angular and Babel development dependencies in `package-lock.json` to clear `npm audit` alerts (all runtime packages keep zero third-party dependencies).
 
-### Added
+## [0.7.0] - 2026-12-08
 
-- **`@pallattu/data`**: In-memory data engine with schema inference, filtering (`eq`, `neq`, `gt`, `gte`, `lt`, `lte`, `in`, `notIn`, `contains`, `between`), grouping, aggregations (`sum`, `avg`, `min`, `max`, `count`, `countDistinct`), multi-key sorting, multi-series pivoting, computed fields, CSV parser, and async query adapter interface.
-- **`@pallattu/layout`**: Responsive grid layout math (collision resolution, vertical compaction, breakpoints) and Pointer Events drag-and-drop / resize controller.
-- **`@pallattu/charts`**: Native SVG charts (bar, stacked bar, horizontal bar, line, area, pie, donut, scatter), KPI cards, interactive series legends, trendlines, reference lines, palettes, declarative `Intl` formatting, keyboard selection, and SVG/PNG export.
-- **`@pallattu/table`**: Virtualized interactive data table with sticky keyboard-sortable headers, pointer column resizing, left column pinning, column visibility picker, quick search, column filters, single-field row grouping with subtotals, row selection, data bars, threshold styling, and CSV export.
-- **`@pallattu/deck`**: Embeddable dashboard builder with toolbar, global filter bar, cross-filtering, sticky Widget Settings inspector, atomic undo/redo, keyboard widget editing/move/resize and focus restoration, custom widget plugin registry, validated JSON config persistence, shareable URL hashes, and `<pallattu-deck>` Web Component with reconnection state preservation.
-- **Packaging verification**: Isolated packed-tarball consumer verification (`npm run verify:packages`) for standalone table, standalone charts, and full studio consumers.
+- Added `@pallattu/vue` (Vue 3 adapters with independent subpath entry points and SSR safety) and `@pallattu/angular` (standalone Angular adapters with `NgZone` isolation).
+- Added standalone `<pallattu-table>` and `<pallattu-chart>` Web Components with JSON slot/attribute configuration and reconnection state preservation.
+- Added Explain This Number metric lineage inspection, optional host-provided detail callbacks, cross-view handoff, and save/share state across KPI cards, charts, and tables.
+- Added Studio typed parameters (`$param.*` bindings, visibility rules, conditional presentation) and page composition (collapsible sections, narrow-screen overrides, paginated print layouts).
+
+## [0.6.0] - 2026-12-08
+
+- Added Studio named views and bookmarks (`DeckBookmarkConfig`) with isolated view switching and persisted page, filter, and widget states.
+- Added configurable Studio dashboard actions (`navigatePage`, `filter`, `resetFilters`) and back navigation bar.
+- Added bullet, stacked area, 100% stacked area, treemap, and funnel chart families in `@pallattu/charts` and Studio.
+- Added interval series and error bars, noncontiguous point selection and scatter lasso, and incremental streaming series updates (`appendPoints`, `patchLatestPoint`).
+
+## [0.5.0] - 2026-12-06
+
+- Added prior-period and window calculations (`lag`, `lead`, `diff`, `pctChange`, `rollingAvg`, `rollingSum`, `runningSum`, `rank`, `denseRank`, `shareOfTotal`) in `@pallattu/data` and Studio.
+- Added derived table columns (`valueGetter`), custom aggregates (`countDistinct` and custom functions), multi-level remote grouping, remote select-all descriptors, batch draft editing, multi-range selection and fill, automatic row height, cell spanning (`colSpan`/`rowSpan`), typed OpenXML `.xlsx` export, create-chart-from-range, find-in-results, calculated columns, and RTL localization.
+- Added small multiples (`ChartFacetConfig`), per-series styling, collision-aware data labels, and Studio standalone chart option parity.
+- Resolved table issues `#7` through `#13` and upgraded Vitest dev tooling.
+
+## [0.4.0] - 2026-12-03
+
+- Added visual returns-report authoring in Studio (`config.relationships`, date grains, conditional distinct counts, post-aggregation calculated fields, and chart annotations).
+- Split `@pallattu/react` into independent `@pallattu/react/table`, `@pallattu/react/charts`, and `@pallattu/react/deck` subpath exports.
+- Preserved Studio save state and revision tracking across DOM remounts, and detached replaced React object/callback refs cleanly.
+
+## [0.3.2] - 2026-12-03
+
+- Fixed `@pallattu/react` repository metadata for npm provenance publishing.
+
+## [0.3.1] - 2026-12-03
+
+- Added `SaveCoordinator` to prevent Studio save races and fixed forwarded React instance refs under Strict Mode.
+- Expanded Studio inspector controls and upgraded standalone demo pages with inline TypeScript/React code toggles and multi-level/streaming/remote Data Grid demos.
+
+## [0.3.0] - 2026-12-03
+
+- Added optional `@pallattu/react` adapter package (`PallattuTableView`, `PallattuChartView`, `PallattuDeckView`).
+- Added 24-widget and 50-batch streaming benchmarks, widget comments, and provider-neutral natural-language authoring adapter.
+
+## [0.2.0] - 2026-12-03
+
+- Added SSR import safety tests, i18n dictionaries, RTL layout support, static/semantic config diagnostics, and `SECURITY.md`.
+- Added widget convenience actions (duplicate, expand, inline title edit, manual refresh) and declarative `<pallattu-deck>` JSON `<script>` slot support.
+
+## [0.1.0] - 2026-12-03
+
+- Initial release of `@pallattu/data`, `@pallattu/layout`, `@pallattu/charts`, `@pallattu/table`, and `@pallattu/deck` with zero third-party runtime dependencies.
+- Added docs portal, interactive theme builder, quick search, and isolated packed-tarball verification (`npm run verify:packages`).

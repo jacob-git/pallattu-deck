@@ -40,7 +40,7 @@
     "url": "git+https://github.com/jacob-git/pallattu-deck.git",
     "directory": "packages/angular"
   },
-  "homepage": "https://github.com/jacob-git/pallattu-deck#readme",
+  "homepage": "https://deck.pallattu.dev",
   "bugs": "https://github.com/jacob-git/pallattu-deck/issues",
   "scripts": {
     "build": "ngc -p tsconfig.json",
