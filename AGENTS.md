@@ -96,9 +96,9 @@ WCAG 2.2 Level AA is the release target for all Pallattu user interfaces, includ
 
 ```bash
 npm run dev        # Start the Vite interactive playground
-npm run build      # Build all 5 packages in dependency order
+npm run build      # Build all 8 packages in dependency order
 npm run build:demo # Build the static playground bundle into dist-demo/
-npm run typecheck       # Type-check all 5 packages
+npm run typecheck       # Type-check all 8 packages
 npm test                # Run Vitest unit tests across packages/*/tests
 npm run verify:packages # Pack tarballs and verify isolated table, charts, and studio consumers
 npm run test:e2e        # Run Playwright browser workflow regression tests

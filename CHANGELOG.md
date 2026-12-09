@@ -2,6 +2,12 @@
 
 All notable changes to the Pallattu Deck monorepo are documented in this file.
 
+## [1.0.0] - 2026-12-09
+
+- First stable major release covering all eight workspace packages (`@pallattu/data`, `@pallattu/layout`, `@pallattu/charts`, `@pallattu/table`, `@pallattu/deck`, `@pallattu/react`, `@pallattu/vue`, and `@pallattu/angular`) with semantic versioning commitments for public APIs, JSON configuration/state schemas, and `--pd-*` theme tokens.
+- Stable 1.0.0 baseline across the product family: zero-dependency standalone Table (row and column virtualization, inline and batch editing with rollback, interactive pivot mode, multi-level grouping, remote row model, CSV/XLSX/print export), zero-dependency Charts (21 native SVG chart families, zoom/pan, range navigator, downsampling, facets, intervals, and SVG/PNG export), embeddable Studio (visual authoring, semantic joins, window calculations, typed parameters, named views, page composition, and Explain This Number metric lineage), standalone Web Components (`<pallattu-table>`, `<pallattu-chart>`, `<pallattu-deck>`), and optional React, Vue 3, and Angular adapters.
+- Modularized `@pallattu/table` and `@pallattu/deck` internal controllers into focused sub-modules without changing public APIs, and added author ORCID metadata to [CITATION.cff](CITATION.cff).
+
 ## [0.8.0] - 2026-12-08
 
 - Added Interactive Table Pivot Mode (`pivotable: true`, `TablePivotConfig`, `setPivotConfig()`, `computeTablePivot()`, and accessible inline field panel) supporting row and column dimensions, multi-level parent subtotals, row/column dimension swapping, six aggregations (`sum`, `avg`, `min`, `max`, `count`, `countDistinct`) computed directly over filtered local source rows, `TableState.pivot` persistence in named views, and grand totals.

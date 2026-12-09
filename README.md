@@ -10,7 +10,7 @@ The standalone Table includes pinned records, manual row ordering, column fittin
 
 | Package | Purpose | Runtime Dependencies |
 | --- | --- | --- |
-| `@pallattu/table` | Standalone virtualized interactive data table (row & wide-column virtualization, inline editing with undo/rollback, multi-level grouping, tree & detail rows, pinned totals, streaming transactions, remote row model, CSV & print export) | None (`{}`) |
+| `@pallattu/table` | Standalone virtualized interactive data table (row & wide-column virtualization, inline editing with undo/rollback, interactive pivot mode, multi-level grouping, tree & detail rows, pinned totals, streaming transactions, remote row model, CSV, XLSX & print export) | None (`{}`) |
 | `@pallattu/charts` | Standalone native SVG charts (21 chart families including combo, stacked area, funnel, treemap, bullet, waterfall, heatmap, box plot, histogram, bubble, scatter, KPI cards; zoom/pan, range navigator, downsampling, annotations, SVG/PNG export) | None (`{}`) |
 | `@pallattu/deck` | Embeddable dashboard studio composing tables, charts, multi-page reports, templates, semantic joins, scoped cross-filters, custom themes, diagnostics, comments, NL authoring adapter, async sources, and `<pallattu-deck>` Web Component | `@pallattu/*` workspace packages only |
 | `@pallattu/react` | Optional thin React wrappers (`PallattuTableView`, `PallattuChartView`, `PallattuDeckView`) with forwarded instance refs, Strict Mode cleanup, and SSR support | `@pallattu/*` + `react >= 18` peer |
