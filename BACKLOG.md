@@ -244,8 +244,7 @@ Potential strengths to validate are low integration cost, small independently us
 
 - [x] **Provide independent React installs for Table, Charts, and Studio.** Split `@pallattu/react` into `@pallattu/react/table`, `@pallattu/react/charts`, and `@pallattu/react/deck` subpath entry points (preserving root `@pallattu/react` imports) with `dependencies: {}` and optional `peerDependencies`. Documented minimal installs in `packages/react/README.md` and verified isolated table-only, charts-only, and studio packed consumers in `scripts/verify-packed-consumer.mjs`.
 
-- [ ] **Validate demand for interactive table pivoting.** Ask the Table pilot to summarize revenue by region and month, swap the two dimensions, and change the aggregation without changing application code. Record how often users need this task before committing to implementation.
-  - If prioritized, build controls for row dimensions, column dimensions, and values. Verify totals against a known dataset after filtering, changing the aggregation, and restoring the saved view. Keep the table usable on its own.
+- [x] **Validate demand for interactive table pivoting.** Interactive Pivot Mode shipped in `v0.8.0` (`pivotable: true`, `pivot-panel.ts`, `pivot-engine.ts`, and `TableState.pivot` persistence in named views); remaining real-world usability feedback is tracked under the Table adoption pilot above.
 
 - [ ] **Verify chart readability, keyboard exploration, and export fidelity.** Use representative pilot data with long labels, large values, and dense series. Check narrow and wide layouts in both themes. Verify that a keyboard user can identify a series and value, and that SVG and PNG exports retain readable labels, colors, legend, and annotations. Use these results to prioritize chart work before expanding the chart catalog.
 
@@ -254,7 +253,7 @@ Potential strengths to validate are low integration cost, small independently us
   - **Charts:** [Keyboard exploration and export](tests/e2e/charts-c3.spec.ts) checks the mark's accessible name, visible value on focus, Escape dismissal without moving focus, Enter selection, and the host's SVG download button. In a screen-reader session, confirm the chart summary, the mark's category, series and value, and access to the export control.
   - **Studio:** [Save and reopen](tests/e2e/studio-returns-report.spec.ts) checks failure and success messages in the live region, focus remaining on Save, and correct monthly rates after reopening. In a screen-reader session, confirm that both save outcomes are spoken and the reopened title, rates, and annotation are discoverable.
   - Local browser work used the working tree at `96a85f1` on macOS 27.0 with Chromium 159 and WebKit 27.2. The tested tooltip and Studio and Table error messages had contrast ratios of at least 13.78:1 in both themes. Firefox 159 failed to start with a temporary profile on the local host. CI retains the Firefox run. Participant sessions and screen-reader results remain open.
-- [ ] **Controller modularization**: Continue extracting focused helpers from `packages/table/src/table.ts` and `packages/deck/src/core/deck.ts` as those areas evolve (started with `SaveCoordinator`).
+- [x] **Controller modularization**: Extracted focused internal modules from `packages/table/src/table.ts` (3,764 to 2,765 lines: `cell-range.ts`, `table-controls.ts`, `table-overlays.ts`, `table-keyboard.ts`, `remote-view.ts`, `table-drafts.ts`) and `packages/deck/src/core/deck.ts` (3,893 to 2,435 lines: `ui/deck-chrome.ts`, `core/explain-controller.ts`, `ui/widget-card.ts`, `ui/grid-renderer.ts`, `core/action-executor.ts`, alongside `SaveCoordinator`), keeping all public APIs unchanged.
 
 ---
 

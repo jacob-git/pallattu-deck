@@ -53,7 +53,7 @@ packages/
 
 - **Sync Before Starting:** Before starting any local work, pull the latest changes from `main` (for example `git pull origin main`) so all edits begin from the current upstream state. If uncommitted local changes are present, inspect them before pulling.
 - **Testing:** Add meaningful automated coverage for new behavior and bug fixes. Use Vitest (`npm test`) for pure logic and Playwright (`npm run test:e2e`, `tests/e2e/`) for DOM/component behavior, pointer interactions, layout, focus, and resizing. The browser suite runs in CI and includes isolated packed-package consumers. Reuse the existing infrastructure; new dependencies still require the approval described above. Record manual verification and any remaining coverage gaps. Documentation-only edits do not need new tests.
-- **Modularity:** Keep source files focused and cohesive. Treat ~500 lines as a review signal, not a mandatory split. Extract modules around clear responsibilities, with behavior coverage in place before broad refactors.
+- **Modularity:** Keep source files focused and cohesive. Follow the file and function size limits under Code Hygiene & Best Practices below, and ensure behavior coverage is in place before broad refactors.
 - **Lifecycle:** Updates, destroy, and Web Component reconnection must have explicit state semantics. Release event listeners, observers, and pending work on teardown; verify repeated mount/update/destroy cycles and preserve dashboard edits across temporary element disconnection.
 - **Async & Edge Cases:** Any async data or I/O path must handle loading, empty, and error states cleanly, and guard against stale or out-of-order responses when filters, configs, or sources change. Pending work must not update destroyed widgets. Keep the existing synchronous in-memory API usable when adding async support.
 - **Package Integration:** Verify public exports, declarations, CSS, and cross-package dependencies from packed packages in a consumer outside workspace source aliases before release. Keep foundation packages free of runtime dependencies.
@@ -62,6 +62,17 @@ packages/
 - **Performance Claims:** Measure bundle size, initialization, interaction latency, rendering, and memory on documented workloads and devices. Treat targets as targets until verified; a large demo dataset alone does not establish production capacity.
 - **Documentation & Backlog:** Keep `README.md` and per-package READMEs in sync when public APIs or user-facing features change. Track planned work, wishlist items, and known fixes in `BACKLOG.md`, updating status as items are completed or discovered.
 - **Bug Tracking:** Use one GitHub issue per distinct bug, with severity, affected product, reproduction steps, expected/actual behavior, affected code, and regression-test acceptance criteria. Keep `BACKLOG.md` as the roadmap with short links to open issues. Link fixes and tests from the closing PR; retain completed milestones with follow-up issue links unless their acceptance criteria were never met.
+
+## Code Hygiene & Best Practices
+
+- **File Size Limits:** Keep new and extracted source files under 500 lines, with 800 lines as a hard cap for new modules. Do not add new feature blocks inline to existing oversized controllers (such as `table.ts`, `deck.ts`, `chart.ts`, or `inspector.ts`); extract new features or distinct responsibilities into focused internal modules instead.
+- **Function Clarity:** Keep functions focused on a single responsibility (aim for 80 lines or fewer). Prefer early returns, small named helpers, and shallow nesting over long multi-branch blocks.
+- **Pure Logic vs. DOM:** Separate pure data, math, layout, and state-transition logic (zero DOM dependencies, unit-tested in Vitest) from DOM/SVG rendering and controller orchestration.
+- **Acyclic Internal Modules:** Avoid circular runtime imports between controllers and extracted helpers. Use `import type` for type-only references and always include `.js` extensions on relative TypeScript imports.
+- **Live State in Callbacks:** Never capture mutable controller fields by value inside long-lived event listeners or async callbacks passed to extracted UI modules. Pass getter callbacks (for example `() => this.options`) so handlers always read current state.
+- **Focus and Rerender Safety:** Capture and restore focus whenever DOM subtrees are rebuilt, and avoid rerendering unrelated interactive panels (such as the Studio Inspector) during layout or resize-only reflows.
+- **Type Safety and Error Handling:** Respect strict TypeScript settings without resorting to `any` or unchecked casts. Avoid silent `catch` blocks; surface failures through documented callbacks, error states, or announcements.
+- **Clean Diffs:** Keep edits scoped to the task. Remove dead code, unused imports, and debug `console.log` calls before finishing, and preserve public exports and `package.json` dependencies during internal refactors.
 
 ## Accessibility requirements
 

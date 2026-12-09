@@ -1,28 +1,23 @@
 import {
   DataEngine,
-  decodeQuestionFromHash,
-  encodeQuestionToHash,
-  explainQueryMetric,
-  formatFieldLabel,
-  parseMetricQuestion,
-  reopenMetricQuestion,
   sanitizeMetricQuestion,
 } from '@pallattu/data';
 import {
   GridInteractionController,
   computeResponsiveColumns,
   findFirstAvailablePosition,
-  moveItem,
-  reflowForColumns,
-  resizeItem,
   type LayoutItem,
 } from '@pallattu/layout';
 import {
   applyBackResetBehavior,
-  buildActionFilters,
-  mergeActionFilters,
-  resolveMatchingActions,
 } from './actions.js';
+import {
+  buildDefaultWidgetInput,
+  computeKeyboardNudgeLayout,
+  executeDeckAction,
+  executeDeckWidgetActions,
+  type ActionExecutionDeps,
+} from './action-executor.js';
 import {
   captureBookmarkSnapshot,
   computeBookmarkApplication,
@@ -54,14 +49,10 @@ import {
 } from './config.js';
 import { diagnoseDeckConfig, type DeckDiagnostic } from './diagnostics.js';
 import {
-  renderExplainDrawer,
-  type ExplainHostDetailState,
-} from '../ui/explain-drawer.js';
-import {
-  buildQuestionFromExplanation,
   type DeckExplainDetailProvider,
   type DeckOpenAnalysisEvent,
 } from './explain.js';
+import { ExplainController } from './explain-controller.js';
 import { EventEmitter, type EventHandler } from './events.js';
 import { SaveCoordinator } from './save-coordinator.js';
 import { DeckStore } from './store.js';
@@ -99,7 +90,6 @@ import type {
   DeckSectionConfig,
   DeckTheme,
   DeckThemeTokens,
-  ExplainMetricContext,
   FieldSchema,
   FilterControlConfig,
   FilterRule,
@@ -109,34 +99,28 @@ import type {
   QuerySpec,
   RegisteredDataset,
   SavedMetricQuestion,
-  WidgetConditionalTone,
   WidgetConfig,
   WidgetDefinition,
-  WidgetInstance,
 } from './types.js';
 import { WidgetRegistry } from '../widgets/registry.js';
 import { renderCompositionBar } from '../ui/composition-bar.js';
+import {
+  renderDeckBookmarkBar,
+  renderDeckDrillBar,
+  renderDeckPageTabs,
+  renderDeckToolbar,
+  saveStatusText,
+} from '../ui/deck-chrome.js';
 import { renderFilterBar } from '../ui/filter-bar.js';
+import { renderDeckGrid, type ResolvedWidgetRenderEntry } from '../ui/grid-renderer.js';
 import { renderInspector } from '../ui/inspector.js';
 import { renderParameterBar } from '../ui/parameter-bar.js';
-
-interface MountedWidget {
-  cardEl: HTMLElement;
-  bodyEl: HTMLElement;
-  instance: WidgetInstance | null;
-  type: string;
-}
-
-function saveStatusText(status: DeckSaveStatus): string {
-  switch (status.status) {
-    case 'dirty': return `Unsaved (rev ${status.revision})`;
-    case 'saving': return 'Saving...';
-    case 'saved': return `Saved (rev ${status.revision})`;
-    case 'conflict': return `Conflict (rev ${status.revision})`;
-    case 'error': return `Save failed: ${status.error ?? 'error'}`;
-    default: return '';
-  }
-}
+import {
+  applyWidgetCardDecorations,
+  mountWidgetCard,
+  updateWidgetCardChrome,
+  type MountedWidget,
+} from '../ui/widget-card.js';
 
 export class PallattuDeck {
   private store: DeckStore;
@@ -176,16 +160,7 @@ export class PallattuDeck {
   private lastThemeSignature = '';
   private expandedWidgetId: string | null = null;
   private expandBackdropEl: HTMLElement | null = null;
-  private explainBackdropEl: HTMLElement | null = null;
-  private explainDrawerEl: HTMLElement | null = null;
-  private explainAbortController: AbortController | null = null;
-  private explainActiveWidgetId: string | null = null;
-  private explainTriggerEl: HTMLElement | null = null;
-  private explainCurrentExplanation: MetricExplanation | null = null;
-  private explainCurrentQuestion: SavedMetricQuestion | null = null;
-  private explainActiveTab: 'records' | 'numerator' | 'denominator' = 'records';
-  private explainHostDetailState: ExplainHostDetailState = { status: 'none' };
-  private explainShareHash: string | undefined = undefined;
+  private explainController: ExplainController;
 
   private showToolbar: boolean;
   private enableExplain: boolean;
@@ -245,6 +220,21 @@ export class PallattuDeck {
       onSaved: (savedConfig) => {
         this.events.emit('save', { config: savedConfig });
       },
+    });
+
+    this.explainController = new ExplainController({
+      getConfig: () => this.store.getConfig(),
+      getParameterValues: () => this.getParameterValues(),
+      getDataEngine: () => this.dataEngine,
+      filterRulesForWidget: (datasetId, widgetId) =>
+        this.filterRulesForWidget(datasetId, widgetId),
+      isEnableExplain: () => this.enableExplain,
+      getOnExplainDetail: () => this.onExplainDetail,
+      getOnOpenAnalysis: () => this.onOpenAnalysis,
+      saveMetricQuestion: (question) => this.saveMetricQuestion(question),
+      emitExplainMetric: (payload) => this.events.emit('explainMetric', payload),
+      emitOpenAnalysis: (event) => this.events.emit('openAnalysis', event),
+      announce: (message) => this.announce(message),
     });
 
     this.events.on('change', () => {
@@ -372,24 +362,25 @@ export class PallattuDeck {
     this.rootEl.addEventListener('keydown', this.handleRootKeyDown);
     this.workspaceEl.append(this.gridEl, this.inspectorEl);
 
-    this.explainBackdropEl = document.createElement('div');
-    this.explainBackdropEl.className = 'pd-explain-backdrop';
-    this.explainBackdropEl.hidden = true;
-    this.explainBackdropEl.style.display = 'none';
-    this.explainBackdropEl.addEventListener('click', (ev) => {
-      if (ev.target === this.explainBackdropEl) {
+    const explainBackdropEl = document.createElement('div');
+    explainBackdropEl.className = 'pd-explain-backdrop';
+    explainBackdropEl.hidden = true;
+    explainBackdropEl.style.display = 'none';
+    explainBackdropEl.addEventListener('click', (ev) => {
+      if (ev.target === explainBackdropEl) {
         this.closeExplainDrawer();
       }
     });
-    this.explainDrawerEl = document.createElement('div');
-    this.explainDrawerEl.className = 'pd-explain-drawer';
-    this.explainDrawerEl.setAttribute('role', 'dialog');
-    this.explainDrawerEl.setAttribute('aria-modal', 'true');
-    this.explainDrawerEl.setAttribute('aria-label', 'Explain this number');
-    this.explainDrawerEl.setAttribute('data-pd-explain-drawer', 'true');
-    this.explainBackdropEl.appendChild(this.explainDrawerEl);
+    const explainDrawerEl = document.createElement('div');
+    explainDrawerEl.className = 'pd-explain-drawer';
+    explainDrawerEl.setAttribute('role', 'dialog');
+    explainDrawerEl.setAttribute('aria-modal', 'true');
+    explainDrawerEl.setAttribute('aria-label', 'Explain this number');
+    explainDrawerEl.setAttribute('data-pd-explain-drawer', 'true');
+    explainBackdropEl.appendChild(explainDrawerEl);
+    this.explainController.attachElements(explainBackdropEl, explainDrawerEl);
 
-    this.rootEl.append(this.workspaceEl, this.explainBackdropEl, this.liveRegionEl);
+    this.rootEl.append(this.workspaceEl, explainBackdropEl, this.liveRegionEl);
 
     this.hostEl.appendChild(this.rootEl);
 
@@ -406,7 +397,7 @@ export class PallattuDeck {
             const nextCols = computeResponsiveColumns(this.gridEl.clientWidth, baseCols);
             if (this.activeColumns !== nextCols) {
               this.activeColumns = nextCols;
-              this.render();
+              this.render({ skipInspector: true });
               return;
             }
           }
@@ -463,13 +454,7 @@ export class PallattuDeck {
     this.expandBackdropEl?.remove();
     this.expandBackdropEl = null;
     this.expandedWidgetId = null;
-    this.explainAbortController?.abort();
-    this.explainAbortController = null;
-    this.explainBackdropEl?.remove();
-    this.explainBackdropEl = null;
-    this.explainDrawerEl = null;
-    this.explainCurrentExplanation = null;
-    this.explainCurrentQuestion = null;
+    this.explainController.unmount();
     this.appliedThemeProps = [];
     this.lastThemeSignature = '';
 
@@ -1254,24 +1239,7 @@ export class PallattuDeck {
   }
 
   private isWidgetExplainable(widget: WidgetConfig): boolean {
-    if (!(this.enableExplain || widget.options?.explainable === true)) return false;
-    if (widget.type !== 'kpi' && widget.type !== 'chart' && widget.type !== 'table') {
-      return false;
-    }
-    return Boolean(widget.query || widget.datasetId);
-  }
-
-  private resolveWidgetQueryForExplain(widget: WidgetConfig): {
-    resolvedWidget: WidgetConfig;
-    spec: QuerySpec;
-  } | null {
-    const config = this.store.getConfig();
-    const params = this.getParameterValues();
-    const resolvedWidget = resolveWidgetWithParameters(widget, config.parameters, params).widget;
-    const rawSpec = resolvedWidget.query ?? (resolvedWidget.datasetId ? { datasetId: resolvedWidget.datasetId } : null);
-    if (!rawSpec || !rawSpec.datasetId) return null;
-    const spec = resolveQueryWithParameters(rawSpec, params);
-    return { resolvedWidget, spec };
+    return this.explainController.isWidgetExplainable(widget);
   }
 
   explainWidgetMetric(
@@ -1285,89 +1253,14 @@ export class PallattuDeck {
       triggerEl?: HTMLElement | null;
     }
   ): MetricExplanation | null {
-    const widget = this.store.getConfig().widgets.find((w) => w.id === widgetId);
-    if (!widget) return null;
-    const resolved = this.resolveWidgetQueryForExplain(widget);
-    if (!resolved) return null;
-    const { resolvedWidget, spec } = resolved;
-
-    const optsYField =
-      typeof resolvedWidget.options?.yField === 'string' && resolvedWidget.options.yField
-        ? resolvedWidget.options.yField
-        : undefined;
-    const firstPostCalc = spec.postCalculatedFields?.[0]?.as;
-    const firstAgg = spec.aggregations?.[0]?.as ?? spec.aggregations?.[0]?.field;
-    const dataset = this.dataEngine.getDataset(spec.datasetId);
-    const firstKey = dataset?.rows[0] ? Object.keys(dataset.rows[0])[0] : undefined;
-    const measureField =
-      selection?.measureField ?? optsYField ?? firstPostCalc ?? firstAgg ?? firstKey;
-    if (!measureField) return null;
-
-    const explanation = explainQueryMetric(this.dataEngine, spec, {
-      measureField,
-      measureLabel: selection?.measureLabel ?? resolvedWidget.title,
-      groupValues: selection?.groupValues,
-      globalFilters: this.filterRulesForWidget(spec.datasetId, widget.id),
-      title: selection?.title ?? resolvedWidget.title,
-      splitByField: selection?.splitByField,
-    });
-
-    this.explainActiveWidgetId = widget.id;
-    this.explainTriggerEl =
-      selection?.triggerEl ??
-      (typeof document !== 'undefined' && document.activeElement instanceof HTMLElement
-        ? document.activeElement
-        : null);
-    this.explainCurrentExplanation = explanation;
-    this.explainCurrentQuestion = null;
-    this.explainActiveTab = 'records';
-    this.explainShareHash = undefined;
-    this.explainHostDetailState = { status: 'none' };
-
-    this.renderCurrentExplainDrawer(true);
-    this.loadHostExplainDetail(explanation);
-    this.events.emit('explainMetric', { widgetId: widget.id, explanation });
-    this.announce(`Opened explanation for ${explanation.title}.`);
-    return explanation;
+    return this.explainController.explainWidgetMetric(widgetId, selection);
   }
 
   openSavedQuestion(
     questionOrRaw: SavedMetricQuestion | string,
     triggerEl?: HTMLElement | null
   ): MetricExplanation | null {
-    let question: SavedMetricQuestion | null = null;
-    if (typeof questionOrRaw === 'string') {
-      const trimmed = questionOrRaw.trim();
-      if (trimmed.startsWith('#question=') || trimmed.startsWith('question=')) {
-        question = decodeQuestionFromHash(trimmed);
-      } else {
-        question = parseMetricQuestion(trimmed);
-      }
-    } else if (questionOrRaw && typeof questionOrRaw === 'object') {
-      question = sanitizeMetricQuestion(questionOrRaw);
-    }
-    if (!question) return null;
-
-    const explanation = reopenMetricQuestion(question, this.dataEngine);
-    this.explainActiveWidgetId = null;
-    this.explainTriggerEl =
-      triggerEl ??
-      (typeof document !== 'undefined' && document.activeElement instanceof HTMLElement
-        ? document.activeElement
-        : null);
-    this.explainCurrentExplanation = explanation;
-    this.explainCurrentQuestion = question;
-    this.explainActiveTab = 'records';
-    this.explainShareHash = undefined;
-    this.explainHostDetailState = { status: 'none' };
-
-    this.renderCurrentExplainDrawer(true);
-    if (question.freshnessMode !== 'snapshot') {
-      this.loadHostExplainDetail(explanation);
-    }
-    this.events.emit('explainMetric', { widgetId: question.id, explanation });
-    this.announce(`Opened saved question: ${question.title}.`);
-    return explanation;
+    return this.explainController.openSavedQuestion(questionOrRaw, triggerEl);
   }
 
   saveMetricQuestion(question: SavedMetricQuestion): void {
@@ -1382,268 +1275,7 @@ export class PallattuDeck {
   }
 
   closeExplainDrawer(restoreFocus = false): void {
-    this.explainAbortController?.abort();
-    this.explainAbortController = null;
-    this.explainCurrentExplanation = null;
-    this.explainCurrentQuestion = null;
-    this.explainActiveWidgetId = null;
-    this.explainShareHash = undefined;
-    this.explainHostDetailState = { status: 'none' };
-    if (this.explainBackdropEl) {
-      this.explainBackdropEl.hidden = true;
-      this.explainBackdropEl.style.display = 'none';
-      this.explainBackdropEl.classList.remove('pd-explain-open');
-    }
-    if (this.explainDrawerEl) {
-      this.explainDrawerEl.innerHTML = '';
-    }
-    if (restoreFocus && this.explainTriggerEl && this.explainTriggerEl.isConnected) {
-      this.explainTriggerEl.focus();
-    }
-    this.explainTriggerEl = null;
-    this.announce('Closed explanation drawer.');
-  }
-
-  private collectSplitFieldsForQuery(
-    datasetId: string,
-    joinRelationshipIds: string[] | undefined,
-    grouping: Array<{ field: string; value: unknown }>
-  ): Array<{ name: string; label: string }> {
-    const excluded = new Set(grouping.map((g) => g.field));
-    const seen = new Set<string>();
-    const results: Array<{ name: string; label: string }> = [];
-    const dsIds = [datasetId];
-
-    if (joinRelationshipIds && joinRelationshipIds.length > 0) {
-      const relMap = new Map(this.dataEngine.getRelationships().map((r) => [r.id, r]));
-      for (const relId of joinRelationshipIds) {
-        const rel = relMap.get(relId);
-        if (rel && !dsIds.includes(rel.toDataset)) {
-          dsIds.push(rel.toDataset);
-        }
-      }
-    }
-
-    for (const id of dsIds) {
-      const ds = this.dataEngine.getDataset(id);
-      if (!ds) continue;
-      for (const col of ds.schema) {
-        if (excluded.has(col.name) || seen.has(col.name)) continue;
-        if (col.type === 'string' || col.type === 'boolean' || col.type === 'date') {
-          if (/(_id|^id)$/i.test(col.name)) continue;
-          seen.add(col.name);
-          results.push({ name: col.name, label: col.label ?? formatFieldLabel(col.name) });
-        }
-      }
-    }
-    return results;
-  }
-
-  private resolveExplainValueFormat(
-    widget: WidgetConfig | undefined,
-    explanation: MetricExplanation
-  ): 'percent' | 'currency' | 'number' {
-    const rawFormat = widget?.options?.valueFormat;
-    if (rawFormat === 'percent') return 'percent';
-    if (rawFormat === 'currency') return 'currency';
-    if (rawFormat && typeof rawFormat === 'object') {
-      const style = (rawFormat as { style?: unknown }).style;
-      if (style === 'percent') return 'percent';
-      if (style === 'currency') return 'currency';
-    }
-    if (explanation.ratio || /rate|pct|percent|share|margin/i.test(explanation.measureField)) {
-      return 'percent';
-    }
-    return 'number';
-  }
-
-  private getExplainSyntheticOrActiveWidget(explanation: MetricExplanation): WidgetConfig | null {
-    if (this.explainActiveWidgetId) {
-      const existing = this.store.getConfig().widgets.find((w) => w.id === this.explainActiveWidgetId);
-      if (existing) {
-        return this.resolveWidgetQueryForExplain(existing)?.resolvedWidget ?? existing;
-      }
-    }
-    if (this.explainCurrentQuestion) {
-      return {
-        id: this.explainCurrentQuestion.id,
-        type: 'kpi',
-        title: explanation.title,
-        position: { x: 0, y: 0, w: 4, h: 2 },
-        datasetId: explanation.datasetId,
-        query: cloneConfig(this.explainCurrentQuestion.query),
-      };
-    }
-    return null;
-  }
-
-  private renderCurrentExplainDrawer(focusInitial = false): void {
-    if (!this.explainBackdropEl || !this.explainDrawerEl || !this.explainCurrentExplanation) return;
-    const explanation = this.explainCurrentExplanation;
-    const activeWidget = this.getExplainSyntheticOrActiveWidget(explanation);
-    const query = activeWidget?.query ?? { datasetId: explanation.datasetId };
-    const availableSplitFields = this.collectSplitFieldsForQuery(
-      explanation.datasetId,
-      query.joinRelationshipIds,
-      explanation.grouping
-    );
-    const valueFormat = this.resolveExplainValueFormat(activeWidget ?? undefined, explanation);
-
-    renderExplainDrawer(this.explainBackdropEl, this.explainDrawerEl, explanation, {
-      availableSplitFields,
-      activeTab: this.explainActiveTab,
-      valueFormat,
-      hostDetailState: this.explainHostDetailState,
-      shareHash: this.explainShareHash,
-      onSelectTab: (tab) => {
-        this.explainActiveTab = tab;
-        this.renderCurrentExplainDrawer(false);
-      },
-      onSplitChange: (splitField) => {
-        const groupValues: Record<string, unknown> = {};
-        for (const g of explanation.grouping) {
-          groupValues[g.field] = g.value;
-        }
-        const nextSpec = cloneConfig(query);
-        const nextExplanation = explainQueryMetric(this.dataEngine, nextSpec, {
-          measureField: explanation.measureField,
-          measureLabel: explanation.measureLabel,
-          groupValues: Object.keys(groupValues).length > 0 ? groupValues : undefined,
-          globalFilters: this.explainActiveWidgetId
-            ? this.filterRulesForWidget(nextSpec.datasetId, this.explainActiveWidgetId)
-            : (this.explainCurrentQuestion?.filters ?? []),
-          title: explanation.title,
-          splitByField: splitField || undefined,
-        });
-        this.explainCurrentExplanation = nextExplanation;
-        this.renderCurrentExplainDrawer(false);
-        this.loadHostExplainDetail(nextExplanation);
-      },
-      onRetryHostDetail: () => {
-        if (this.explainCurrentExplanation) {
-          this.loadHostExplainDetail(this.explainCurrentExplanation);
-        }
-      },
-      onOpenAnalysis: (target) => {
-        const widgetForQuestion: WidgetConfig = activeWidget ?? {
-          id: explanation.measureField,
-          type: 'kpi',
-          title: explanation.title,
-          position: { x: 0, y: 0, w: 4, h: 2 },
-          datasetId: explanation.datasetId,
-          query,
-        };
-        const question = buildQuestionFromExplanation({
-          widget: widgetForQuestion,
-          explanation,
-          freshnessMode: this.explainCurrentQuestion?.freshnessMode ?? 'live',
-        });
-        const event: DeckOpenAnalysisEvent = {
-          target,
-          question,
-          explanation,
-        };
-        this.events.emit('openAnalysis', event);
-        this.onOpenAnalysis?.(event);
-      },
-      onSaveQuestion: (mode) => {
-        const widgetForQuestion: WidgetConfig = activeWidget ?? {
-          id: explanation.measureField,
-          type: 'kpi',
-          title: explanation.title,
-          position: { x: 0, y: 0, w: 4, h: 2 },
-          datasetId: explanation.datasetId,
-          query,
-        };
-        const question = buildQuestionFromExplanation({
-          widget: widgetForQuestion,
-          explanation,
-          freshnessMode: mode,
-        });
-        this.saveMetricQuestion(question);
-        this.explainCurrentQuestion = question;
-        return question;
-      },
-      onShareQuestion: () => {
-        const widgetForQuestion: WidgetConfig = activeWidget ?? {
-          id: explanation.measureField,
-          type: 'kpi',
-          title: explanation.title,
-          position: { x: 0, y: 0, w: 4, h: 2 },
-          datasetId: explanation.datasetId,
-          query,
-        };
-        const question = buildQuestionFromExplanation({
-          widget: widgetForQuestion,
-          explanation,
-          freshnessMode: this.explainCurrentQuestion?.freshnessMode ?? 'live',
-        });
-        const hash = encodeQuestionToHash(question);
-        this.explainShareHash = hash;
-        this.renderCurrentExplainDrawer(false);
-        return hash;
-      },
-      onClose: () => {
-        this.closeExplainDrawer(true);
-      },
-    });
-
-    this.explainBackdropEl.hidden = false;
-    this.explainBackdropEl.style.display = 'flex';
-    this.explainBackdropEl.classList.add('pd-explain-open');
-    if (focusInitial) {
-      const closeBtn = this.explainDrawerEl.querySelector<HTMLElement>('.pd-explain-close');
-      closeBtn?.focus();
-    }
-  }
-
-  private loadHostExplainDetail(explanation: MetricExplanation): void {
-    this.explainAbortController?.abort();
-    this.explainAbortController = null;
-    if (!this.onExplainDetail) {
-      this.explainHostDetailState = { status: 'none' };
-      return;
-    }
-
-    const controller = new AbortController();
-    this.explainAbortController = controller;
-    this.explainHostDetailState = { status: 'loading' };
-    this.renderCurrentExplainDrawer(false);
-
-    const groupValues: Record<string, unknown> = {};
-    for (const g of explanation.grouping) {
-      groupValues[g.field] = g.value;
-    }
-    const activeWidget = this.getExplainSyntheticOrActiveWidget(explanation);
-    const context: ExplainMetricContext = {
-      title: explanation.title,
-      datasetId: explanation.datasetId,
-      measureField: explanation.measureField,
-      measureLabel: explanation.measureLabel,
-      aggregation: explanation.aggregationSummary,
-      ...(explanation.expression ? { expression: explanation.expression } : {}),
-      ...(Object.keys(groupValues).length > 0 ? { groupValues } : {}),
-      ...(explanation.dateRange ? { dateRange: explanation.dateRange } : {}),
-      filters: explanation.activeFilters,
-      ...(this.explainActiveWidgetId ? { sourceWidgetId: this.explainActiveWidgetId } : {}),
-      ...(activeWidget &&
-      (activeWidget.type === 'kpi' || activeWidget.type === 'chart' || activeWidget.type === 'table')
-        ? { sourceKind: activeWidget.type }
-        : {}),
-    };
-
-    Promise.resolve(this.onExplainDetail(context, controller.signal))
-      .then((result) => {
-        if (controller.signal.aborted || this.explainCurrentExplanation === null) return;
-        this.explainHostDetailState = result;
-        this.renderCurrentExplainDrawer(false);
-      })
-      .catch((err) => {
-        if (controller.signal.aborted || this.explainCurrentExplanation === null) return;
-        const message = err instanceof Error ? err.message : String(err);
-        this.explainHostDetailState = { status: 'error', message };
-        this.renderCurrentExplainDrawer(false);
-      });
+    this.explainController.close(restoreFocus);
   }
 
   drillDown(
@@ -2055,11 +1687,34 @@ export class PallattuDeck {
     this.announce('Reset drill path and restored original context.');
   }
 
+  private getActionExecutionDeps(): ActionExecutionDeps {
+    return {
+      getConfig: () => this.store.getConfig(),
+      getActivePageId: () => this.getActivePageId(),
+      getNavigationStack: () => this.getNavigationStack(),
+      pushNavigationEntry: (entry) => this.navigationStack.push(entry),
+      setFilters: (filters) => this.setFilters(filters),
+      setActivePageWithFilters: (pageId, filters) => this.store.setActivePage(pageId, filters),
+      emitFilterChange: (filters) => this.events.emit('filterChange', { filters }),
+      emitNavigationChange: (activePageId) =>
+        this.events.emit('navigationChange', {
+          stack: this.getNavigationStack(),
+          activePageId,
+        }),
+      emitChange: () => this.events.emit('change', { config: this.store.getConfig() }),
+      emitActionExecuted: (execEvent) => {
+        this.events.emit('actionExecuted', execEvent);
+        this.onActionExecuted?.(execEvent);
+      },
+      announce: (message) => this.announce(message),
+    };
+  }
+
   triggerAction(actionId: string, payload: Omit<DeckDrillThroughEvent, 'widgetId'>): boolean {
     const cfg = this.store.getConfig();
     const action = (cfg.actions ?? []).find((a) => a.id === actionId);
     if (!action) return false;
-    return this.executeSingleAction(action, action.sourceWidgetId, payload);
+    return executeDeckAction(action, action.sourceWidgetId, payload, this.getActionExecutionDeps());
   }
 
   private executeWidgetActions(
@@ -2067,111 +1722,7 @@ export class PallattuDeck {
     trigger: DeckActionTrigger,
     payload: Omit<DeckDrillThroughEvent, 'widgetId'>
   ): boolean {
-    const cfg = this.store.getConfig();
-    const matched = resolveMatchingActions(cfg.actions, widgetId, trigger);
-    if (matched.length === 0) return false;
-    let executedAny = false;
-    for (const action of matched) {
-      if (this.executeSingleAction(action, widgetId, payload)) {
-        executedAny = true;
-      }
-    }
-    return executedAny;
-  }
-
-  private executeSingleAction(
-    action: DeckActionConfig,
-    widgetId: string,
-    payload: Omit<DeckDrillThroughEvent, 'widgetId'>
-  ): boolean {
-    const cfg = this.store.getConfig();
-    const sourceWidget = cfg.widgets.find((w) => w.id === widgetId);
-    const fromPageId = this.getActivePageId();
-
-    if (action.kind === 'resetFilters') {
-      const targetDs = action.targetDatasetId;
-      const nextFilters =
-        action.filterScope === 'dataset' && targetDs
-          ? cfg.filters.filter(
-              (f) => f.datasetId !== targetDs && f.targetDatasetId !== targetDs
-            )
-          : [];
-      this.setFilters(nextFilters);
-      const execEvent: DeckActionExecutedEvent = {
-        action: cloneConfig(action),
-        sourceWidgetId: widgetId,
-        fromPageId,
-        toPageId: fromPageId,
-        appliedFilters: [],
-        navigationDepth: this.navigationStack.length,
-      };
-      this.events.emit('actionExecuted', execEvent);
-      this.onActionExecuted?.(execEvent);
-      return true;
-    }
-
-    const { rules, summary } = buildActionFilters(action, sourceWidget, payload);
-
-    if (action.kind === 'filter') {
-      const nextFilters = mergeActionFilters(cfg.filters, rules);
-      this.setFilters(nextFilters);
-      const execEvent: DeckActionExecutedEvent = {
-        action: cloneConfig(action),
-        sourceWidgetId: widgetId,
-        fromPageId,
-        toPageId: fromPageId,
-        appliedFilters: cloneConfig(rules),
-        navigationDepth: this.navigationStack.length,
-      };
-      this.events.emit('actionExecuted', execEvent);
-      this.onActionExecuted?.(execEvent);
-      return true;
-    }
-
-    if (action.kind === 'navigatePage' && action.targetPageId) {
-      const targetPage = cfg.pages?.find((p) => p.id === action.targetPageId);
-      if (!targetPage) return false;
-
-      const originFilters = cloneConfig(cfg.filters);
-      const nextFilters = mergeActionFilters(cfg.filters, rules);
-      const entry: DeckNavigationEntry = {
-        actionId: action.id,
-        actionLabel: action.label ?? targetPage.title,
-        sourceWidgetId: widgetId,
-        fromPageId,
-        toPageId: targetPage.id,
-        originFilters,
-        appliedFilterIds: rules
-          .map((r) => r.id)
-          .filter((id): id is string => typeof id === 'string' && id.length > 0),
-        parameterSummary: summary,
-        resetBehavior: action.resetBehavior ?? 'restoreOrigin',
-      };
-      this.navigationStack.push(entry);
-      this.store.setActivePage(targetPage.id, nextFilters);
-      this.events.emit('filterChange', { filters: nextFilters });
-      this.events.emit('navigationChange', {
-        stack: this.getNavigationStack(),
-        activePageId: targetPage.id,
-      });
-      this.events.emit('change', { config: this.store.getConfig() });
-      this.announce(
-        summary ? `Opened ${targetPage.title} filtered by ${summary}.` : `Opened ${targetPage.title}.`
-      );
-      const execEvent: DeckActionExecutedEvent = {
-        action: cloneConfig(action),
-        sourceWidgetId: widgetId,
-        fromPageId,
-        toPageId: targetPage.id,
-        appliedFilters: cloneConfig(rules),
-        navigationDepth: this.navigationStack.length,
-      };
-      this.events.emit('actionExecuted', execEvent);
-      this.onActionExecuted?.(execEvent);
-      return true;
-    }
-
-    return false;
+    return executeDeckWidgetActions(widgetId, trigger, payload, this.getActionExecutionDeps());
   }
 
   getActivePageId(): string | null {
@@ -2319,7 +1870,7 @@ export class PallattuDeck {
     return cloneConfig(config);
   }
 
-  private render(): void {
+  private render(options?: { skipInspector?: boolean }): void {
     if (!this.rootEl || !this.gridEl) return;
 
     const { config, mode, selectedWidgetId } = this.store.getState();
@@ -2511,7 +2062,7 @@ export class PallattuDeck {
       previewSheets
     );
 
-    if (this.inspectorEl) {
+    if (this.inspectorEl && !options?.skipInspector) {
       const selectedWidget =
         mode === 'edit' && selectedWidgetId
           ? config.widgets.find((w) => w.id === selectedWidgetId) ?? null
@@ -2555,357 +2106,85 @@ export class PallattuDeck {
 
   private renderPageTabs(config: DeckConfig, mode: DeckMode): void {
     if (!this.pageTabsEl) return;
-    const pages = config.pages ?? [];
-    if (pages.length === 0) {
-      this.pageTabsEl.style.display = 'none';
-      this.pageTabsEl.innerHTML = '';
-      return;
-    }
-
-    const activeId = this.getActivePageId();
-    this.pageTabsEl.style.display = 'flex';
-    this.pageTabsEl.innerHTML = '';
-
-    for (const page of pages) {
-      const isActive = page.id === activeId;
-      const tab = document.createElement('button');
-      tab.type = 'button';
-      tab.className = isActive ? 'pd-page-tab pd-page-tab-active' : 'pd-page-tab';
-      tab.setAttribute('role', 'tab');
-      tab.setAttribute('aria-selected', String(isActive));
-      tab.dataset.pdPageId = page.id;
-      tab.textContent = page.title;
-      tab.addEventListener('click', () => this.setActivePage(page.id));
-      this.pageTabsEl.appendChild(tab);
-    }
-
-    if (mode === 'edit') {
-      const addBtn = document.createElement('button');
-      addBtn.type = 'button';
-      addBtn.className = 'pd-page-tab pd-page-tab-add';
-      addBtn.textContent = '+ Page';
-      addBtn.addEventListener('click', () => this.addPage(`Page ${pages.length + 1}`));
-      this.pageTabsEl.appendChild(addBtn);
-    }
+    renderDeckPageTabs(this.pageTabsEl, config, this.getActivePageId(), mode, {
+      onSelectPage: (pageId) => this.setActivePage(pageId),
+      onAddPage: (title) => this.addPage(title),
+    });
   }
 
   private renderBookmarkBar(config: DeckConfig, mode: DeckMode): void {
     if (!this.bookmarkBarEl) return;
-    const bookmarks = config.bookmarks ?? [];
-    if (bookmarks.length === 0 && mode !== 'edit') {
-      this.bookmarkBarEl.style.display = 'none';
-      this.bookmarkBarEl.innerHTML = '';
-      return;
-    }
-
-    this.bookmarkBarEl.style.display = 'flex';
-    this.bookmarkBarEl.innerHTML = '';
-
-    const label = document.createElement('span');
-    label.className = 'pd-bookmark-label';
-    label.textContent = 'Views';
-    this.bookmarkBarEl.appendChild(label);
-
-    const list = document.createElement('div');
-    list.className = 'pd-bookmark-list';
-    for (const bm of bookmarks) {
-      const itemWrap = document.createElement('div');
-      itemWrap.className = 'pd-bookmark-item';
-
-      const isActive = config.activeBookmarkId === bm.id;
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = isActive ? 'pd-btn pd-bookmark-pill pd-bookmark-pill-active' : 'pd-btn pd-bookmark-pill';
-      btn.setAttribute('data-pd-bookmark-id', bm.id);
-      btn.setAttribute('aria-pressed', String(isActive));
-      if (bm.description) btn.title = bm.description;
-      btn.textContent = bm.name;
-      btn.addEventListener('click', () => {
-        this.applyBookmark(bm.id);
-      });
-      itemWrap.appendChild(btn);
-
-      if (mode === 'edit') {
-        const rmBtn = document.createElement('button');
-        rmBtn.type = 'button';
-        rmBtn.className = 'pd-btn-mini';
-        rmBtn.setAttribute('data-pd-bookmark-remove', bm.id);
-        rmBtn.setAttribute('aria-label', `Remove view ${bm.name}`);
-        rmBtn.textContent = '×';
-        rmBtn.addEventListener('click', () => {
-          this.removeBookmark(bm.id);
-        });
-        itemWrap.appendChild(rmBtn);
-      }
-
-      list.appendChild(itemWrap);
-    }
-    this.bookmarkBarEl.appendChild(list);
-
-    if (this.bookmarkFormOpen) {
-      const form = document.createElement('div');
-      form.className = 'pd-bookmark-form';
-
-      const nameInput = document.createElement('input');
-      nameInput.type = 'text';
-      nameInput.className = 'pd-input pd-bookmark-input';
-      nameInput.placeholder = 'View name (e.g. Q3 Exceptions)';
-      nameInput.setAttribute('data-pd-bookmark-name-input', 'true');
-      nameInput.setAttribute('aria-label', 'New bookmark view name');
-
-      const confirmBtn = document.createElement('button');
-      confirmBtn.type = 'button';
-      confirmBtn.className = 'pd-btn pd-btn-primary pd-bookmark-save-btn';
-      confirmBtn.setAttribute('data-pd-bookmark-save-confirm', 'true');
-      confirmBtn.textContent = 'Save View';
-      const commitSave = () => {
-        const name = nameInput.value.trim();
-        if (!name) return;
+    renderDeckBookmarkBar(this.bookmarkBarEl, config, mode, this.bookmarkFormOpen, {
+      onApplyBookmark: (id) => {
+        this.applyBookmark(id);
+      },
+      onRemoveBookmark: (id) => {
+        this.removeBookmark(id);
+      },
+      onSaveBookmark: (name) => {
         this.saveBookmark({ name });
-      };
-      confirmBtn.addEventListener('click', commitSave);
-      nameInput.addEventListener('keydown', (ev) => {
-        if (ev.key === 'Enter') {
-          ev.preventDefault();
-          commitSave();
-        } else if (ev.key === 'Escape') {
-          ev.preventDefault();
-          this.bookmarkFormOpen = false;
-          this.renderBookmarkBar(this.store.getConfig(), this.store.getMode());
-        }
-      });
-
-      const cancelBtn = document.createElement('button');
-      cancelBtn.type = 'button';
-      cancelBtn.className = 'pd-btn-mini';
-      cancelBtn.textContent = 'Cancel';
-      cancelBtn.addEventListener('click', () => {
-        this.bookmarkFormOpen = false;
+      },
+      onSetBookmarkFormOpen: (open) => {
+        this.bookmarkFormOpen = open;
         this.renderBookmarkBar(this.store.getConfig(), this.store.getMode());
-      });
-
-      form.append(nameInput, confirmBtn, cancelBtn);
-      this.bookmarkBarEl.appendChild(form);
-    } else {
-      const saveToggle = document.createElement('button');
-      saveToggle.type = 'button';
-      saveToggle.className = 'pd-btn-mini pd-bookmark-save-toggle';
-      saveToggle.setAttribute('data-pd-bookmark-save-toggle', 'true');
-      saveToggle.textContent = '+ Save View';
-      saveToggle.addEventListener('click', () => {
-        this.bookmarkFormOpen = true;
-        this.renderBookmarkBar(this.store.getConfig(), this.store.getMode());
-        this.bookmarkBarEl
-          ?.querySelector<HTMLInputElement>('[data-pd-bookmark-name-input="true"]')
-          ?.focus();
-      });
-      this.bookmarkBarEl.appendChild(saveToggle);
-    }
+      },
+    });
   }
 
   private renderDrillBar(config: DeckConfig): void {
     if (!this.drillBarEl) return;
-    if (this.navigationStack.length === 0) {
-      this.drillBarEl.style.display = 'none';
-      this.drillBarEl.innerHTML = '';
-      return;
-    }
-
-    const topEntry = this.navigationStack[this.navigationStack.length - 1]!;
-    const fromTitle =
-      config.pages?.find((p) => p.id === topEntry.fromPageId)?.title ?? 'Origin';
-    const currentId = this.getActivePageId();
-    const currentTitle =
-      config.pages?.find((p) => p.id === currentId)?.title ?? topEntry.actionLabel;
-
-    this.drillBarEl.style.display = 'flex';
-    this.drillBarEl.innerHTML = '';
-
-    const backBtn = document.createElement('button');
-    backBtn.type = 'button';
-    backBtn.className = 'pd-btn pd-drill-back-btn';
-    backBtn.setAttribute('data-pd-drill-back', 'true');
-    backBtn.textContent = `← Back to ${fromTitle}`;
-    backBtn.addEventListener('click', () => {
-      this.navigateBack();
-    });
-    this.drillBarEl.appendChild(backBtn);
-
-    const crumb = document.createElement('span');
-    crumb.className = 'pd-drill-crumb';
-    crumb.textContent = `${fromTitle} / ${currentTitle}`;
-    this.drillBarEl.appendChild(crumb);
-
-    if (topEntry.parameterSummary) {
-      const ctxPill = document.createElement('span');
-      ctxPill.className = 'pd-drill-context';
-      ctxPill.setAttribute('data-pd-drill-context', 'true');
-      ctxPill.textContent = topEntry.parameterSummary;
-      this.drillBarEl.appendChild(ctxPill);
-    }
-
-    const resetLabel =
-      topEntry.resetBehavior === 'restoreOrigin'
-        ? 'Restores original context on back'
-        : topEntry.resetBehavior === 'clearActionFilters'
-          ? 'Clears drill filter on back'
-          : 'Keeps filters on back';
-    const meta = document.createElement('span');
-    meta.className = 'pd-drill-meta';
-    meta.textContent = resetLabel;
-    this.drillBarEl.appendChild(meta);
-
-    if (this.navigationStack.length > 1) {
-      const resetPathBtn = document.createElement('button');
-      resetPathBtn.type = 'button';
-      resetPathBtn.className = 'pd-btn-mini';
-      resetPathBtn.setAttribute('data-pd-drill-reset', 'true');
-      resetPathBtn.textContent = 'Reset Path';
-      resetPathBtn.addEventListener('click', () => {
-        this.resetNavigationPath();
-      });
-      this.drillBarEl.appendChild(resetPathBtn);
-    }
+    renderDeckDrillBar(
+      this.drillBarEl,
+      config,
+      this.navigationStack,
+      this.getActivePageId(),
+      {
+        onNavigateBack: () => {
+          this.navigateBack();
+        },
+        onResetNavigationPath: () => {
+          this.resetNavigationPath();
+        },
+      }
+    );
   }
 
   private renderToolbar(config: DeckConfig, mode: DeckMode): void {
     if (!this.toolbarEl) return;
-    const activeEl =
-      typeof document !== 'undefined' && this.toolbarEl.contains(document.activeElement)
-        ? (document.activeElement as HTMLElement)
-        : null;
-    const activeFocusKey = activeEl?.dataset.pdFocusKey ?? null;
-    this.toolbarEl.innerHTML = '';
-
-    const titleEl = document.createElement('div');
-    titleEl.className = 'pd-toolbar-title';
-    titleEl.textContent = config.title;
-
-    const actionsEl = document.createElement('div');
-    actionsEl.className = 'pd-toolbar-actions';
-
-    if (config.filters.length > 0) {
-      for (const rule of config.filters) {
-        const pill = document.createElement('span');
-        pill.className = 'pd-filter-pill';
-        const formattedValue = Array.isArray(rule.value)
-          ? rule.operator === 'between'
-            ? `${String(rule.value[0])} to ${String(rule.value[1])}`
-            : rule.value.map(String).join(', ')
-          : `${rule.operator === 'gte' ? '>= ' : rule.operator === 'lte' ? '<= ' : ''}${String(rule.value)}`;
-        pill.textContent = `${rule.field}: ${formattedValue}`;
-        actionsEl.appendChild(pill);
+    renderDeckToolbar(
+      this.toolbarEl,
+      {
+        config,
+        mode,
+        messages: this.messages,
+        capabilities: this.capabilities,
+        widgetDefinitions: this.registry.list(),
+        canUndo: this.store.canUndo,
+        canRedo: this.store.canRedo,
+        saveStatus: this.saveCoordinator.getStatus(),
+        hasOnSave: Boolean(this.onSave),
+      },
+      {
+        onClearFilters: () => this.setFilters([]),
+        onAddWidgetOfType: (type) => this.createDefaultWidgetOfType(type),
+        onUndo: () => {
+          this.undo();
+        },
+        onRedo: () => {
+          this.redo();
+        },
+        onToggleMode: (nextMode) => this.setMode(nextMode),
+        onSave: () => {
+          void this.save().catch(() => {
+            // The save coordinator has already reported the failure.
+          });
+        },
       }
-      const clearBtn = this.createButton('Clear Filters', () => this.setFilters([]));
-      clearBtn.dataset.pdFocusKey = 'clear-filters';
-      actionsEl.appendChild(clearBtn);
-    }
-
-    if (mode === 'edit') {
-      const addSelect = document.createElement('select');
-      addSelect.className = 'pd-select pd-add-widget-select';
-      addSelect.dataset.pdFocusKey = 'add-widget';
-      addSelect.setAttribute('aria-label', 'Add widget');
-
-      const placeholderOpt = document.createElement('option');
-      placeholderOpt.value = '';
-      placeholderOpt.textContent = this.messages.addWidget ?? '+ Add Widget';
-      addSelect.appendChild(placeholderOpt);
-
-      for (const def of this.registry.list()) {
-        if (
-          this.capabilities.allowedWidgetTypes &&
-          !this.capabilities.allowedWidgetTypes.includes(def.type)
-        ) {
-          continue;
-        }
-        const opt = document.createElement('option');
-        opt.value = def.type;
-        opt.textContent = def.label;
-        addSelect.appendChild(opt);
-      }
-
-      addSelect.addEventListener('change', () => {
-        const type = addSelect.value;
-        if (!type) return;
-        addSelect.value = '';
-        this.createDefaultWidgetOfType(type);
-      });
-
-      const undoBtn = this.createButton(
-        this.messages.undo ?? 'Undo',
-        () => this.undo(),
-        !this.store.canUndo
-      );
-      undoBtn.dataset.pdFocusKey = 'undo';
-      const redoBtn = this.createButton(
-        this.messages.redo ?? 'Redo',
-        () => this.redo(),
-        !this.store.canRedo
-      );
-      redoBtn.dataset.pdFocusKey = 'redo';
-      actionsEl.append(addSelect, undoBtn, redoBtn);
-    }
-
-    const saveStatus = this.saveCoordinator.getStatus();
-    if (saveStatus.status !== 'clean') {
-      const statusBadge = document.createElement('span');
-      statusBadge.setAttribute('data-pd-save-status', saveStatus.status);
-      statusBadge.style.fontSize = '11px';
-      statusBadge.style.fontWeight = '600';
-      statusBadge.style.padding = '2px 8px';
-      statusBadge.style.borderRadius = '999px';
-      statusBadge.style.color =
-        saveStatus.status === 'error' || saveStatus.status === 'conflict'
-          ? 'var(--pd-text)'
-          : 'var(--pd-text-muted)';
-      statusBadge.textContent = saveStatusText(saveStatus);
-      actionsEl.appendChild(statusBadge);
-    }
-
-    if (this.capabilities.allowEdit !== false) {
-      const modeBtn = this.createButton(
-        mode === 'edit'
-          ? (this.messages.doneEditing ?? 'Done Editing')
-          : (this.messages.editDashboard ?? 'Edit Dashboard'),
-        () => this.setMode(mode === 'edit' ? 'view' : 'edit'),
-        false,
-        mode === 'edit' ? 'primary' : 'default'
-      );
-      modeBtn.dataset.pdFocusKey = 'mode';
-      actionsEl.appendChild(modeBtn);
-    }
-
-    if (this.onSave) {
-      const saveBtn = this.createButton(this.messages.save ?? 'Save', () => {
-        void this.save().catch(() => {
-          // The save coordinator has already reported the failure.
-        });
-      });
-      saveBtn.dataset.pdFocusKey = 'save';
-      actionsEl.appendChild(saveBtn);
-    }
-
-    this.toolbarEl.append(titleEl, actionsEl);
-
-    if (activeFocusKey) {
-      const nextTarget = this.toolbarEl.querySelector<HTMLElement>(
-        `[data-pd-focus-key="${activeFocusKey}"]`
-      );
-      if (nextTarget && !(nextTarget as HTMLButtonElement).disabled) {
-        nextTarget.focus();
-      } else {
-        this.toolbarEl.querySelector<HTMLElement>('[data-pd-focus-key="mode"]')?.focus();
-      }
-    }
+    );
   }
 
   private ensureMountedWidgetCard(
-    entry: {
-      widget: WidgetConfig;
-      visible: boolean;
-      tone: WidgetConditionalTone;
-    },
+    entry: ResolvedWidgetRenderEntry,
     mode: DeckMode,
     selectedWidgetId: string | null,
     options?: {
@@ -2929,148 +2208,32 @@ export class PallattuDeck {
       mounted = this.mountWidgetCard(widget, mode);
       this.mountedWidgets.set(widget.id, mounted);
     } else {
-      this.updateWidgetCardChrome(mounted.cardEl, widget, mode, selectedWidgetId);
+      const dsId = widget.query?.datasetId ?? widget.datasetId;
+      updateWidgetCardChrome(mounted.cardEl, widget, mode, selectedWidgetId, {
+        explainable: this.isWidgetExplainable(widget),
+        isAsync: Boolean(dsId && this.asyncSourcesMeta.has(dsId)),
+      });
       mounted.instance?.update?.(widget, mode);
     }
 
-    if (tone !== 'default') {
-      mounted.cardEl.dataset.pdTone = tone;
-    } else {
-      delete mounted.cardEl.dataset.pdTone;
-    }
-
-    const hiddenOnNarrow = Boolean(options?.hiddenOnNarrow);
-    const isHiddenInEdit = mode === 'edit' && (!visible || hiddenOnNarrow);
-    mounted.cardEl.classList.toggle('pd-widget-conditional-hidden', isHiddenInEdit);
-    let badge = mounted.cardEl.querySelector<HTMLElement>('[data-pd-conditional-hidden="true"]');
-    if (isHiddenInEdit) {
-      const badgeLabel = hiddenOnNarrow ? 'Hidden on narrow screens' : 'Hidden in view mode';
-      if (!badge) {
-        badge = document.createElement('span');
-        badge.className = 'pd-conditional-badge';
-        badge.setAttribute('data-pd-conditional-hidden', 'true');
-        const actionsWrap = mounted.cardEl.querySelector('.pd-widget-actions');
-        const headerEl = mounted.cardEl.querySelector('.pd-widget-header');
-        if (headerEl && actionsWrap) {
-          headerEl.insertBefore(badge, actionsWrap);
-        } else if (headerEl) {
-          headerEl.appendChild(badge);
-        }
+    applyWidgetCardDecorations(
+      mounted.cardEl,
+      widget,
+      mode,
+      tone,
+      visible,
+      selectedWidgetId,
+      options,
+      {
+        onMoveNarrow: (id, delta) => this.moveWidgetInNarrowLayout(id, delta),
+        onToggleNarrowHidden: (id) => this.toggleWidgetNarrowHidden(id),
       }
-      badge.textContent = badgeLabel;
-    } else {
-      badge?.remove();
-    }
-
-    const actionsWrap = mounted.cardEl.querySelector<HTMLElement>('.pd-widget-actions');
-    if (actionsWrap) {
-      actionsWrap.querySelector('.pd-narrow-controls')?.remove();
-      if (options?.isNarrowEdit) {
-        const narrowWrap = document.createElement('span');
-        narrowWrap.className = 'pd-narrow-controls';
-
-        const upBtn = document.createElement('button');
-        upBtn.type = 'button';
-        upBtn.className = 'pd-btn-mini';
-        upBtn.textContent = '↑';
-        upBtn.disabled = options.canMoveUp === false;
-        upBtn.setAttribute('data-pd-narrow-up', widget.id);
-        upBtn.setAttribute('aria-label', `Move ${widget.title} up on narrow screens`);
-        upBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
-        upBtn.addEventListener('click', (ev) => {
-          ev.stopPropagation();
-          this.moveWidgetInNarrowLayout(widget.id, -1);
-        });
-
-        const downBtn = document.createElement('button');
-        downBtn.type = 'button';
-        downBtn.className = 'pd-btn-mini';
-        downBtn.textContent = '↓';
-        downBtn.disabled = options.canMoveDown === false;
-        downBtn.setAttribute('data-pd-narrow-down', widget.id);
-        downBtn.setAttribute('aria-label', `Move ${widget.title} down on narrow screens`);
-        downBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
-        downBtn.addEventListener('click', (ev) => {
-          ev.stopPropagation();
-          this.moveWidgetInNarrowLayout(widget.id, 1);
-        });
-
-        const hideBtn = document.createElement('button');
-        hideBtn.type = 'button';
-        hideBtn.className = 'pd-btn-mini';
-        hideBtn.textContent = hiddenOnNarrow ? 'Show' : 'Hide';
-        hideBtn.setAttribute('data-pd-narrow-hide', widget.id);
-        hideBtn.setAttribute(
-          'aria-label',
-          `${hiddenOnNarrow ? 'Show' : 'Hide'} ${widget.title} on narrow screens`
-        );
-        hideBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
-        hideBtn.addEventListener('click', (ev) => {
-          ev.stopPropagation();
-          this.toggleWidgetNarrowHidden(widget.id);
-        });
-
-        narrowWrap.append(upBtn, downBtn, hideBtn);
-        actionsWrap.insertBefore(narrowWrap, actionsWrap.firstChild);
-      }
-    }
-
-    mounted.cardEl.classList.toggle('pd-widget-selected', widget.id === selectedWidgetId);
+    );
     return mounted;
   }
 
-  private createSectionHeaderEl(section: DeckSectionConfig): HTMLElement {
-    const header = document.createElement('div');
-    header.className = 'pd-section-header';
-
-    const titleWrap = document.createElement('div');
-    titleWrap.className = 'pd-section-title-wrap';
-
-    if (section.collapsible) {
-      const toggleBtn = document.createElement('button');
-      toggleBtn.type = 'button';
-      toggleBtn.className = 'pd-section-toggle';
-      toggleBtn.setAttribute('data-pd-section-toggle', section.id);
-      toggleBtn.setAttribute('aria-expanded', String(!section.collapsed));
-      toggleBtn.textContent = section.collapsed ? '▸' : '▾';
-      toggleBtn.setAttribute(
-        'aria-label',
-        `${section.collapsed ? 'Expand' : 'Collapse'} ${section.title}`
-      );
-      toggleBtn.addEventListener('click', () => this.toggleSectionCollapsed(section.id));
-      titleWrap.appendChild(toggleBtn);
-    }
-
-    const heading = document.createElement('h2');
-    heading.className = 'pd-section-title';
-    heading.textContent = section.title;
-    titleWrap.appendChild(heading);
-
-    if (section.description) {
-      const desc = document.createElement('span');
-      desc.className = 'pd-section-desc';
-      desc.textContent = section.description;
-      titleWrap.appendChild(desc);
-    }
-
-    header.appendChild(titleWrap);
-
-    if (section.pageBreakBefore) {
-      const pill = document.createElement('span');
-      pill.className = 'pd-section-break-pill';
-      pill.textContent = 'Page break before';
-      header.appendChild(pill);
-    }
-
-    return header;
-  }
-
   private renderWidgets(
-    resolvedWidgets: Array<{
-      widget: WidgetConfig;
-      visible: boolean;
-      tone: WidgetConditionalTone;
-    }>,
+    resolvedWidgets: ResolvedWidgetRenderEntry[],
     mode: DeckMode,
     selectedWidgetId: string | null,
     effectiveColumns: number,
@@ -3078,618 +2241,91 @@ export class PallattuDeck {
     previewSheets: PaginatedSheet[]
   ): void {
     if (!this.gridEl) return;
-
-    const focusedEl =
-      typeof document !== 'undefined' &&
-      document.activeElement instanceof HTMLElement &&
-      this.gridEl.contains(document.activeElement)
-        ? document.activeElement
-        : null;
-
-    const commitGridChildren = (node: Node): void => {
-      this.gridEl!.replaceChildren(node);
-      if (focusedEl && focusedEl.isConnected && document.activeElement !== focusedEl) {
-        focusedEl.focus({ preventScroll: true });
-      }
-    };
-
-    const resolvedMap = new Map(resolvedWidgets.map((r) => [r.widget.id, r]));
-    const config = this.store.getConfig();
-
-    const activeRenderedIds = new Set<string>();
-    if (this.printPreview) {
-      for (const sheet of previewSheets) {
-        for (const g of sheet.sections) {
-          for (const w of g.widgets) activeRenderedIds.add(w.id);
-        }
-      }
-    } else if (
-      effectiveColumns === 1 &&
-      (Boolean(config.narrowLayout?.length) || this.layoutViewport === 'narrow')
-    ) {
-      const narrowItems = resolveNarrowLayout(
-        resolvedWidgets.map((r) => r.widget),
-        config.narrowLayout
-      );
-      for (const item of narrowItems) {
-        if (mode === 'view' && item.hiddenOnNarrow) continue;
-        activeRenderedIds.add(item.widget.id);
-      }
-    } else if (visibleGroups.some((g) => g.section !== null) && effectiveColumns > 1) {
-      for (const g of visibleGroups) {
-        if (g.section?.collapsed && mode === 'view') continue;
-        for (const w of g.widgets) activeRenderedIds.add(w.id);
-      }
-    } else {
-      for (const r of resolvedWidgets) activeRenderedIds.add(r.widget.id);
-    }
-
-    for (const [id, mounted] of this.mountedWidgets.entries()) {
-      if (!activeRenderedIds.has(id)) {
-        const snapshot = sanitizeWidgetState(mounted.instance?.getState?.());
-        if (snapshot) {
-          this.widgetStates.set(id, snapshot);
-        }
-        mounted.instance?.destroy?.();
-        mounted.cardEl.remove();
-        this.mountedWidgets.delete(id);
-      }
-    }
-
-    if (resolvedWidgets.length === 0) {
-      this.gridEl.classList.remove('pd-grid-composed');
-      const emptyEl = document.createElement('div');
-      emptyEl.className = 'pd-empty';
-      emptyEl.textContent = 'No widgets configured yet.';
-      this.gridEl.replaceChildren(emptyEl);
-      return;
-    }
-
-    const frag = document.createDocumentFragment();
-
-    // Path A: Paginated Print Preview
-    if (this.printPreview) {
-      this.gridEl.classList.add('pd-grid-composed');
-      const previewWrap = document.createElement('div');
-      previewWrap.className = 'pd-print-preview';
-      previewWrap.setAttribute('data-pd-print-preview', 'true');
-
-      const pageSize = config.pagination?.pageSize ?? 'letter';
-      const orientation = config.pagination?.orientation ?? 'portrait';
-
-      previewSheets.forEach((sheet, sheetIdx) => {
-        if (sheetIdx > 0) {
-          const breakEl = document.createElement('div');
-          breakEl.className = 'pd-page-break-indicator';
-          breakEl.setAttribute('data-pd-page-break', 'true');
-          breakEl.textContent = `Page Break · Page ${sheet.pageNumber} of ${sheet.pageCount}`;
-          previewWrap.appendChild(breakEl);
-        }
-
-        const sheetEl = document.createElement('article');
-        sheetEl.className = 'pd-print-sheet';
-        sheetEl.setAttribute('data-pd-print-page', String(sheet.pageNumber));
-        sheetEl.setAttribute('data-pd-page-size', pageSize);
-        sheetEl.setAttribute('data-pd-page-orientation', orientation);
-
-        if (sheet.headerText) {
-          const headerEl = document.createElement('header');
-          headerEl.className = 'pd-print-header';
-          headerEl.setAttribute('data-pd-print-header', 'true');
-          headerEl.textContent = sheet.headerText;
-          sheetEl.appendChild(headerEl);
-        }
-
-        const bodyEl = document.createElement('div');
-        bodyEl.className = 'pd-print-sheet-body';
-
-        for (const group of sheet.sections) {
-          if (group.section) {
-            const secHeading = document.createElement('h3');
-            secHeading.className = 'pd-print-section-title';
-            secHeading.textContent = group.section.title;
-            bodyEl.appendChild(secHeading);
-          }
-
-          const secGrid = document.createElement('div');
-          secGrid.className = 'pd-section-grid';
-          secGrid.style.setProperty('--pd-columns', String(config.layout.columns));
-          secGrid.style.setProperty('--pd-row-height', `${config.layout.rowHeight}px`);
-          secGrid.style.setProperty('--pd-gap', `${config.layout.gap}px`);
-
-          const minY = group.widgets.reduce(
-            (min, w) => Math.min(min, w.position.y),
-            Number.POSITIVE_INFINITY
-          );
-          const baseRow = Number.isFinite(minY) ? minY : 0;
-
-          for (const w of group.widgets) {
-            const entry = resolvedMap.get(w.id);
-            if (!entry) continue;
-            const mounted = this.ensureMountedWidgetCard(entry, mode, selectedWidgetId);
-            mounted.cardEl.style.gridColumn = `${w.position.x + 1} / span ${w.position.w}`;
-            mounted.cardEl.style.gridRow = `${w.position.y - baseRow + 1} / span ${w.position.h}`;
-            secGrid.appendChild(mounted.cardEl);
-          }
-
-          bodyEl.appendChild(secGrid);
-        }
-
-        sheetEl.appendChild(bodyEl);
-
-        if (sheet.footerText) {
-          const footerEl = document.createElement('footer');
-          footerEl.className = 'pd-print-footer';
-          footerEl.setAttribute('data-pd-print-footer', 'true');
-          footerEl.textContent = sheet.footerText;
-          sheetEl.appendChild(footerEl);
-        }
-
-        previewWrap.appendChild(sheetEl);
-      });
-
-      frag.appendChild(previewWrap);
-      commitGridChildren(frag);
-      return;
-    }
-
-    // Path B: Narrow-Screen Layout (custom order & optional narrow hiding)
-    if (
-      effectiveColumns === 1 &&
-      (Boolean(config.narrowLayout?.length) || this.layoutViewport === 'narrow')
-    ) {
-      this.gridEl.classList.remove('pd-grid-composed');
-      const narrowItems = resolveNarrowLayout(
-        resolvedWidgets.map((r) => r.widget),
-        config.narrowLayout
-      );
-      const visibleItems =
-        mode === 'view' ? narrowItems.filter((item) => !item.hiddenOnNarrow) : narrowItems;
-
-      visibleItems.forEach((item, idx) => {
-        const entry = resolvedMap.get(item.widget.id);
-        if (!entry) return;
-        const mounted = this.ensureMountedWidgetCard(entry, mode, selectedWidgetId, {
-          isNarrowEdit: mode === 'edit',
-          hiddenOnNarrow: item.hiddenOnNarrow,
-          canMoveUp: idx > 0,
-          canMoveDown: idx < visibleItems.length - 1,
-        });
-        mounted.cardEl.style.gridColumn = '1 / span 1';
-        mounted.cardEl.style.gridRow = `auto / span ${item.h}`;
-        frag.appendChild(mounted.cardEl);
-      });
-
-      commitGridChildren(frag);
-      return;
-    }
-
-    // Path C: Sectioned Desktop Layout
-    const hasSections = visibleGroups.some((g) => g.section !== null);
-    if (hasSections && effectiveColumns > 1) {
-      this.gridEl.classList.add('pd-grid-composed');
-
-      for (const group of visibleGroups) {
-        const secEl = document.createElement('section');
-        secEl.className = 'pd-section';
-        if (group.section) {
-          secEl.setAttribute('data-pd-section-id', group.section.id);
-          if (group.section.collapsed) {
-            secEl.classList.add('pd-section-collapsed');
-          }
-          secEl.appendChild(this.createSectionHeaderEl(group.section));
-        }
-
-        if (!group.section?.collapsed || mode === 'edit') {
-          const secGrid = document.createElement('div');
-          secGrid.className = 'pd-section-grid';
-          secGrid.style.setProperty('--pd-columns', String(effectiveColumns));
-          secGrid.style.setProperty('--pd-row-height', `${config.layout.rowHeight}px`);
-          secGrid.style.setProperty('--pd-gap', `${config.layout.gap}px`);
-
-          if (group.widgets.length === 0) {
-            const emptySec = document.createElement('div');
-            emptySec.className = 'pd-section-empty';
-            emptySec.textContent = 'No widgets assigned to this section.';
-            secGrid.appendChild(emptySec);
-          } else {
-            const secLayoutMap = new Map(
-              reflowForColumns(
-                group.widgets.map((w) => ({
-                  id: w.id,
-                  x: w.position.x,
-                  y: w.position.y,
-                  w: w.position.w,
-                  h: w.position.h,
-                  minW: w.position.minW,
-                  minH: w.position.minH,
-                })),
-                effectiveColumns,
-                config.layout.columns
-              ).map((item) => [item.id, item])
-            );
-            const minY = Array.from(secLayoutMap.values()).reduce(
-              (min, it) => Math.min(min, it.y),
-              Number.POSITIVE_INFINITY
-            );
-            const baseRow = Number.isFinite(minY) ? minY : 0;
-
-            for (const w of group.widgets) {
-              const entry = resolvedMap.get(w.id);
-              if (!entry) continue;
-              const mounted = this.ensureMountedWidgetCard(entry, mode, selectedWidgetId);
-              const placed = secLayoutMap.get(w.id);
-              if (placed) {
-                mounted.cardEl.style.gridColumn = `${placed.x + 1} / span ${placed.w}`;
-                mounted.cardEl.style.gridRow = `${placed.y - baseRow + 1} / span ${placed.h}`;
-              } else {
-                this.applyGridPosition(mounted.cardEl, w);
-              }
-              secGrid.appendChild(mounted.cardEl);
-            }
-          }
-
-          secEl.appendChild(secGrid);
-        }
-
-        frag.appendChild(secEl);
-      }
-
-      commitGridChildren(frag);
-      return;
-    }
-
-    // Path D: Standard Flat Grid
-    this.gridEl.classList.remove('pd-grid-composed');
-    const layoutMap = new Map(
-      reflowForColumns(this.toLayoutItems(), effectiveColumns, config.layout.columns).map(
-        (item) => [item.id, item]
-      )
-    );
-
-    for (const entry of resolvedWidgets) {
-      const mounted = this.ensureMountedWidgetCard(entry, mode, selectedWidgetId);
-      const placed = layoutMap.get(entry.widget.id);
-      if (placed) {
-        mounted.cardEl.style.gridColumn = `${placed.x + 1} / span ${placed.w}`;
-        mounted.cardEl.style.gridRow = `${placed.y + 1} / span ${placed.h}`;
-      } else {
-        this.applyGridPosition(mounted.cardEl, entry.widget);
-      }
-      frag.appendChild(mounted.cardEl);
-    }
-
-    commitGridChildren(frag);
+    renderDeckGrid(this.gridEl, {
+      config: this.store.getConfig(),
+      resolvedWidgets,
+      mode,
+      selectedWidgetId,
+      effectiveColumns,
+      layoutViewport: this.layoutViewport,
+      printPreview: this.printPreview,
+      visibleGroups,
+      previewSheets,
+      mountedWidgets: this.mountedWidgets,
+      widgetStates: this.widgetStates,
+      layoutItems: this.toLayoutItems(),
+      ensureMountedWidgetCard: (entry, opts) =>
+        this.ensureMountedWidgetCard(entry, mode, selectedWidgetId, opts),
+      applyGridPosition: (cardEl, widget) => this.applyGridPosition(cardEl, widget),
+      onToggleSectionCollapsed: (sectionId) => this.toggleSectionCollapsed(sectionId),
+    });
   }
 
   private mountWidgetCard(widget: WidgetConfig, mode: DeckMode): MountedWidget {
-    const cardEl = document.createElement('section');
-    cardEl.className = 'pd-widget';
-    cardEl.dataset.widgetId = widget.id;
-    cardEl.tabIndex = mode === 'edit' ? 0 : -1;
-    cardEl.setAttribute(
-      'aria-label',
-      mode === 'edit'
-        ? `${widget.title} widget. Press Enter to edit, Arrow keys to move, Shift plus Arrow keys to resize.`
-        : `${widget.title} widget`
-    );
-
-    const headerEl = document.createElement('div');
-    headerEl.className = 'pd-widget-header';
-    headerEl.setAttribute('data-pd-drag-handle', '');
-
-    const titleEl = document.createElement('h3');
-    titleEl.className = 'pd-widget-title';
-    titleEl.textContent = widget.title;
-    titleEl.title = 'Double-click in edit mode to rename';
-    titleEl.addEventListener('dblclick', (event) => {
-      if (this.store.getMode() !== 'edit') return;
-      event.stopPropagation();
-      this.startInlineTitleEdit(widget.id, titleEl);
-    });
-
-    const actionsWrap = document.createElement('div');
-    actionsWrap.className = 'pd-widget-actions';
-
-    const explainBtn = document.createElement('button');
-    explainBtn.type = 'button';
-    explainBtn.className = 'pd-widget-action pd-widget-explain';
-    explainBtn.setAttribute('data-pd-widget-explain', widget.id);
-    explainBtn.setAttribute('aria-label', `Explain ${widget.title}`);
-    explainBtn.title = 'Explain this number';
-    explainBtn.textContent = '?';
-    explainBtn.style.display = this.isWidgetExplainable(widget) ? '' : 'none';
-    explainBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
-    explainBtn.addEventListener('click', (event) => {
-      event.stopPropagation();
-      this.explainWidgetMetric(widget.id, { triggerEl: explainBtn });
-    });
-
-    const refreshBtn = document.createElement('button');
-    refreshBtn.type = 'button';
-    refreshBtn.className = 'pd-widget-action pd-widget-refresh';
-    refreshBtn.setAttribute('aria-label', `Refresh ${widget.title}`);
-    refreshBtn.title = 'Refresh data';
-    refreshBtn.textContent = '↻';
-    const widgetDsId = widget.query?.datasetId ?? widget.datasetId;
-    refreshBtn.style.display =
-      widgetDsId && this.asyncSourcesMeta.has(widgetDsId) ? '' : 'none';
-    refreshBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
-    refreshBtn.addEventListener('click', (event) => {
-      event.stopPropagation();
-      this.refreshWidget(widget.id);
-    });
-
-    const expandBtn = document.createElement('button');
-    expandBtn.type = 'button';
-    expandBtn.className = 'pd-widget-action pd-widget-expand';
-    expandBtn.setAttribute('aria-label', `Expand ${widget.title}`);
-    expandBtn.setAttribute('aria-expanded', 'false');
-    expandBtn.title = 'Expand widget';
-    expandBtn.textContent = '⤢';
-    expandBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
-    expandBtn.addEventListener('click', (event) => {
-      event.stopPropagation();
-      this.toggleExpandWidget(widget.id);
-    });
-
-    const duplicateBtn = document.createElement('button');
-    duplicateBtn.type = 'button';
-    duplicateBtn.className = 'pd-widget-action pd-widget-duplicate';
-    duplicateBtn.setAttribute('aria-label', `Duplicate ${widget.title}`);
-    duplicateBtn.title = 'Duplicate widget';
-    duplicateBtn.textContent = '⧉';
-    duplicateBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
-    duplicateBtn.addEventListener('click', (event) => {
-      event.stopPropagation();
-      const created = this.duplicateWidget(widget.id);
-      if (created) {
-        this.announce(`Duplicated ${widget.title} widget.`);
-      }
-    });
-
-    const removeBtn = document.createElement('button');
-    removeBtn.type = 'button';
-    removeBtn.className = 'pd-widget-remove';
-    removeBtn.setAttribute('aria-label', `Remove ${widget.title}`);
-    removeBtn.textContent = '×';
-    removeBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
-    removeBtn.addEventListener('click', (event) => {
-      event.stopPropagation();
-      this.removeWidgetWithFocusRestore(widget.id);
-    });
-
-    actionsWrap.append(explainBtn, refreshBtn, expandBtn, duplicateBtn, removeBtn);
-    headerEl.append(titleEl, actionsWrap);
-
-    const bodyEl = document.createElement('div');
-    bodyEl.className = 'pd-widget-body';
-
-    const resizeHandleEl = document.createElement('div');
-    resizeHandleEl.className = 'pd-widget-resize';
-    resizeHandleEl.setAttribute('data-pd-resize-handle', '');
-    resizeHandleEl.setAttribute('aria-hidden', 'true');
-
-    cardEl.append(headerEl, bodyEl, resizeHandleEl);
-    cardEl.addEventListener('click', () => {
-      if (this.store.getMode() === 'edit') {
-        this.store.selectWidget(widget.id);
-        this.events.emit('widgetSelect', { widgetId: widget.id });
-      }
-    });
-    cardEl.addEventListener('keydown', (event) => {
-      if (this.store.getMode() !== 'edit' || event.target !== cardEl) return;
-      if (event.key === 'Enter' || event.key === ' ') {
-        event.preventDefault();
-        this.store.selectWidget(widget.id);
-        this.events.emit('widgetSelect', { widgetId: widget.id });
-        return;
-      }
-      if (event.key === 'Delete' || event.key === 'Backspace') {
-        event.preventDefault();
-        this.removeWidgetWithFocusRestore(widget.id);
-        return;
-      }
-      if (
-        event.key === 'ArrowLeft' ||
-        event.key === 'ArrowRight' ||
-        event.key === 'ArrowUp' ||
-        event.key === 'ArrowDown'
-      ) {
-        event.preventDefault();
-        const dx = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
-        const dy = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
-        this.nudgeWidgetByKeyboard(widget.id, dx, dy, event.shiftKey);
-      }
-    });
-
-    const definition = this.registry.get(widget.type);
-    let instance: WidgetInstance | null = null;
-
-    if (definition) {
-      const validationErr = definition.validateOptions?.(widget.options ?? {}) ?? null;
-      if (validationErr) {
-        const errBox = document.createElement('div');
-        errBox.className = 'pd-widget-error';
-        errBox.setAttribute('data-pd-widget-error', 'true');
-        errBox.setAttribute('role', 'alert');
-        errBox.textContent = `Widget option error: ${validationErr}`;
-        bodyEl.appendChild(errBox);
-      } else {
-        try {
-          const result = definition.mount({
-            container: bodyEl,
-            widget,
-            mode,
-            filters: this.store.getConfig().filters,
-            getFilters: () => this.store.getConfig().filters,
-            parameters: this.getParameterValues(),
-            getParameterValues: () => this.getParameterValues(),
-            setParameterValue: (paramId, val) => this.setParameterValue(paramId, val),
-            getDataset: (id) => this.getDataset(id),
-            isAsyncDataset: (id) => this.isAsyncDataset(id),
-            query: (spec) => this.query(spec, widget.id),
-            queryAsync: (spec, signal) => this.queryAsync(spec, widget.id, signal),
-            emitFilter: (rule) => {
-              const current = this.store.getConfig().filters.filter((f) => f.id !== widget.id);
-              if (rule) {
-                current.push({
-                  ...rule,
-                  id: widget.id,
-                  provenance: rule.provenance ?? {
-                    source: 'cross-filter',
-                    label: widget.title,
-                    sourceWidgetId: widget.id,
-                  },
-                });
-              }
-              this.setFilters(current);
-            },
-            hasWidgetAction: (trigger) =>
-              resolveMatchingActions(this.store.getConfig().actions, widget.id, trigger).length > 0,
-            emitSelect: (detail) => {
-              this.executeWidgetActions(widget.id, 'select', detail);
-            },
-            emitDrillThrough: (detail) => {
-              const hasDrillAction =
-                resolveMatchingActions(this.store.getConfig().actions, widget.id, 'drillThrough').length > 0;
-              this.executeWidgetActions(widget.id, 'drillThrough', detail);
-              const event: DeckDrillThroughEvent = {
-                widgetId: widget.id,
-                ...detail,
-              };
-              this.events.emit('drillThrough', event);
-              this.onDrillThrough?.(event);
-              if (!hasDrillAction && this.isWidgetExplainable(widget)) {
-                this.explainWidgetMetric(widget.id, {
-                  groupValues:
-                    detail.field && detail.value !== undefined
-                      ? { [detail.field]: detail.value }
-                      : undefined,
-                  title:
-                    detail.field && detail.value !== undefined
-                      ? `${widget.title} (${detail.field}: ${String(detail.value)})`
-                      : widget.title,
-                });
-              }
-            },
-            onExplainSubtotal: (subCtx) => {
-              if (!this.isWidgetExplainable(widget)) return;
-              this.explainWidgetMetric(widget.id, {
-                measureField: subCtx.columnKey || undefined,
-                groupValues: { [subCtx.groupField]: subCtx.groupValue },
-                title: `${widget.title} (${subCtx.groupField}: ${String(subCtx.groupValue)})`,
-              });
-            },
-            updateOptions: (patch) => {
-              this.updateWidget(widget.id, { options: patch });
-            },
+    return mountWidgetCard(
+      widget,
+      mode,
+      this.registry.get(widget.type),
+      this.widgetStates.get(widget.id),
+      {
+        getMode: () => this.store.getMode(),
+        getConfig: () => this.store.getConfig(),
+        getParameterValues: () => this.getParameterValues(),
+        setParameterValue: (paramId, val) => this.setParameterValue(paramId, val),
+        getDataset: (id) => this.getDataset(id),
+        isAsyncDataset: (id) => this.isAsyncDataset(id),
+        query: (spec, widgetId) => this.query(spec, widgetId),
+        queryAsync: (spec, widgetId, signal) => this.queryAsync(spec, widgetId, signal),
+        isWidgetExplainable: (w) => this.isWidgetExplainable(w),
+        onExplainWidget: (widgetId, triggerEl) =>
+          this.explainWidgetMetric(widgetId, { triggerEl }),
+        onExplainSubtotal: (w, subCtx) => {
+          if (!this.isWidgetExplainable(w)) return;
+          this.explainWidgetMetric(w.id, {
+            measureField: subCtx.columnKey || undefined,
+            groupValues: { [subCtx.groupField]: subCtx.groupValue },
+            title: `${w.title} (${subCtx.groupField}: ${String(subCtx.groupValue)})`,
           });
-          instance = result ?? null;
-          const savedWidgetState = this.widgetStates.get(widget.id);
-          if (savedWidgetState && instance?.setState) {
-            instance.setState(cloneConfig(savedWidgetState));
+        },
+        onRefreshWidget: (widgetId) => this.refreshWidget(widgetId),
+        onToggleExpandWidget: (widgetId) => this.toggleExpandWidget(widgetId),
+        onDuplicateWidget: (widgetId) => this.duplicateWidget(widgetId),
+        onRemoveWidget: (widgetId) => this.removeWidgetWithFocusRestore(widgetId),
+        onSelectWidget: (widgetId) => {
+          this.store.selectWidget(widgetId);
+          this.events.emit('widgetSelect', { widgetId });
+        },
+        onNudgeWidget: (widgetId, dx, dy, resize) =>
+          this.nudgeWidgetByKeyboard(widgetId, dx, dy, resize),
+        onUpdateWidget: (widgetId, patch) => this.updateWidget(widgetId, patch),
+        onSetFilters: (filters) => this.setFilters(filters),
+        onEmitSelect: (widgetId, detail) => {
+          this.executeWidgetActions(widgetId, 'select', detail);
+        },
+        onEmitDrillThrough: (w, detail) => {
+          const hasDrillAction = this.executeWidgetActions(w.id, 'drillThrough', detail);
+          const event: DeckDrillThroughEvent = {
+            widgetId: w.id,
+            ...detail,
+          };
+          this.events.emit('drillThrough', event);
+          this.onDrillThrough?.(event);
+          if (!hasDrillAction && this.isWidgetExplainable(w)) {
+            this.explainWidgetMetric(w.id, {
+              groupValues:
+                detail.field && detail.value !== undefined
+                  ? { [detail.field]: detail.value }
+                  : undefined,
+              title:
+                detail.field && detail.value !== undefined
+                  ? `${w.title} (${detail.field}: ${String(detail.value)})`
+                  : w.title,
+            });
           }
-        } catch (err) {
-          const msg = err instanceof Error ? err.message : String(err);
-          const errBox = document.createElement('div');
-          errBox.className = 'pd-widget-error';
-          errBox.setAttribute('data-pd-widget-error', 'true');
-          errBox.setAttribute('role', 'alert');
-          errBox.textContent = `Widget failed to render: ${msg}`;
-          bodyEl.innerHTML = '';
-          bodyEl.appendChild(errBox);
-        }
+        },
+        announce: (message) => this.announce(message),
       }
-    } else {
-      const fallback = document.createElement('div');
-      fallback.className = 'pd-widget-unknown';
-      fallback.textContent = `Unknown widget type: "${widget.type}"`;
-      bodyEl.appendChild(fallback);
-    }
-
-    return {
-      cardEl,
-      bodyEl,
-      instance,
-      type: widget.type,
-    };
-  }
-
-  private updateWidgetCardChrome(
-    cardEl: HTMLElement,
-    widget: WidgetConfig,
-    mode: DeckMode,
-    selectedWidgetId: string | null
-  ): void {
-    const titleEl = cardEl.querySelector<HTMLElement>('.pd-widget-title');
-    if (titleEl && !titleEl.querySelector('input') && titleEl.textContent !== widget.title) {
-      titleEl.textContent = widget.title;
-    }
-    cardEl.tabIndex = mode === 'edit' ? 0 : -1;
-    cardEl.setAttribute(
-      'aria-label',
-      mode === 'edit'
-        ? `${widget.title} widget. Press Enter to edit, Arrow keys to move, Shift plus Arrow keys to resize.`
-        : `${widget.title} widget`
     );
-    const removeBtn = cardEl.querySelector<HTMLElement>('.pd-widget-remove');
-    removeBtn?.setAttribute('aria-label', `Remove ${widget.title}`);
-    const dupBtn = cardEl.querySelector<HTMLElement>('.pd-widget-duplicate');
-    dupBtn?.setAttribute('aria-label', `Duplicate ${widget.title}`);
-    const explainBtn = cardEl.querySelector<HTMLElement>('.pd-widget-explain');
-    if (explainBtn) {
-      explainBtn.style.display = this.isWidgetExplainable(widget) ? '' : 'none';
-      explainBtn.setAttribute('aria-label', `Explain ${widget.title}`);
-    }
-    const refreshBtn = cardEl.querySelector<HTMLElement>('.pd-widget-refresh');
-    if (refreshBtn) {
-      const dsId = widget.query?.datasetId ?? widget.datasetId;
-      refreshBtn.style.display = dsId && this.asyncSourcesMeta.has(dsId) ? '' : 'none';
-      refreshBtn.setAttribute('aria-label', `Refresh ${widget.title}`);
-    }
-    cardEl.classList.toggle('pd-widget-selected', widget.id === selectedWidgetId);
-  }
-
-  private startInlineTitleEdit(widgetId: string, titleEl: HTMLElement): void {
-    const widget = this.store.getConfig().widgets.find((w) => w.id === widgetId);
-    if (!widget || titleEl.querySelector('input')) return;
-
-    const input = document.createElement('input');
-    input.type = 'text';
-    input.className = 'pd-widget-title-input';
-    input.value = widget.title;
-    input.setAttribute('aria-label', 'Edit widget title');
-    input.addEventListener('pointerdown', (e) => e.stopPropagation());
-    input.addEventListener('click', (e) => e.stopPropagation());
-
-    let settled = false;
-    const finish = (commit: boolean): void => {
-      if (settled) return;
-      settled = true;
-      const next = input.value.trim();
-      titleEl.textContent = commit && next ? next : widget.title;
-      if (commit && next && next !== widget.title) {
-        this.updateWidget(widgetId, { title: next });
-      }
-    };
-
-    input.addEventListener('keydown', (e) => {
-      e.stopPropagation();
-      if (e.key === 'Enter') {
-        e.preventDefault();
-        finish(true);
-      } else if (e.key === 'Escape') {
-        e.preventDefault();
-        finish(false);
-      }
-    });
-    input.addEventListener('blur', () => finish(true));
-
-    titleEl.textContent = '';
-    titleEl.appendChild(input);
-    input.focus();
-    input.select();
   }
 
   private removeWidgetWithFocusRestore(widgetId: string): void {
@@ -3709,7 +2345,7 @@ export class PallattuDeck {
 
   private handleRootKeyDown = (event: KeyboardEvent): void => {
     if (event.key !== 'Escape') return;
-    if (this.explainCurrentExplanation) {
+    if (this.explainController.hasOpenExplanation()) {
       event.preventDefault();
       this.closeExplainDrawer(true);
       return;
@@ -3742,45 +2378,22 @@ export class PallattuDeck {
     resize: boolean
   ): void {
     const config = this.store.getConfig();
-    const widget = config.widgets.find((w) => w.id === widgetId);
-    if (!widget) return;
-    const columns = config.layout.columns;
-    const items = this.toLayoutItems();
-    let nextLayout = resize
-      ? resizeItem(items, widgetId, widget.position.w + dx, widget.position.h + dy, columns)
-      : moveItem(items, widgetId, widget.position.x + dx, widget.position.y + dy, columns);
-
-    // In a vertically-compacted grid, moving down by 1 row can snap back to the same y.
-    // Jump below the nearest overlapping widget underneath so ArrowDown moves cleanly down a row.
-    if (!resize && dy > 0) {
-      const moved = nextLayout.find((item) => item.id === widgetId);
-      if (moved && moved.y <= widget.position.y) {
-        const below = items
-          .filter(
-            (item) =>
-              item.id !== widgetId &&
-              item.y >= widget.position.y + widget.position.h &&
-              item.x < widget.position.x + widget.position.w &&
-              item.x + item.w > widget.position.x
-          )
-          .sort((a, b) => a.y - b.y)[0];
-        if (below) {
-          nextLayout = moveItem(items, widgetId, widget.position.x, below.y + below.h, columns);
-        }
-      }
-    }
-
-    const updates: Record<string, { x: number; y: number; w: number; h: number }> = {};
-    for (const item of nextLayout) {
-      updates[item.id] = { x: item.x, y: item.y, w: item.w, h: item.h };
-    }
-    this.store.updateWidgetPositions(updates);
-    const updated = updates[widgetId];
+    const result = computeKeyboardNudgeLayout(
+      config.widgets,
+      widgetId,
+      config.layout.columns,
+      dx,
+      dy,
+      resize
+    );
+    if (!result) return;
+    this.store.updateWidgetPositions(result.updates);
+    const updated = result.updates[widgetId];
     if (updated) {
       this.announce(
         resize
-          ? `Resized ${widget.title} to ${updated.w} columns by ${updated.h} rows.`
-          : `Moved ${widget.title} to column ${updated.x + 1}, row ${updated.y + 1}.`
+          ? `Resized ${result.widget.title} to ${updated.w} columns by ${updated.h} rows.`
+          : `Moved ${result.widget.title} to column ${updated.x + 1}, row ${updated.y + 1}.`
       );
     }
     this.mountedWidgets.get(widgetId)?.cardEl.focus();
@@ -3814,79 +2427,8 @@ export class PallattuDeck {
     }
   }
 
-  private createButton(
-    label: string,
-    onClick: () => void,
-    disabled = false,
-    variant: 'default' | 'primary' = 'default'
-  ): HTMLButtonElement {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = variant === 'primary' ? 'pd-btn pd-btn-primary' : 'pd-btn';
-    btn.textContent = label;
-    btn.disabled = disabled;
-    btn.addEventListener('click', onClick);
-    return btn;
-  }
-
   private createDefaultWidgetOfType(type: string): void {
-    const def = this.registry.get(type);
-    const id = `w-${type}-${Date.now().toString(36)}`;
-    const firstDataset = this.dataEngine.listDatasets()[0];
-    const firstDim =
-      firstDataset?.schema.find((f) => f.role === 'dimension')?.name ??
-      firstDataset?.schema[0]?.name;
-    const firstMeasure =
-      firstDataset?.schema.find((f) => f.role === 'measure')?.name ??
-      firstDataset?.schema[0]?.name;
-
-    let added: WidgetConfig;
-    if (type === 'chart' && firstDataset && firstDim && firstMeasure) {
-      added = this.addWidget({
-        id,
-        type: 'chart',
-        title: `New ${def?.label ?? 'Chart'}`,
-        query: {
-          datasetId: firstDataset.id,
-          groupBy: [firstDim],
-          aggregations: [{ field: firstMeasure, op: 'sum', as: firstMeasure }],
-        },
-        options: {
-          chartType: 'bar',
-          xField: firstDim,
-          yField: firstMeasure,
-        },
-      });
-    } else if (type === 'kpi' && firstDataset && firstMeasure) {
-      added = this.addWidget({
-        id,
-        type: 'kpi',
-        title: `New ${def?.label ?? 'KPI'}`,
-        query: {
-          datasetId: firstDataset.id,
-          aggregations: [{ field: firstMeasure, op: 'sum', as: firstMeasure }],
-        },
-        options: {
-          yField: firstMeasure,
-          kpiLabel: firstDataset.name,
-        },
-      });
-    } else if (type === 'table' && firstDataset) {
-      added = this.addWidget({
-        id,
-        type: 'table',
-        title: firstDataset.name,
-        query: { datasetId: firstDataset.id },
-      });
-    } else {
-      added = this.addWidget({
-        id,
-        type,
-        title: `New ${def?.label ?? type}`,
-        options: type === 'text' ? { content: 'Edit this note in the Widget Settings panel.' } : {},
-      });
-    }
-
+    const added = this.addWidget(buildDefaultWidgetInput(type, this.registry, this.dataEngine));
     this.store.selectWidget(added.id);
     this.events.emit('widgetSelect', { widgetId: added.id });
   }
