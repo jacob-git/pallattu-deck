@@ -144,6 +144,10 @@ function buildChartOptions(
       opts.treemap && typeof opts.treemap === 'object'
         ? (opts.treemap as ChartOptions['treemap'])
         : undefined,
+    bullet:
+      opts.bullet && typeof opts.bullet === 'object'
+        ? (opts.bullet as ChartOptions['bullet'])
+        : undefined,
     crosshair: typeof opts.crosshair === 'boolean' ? opts.crosshair : undefined,
     sharedTooltip: typeof opts.sharedTooltip === 'boolean' ? opts.sharedTooltip : undefined,
     downsample:

@@ -74,6 +74,13 @@ export {
   type FunnelStage,
 } from './funnel.js';
 export {
+  computeBulletLayout,
+  DEFAULT_BULLET_BAND_COLORS,
+  type BulletRow,
+  type BulletScaleSummary,
+  type ResolvedBulletBand,
+} from './bullet.js';
+export {
   buildTreemapHierarchy,
   computeTreemapLayout,
   getContrastingTextColor,
@@ -137,8 +144,10 @@ export {
 export type {
   AxisConfig,
   AxisScaleType,
+  BulletBandSpec,
   ChartAnnotation,
   ChartAppendOptions,
+  ChartBulletOptions,
   ChartDatum,
   ChartDirection,
   ChartDownsampleOptions,

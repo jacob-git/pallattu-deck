@@ -1944,6 +1944,123 @@ function initStandaloneCharts(): void {
     });
   }
 
+  const bulletHost = document.getElementById('standalone-bullet');
+  if (bulletHost) {
+    const scenarioSel = document.getElementById('bullet-scenario') as HTMLSelectElement | null;
+    const bandLegendChk = document.getElementById('bullet-show-bands') as HTMLInputElement | null;
+    const valueLabelsChk = document.getElementById('bullet-show-values') as HTMLInputElement | null;
+    const bulletStatus = document.getElementById('bullet-status');
+    const bulletSummary = document.getElementById('bullet-summary');
+
+    const revenueRows = [
+      { region: 'North America', subtitle: 'Enterprise + Core', actual: 1080000, target: 1000000 },
+      { region: 'EMEA', subtitle: 'DACH & Benelux', actual: 740000, target: 900000 },
+      { region: 'APAC', subtitle: 'ANZ & Singapore', actual: 940000, target: 850000 },
+      { region: 'UKI', subtitle: 'UK & Ireland', actual: 520000, target: 650000 },
+      { region: 'LATAM', subtitle: 'Brazil & Mexico', actual: 640000, target: 600000 },
+    ];
+    const attainmentRows = [
+      { region: 'North America', subtitle: 'Enterprise + Core', actual: 1.08, target: 1.0 },
+      { region: 'EMEA', subtitle: 'DACH & Benelux', actual: 0.82, target: 1.0 },
+      { region: 'APAC', subtitle: 'ANZ & Singapore', actual: 1.11, target: 1.0 },
+      { region: 'UKI', subtitle: 'UK & Ireland', actual: 0.8, target: 1.0 },
+      { region: 'LATAM', subtitle: 'Brazil & Mexico', actual: 1.07, target: 1.0 },
+    ];
+
+    const renderBulletSummary = (regionName: string | null) => {
+      if (!bulletSummary) return;
+      bulletSummary.innerHTML = '';
+      const strong = document.createElement('strong');
+      strong.textContent = 'Regional Target Check: ';
+      bulletSummary.appendChild(strong);
+      const isAttainment = scenarioSel?.value === 'attainment';
+      const rows = isAttainment ? attainmentRows : revenueRows;
+      const targetRow = rows.find((r) => r.region === regionName) ?? rows[1]!;
+      const diff = targetRow.actual - targetRow.target;
+      const diffPct = ((diff / targetRow.target) * 100).toFixed(1);
+      const sign = diff >= 0 ? '+' : '-';
+      const fmt = (v: number) =>
+        isAttainment ? `${Math.round(v * 100)}%` : `$${Math.round(v).toLocaleString()}`;
+      const bandName = isAttainment
+        ? targetRow.actual <= 0.8
+          ? 'Below Plan'
+          : targetRow.actual <= 1.0
+            ? 'On Track'
+            : 'Strong'
+        : targetRow.actual <= 600000
+          ? 'Below Plan'
+          : targetRow.actual <= 950000
+            ? 'On Track'
+            : 'Strong';
+      const span = document.createElement('span');
+      span.textContent = `${targetRow.region}: Actual ${fmt(targetRow.actual)} vs Target ${fmt(targetRow.target)} (${diff >= 0 ? 'above' : 'below'} target by ${sign}${fmt(Math.abs(diff))} / ${sign}${Math.abs(Number(diffPct)).toFixed(1)}%, band: ${bandName}).`;
+      bulletSummary.appendChild(span);
+    };
+
+    const buildBulletOptions = (): ChartOptions => {
+      const isAttainment = scenarioSel?.value === 'attainment';
+      const bands = isAttainment
+        ? [
+            { label: 'Below Plan', max: 0.8 },
+            { label: 'On Track', max: 1.0 },
+            { label: 'Strong', max: 1.25 },
+          ]
+        : [
+            { label: 'Below Plan', max: 600000 },
+            { label: 'On Track', max: 950000 },
+            { label: 'Strong', max: 1200000 },
+          ];
+      return {
+        type: 'bullet',
+        caption: isAttainment ? 'Regional Quota Attainment Bullet Chart' : 'Regional Revenue Bullet Chart',
+        xField: 'region',
+        yField: 'actual',
+        valueFormat: isAttainment ? 'percent' : 'currency',
+        xAxis: { title: isAttainment ? 'Quota Attainment (%)' : 'Quarterly Revenue (USD)' },
+        bullet: {
+          targetField: 'target',
+          subtitleField: 'subtitle',
+          bands,
+          min: 0,
+          max: isAttainment ? 1.25 : 1200000,
+          showBandLegend: bandLegendChk?.checked ?? true,
+          showValueLabels: valueLabelsChk?.checked ?? true,
+        },
+        data: isAttainment ? attainmentRows : revenueRows,
+        onSelect: (ev) => {
+          const r = String(ev.value);
+          bulletChart.setSelectedCategory(r);
+          renderBulletSummary(r);
+        },
+      };
+    };
+
+    const bulletChart = new PallattuChart(bulletHost, buildBulletOptions());
+    mountedDemoCharts.push(bulletChart);
+    renderBulletSummary(null);
+
+    const refreshBullet = () => {
+      bulletChart.update(buildBulletOptions());
+      if (bulletStatus) {
+        bulletStatus.textContent = '3 above / 2 below target';
+      }
+      renderBulletSummary(null);
+    };
+
+    scenarioSel?.addEventListener('change', refreshBullet);
+    bandLegendChk?.addEventListener('change', refreshBullet);
+    valueLabelsChk?.addEventListener('change', refreshBullet);
+
+    document.getElementById('btn-export-bullet-svg')?.addEventListener('click', () => {
+      const ok = bulletChart.downloadSvg('regional-bullet-chart.svg');
+      if (bulletStatus && ok) bulletStatus.textContent = 'Exported SVG';
+    });
+    document.getElementById('btn-export-bullet-png')?.addEventListener('click', async () => {
+      const ok = await bulletChart.downloadPng('regional-bullet-chart.png', 2);
+      if (bulletStatus && ok) bulletStatus.textContent = 'Exported PNG';
+    });
+  }
+
   const barHost = document.getElementById('standalone-bar');
   if (barHost) {
     mountedDemoCharts.push(

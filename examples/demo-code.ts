@@ -811,6 +811,66 @@ export function ProductRevenueShare({ data }: { data: Record<string, unknown>[] 
   );
 }`,
   },
+  'standalone-bullet': {
+    ts: `// npm install @pallattu/charts
+import { PallattuChart } from '@pallattu/charts';
+
+new PallattuChart(document.getElementById('standalone-bullet')!, {
+  type: 'bullet',
+  xField: 'region',
+  yField: 'actual',
+  valueFormat: 'currency',
+  xAxis: { title: 'Quarterly Revenue (USD)' },
+  bullet: {
+    targetField: 'target',
+    subtitleField: 'subtitle',
+    bands: [
+      { label: 'Below Plan', max: 600000 },
+      { label: 'On Track', max: 950000 },
+      { label: 'Strong', max: 1200000 },
+    ],
+    min: 0,
+    max: 1200000,
+    showBandLegend: true,
+    showValueLabels: true,
+  },
+  data: [
+    { region: 'North America', subtitle: 'Enterprise + Core', actual: 1080000, target: 1000000 },
+    { region: 'EMEA', subtitle: 'DACH & Benelux', actual: 740000, target: 900000 },
+    { region: 'APAC', subtitle: 'ANZ & Singapore', actual: 940000, target: 850000 },
+  ],
+  onSelect: (ev) => console.log(ev.value, ev.datum),
+});`,
+    react: `// npm install @pallattu/charts @pallattu/react react react-dom
+import { PallattuChartView } from '@pallattu/react/charts';
+
+export function RegionalBulletChart({ data }: { data: Record<string, unknown>[] }) {
+  return (
+    <div style={{ height: 310 }}>
+      <PallattuChartView
+        type="bullet"
+        xField="region"
+        yField="actual"
+        valueFormat="currency"
+        bullet={{
+          targetField: 'target',
+          subtitleField: 'subtitle',
+          bands: [
+            { label: 'Below Plan', max: 600000 },
+            { label: 'On Track', max: 950000 },
+            { label: 'Strong', max: 1200000 },
+          ],
+          min: 0,
+          max: 1200000,
+          showBandLegend: true,
+        }}
+        data={data}
+        onSelect={(ev) => console.log(ev.value, ev.datum)}
+      />
+    </div>
+  );
+}`,
+  },
   'standalone-area': {
     ts: `// npm install @pallattu/charts
 import { PallattuChart } from '@pallattu/charts';

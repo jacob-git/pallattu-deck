@@ -57,7 +57,7 @@ Pass new `data` when your React state changes. The wrapper updates and cleans up
 
 ## Supported Chart Types
 
-`bar`, `stackedBar`, `normalizedStackedBar`, `horizontalBar`, `line`, `area`, `stackedArea`, `normalizedStackedArea`, `combo`, `pie`, `donut`, `scatter`, `histogram`, `bubble`, `heatmap`, `waterfall`, `boxPlot`, `funnel`, `treemap`, and `kpi`.
+`bar`, `stackedBar`, `normalizedStackedBar`, `horizontalBar`, `line`, `area`, `stackedArea`, `normalizedStackedArea`, `combo`, `pie`, `donut`, `scatter`, `histogram`, `bubble`, `heatmap`, `waterfall`, `boxPlot`, `funnel`, `treemap`, `bullet`, and `kpi`.
 
 ## Quick Start
 

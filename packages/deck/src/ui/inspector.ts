@@ -42,6 +42,7 @@ const CHART_TYPES = [
   { value: 'boxPlot', label: 'Box Plot' },
   { value: 'funnel', label: 'Funnel Chart' },
   { value: 'treemap', label: 'Treemap' },
+  { value: 'bullet', label: 'Bullet Chart' },
 ];
 
 const VALUE_FORMATS = [
@@ -552,6 +553,98 @@ export function renderInspector(
       });
       headersWrap.append(headersChk, document.createTextNode('Show Parent Group Headers'));
       form.appendChild(headersWrap);
+    }
+
+    if (currentType === 'bullet') {
+      const existingBullet =
+        widget.options?.bullet && typeof widget.options.bullet === 'object'
+          ? (widget.options.bullet as Record<string, unknown>)
+          : {};
+
+      const currentTargetField =
+        typeof existingBullet.targetField === 'string' ? existingBullet.targetField : 'target';
+      const targetSelect = createSelect(
+        [{ value: 'target', label: 'target (Default)' }, ...fieldOptions],
+        currentTargetField,
+        (nextTarget) => {
+          callbacks.onUpdate(widget.id, {
+            options: {
+              bullet: {
+                ...existingBullet,
+                targetField: nextTarget || 'target',
+              },
+            },
+          });
+        }
+      );
+      targetSelect.setAttribute('data-pd-bullet-target-field', 'true');
+      form.appendChild(createFieldGroup('Target Field', targetSelect));
+
+      const currentSubField =
+        typeof existingBullet.subtitleField === 'string' ? existingBullet.subtitleField : '';
+      const subSelect = createSelect(
+        [{ value: '', label: '(None)' }, ...fieldOptions],
+        currentSubField,
+        (nextSub) => {
+          callbacks.onUpdate(widget.id, {
+            options: {
+              bullet: {
+                ...existingBullet,
+                subtitleField: nextSub || undefined,
+              },
+            },
+          });
+        }
+      );
+      subSelect.setAttribute('data-pd-bullet-subtitle-field', 'true');
+      form.appendChild(createFieldGroup('Subtitle Field', subSelect));
+
+      const maxInput = document.createElement('input');
+      maxInput.type = 'number';
+      maxInput.className = 'pd-input';
+      maxInput.placeholder = 'Auto';
+      maxInput.setAttribute('data-pd-bullet-max', 'true');
+      maxInput.value = typeof existingBullet.max === 'number' ? String(existingBullet.max) : '';
+      maxInput.addEventListener('change', () => {
+        const parsed = Number(maxInput.value);
+        callbacks.onUpdate(widget.id, {
+          options: {
+            bullet: {
+              ...existingBullet,
+              max: maxInput.value.trim() !== '' && Number.isFinite(parsed) ? parsed : undefined,
+            },
+          },
+        });
+      });
+      form.appendChild(createFieldGroup('Comparable Scale Max', maxInput));
+
+      const addBulletFlag = (
+        flag: 'showBandLegend' | 'showValueLabels',
+        attr: string,
+        labelText: string
+      ) => {
+        const wrap = document.createElement('label');
+        wrap.className = 'pd-multiselect-item';
+        const chk = document.createElement('input');
+        chk.type = 'checkbox';
+        chk.setAttribute(attr, 'true');
+        chk.checked = existingBullet[flag] !== false;
+        chk.addEventListener('change', () => {
+          callbacks.onUpdate(widget.id, {
+            options: {
+              bullet: {
+                ...existingBullet,
+                [flag]: chk.checked,
+              },
+            },
+          });
+        });
+        wrap.append(chk, document.createTextNode(labelText));
+        form.appendChild(wrap);
+      };
+
+      addBulletFlag('showBandLegend', 'data-pd-bullet-band-legend', 'Show Performance Band Legend');
+      addBulletFlag('showValueLabels', 'data-pd-bullet-value-labels', 'Show Value & Variance Labels');
     }
 
     const addChartFlag = (key: 'interactiveZoom' | 'brushSelection' | 'sharedTooltip', labelText: string) => {

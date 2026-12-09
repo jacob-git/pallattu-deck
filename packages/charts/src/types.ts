@@ -18,6 +18,7 @@ export type ChartType =
   | 'boxPlot'
   | 'funnel'
   | 'treemap'
+  | 'bullet'
   | 'kpi';
 
 export type AxisScaleType = 'category' | 'linear' | 'time' | 'log';
@@ -370,6 +371,40 @@ export interface ChartTreemapOptions {
   tilePadding?: number;
 }
 
+export interface BulletBandSpec {
+  /** Label for this performance band (e.g. 'Below Plan', 'On Track', 'Strong'). */
+  label: string;
+  /** Upper threshold value for this band on the shared scale. */
+  max: number;
+  /** Optional custom fill color for this band. */
+  color?: string;
+}
+
+export interface ChartBulletOptions {
+  /** Datum field containing the numeric target value (default 'target'). */
+  targetField?: string;
+  /** Optional datum field for a short subtitle under each row label. */
+  subtitleField?: string;
+  /** Optional datum field containing per-row range upper bounds (number[] or BulletBandSpec[]). */
+  rangesField?: string;
+  /** Shared labeled performance bands sorted ascending by `max`. */
+  bands?: BulletBandSpec[];
+  /** Optional explicit minimum value for the shared scale (defaults to 0 unless negatives exist). */
+  min?: number;
+  /** Optional explicit maximum value for the shared scale across all rows. */
+  max?: number;
+  /** Render inline SVG legend for performance bands, actual bars, and target marker (default true). */
+  showBandLegend?: boolean;
+  /** Render formatted actual value and variance vs target on the right (default true). */
+  showValueLabels?: boolean;
+  /** Fill color for actual bar when actual >= target (default palette[0] or '#2563eb'). */
+  aboveTargetColor?: string;
+  /** Fill color for actual bar when actual < target (default '#d97706'). */
+  belowTargetColor?: string;
+  /** Stroke color for the vertical target marker (default 'var(--pd-text, #0f172a)'). */
+  targetColor?: string;
+}
+
 export interface ChartOptions {
   type: ChartType;
   data: ChartDatum[];
@@ -387,6 +422,8 @@ export interface ChartOptions {
   funnel?: ChartFunnelOptions;
   /** Treemap hierarchy, size, and color encoding configuration. */
   treemap?: ChartTreemapOptions;
+  /** Bullet chart target, performance bands, and scale configuration. */
+  bullet?: ChartBulletOptions;
   series?: ChartSeries[];
   colors?: string[];
   xAxis?: AxisConfig;

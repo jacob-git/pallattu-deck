@@ -54,6 +54,7 @@ const CHART_TYPES = new Set([
   'boxPlot',
   'funnel',
   'treemap',
+  'bullet',
   'kpi',
 ]);
 
@@ -366,6 +367,61 @@ function validateTreemapOption(raw: unknown, path: string, errors: string[]): vo
     (!isFiniteNumber(raw.tilePadding) || raw.tilePadding < 0 || raw.tilePadding > 24)
   ) {
     errors.push(`${path}.tilePadding: must be a finite number between 0 and 24.`);
+  }
+}
+
+function validateBulletOption(raw: unknown, path: string, errors: string[]): void {
+  if (!isPlainObject(raw)) {
+    errors.push(`${path}: must be a configuration object.`);
+    return;
+  }
+  for (const key of [
+    'targetField',
+    'subtitleField',
+    'rangesField',
+    'aboveTargetColor',
+    'belowTargetColor',
+    'targetColor',
+  ]) {
+    if (raw[key] !== undefined && !isNonEmptyString(raw[key])) {
+      errors.push(`${path}.${key}: must be a non-empty string if provided.`);
+    }
+  }
+  if (raw.min !== undefined && !isFiniteNumber(raw.min)) {
+    errors.push(`${path}.min: must be a finite number.`);
+  }
+  if (raw.max !== undefined && !isFiniteNumber(raw.max)) {
+    errors.push(`${path}.max: must be a finite number.`);
+  }
+  if (isFiniteNumber(raw.min) && isFiniteNumber(raw.max) && raw.max <= raw.min) {
+    errors.push(`${path}.max: must be greater than min.`);
+  }
+  for (const key of ['showBandLegend', 'showValueLabels']) {
+    if (raw[key] !== undefined && typeof raw[key] !== 'boolean') {
+      errors.push(`${path}.${key}: must be a boolean.`);
+    }
+  }
+  if (raw.bands !== undefined) {
+    if (!Array.isArray(raw.bands)) {
+      errors.push(`${path}.bands: must be an array.`);
+    } else {
+      raw.bands.forEach((band, idx) => {
+        const bPath = `${path}.bands[${idx}]`;
+        if (!isPlainObject(band)) {
+          errors.push(`${bPath}: must be an object.`);
+          return;
+        }
+        if (!isNonEmptyString(band.label)) {
+          errors.push(`${bPath}.label: must be a non-empty string.`);
+        }
+        if (!isFiniteNumber(band.max)) {
+          errors.push(`${bPath}.max: must be a finite number.`);
+        }
+        if (band.color !== undefined && !isNonEmptyString(band.color)) {
+          errors.push(`${bPath}.color: must be a non-empty string if provided.`);
+        }
+      });
+    }
   }
 }
 
@@ -689,6 +745,10 @@ function validateBuiltinWidgetOptions(
 
     if (type === 'chart' && options.treemap !== undefined) {
       validateTreemapOption(options.treemap, `${path}.treemap`, errors);
+    }
+
+    if (type === 'chart' && options.bullet !== undefined) {
+      validateBulletOption(options.bullet, `${path}.bullet`, errors);
     }
 
     if (options.referenceLine !== undefined) {

@@ -6,7 +6,7 @@ export const CHARTS_API_PAGES: DocPage[] = [
     title: 'Charts API (@pallattu/charts)',
     category: 'API Reference',
     summary:
-      '20 native SVG chart families with interactive zoom/pan, range navigator, brush selection, downsampling, annotations, and self-contained SVG/PNG export.',
+      '21 native SVG chart families with interactive zoom/pan, range navigator, brush selection, downsampling, annotations, and self-contained SVG/PNG export.',
     keywords: [
       'charts',
       'svg',
@@ -29,6 +29,7 @@ export const CHARTS_API_PAGES: DocPage[] = [
       'boxPlot',
       'funnel',
       'treemap',
+      'bullet',
       'kpi',
     ],
     sections: [
@@ -86,7 +87,7 @@ export function RevenueChart({ data }: { data: Record<string, unknown>[] }) {
       },
       {
         id: 'chart-types',
-        heading: 'Supported Chart Types (20 Families)',
+        heading: 'Supported Chart Types (21 Families)',
         table: {
           headers: ['ChartType', 'Required Fields', 'Where Demonstrated'],
           rows: [
@@ -109,6 +110,7 @@ export function RevenueChart({ data }: { data: Record<string, unknown>[] }) {
             ['boxPlot', 'xField (group), yField (numeric)', '[Box Plot](#example/standalone-boxplot)'],
             ['funnel', 'xField (stage), optional yField, funnel', '[Conversion Funnel](#example/standalone-funnel) & Studio'],
             ['treemap', 'treemap.hierarchyFields, sizeField, optional colorField', '[Product Treemap](#example/standalone-treemap) & Studio'],
+            ['bullet', 'xField, yField, bullet.targetField, bullet.bands', '[Regional Bullet](#example/standalone-bullet) & Studio'],
             ['kpi', 'yField, kpiLabel, kpiSubtext', '[KPI Card](#example/standalone-kpi) & Studio'],
           ],
         },
@@ -117,7 +119,7 @@ export function RevenueChart({ data }: { data: Record<string, unknown>[] }) {
         id: 'chart-core-options',
         heading: 'Core ChartOptions & Lifecycle Methods',
         apiRows: [
-          { name: 'type', type: 'ChartType', description: 'One of the 20 built-in native SVG chart families.' },
+          { name: 'type', type: 'ChartType', description: 'One of the 21 built-in native SVG chart families.' },
           { name: 'data', type: 'ChartDatum[]', description: 'Array of record objects to plot.' },
           { name: 'caption', type: 'string', description: 'Accessible SVG title/description text alternative for screen readers.' },
           { name: 'showLegend / showGrid / showTrendline', type: 'boolean', description: 'Toggles interactive series legend, background gridlines, and linear regression trendline.' },
@@ -289,6 +291,7 @@ export function RevenueChart({ data }: { data: Record<string, unknown>[] }) {
           { name: 'bins', type: 'number', description: 'Optional bin count override for histogram charts.' },
           { name: 'funnel', type: 'ChartFunnelOptions', description: 'Ordered stageOrder, recordsField, showConnectors, showConversion, and showOverallConversion for funnel charts.' },
           { name: 'treemap', type: 'ChartTreemapOptions', description: 'Hierarchy levels (hierarchyFields), tile sizeField, optional colorField + colorFormat + colorScale, group headers, and gradient legend.' },
+          { name: 'bullet', type: 'ChartBulletOptions', description: 'Target field (targetField), subtitleField, shared or per-row labeled performance bands, shared scale bounds, and variance labels for bullet charts.' },
         ],
       },
       {
@@ -301,6 +304,7 @@ export function RevenueChart({ data }: { data: Record<string, unknown>[] }) {
           { name: 'computeFunnelStages(data, xField, yField?, options?)', type: 'FunnelStage[]', description: 'Computes ordered funnel stage counts, conversion rates, drop-off, zero-stage N/A safety, and contributing records.' },
           { name: 'buildTreemapHierarchy / computeTreemapLayout', type: 'TreemapHierarchySummary / TreemapLayoutResult', description: 'Reconciles hierarchical parent totals against inputs and computes proportional squarified tile rectangles and colors.' },
           { name: 'computeStackedAreaSeries(data, series, normalized)', type: 'StackedAreaResult', description: 'Stacks series bands against monthly totals or normalizes nonzero months to 100% while keeping zero-total months at baseline 0% without division by zero.' },
+          { name: 'computeBulletLayout(data, xField, yField, options?, xAxis?)', type: 'BulletScaleSummary', description: 'Computes a comparable shared linear scale, contiguous labeled performance bands, above/below target status, and variance metrics across bullet chart rows.' },
         ],
       },
     ],

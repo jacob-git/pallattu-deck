@@ -1463,10 +1463,10 @@
           <button type="button" class="sidebar-item" data-tab="charts">All Standalone Charts</button>
           <div class="sidebar-group" data-chart-group="charts">
             <button type="button" class="sidebar-item sidebar-group-toggle" id="btn-charts-menu-toggle" aria-expanded="false">
-              <span>Chart Types (20)</span>
+              <span>Chart Types (21)</span>
               <span class="sidebar-chevron" aria-hidden="true">▸</span>
             </button>
-            <div class="sidebar-sublist" role="group" aria-label="All 20 chart types">
+            <div class="sidebar-sublist" role="group" aria-label="All 21 chart types">
               <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-bar">Bar Chart</button>
               <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-stacked">Stacked Bar</button>
               <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-normalized">Normalized Stack (+/-)</button>
@@ -1486,6 +1486,7 @@
               <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-waterfall">Waterfall</button>
               <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-funnel">Funnel</button>
               <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-treemap">Treemap</button>
+              <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-bullet">Bullet Chart</button>
               <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-kpi">KPI Card</button>
             </div>
           </div>
@@ -1617,7 +1618,7 @@
                   <span class="product-pkg">@pallattu/charts</span>
                 </div>
                 <p style="margin-top:8px;">
-                  20 native SVG families (combo, stacked area, funnel, treemap, waterfall, heatmap, scatter), zoom/pan, range navigator, 10K-point downsampling, and standalone SVG/PNG export.
+                  21 native SVG families (combo, stacked area, funnel, treemap, bullet, waterfall, heatmap, scatter), zoom/pan, range navigator, 10K-point downsampling, and standalone SVG/PNG export.
                 </p>
               </div>
               <div class="product-card-footer">
@@ -2025,6 +2026,38 @@
           </div>
           <div id="standalone-stacked-area" class="demo-chart-box" style="height:320px;"></div>
           <div id="stacked-area-summary" style="margin-top:10px;padding:10px 12px;border-radius:8px;border:1px solid var(--pd-border, #e2e8f0);background:var(--pd-surface-subtle, rgba(148,163,184,0.08));font-size:12px;"></div>
+        </div>
+
+        <div class="demo-card">
+          <div class="demo-card-header">
+            <div>
+              <h2>Regional Performance: Bullet Chart</h2>
+              <p class="demo-card-subtitle">Compare compact regional rows against targets and labeled performance bands on one shared scale, highlighting regions above and below plan.</p>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              <label style="font-size:12px;color:var(--text-muted);display:inline-flex;align-items:center;gap:4px;">
+                Scenario
+                <select id="bullet-scenario" aria-label="Bullet scenario">
+                  <option value="revenue" selected>Regional Revenue ($)</option>
+                  <option value="attainment">Quota Attainment (%)</option>
+                </select>
+              </label>
+              <label style="font-size:12px;color:var(--text-muted);display:inline-flex;align-items:center;gap:4px;cursor:pointer;">
+                <input id="bullet-show-bands" type="checkbox" checked />
+                Band Legend
+              </label>
+              <label style="font-size:12px;color:var(--text-muted);display:inline-flex;align-items:center;gap:4px;cursor:pointer;">
+                <input id="bullet-show-values" type="checkbox" checked />
+                Variance Labels
+              </label>
+              <button id="btn-export-bullet-svg" class="demo-btn" type="button">Export SVG</button>
+              <button id="btn-export-bullet-png" class="demo-btn" type="button">Export PNG</button>
+              <span id="bullet-status" class="badge">3 above / 2 below target</span>
+              <button type="button" class="demo-btn" data-doc="charts-series-api">Bullet API →</button>
+            </div>
+          </div>
+          <div id="standalone-bullet" class="demo-chart-box" style="height:310px;"></div>
+          <div id="bullet-summary" style="margin-top:10px;padding:10px 12px;border-radius:8px;border:1px solid var(--pd-border, #e2e8f0);background:var(--pd-surface-subtle, rgba(148,163,184,0.08));font-size:12px;"></div>
         </div>
 
         <div class="standalone-grid">

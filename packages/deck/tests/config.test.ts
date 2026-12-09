@@ -611,4 +611,51 @@ describe('DeckConfig persistence contract', () => {
     };
     expect(validateDeckConfig(normCfg)).toEqual({ valid: true, errors: [] });
   });
+
+  it('validates bullet chartType and performance band options on chart widgets', () => {
+    const valid = makeRichSupportedConfig();
+    valid.widgets[0]!.options = {
+      chartType: 'bullet',
+      xField: 'region',
+      yField: 'actual',
+      valueFormat: 'currency',
+      bullet: {
+        targetField: 'target',
+        subtitleField: 'segment',
+        min: 0,
+        max: 1200000,
+        showBandLegend: true,
+        showValueLabels: true,
+        bands: [
+          { label: 'Below Plan', max: 600000 },
+          { label: 'On Track', max: 950000 },
+          { label: 'Strong', max: 1200000 },
+        ],
+      },
+    };
+    expect(validateDeckConfig(valid)).toEqual({ valid: true, errors: [] });
+
+    const invalid = makeRichSupportedConfig();
+    invalid.widgets[0]!.options = {
+      chartType: 'bullet',
+      bullet: {
+        targetField: '',
+        min: 100,
+        max: 50,
+        showBandLegend: 'yes',
+        bands: [{ label: '', max: 'bad' }],
+      },
+    };
+    const res = validateDeckConfig(invalid);
+    expect(res.valid).toBe(false);
+    expect(res.errors).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('widgets[0].options.bullet.targetField'),
+        expect.stringContaining('widgets[0].options.bullet.max'),
+        expect.stringContaining('widgets[0].options.bullet.showBandLegend'),
+        expect.stringContaining('widgets[0].options.bullet.bands[0].label'),
+        expect.stringContaining('widgets[0].options.bullet.bands[0].max'),
+      ])
+    );
+  });
 });
