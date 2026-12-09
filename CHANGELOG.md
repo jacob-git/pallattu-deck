@@ -2,6 +2,12 @@
 
 All notable changes to the Pallattu Deck monorepo are documented in this file.
 
+## [0.8.0] - 2026-12-08
+
+- Added Interactive Table Pivot Mode (`pivotable: true`, `TablePivotConfig`, `setPivotConfig()`, `computeTablePivot()`, and accessible inline field panel) supporting row and column dimensions, multi-level parent subtotals, row/column dimension swapping, six aggregations (`sum`, `avg`, `min`, `max`, `count`, `countDistinct`) computed directly over filtered local source rows, `TableState.pivot` persistence in named views, and grand totals.
+- Added the **Interactive Revenue Pivot** demo (`#standalone-pivot-table`) and API documentation contrasting Table Pivot Mode with `@pallattu/data`'s `pivotRows()` chart helper.
+- Added four runnable StackBlitz starter templates under `starters/` (`vanilla-ts`, `react`, `vue`, `angular`) and launch links in `README.md` and product hero sections.
+
 ## [0.7.1] - 2026-12-08
 
 - Split the playground and documentation portal into product-scoped entry pages (`Deck`, `Table`, `Charts`, `Foundations`) with flattened sidebar navigation.

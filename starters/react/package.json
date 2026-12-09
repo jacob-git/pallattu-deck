@@ -9,10 +9,10 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@pallattu/charts": "^0.7.1",
-    "@pallattu/deck": "^0.7.1",
-    "@pallattu/react": "^0.7.1",
-    "@pallattu/table": "^0.7.1",
+    "@pallattu/charts": "^0.8.0",
+    "@pallattu/deck": "^0.8.0",
+    "@pallattu/react": "^0.8.0",
+    "@pallattu/table": "^0.8.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },

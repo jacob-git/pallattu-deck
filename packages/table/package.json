@@ -1,6 +1,6 @@
 {
   "name": "@pallattu/table",
-  "version": "0.7.1",
+  "version": "0.8.0",
   "description": "Zero-dependency virtualized interactive data table built on native browser APIs.",
   "type": "module",
   "main": "./dist/index.umd.cjs",

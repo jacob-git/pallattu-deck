@@ -1,6 +1,6 @@
 {
   "name": "@pallattu/vue",
-  "version": "0.7.1",
+  "version": "0.8.0",
   "description": "Optional thin Vue 3 wrappers for @pallattu/table, @pallattu/charts, and @pallattu/deck with independent subpath entry points",
   "author": "Jacob George",
   "license": "MIT",
@@ -52,9 +52,9 @@
   "dependencies": {},
   "peerDependencies": {
     "vue": ">=3.3.0",
-    "@pallattu/table": ">=0.7.1",
-    "@pallattu/charts": ">=0.7.1",
-    "@pallattu/deck": ">=0.7.1"
+    "@pallattu/table": ">=0.8.0",
+    "@pallattu/charts": ">=0.8.0",
+    "@pallattu/deck": ">=0.8.0"
   },
   "peerDependenciesMeta": {
     "@pallattu/table": {

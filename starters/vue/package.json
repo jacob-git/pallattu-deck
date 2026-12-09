@@ -9,9 +9,9 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@pallattu/charts": "^0.7.1",
-    "@pallattu/table": "^0.7.1",
-    "@pallattu/vue": "^0.7.1",
+    "@pallattu/charts": "^0.8.0",
+    "@pallattu/table": "^0.8.0",
+    "@pallattu/vue": "^0.8.0",
     "vue": "^3.5.13"
   },
   "devDependencies": {
