@@ -1,6 +1,6 @@
 {
   "name": "@pallattu/layout",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Zero-dependency responsive drag-and-drop and resizable grid layout engine built on native Pointer Events.",
   "type": "module",
   "main": "./dist/index.umd.cjs",
