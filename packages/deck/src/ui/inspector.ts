@@ -6,7 +6,11 @@ import type {
   DeckActionKind,
   DeckActionResetBehavior,
   DeckActionTrigger,
+  DeckConditionOperator,
+  DeckConditionRule,
   DeckPageConfig,
+  DeckParameterConfig,
+  DeckParameterValue,
   FilterScope,
   QueryResult,
   QuerySpec,
@@ -19,6 +23,7 @@ export interface InspectorCallbacks {
   datasets: RegisteredDataset[];
   relationships?: DatasetRelationship[];
   pages?: DeckPageConfig[];
+  parameters?: DeckParameterConfig[];
   actions?: DeckActionConfig[];
   onAddAction?: (action: DeckActionConfig) => void;
   onRemoveAction?: (actionId: string) => void;
@@ -1245,6 +1250,128 @@ export function renderInspector(
       addBtn
     );
     form.appendChild(actionsSection);
+  }
+
+  if (callbacks.parameters && callbacks.parameters.length > 0) {
+    const visSection = document.createElement('div');
+    visSection.className = 'pd-inspector-field pd-visibility-section';
+    visSection.setAttribute('data-pd-visibility-section', 'true');
+
+    const sectionTitle = document.createElement('div');
+    sectionTitle.className = 'pd-inspector-label';
+    sectionTitle.textContent = 'Conditional Visibility';
+    visSection.appendChild(sectionTitle);
+
+    const existingRule =
+      widget.visibleWhen && !('rules' in widget.visibleWhen)
+        ? (widget.visibleWhen as DeckConditionRule)
+        : undefined;
+
+    const paramSel = createSelect(
+      [
+        { value: '', label: 'Always visible' },
+        ...callbacks.parameters.map((p) => ({
+          value: p.id,
+          label: `When ${p.label}`,
+        })),
+      ],
+      existingRule?.parameterId ?? '',
+      () => {}
+    );
+    paramSel.setAttribute('data-pd-visibility-param', 'true');
+    paramSel.setAttribute('aria-label', 'Visibility parameter');
+
+    const opSel = createSelect(
+      [
+        { value: 'isTrue', label: 'is true' },
+        { value: 'isFalse', label: 'is false' },
+        { value: 'eq', label: 'equals' },
+        { value: 'neq', label: 'does not equal' },
+        { value: 'gt', label: 'greater than' },
+        { value: 'gte', label: 'at least' },
+        { value: 'lt', label: 'less than' },
+        { value: 'lte', label: 'at most' },
+      ],
+      existingRule?.operator ?? 'isTrue',
+      () => {}
+    );
+    opSel.setAttribute('data-pd-visibility-operator', 'true');
+    opSel.setAttribute('aria-label', 'Visibility operator');
+
+    const valInput = document.createElement('input');
+    valInput.type = 'text';
+    valInput.className = 'pd-input';
+    valInput.placeholder = 'Comparison value';
+    valInput.setAttribute('data-pd-visibility-value', 'true');
+    valInput.setAttribute('aria-label', 'Visibility value');
+    valInput.value =
+      existingRule?.value !== undefined && !Array.isArray(existingRule.value)
+        ? String(existingRule.value)
+        : '';
+
+    const syncVisibilityInputs = () => {
+      const hasParam = paramSel.value !== '';
+      const needsVal = opSel.value !== 'isTrue' && opSel.value !== 'isFalse';
+      opSel.style.display = hasParam ? '' : 'none';
+      valInput.style.display = hasParam && needsVal ? '' : 'none';
+    };
+    syncVisibilityInputs();
+
+    const applyVisibility = () => {
+      const paramId = paramSel.value;
+      if (!paramId) {
+        callbacks.onUpdate(widget.id, { visibleWhen: undefined });
+        return;
+      }
+      const paramDef = callbacks.parameters?.find((p) => p.id === paramId);
+      let op = opSel.value as DeckConditionOperator;
+      if (paramDef?.type === 'boolean' && op !== 'isTrue' && op !== 'isFalse') {
+        op = 'isTrue';
+        opSel.value = 'isTrue';
+      } else if (paramDef && paramDef.type !== 'boolean' && (op === 'isTrue' || op === 'isFalse')) {
+        op = 'eq';
+        opSel.value = 'eq';
+      }
+      syncVisibilityInputs();
+
+      if (op === 'isTrue' || op === 'isFalse') {
+        callbacks.onUpdate(widget.id, {
+          visibleWhen: { parameterId: paramId, operator: op },
+        });
+        return;
+      }
+
+      const rawVal = valInput.value.trim();
+      let typedVal: DeckParameterValue = rawVal;
+      if (paramDef?.type === 'number') {
+        const parsed = Number(rawVal);
+        if (!Number.isFinite(parsed)) return;
+        typedVal = parsed;
+      } else if (paramDef?.type === 'boolean') {
+        typedVal = rawVal.toLowerCase() === 'true';
+      }
+      callbacks.onUpdate(widget.id, {
+        visibleWhen: { parameterId: paramId, operator: op, value: typedVal },
+      });
+    };
+
+    paramSel.addEventListener('change', () => {
+      const paramDef = callbacks.parameters?.find((p) => p.id === paramSel.value);
+      if (paramDef?.type === 'boolean') {
+        opSel.value = 'isTrue';
+      } else if (paramDef) {
+        opSel.value = 'eq';
+        if (!valInput.value.trim()) {
+          valInput.value = String(paramDef.defaultValue);
+        }
+      }
+      applyVisibility();
+    });
+    opSel.addEventListener('change', applyVisibility);
+    valInput.addEventListener('change', applyVisibility);
+
+    visSection.append(paramSel, opSel, valInput);
+    form.appendChild(visSection);
   }
 
   const footer = document.createElement('div');

@@ -3,6 +3,7 @@ import type {
   DeckBookmarkConfig,
   DeckBookmarkScope,
   DeckConfig,
+  DeckParameterValue,
   FilterRule,
 } from './types.js';
 
@@ -13,6 +14,7 @@ export function resolveBookmarkScope(
     includePage: scope?.includePage !== false,
     includeFilters: scope?.includeFilters !== false,
     includeWidgetStates: scope?.includeWidgetStates !== false,
+    includeParameters: scope?.includeParameters !== false,
   };
 }
 
@@ -80,6 +82,7 @@ export function captureBookmarkSnapshot(input: {
   activePageId: string | null;
   filters: FilterRule[];
   widgetStates: Record<string, Record<string, unknown>>;
+  parameterValues?: Record<string, DeckParameterValue>;
   scope?: DeckBookmarkScope;
   nowIso?: string;
   existingCreatedAt?: string;
@@ -95,10 +98,16 @@ export function captureBookmarkSnapshot(input: {
     ...(scope.includeWidgetStates
       ? { widgetStates: sanitizeWidgetStateMap(input.widgetStates) }
       : {}),
+    ...(scope.includeParameters && input.parameterValues
+      ? { parameterValues: cloneConfig(input.parameterValues) }
+      : {}),
     scope: {
       includePage: scope.includePage,
       includeFilters: scope.includeFilters,
       includeWidgetStates: scope.includeWidgetStates,
+      ...(input.parameterValues !== undefined || input.scope?.includeParameters !== undefined
+        ? { includeParameters: scope.includeParameters }
+        : {}),
     },
     createdAt: input.existingCreatedAt ?? now,
     updatedAt: now,
@@ -112,6 +121,7 @@ export function computeBookmarkApplication(
   nextActivePageId: string | null;
   nextFilters: FilterRule[];
   nextWidgetStates: Record<string, Record<string, unknown>> | null;
+  nextParameterValues?: Record<string, DeckParameterValue>;
 } {
   const scope = resolveBookmarkScope(bookmark.scope);
   const currentActivePageId =
@@ -134,10 +144,16 @@ export function computeBookmarkApplication(
     ? sanitizeWidgetStateMap(bookmark.widgetStates)
     : null;
 
+  const nextParameterValues =
+    scope.includeParameters && bookmark.parameterValues
+      ? cloneConfig(bookmark.parameterValues)
+      : null;
+
   return {
     nextActivePageId,
     nextFilters,
     nextWidgetStates,
+    ...(nextParameterValues !== null ? { nextParameterValues } : {}),
   };
 }
 

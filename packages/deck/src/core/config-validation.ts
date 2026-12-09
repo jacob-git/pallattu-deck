@@ -1,4 +1,5 @@
-import type { ValidationResult } from './types.js';
+import { isParamToken, validateParameterValue } from './parameters.js';
+import type { DeckParameterConfig, ValidationResult } from './types.js';
 
 export const DECK_CONFIG_VERSION = 1 as const;
 
@@ -37,6 +38,20 @@ const ACTION_TRIGGERS = new Set(['select', 'drillThrough']);
 const ACTION_KINDS = new Set(['navigatePage', 'filter', 'resetFilters']);
 const ACTION_RESET_BEHAVIORS = new Set(['restoreOrigin', 'clearActionFilters', 'keepFilters']);
 const ACTION_FILTER_SCOPES = new Set(['global', 'dataset', 'widget']);
+const PARAMETER_TYPES = new Set(['string', 'number', 'boolean', 'date']);
+const CONDITION_OPERATORS = new Set([
+  'eq',
+  'neq',
+  'gt',
+  'gte',
+  'lt',
+  'lte',
+  'in',
+  'notIn',
+  'isTrue',
+  'isFalse',
+]);
+const CONDITIONAL_TONES = new Set(['default', 'positive', 'warning', 'danger', 'info']);
 
 const CHART_TYPES = new Set([
   'bar',
@@ -196,7 +211,10 @@ function validateQuerySpec(input: unknown, path: string, errors: string[]): void
         if (!isNonEmptyString(agg.field)) {
           errors.push(`${aggPath}.field: must be a non-empty string.`);
         }
-        if (typeof agg.op !== 'string' || !AGGREGATION_OPS.has(agg.op)) {
+        if (
+          typeof agg.op !== 'string' ||
+          (!AGGREGATION_OPS.has(agg.op) && !isParamToken(agg.op))
+        ) {
           errors.push(`${aggPath}.op: must be a supported aggregation operator.`);
         }
         if (agg.as !== undefined && !isNonEmptyString(agg.as)) {
@@ -391,10 +409,10 @@ function validateBulletOption(raw: unknown, path: string, errors: string[]): voi
       errors.push(`${path}.${key}: must be a non-empty string if provided.`);
     }
   }
-  if (raw.min !== undefined && !isFiniteNumber(raw.min)) {
+  if (raw.min !== undefined && !isFiniteNumber(raw.min) && !isParamToken(raw.min)) {
     errors.push(`${path}.min: must be a finite number.`);
   }
-  if (raw.max !== undefined && !isFiniteNumber(raw.max)) {
+  if (raw.max !== undefined && !isFiniteNumber(raw.max) && !isParamToken(raw.max)) {
     errors.push(`${path}.max: must be a finite number.`);
   }
   if (isFiniteNumber(raw.min) && isFiniteNumber(raw.max) && raw.max <= raw.min) {
@@ -418,7 +436,7 @@ function validateBulletOption(raw: unknown, path: string, errors: string[]): voi
         if (!isNonEmptyString(band.label)) {
           errors.push(`${bPath}.label: must be a non-empty string.`);
         }
-        if (!isFiniteNumber(band.max)) {
+        if (!isFiniteNumber(band.max) && !isParamToken(band.max)) {
           errors.push(`${bPath}.max: must be a finite number.`);
         }
         if (band.color !== undefined && !isNonEmptyString(band.color)) {
@@ -759,7 +777,10 @@ function validateBuiltinWidgetOptions(
       if (!isPlainObject(options.referenceLine)) {
         errors.push(`${path}.referenceLine: must be an object.`);
       } else {
-        if (!isFiniteNumber(options.referenceLine.value)) {
+        if (
+          !isFiniteNumber(options.referenceLine.value) &&
+          !isParamToken(options.referenceLine.value)
+        ) {
           errors.push(`${path}.referenceLine.value: must be a finite number.`);
         }
         if (
@@ -779,13 +800,14 @@ function validateBuiltinWidgetOptions(
 
     if (options.valueFormat !== undefined) {
       if (typeof options.valueFormat === 'string') {
-        if (!VALUE_FORMAT_STYLES.has(options.valueFormat)) {
+        if (!VALUE_FORMAT_STYLES.has(options.valueFormat) && !isParamToken(options.valueFormat)) {
           errors.push(`${path}.valueFormat: must be one of compact, currency, number, percent.`);
         }
       } else if (isPlainObject(options.valueFormat)) {
         if (
           typeof options.valueFormat.style !== 'string' ||
-          !VALUE_FORMAT_STYLES.has(options.valueFormat.style)
+          (!VALUE_FORMAT_STYLES.has(options.valueFormat.style) &&
+            !isParamToken(options.valueFormat.style))
         ) {
           errors.push(`${path}.valueFormat.style: must be one of compact, currency, number, percent.`);
         }
@@ -838,6 +860,68 @@ function validateBuiltinWidgetOptions(
       }
     }
   }
+}
+
+function isPrimitiveParameterValue(value: unknown): boolean {
+  return (
+    typeof value === 'string' ||
+    typeof value === 'boolean' ||
+    isFiniteNumber(value)
+  );
+}
+
+function matchesParameterType(type: string, value: unknown): boolean {
+  if (type === 'string') return typeof value === 'string';
+  if (type === 'number') return isFiniteNumber(value);
+  if (type === 'boolean') return typeof value === 'boolean';
+  if (type === 'date') {
+    return typeof value === 'string' && value.trim() !== '' && !Number.isNaN(Date.parse(value));
+  }
+  return false;
+}
+
+function validateConditionRule(rule: unknown, path: string, errors: string[]): void {
+  if (!isPlainObject(rule)) {
+    errors.push(`${path}: must be an object.`);
+    return;
+  }
+  if (!isNonEmptyString(rule.parameterId)) {
+    errors.push(`${path}.parameterId: must be a non-empty string.`);
+  }
+  if (typeof rule.operator !== 'string' || !CONDITION_OPERATORS.has(rule.operator)) {
+    errors.push(`${path}.operator: unsupported condition operator.`);
+    return;
+  }
+  if (rule.operator === 'in' || rule.operator === 'notIn') {
+    if (!Array.isArray(rule.value) || rule.value.some((v) => !isPrimitiveParameterValue(v))) {
+      errors.push(`${path}.value: must be an array of primitive parameter values.`);
+    }
+  } else if (rule.operator !== 'isTrue' && rule.operator !== 'isFalse') {
+    if (!isPrimitiveParameterValue(rule.value)) {
+      errors.push(`${path}.value: must be a primitive parameter value.`);
+    }
+  }
+}
+
+function validateVisibilityRule(rule: unknown, path: string, errors: string[]): void {
+  if (!isPlainObject(rule)) {
+    errors.push(`${path}: must be an object.`);
+    return;
+  }
+  if ('rules' in rule) {
+    if (rule.match !== undefined && rule.match !== 'and' && rule.match !== 'or') {
+      errors.push(`${path}.match: must be "and" or "or".`);
+    }
+    if (!Array.isArray(rule.rules)) {
+      errors.push(`${path}.rules: must be an array.`);
+    } else {
+      rule.rules.forEach((entry, idx) => {
+        validateConditionRule(entry, `${path}.rules[${idx}]`, errors);
+      });
+    }
+    return;
+  }
+  validateConditionRule(rule, path, errors);
 }
 
 export function validateDeckConfig(input: unknown): ValidationResult {
@@ -950,6 +1034,50 @@ export function validateDeckConfig(input: unknown): ValidationResult {
           validateBuiltinWidgetOptions(widget.type, widget.options, `${wPath}.options`, errors);
         }
       }
+
+      if (widget.visibleWhen !== undefined) {
+        validateVisibilityRule(widget.visibleWhen, `${wPath}.visibleWhen`, errors);
+      }
+
+      if (widget.conditionalPresentation !== undefined) {
+        if (!Array.isArray(widget.conditionalPresentation)) {
+          errors.push(`${wPath}.conditionalPresentation: must be an array.`);
+        } else {
+          widget.conditionalPresentation.forEach((cp, cpIdx) => {
+            const cpPath = `${wPath}.conditionalPresentation[${cpIdx}]`;
+            if (!isPlainObject(cp)) {
+              errors.push(`${cpPath}: must be an object.`);
+              return;
+            }
+            if (cp.id !== undefined && !isNonEmptyString(cp.id)) {
+              errors.push(`${cpPath}.id: must be a non-empty string if provided.`);
+            }
+            if (cp.when === undefined) {
+              errors.push(`${cpPath}.when: is required.`);
+            } else {
+              validateVisibilityRule(cp.when, `${cpPath}.when`, errors);
+            }
+            if (cp.title !== undefined && typeof cp.title !== 'string') {
+              errors.push(`${cpPath}.title: must be a string.`);
+            }
+            if (
+              cp.tone !== undefined &&
+              (typeof cp.tone !== 'string' || !CONDITIONAL_TONES.has(cp.tone))
+            ) {
+              errors.push(
+                `${cpPath}.tone: must be "default", "positive", "warning", "danger", or "info".`
+              );
+            }
+            if (cp.options !== undefined) {
+              if (!isPlainObject(cp.options)) {
+                errors.push(`${cpPath}.options: must be an object.`);
+              } else if (isNonEmptyString(widget.type)) {
+                validateBuiltinWidgetOptions(widget.type, cp.options, `${cpPath}.options`, errors);
+              }
+            }
+          });
+        }
+      }
     });
   }
 
@@ -995,6 +1123,110 @@ export function validateDeckConfig(input: unknown): ValidationResult {
           errors.push(`${cPath}.kind: must be one of select, multiSelect, range, dateRange.`);
         }
       });
+    }
+  }
+
+  const validParametersById = new Map<string, DeckParameterConfig>();
+  const seenParamIds = new Set<string>();
+
+  if (input.parameters !== undefined) {
+    if (!Array.isArray(input.parameters)) {
+      errors.push('parameters: must be an array if provided.');
+    } else {
+      input.parameters.forEach((param, idx) => {
+        const pPath = `parameters[${idx}]`;
+        if (!isPlainObject(param)) {
+          errors.push(`${pPath}: must be an object.`);
+          return;
+        }
+        if (!isNonEmptyString(param.id)) {
+          errors.push(`${pPath}.id: must be a non-empty string.`);
+        } else if (seenParamIds.has(param.id)) {
+          errors.push(`${pPath}.id: duplicate parameter id "${param.id}".`);
+        } else {
+          seenParamIds.add(param.id);
+        }
+        if (!isNonEmptyString(param.label)) {
+          errors.push(`${pPath}.label: must be a non-empty string.`);
+        }
+        if (typeof param.type !== 'string' || !PARAMETER_TYPES.has(param.type)) {
+          errors.push(`${pPath}.type: must be "string", "number", "boolean", or "date".`);
+          return;
+        }
+        const paramType = param.type;
+        if (param.description !== undefined && typeof param.description !== 'string') {
+          errors.push(`${pPath}.description: must be a string.`);
+        }
+        if (param.min !== undefined && !isFiniteNumber(param.min)) {
+          errors.push(`${pPath}.min: must be a finite number.`);
+        }
+        if (param.max !== undefined && !isFiniteNumber(param.max)) {
+          errors.push(`${pPath}.max: must be a finite number.`);
+        }
+        if (isFiniteNumber(param.min) && isFiniteNumber(param.max) && param.max < param.min) {
+          errors.push(`${pPath}.max: must be >= min.`);
+        }
+        if (param.step !== undefined && (!isFiniteNumber(param.step) || param.step <= 0)) {
+          errors.push(`${pPath}.step: must be a positive finite number.`);
+        }
+        if (param.allowedValues !== undefined) {
+          if (!Array.isArray(param.allowedValues)) {
+            errors.push(`${pPath}.allowedValues: must be an array.`);
+          } else {
+            param.allowedValues.forEach((entry, oIdx) => {
+              const oPath = `${pPath}.allowedValues[${oIdx}]`;
+              if (isPlainObject(entry)) {
+                if (!matchesParameterType(paramType, entry.value)) {
+                  errors.push(`${oPath}.value: must match parameter type "${paramType}".`);
+                }
+                if (entry.label !== undefined && typeof entry.label !== 'string') {
+                  errors.push(`${oPath}.label: must be a string.`);
+                }
+              } else if (!matchesParameterType(paramType, entry)) {
+                errors.push(`${oPath}: must match parameter type "${paramType}".`);
+              }
+            });
+          }
+        }
+        if (isNonEmptyString(param.id) && !validParametersById.has(param.id)) {
+          validParametersById.set(param.id, param as unknown as DeckParameterConfig);
+        }
+        if (!matchesParameterType(paramType, param.defaultValue)) {
+          errors.push(`${pPath}.defaultValue: must match parameter type "${paramType}".`);
+        } else {
+          const typedParam = param as unknown as DeckParameterConfig;
+          const check = validateParameterValue(typedParam, typedParam.defaultValue);
+          if (!check.valid) {
+            errors.push(`${pPath}.defaultValue: ${check.error}`);
+          }
+        }
+      });
+    }
+  }
+
+  if (input.parameterValues !== undefined) {
+    if (!isPlainObject(input.parameterValues)) {
+      errors.push('parameterValues: must be a plain object if provided.');
+    } else {
+      for (const [pId, pVal] of Object.entries(input.parameterValues)) {
+        if (!isNonEmptyString(pId)) {
+          errors.push('parameterValues: parameter id keys must be non-empty strings.');
+          continue;
+        }
+        if (Array.isArray(input.parameters)) {
+          const def = validParametersById.get(pId);
+          if (!def) {
+            errors.push(`parameterValues.${pId}: unknown parameter id "${pId}".`);
+          } else {
+            const check = validateParameterValue(def, pVal);
+            if (!check.valid) {
+              errors.push(`parameterValues.${pId}: ${check.error}`);
+            }
+          }
+        } else if (!isPrimitiveParameterValue(pVal)) {
+          errors.push(`parameterValues.${pId}: must be a string, finite number, or boolean.`);
+        }
+      }
     }
   }
 
@@ -1267,11 +1499,31 @@ export function validateDeckConfig(input: unknown): ValidationResult {
             }
           }
         }
+        if (bm.parameterValues !== undefined) {
+          if (!isPlainObject(bm.parameterValues)) {
+            errors.push(`${bPath}.parameterValues: must be a plain object.`);
+          } else {
+            for (const [pId, pVal] of Object.entries(bm.parameterValues)) {
+              if (!isNonEmptyString(pId)) {
+                errors.push(`${bPath}.parameterValues: parameter keys must be non-empty strings.`);
+              } else if (!isPrimitiveParameterValue(pVal)) {
+                errors.push(
+                  `${bPath}.parameterValues.${pId}: must be a string, finite number, or boolean.`
+                );
+              }
+            }
+          }
+        }
         if (bm.scope !== undefined) {
           if (!isPlainObject(bm.scope)) {
             errors.push(`${bPath}.scope: must be an object.`);
           } else {
-            for (const key of ['includePage', 'includeFilters', 'includeWidgetStates']) {
+            for (const key of [
+              'includePage',
+              'includeFilters',
+              'includeWidgetStates',
+              'includeParameters',
+            ]) {
               if (bm.scope[key] !== undefined && typeof bm.scope[key] !== 'boolean') {
                 errors.push(`${bPath}.scope.${key}: must be a boolean.`);
               }

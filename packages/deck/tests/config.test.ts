@@ -782,4 +782,111 @@ describe('DeckConfig persistence contract', () => {
       ])
     );
   });
+
+  it('validates typed parameters, parameterValues, visibleWhen, conditionalPresentation, and $param tokens', () => {
+    const valid = makeRichSupportedConfig();
+    valid.parameters = [
+      {
+        id: 'metric',
+        label: 'Metric',
+        type: 'string',
+        defaultValue: 'revenue',
+        allowedValues: [
+          { value: 'revenue', label: 'Revenue' },
+          { value: 'margin', label: 'Gross Margin' },
+        ],
+      },
+      {
+        id: 'target',
+        label: 'Target',
+        type: 'number',
+        defaultValue: 180000,
+        min: 50000,
+        max: 500000,
+        step: 10000,
+      },
+      {
+        id: 'showDetail',
+        label: 'Show Detail',
+        type: 'boolean',
+        defaultValue: false,
+      },
+    ];
+    valid.parameterValues = {
+      metric: 'margin',
+      target: 220000,
+      showDetail: true,
+    };
+    valid.widgets[0]!.visibleWhen = {
+      match: 'and',
+      rules: [
+        { parameterId: 'showDetail', operator: 'isTrue' },
+        { parameterId: 'target', operator: 'gte', value: 100000 },
+      ],
+    };
+    valid.widgets[0]!.options = {
+      ...valid.widgets[0]!.options,
+      referenceLine: { value: '$param.target', label: 'Target' },
+    };
+    valid.widgets[0]!.conditionalPresentation = [
+      {
+        id: 'margin-tone',
+        when: { parameterId: 'metric', operator: 'eq', value: 'margin' },
+        title: 'Margin Overview',
+        options: { palette: 'emerald' },
+        tone: 'positive',
+      },
+    ];
+    expect(validateDeckConfig(valid)).toEqual({ valid: true, errors: [] });
+
+    const invalid = makeRichSupportedConfig();
+    invalid.parameters = [
+      {
+        id: 'metric',
+        label: 'Metric',
+        type: 'string',
+        defaultValue: 'profit',
+        allowedValues: ['revenue', 'margin'],
+      },
+      {
+        id: 'metric',
+        label: '',
+        type: 'number',
+        defaultValue: 10,
+        min: 100,
+        max: 50,
+        step: 0,
+      },
+    ];
+    invalid.parameterValues = {
+      unknownParam: 'abc',
+      metric: 'cost',
+    };
+    invalid.widgets[0]!.visibleWhen = {
+      parameterId: '',
+      operator: 'bogusOp' as never,
+    };
+    invalid.widgets[0]!.conditionalPresentation = [
+      {
+        when: { parameterId: 'metric', operator: 'eq', value: 'margin' },
+        tone: 'neon' as never,
+      },
+    ];
+    const res = validateDeckConfig(invalid);
+    expect(res.valid).toBe(false);
+    expect(res.errors).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('parameters[0].defaultValue'),
+        expect.stringContaining('parameters[1].id: duplicate parameter id "metric"'),
+        expect.stringContaining('parameters[1].label'),
+        expect.stringContaining('parameters[1].max: must be >= min'),
+        expect.stringContaining('parameters[1].step'),
+        expect.stringContaining('parameterValues.unknownParam'),
+        expect.stringContaining('parameterValues.metric'),
+        expect.stringContaining('widgets[0].visibleWhen.parameterId'),
+        expect.stringContaining('widgets[0].visibleWhen.operator'),
+        expect.stringContaining('widgets[0].conditionalPresentation[0].tone'),
+      ])
+    );
+  });
 });

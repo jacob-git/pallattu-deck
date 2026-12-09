@@ -22,6 +22,13 @@ import {
   upsertBookmark,
 } from './bookmarks.js';
 import {
+  getParameterDisplayLabel,
+  resolveParameterValues,
+  resolveQueryWithParameters,
+  resolveWidgetWithParameters,
+  validateParameterValue,
+} from './parameters.js';
+import {
   cloneConfig,
   createDefaultConfig,
   parseDeckConfig,
@@ -56,6 +63,8 @@ import type {
   DeckNavigationEntry,
   DeckOptions,
   DeckPageConfig,
+  DeckParameterConfig,
+  DeckParameterValue,
   DeckSaveResult,
   DeckSaveStatus,
   DeckTheme,
@@ -67,6 +76,7 @@ import type {
   QueryResult,
   QuerySpec,
   RegisteredDataset,
+  WidgetConditionalTone,
   WidgetConfig,
   WidgetDefinition,
   WidgetInstance,
@@ -74,6 +84,7 @@ import type {
 import { WidgetRegistry } from '../widgets/registry.js';
 import { renderFilterBar } from '../ui/filter-bar.js';
 import { renderInspector } from '../ui/inspector.js';
+import { renderParameterBar } from '../ui/parameter-bar.js';
 
 interface MountedWidget {
   cardEl: HTMLElement;
@@ -110,6 +121,7 @@ export class PallattuDeck {
   private bookmarkBarEl: HTMLElement | null = null;
   private pageTabsEl: HTMLElement | null = null;
   private drillBarEl: HTMLElement | null = null;
+  private paramBarEl: HTMLElement | null = null;
   private filterBarEl: HTMLElement | null = null;
   private workspaceEl: HTMLElement | null = null;
   private gridEl: HTMLElement | null = null;
@@ -143,6 +155,10 @@ export class PallattuDeck {
     bookmarks: DeckBookmarkConfig[];
     activeBookmarkId: string | null;
   }) => void;
+  private onParameterChange?: (event: {
+    parameterId?: string;
+    values: Record<string, DeckParameterValue>;
+  }) => void;
 
   constructor(options: DeckOptions = {}) {
     const initialConfig = this.resolveInitialConfig(options);
@@ -158,6 +174,7 @@ export class PallattuDeck {
     this.onDrillThrough = options.onDrillThrough;
     this.onActionExecuted = options.onActionExecuted;
     this.onBookmarkChange = options.onBookmarkChange;
+    this.onParameterChange = options.onParameterChange;
 
     this.saveCoordinator = new SaveCoordinator({
       initialRevision: initialConfig.revision ?? 1,
@@ -263,6 +280,14 @@ export class PallattuDeck {
     this.drillBarEl.setAttribute('data-pd-drill-bar', 'true');
     this.drillBarEl.style.display = 'none';
     this.rootEl.appendChild(this.drillBarEl);
+
+    this.paramBarEl = document.createElement('div');
+    this.paramBarEl.className = 'pd-param-bar';
+    this.paramBarEl.setAttribute('role', 'region');
+    this.paramBarEl.setAttribute('aria-label', 'Dashboard parameters');
+    this.paramBarEl.setAttribute('data-pd-param-bar', 'true');
+    this.paramBarEl.style.display = 'none';
+    this.rootEl.appendChild(this.paramBarEl);
 
     this.filterBarEl = document.createElement('div');
     this.filterBarEl.className = 'pd-filter-bar';
@@ -380,6 +405,7 @@ export class PallattuDeck {
     this.bookmarkBarEl = null;
     this.pageTabsEl = null;
     this.drillBarEl = null;
+    this.paramBarEl = null;
     this.filterBarEl = null;
     this.workspaceEl = null;
     this.gridEl = null;
@@ -681,12 +707,13 @@ export class PallattuDeck {
     widgetId?: string,
     signal?: AbortSignal
   ): Promise<QueryResult> {
-    const globalFilters = this.filterRulesForWidget(spec.datasetId, widgetId);
-    const meta = this.asyncSourcesMeta.get(spec.datasetId);
+    const resolvedSpec = resolveQueryWithParameters(spec, this.getParameterValues());
+    const globalFilters = this.filterRulesForWidget(resolvedSpec.datasetId, widgetId);
+    const meta = this.asyncSourcesMeta.get(resolvedSpec.datasetId);
     const ttl = meta?.cacheTtlMs ?? 0;
     const cacheKey =
       ttl > 0
-        ? `${spec.datasetId}::${JSON.stringify(spec)}::${JSON.stringify(globalFilters)}`
+        ? `${resolvedSpec.datasetId}::${JSON.stringify(resolvedSpec)}::${JSON.stringify(globalFilters)}`
         : null;
 
     if (cacheKey) {
@@ -696,7 +723,7 @@ export class PallattuDeck {
       }
     }
 
-    const result = await this.dataEngine.queryAsync(spec, globalFilters, { signal });
+    const result = await this.dataEngine.queryAsync(resolvedSpec, globalFilters, { signal });
     if (cacheKey) {
       this.asyncQueryCache.set(cacheKey, {
         expiresAt: Date.now() + ttl,
@@ -714,8 +741,9 @@ export class PallattuDeck {
   }
 
   query(spec: QuerySpec, widgetId?: string): QueryResult {
-    const activeFilters = this.filterRulesForWidget(spec.datasetId, widgetId);
-    return this.dataEngine.query(spec, activeFilters);
+    const resolvedSpec = resolveQueryWithParameters(spec, this.getParameterValues());
+    const activeFilters = this.filterRulesForWidget(resolvedSpec.datasetId, widgetId);
+    return this.dataEngine.query(resolvedSpec, activeFilters);
   }
 
   getDistinctValues(datasetId: string, field: string): unknown[] {
@@ -843,6 +871,103 @@ export class PallattuDeck {
     this.setFilters([]);
   }
 
+  getParameters(): DeckParameterConfig[] {
+    return cloneConfig(this.store.getConfig().parameters ?? []);
+  }
+
+  getParameterValues(): Record<string, DeckParameterValue> {
+    const cfg = this.store.getConfig();
+    return resolveParameterValues(cfg.parameters, cfg.parameterValues);
+  }
+
+  getParameterValue(id: string): DeckParameterValue | undefined {
+    return this.getParameterValues()[id];
+  }
+
+  setParameterValue(id: string, value: DeckParameterValue): void {
+    const cfg = this.store.getConfig();
+    const param = (cfg.parameters ?? []).find((p) => p.id === id);
+    if (!param) {
+      throw new Error(`Unknown parameter "${id}".`);
+    }
+    const check = validateParameterValue(param, value);
+    if (!check.valid) {
+      throw new Error(check.error);
+    }
+    const nextValues = {
+      ...resolveParameterValues(cfg.parameters, cfg.parameterValues),
+      [id]: check.value,
+    };
+    this.store.setParameterValues(nextValues);
+    const payload = { parameterId: id, values: cloneConfig(nextValues) };
+    this.events.emit('parameterChange', payload);
+    this.onParameterChange?.(payload);
+    this.events.emit('change', { config: this.store.getConfig() });
+    this.announce(`Updated ${param.label} to ${getParameterDisplayLabel(param, check.value)}.`);
+  }
+
+  setParameterValues(values: Record<string, DeckParameterValue>): void {
+    const cfg = this.store.getConfig();
+    const paramsById = new Map((cfg.parameters ?? []).map((p) => [p.id, p]));
+    const nextValues = resolveParameterValues(cfg.parameters, cfg.parameterValues);
+    for (const [id, raw] of Object.entries(values)) {
+      const param = paramsById.get(id);
+      if (!param) {
+        throw new Error(`Unknown parameter "${id}".`);
+      }
+      const check = validateParameterValue(param, raw);
+      if (!check.valid) {
+        throw new Error(check.error);
+      }
+      nextValues[id] = check.value;
+    }
+    this.store.setParameterValues(nextValues);
+    const payload = { values: cloneConfig(nextValues) };
+    this.events.emit('parameterChange', payload);
+    this.onParameterChange?.(payload);
+    this.events.emit('change', { config: this.store.getConfig() });
+  }
+
+  resetParameters(): void {
+    const cfg = this.store.getConfig();
+    const defaults = resolveParameterValues(cfg.parameters, undefined);
+    this.store.setParameterValues(defaults);
+    const payload = { values: cloneConfig(defaults) };
+    this.events.emit('parameterChange', payload);
+    this.onParameterChange?.(payload);
+    this.events.emit('change', { config: this.store.getConfig() });
+    this.announce('Reset dashboard parameters to defaults.');
+  }
+
+  addParameter(param: DeckParameterConfig): DeckParameterConfig {
+    const cfg = this.store.getConfig();
+    const nextParams = [
+      ...(cfg.parameters ?? []).filter((p) => p.id !== param.id),
+      cloneConfig(param),
+    ];
+    const check = validateDeckConfig({ ...cfg, parameters: nextParams });
+    if (!check.valid) {
+      throw new Error(`Invalid DeckParameterConfig: ${check.errors.join(' ')}`);
+    }
+    this.store.addParameter(param);
+    const payload = { parameterId: param.id, values: this.getParameterValues() };
+    this.events.emit('parameterChange', payload);
+    this.onParameterChange?.(payload);
+    this.events.emit('change', { config: this.store.getConfig() });
+    return cloneConfig(param);
+  }
+
+  removeParameter(id: string): boolean {
+    const removed = this.store.removeParameter(id);
+    if (removed) {
+      const payload = { parameterId: id, values: this.getParameterValues() };
+      this.events.emit('parameterChange', payload);
+      this.onParameterChange?.(payload);
+      this.events.emit('change', { config: this.store.getConfig() });
+    }
+    return removed;
+  }
+
   drillDown(
     widgetId: string,
     field: string,
@@ -953,6 +1078,9 @@ export class PallattuDeck {
     };
     this.events.emit('bookmarkChange', bmEvent);
     this.onBookmarkChange?.(bmEvent);
+    const paramPayload = { values: this.getParameterValues() };
+    this.events.emit('parameterChange', paramPayload);
+    this.onParameterChange?.(paramPayload);
     this.events.emit('change', { config: this.store.getConfig() });
   }
 
@@ -1020,6 +1148,9 @@ export class PallattuDeck {
       activePageId: this.getActivePageId(),
       filters: cfg.filters,
       widgetStates: this.collectAllWidgetStates(),
+      ...(cfg.parameters && cfg.parameters.length > 0
+        ? { parameterValues: this.getParameterValues() }
+        : {}),
       scope: input.scope ?? existing?.scope,
       existingCreatedAt: existing?.createdAt,
     });
@@ -1043,10 +1174,8 @@ export class PallattuDeck {
     if (!bookmark) return null;
 
     this.navigationStack = [];
-    const { nextActivePageId, nextFilters, nextWidgetStates } = computeBookmarkApplication(
-      cfg,
-      bookmark
-    );
+    const { nextActivePageId, nextFilters, nextWidgetStates, nextParameterValues } =
+      computeBookmarkApplication(cfg, bookmark);
 
     if (nextWidgetStates !== null) {
       this.widgetStates.clear();
@@ -1055,7 +1184,12 @@ export class PallattuDeck {
       }
     }
 
-    this.store.applyBookmarkState(nextActivePageId, nextFilters, bookmark.id);
+    this.store.applyBookmarkState(
+      nextActivePageId,
+      nextFilters,
+      bookmark.id,
+      nextParameterValues
+    );
 
     if (nextWidgetStates !== null) {
       for (const [wId, mounted] of this.mountedWidgets.entries()) {
@@ -1069,6 +1203,11 @@ export class PallattuDeck {
     }
 
     this.events.emit('filterChange', { filters: cloneConfig(nextFilters) });
+    if (nextParameterValues) {
+      const paramPayload = { values: this.getParameterValues() };
+      this.events.emit('parameterChange', paramPayload);
+      this.onParameterChange?.(paramPayload);
+    }
     this.events.emit('navigationChange', {
       stack: [],
       activePageId: this.getActivePageId(),
@@ -1113,6 +1252,9 @@ export class PallattuDeck {
     };
     this.events.emit('bookmarkChange', bmEvent);
     this.onBookmarkChange?.(bmEvent);
+    const paramPayload = { values: this.getParameterValues() };
+    this.events.emit('parameterChange', paramPayload);
+    this.onParameterChange?.(paramPayload);
     this.events.emit('change', { config: this.store.getConfig() });
     return cloneConfig(updated);
   }
@@ -1533,6 +1675,18 @@ export class PallattuDeck {
       this.renderDrillBar(config);
     }
 
+    const resolvedParams = resolveParameterValues(config.parameters, config.parameterValues);
+
+    if (this.paramBarEl) {
+      renderParameterBar(this.paramBarEl, config.parameters ?? [], resolvedParams, {
+        mode,
+        onParameterChange: (paramId, value) => this.setParameterValue(paramId, value),
+        onResetParameters: () => this.resetParameters(),
+        onAddParameter: (param) => this.addParameter(param),
+        onRemoveParameter: (paramId) => this.removeParameter(paramId),
+      });
+    }
+
     if (this.filterBarEl) {
       renderFilterBar(
         this.filterBarEl,
@@ -1588,10 +1742,13 @@ export class PallattuDeck {
     }
 
     const activePageId = this.getActivePageId();
-    const visibleWidgets = activePageId
+    const pageWidgets = activePageId
       ? config.widgets.filter((w) => (w.pageId ?? config.pages![0]!.id) === activePageId)
       : config.widgets;
-    this.renderWidgets(visibleWidgets, mode, selectedWidgetId);
+    const resolvedWidgets = pageWidgets
+      .map((w) => resolveWidgetWithParameters(w, config.parameters, resolvedParams))
+      .filter((entry) => mode === 'edit' || entry.visible);
+    this.renderWidgets(resolvedWidgets, mode, selectedWidgetId);
 
     if (this.inspectorEl) {
       const selectedWidget =
@@ -1602,6 +1759,7 @@ export class PallattuDeck {
         datasets: this.listAllDatasets(),
         relationships: this.getRelationships(),
         pages: config.pages ?? [],
+        parameters: config.parameters ?? [],
         actions: config.actions ?? [],
         onAddAction: (action) => this.addAction(action),
         onRemoveAction: (actionId) => this.removeAction(actionId),
@@ -1981,13 +2139,17 @@ export class PallattuDeck {
   }
 
   private renderWidgets(
-    widgets: WidgetConfig[],
+    resolvedWidgets: Array<{
+      widget: WidgetConfig;
+      visible: boolean;
+      tone: WidgetConditionalTone;
+    }>,
     mode: DeckMode,
     selectedWidgetId: string | null
   ): void {
     if (!this.gridEl) return;
 
-    const nextIds = new Set(widgets.map((w) => w.id));
+    const nextIds = new Set(resolvedWidgets.map((r) => r.widget.id));
 
     for (const [id, mounted] of this.mountedWidgets.entries()) {
       if (!nextIds.has(id)) {
@@ -2001,7 +2163,7 @@ export class PallattuDeck {
       }
     }
 
-    if (widgets.length === 0) {
+    if (resolvedWidgets.length === 0) {
       let emptyEl = this.gridEl.querySelector<HTMLElement>('.pd-empty');
       if (!emptyEl) {
         emptyEl = document.createElement('div');
@@ -2022,7 +2184,7 @@ export class PallattuDeck {
       )
     );
 
-    for (const widget of widgets) {
+    for (const { widget, visible, tone } of resolvedWidgets) {
       let mounted = this.mountedWidgets.get(widget.id);
 
       if (mounted && mounted.type !== widget.type) {
@@ -2039,6 +2201,33 @@ export class PallattuDeck {
       } else {
         this.updateWidgetCardChrome(mounted.cardEl, widget, mode, selectedWidgetId);
         mounted.instance?.update?.(widget, mode);
+      }
+
+      if (tone !== 'default') {
+        mounted.cardEl.dataset.pdTone = tone;
+      } else {
+        delete mounted.cardEl.dataset.pdTone;
+      }
+
+      const isHiddenInEdit = mode === 'edit' && !visible;
+      mounted.cardEl.classList.toggle('pd-widget-conditional-hidden', isHiddenInEdit);
+      let badge = mounted.cardEl.querySelector<HTMLElement>('[data-pd-conditional-hidden="true"]');
+      if (isHiddenInEdit) {
+        if (!badge) {
+          badge = document.createElement('span');
+          badge.className = 'pd-conditional-badge';
+          badge.setAttribute('data-pd-conditional-hidden', 'true');
+          badge.textContent = 'Hidden in view mode';
+          const actionsWrap = mounted.cardEl.querySelector('.pd-widget-actions');
+          const headerEl = mounted.cardEl.querySelector('.pd-widget-header');
+          if (headerEl && actionsWrap) {
+            headerEl.insertBefore(badge, actionsWrap);
+          } else if (headerEl) {
+            headerEl.appendChild(badge);
+          }
+        }
+      } else {
+        badge?.remove();
       }
 
       const placed = layoutMap.get(widget.id);
@@ -2199,6 +2388,9 @@ export class PallattuDeck {
             mode,
             filters: this.store.getConfig().filters,
             getFilters: () => this.store.getConfig().filters,
+            parameters: this.getParameterValues(),
+            getParameterValues: () => this.getParameterValues(),
+            setParameterValue: (paramId, val) => this.setParameterValue(paramId, val),
             getDataset: (id) => this.getDataset(id),
             isAsyncDataset: (id) => this.isAsyncDataset(id),
             query: (spec) => this.query(spec, widget.id),

@@ -48,6 +48,10 @@ export function createDefaultConfig(overrides?: Partial<DeckConfig>): DeckConfig
     ...(overrides?.filterControls
       ? { filterControls: cloneConfig(overrides.filterControls) }
       : {}),
+    ...(overrides?.parameters ? { parameters: cloneConfig(overrides.parameters) } : {}),
+    ...(overrides?.parameterValues
+      ? { parameterValues: cloneConfig(overrides.parameterValues) }
+      : {}),
     ...(overrides?.actions ? { actions: cloneConfig(overrides.actions) } : {}),
     ...(overrides?.bookmarks ? { bookmarks: cloneConfig(overrides.bookmarks) } : {}),
     ...(overrides?.activeBookmarkId ? { activeBookmarkId: overrides.activeBookmarkId } : {}),

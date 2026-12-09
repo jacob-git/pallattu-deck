@@ -139,6 +139,10 @@ export function AnalyticsStudio({ config, datasets }: { config: any; datasets: a
       'saveBookmark',
       'applyBookmark',
       'widgetStates',
+      'parameters',
+      'DeckParameterConfig',
+      'visibleWhen',
+      'conditionalPresentation',
       'templates',
       'createConfigFromTemplate',
       'serializeDeckConfig',
@@ -261,6 +265,35 @@ deck.applyBookmark(view.id);`,
           { name: 'DeckBookmarkScope', type: 'interface', description: '{ includePage?: boolean, includeFilters?: boolean, includeWidgetStates?: boolean } (all default true).' },
           { name: 'getBookmarks() / getActiveBookmarkId() / saveBookmark(input) / applyBookmark(id) / updateBookmark(id, patch?) / removeBookmark(id)', type: 'methods', description: 'Manage, switch, update, and remove persisted report bookmarks.' },
           { name: 'WidgetInstance.getState / setState / resetState', type: 'hooks', description: 'Optional component state hooks implemented by built-in Chart and Table adapters and available to custom widgets.' },
+        ],
+      },
+      {
+        id: 'typed-parameters-conditional',
+        heading: 'Typed Parameters & Conditional Presentation',
+        paragraphs: [
+          'Declare typed dashboard parameters (string, number, boolean, date) in DeckConfig.parameters with defaults, optional allowedValues, and min/max/step constraints. Bind parameters directly in queries ($param.<id> in groupBy/aggregations/filters, param.<id> in calculated expressions), widget titles/options ({{param.<id>}}, {{paramLabel.<id>}}, $param.<id>), widget visibility rules (visibleWhen), and conditional presentation overrides (conditionalPresentation). Values persist in DeckConfig.parameterValues and optional bookmarks.',
+        ],
+        code: {
+          label: 'TypeScript',
+          language: 'ts',
+          content: `deck.addParameter({
+  id: 'metric',
+  label: 'Metric',
+  type: 'string',
+  defaultValue: 'revenue',
+  allowedValues: [
+    { value: 'revenue', label: 'Revenue' },
+    { value: 'margin', label: 'Gross Margin' },
+  ],
+});
+
+deck.setParameterValue('metric', 'margin');`,
+        },
+        apiRows: [
+          { name: 'DeckParameterConfig', type: 'interface', description: '{ id, label, type ("string" | "number" | "boolean" | "date"), defaultValue, allowedValues?, min?, max?, step?, description? }.' },
+          { name: 'WidgetConfig.visibleWhen', type: 'WidgetVisibilityRule', description: 'Single rule ({ parameterId, operator, value? }) or group ({ match: "and" | "or", rules }) controlling view-mode visibility.' },
+          { name: 'WidgetConfig.conditionalPresentation', type: 'WidgetConditionalPresentation[]', description: 'Array of { id?, when, title?, options?, tone? } overrides evaluated against active parameter values without mutating saved config.' },
+          { name: 'getParameters() / getParameterValues() / setParameterValue(id, val) / resetParameters() / addParameter(p) / removeParameter(id)', type: 'methods', description: 'Read, validate, update, reset, or author typed dashboard parameters.' },
         ],
       },
     ],

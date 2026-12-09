@@ -4,6 +4,8 @@ import type {
   DeckBookmarkConfig,
   DeckConfig,
   DeckMode,
+  DeckParameterConfig,
+  DeckParameterValue,
   FilterControlConfig,
   FilterRule,
   GridPosition,
@@ -324,6 +326,58 @@ export class DeckStore {
     this.notify();
   }
 
+  setParameterValues(values: Record<string, DeckParameterValue>): void {
+    this.state = {
+      ...this.state,
+      config: {
+        ...this.state.config,
+        parameterValues: cloneConfig(values),
+      },
+    };
+    this.notify();
+  }
+
+  addParameter(param: DeckParameterConfig): void {
+    this.pushHistory();
+    const existing = this.state.config.parameters ?? [];
+    const nextParams = [
+      ...existing.filter((p) => p.id !== param.id),
+      cloneConfig(param),
+    ];
+    const nextValues = { ...(this.state.config.parameterValues ?? {}) };
+    if (nextValues[param.id] === undefined) {
+      nextValues[param.id] = param.defaultValue;
+    }
+    this.state = {
+      ...this.state,
+      config: {
+        ...this.state.config,
+        parameters: nextParams,
+        parameterValues: nextValues,
+      },
+    };
+    this.notify();
+  }
+
+  removeParameter(paramId: string): boolean {
+    const existing = this.state.config.parameters ?? [];
+    const nextParams = existing.filter((p) => p.id !== paramId);
+    if (nextParams.length === existing.length) return false;
+    this.pushHistory();
+    const nextValues = { ...(this.state.config.parameterValues ?? {}) };
+    delete nextValues[paramId];
+    this.state = {
+      ...this.state,
+      config: {
+        ...this.state.config,
+        parameters: nextParams,
+        parameterValues: nextValues,
+      },
+    };
+    this.notify();
+    return true;
+  }
+
   setActivePage(pageId: string, filters?: FilterRule[]): void {
     this.state = {
       ...this.state,
@@ -381,7 +435,8 @@ export class DeckStore {
   applyBookmarkState(
     activePageId: string | null,
     filters: FilterRule[],
-    activeBookmarkId: string | undefined
+    activeBookmarkId: string | undefined,
+    parameterValues?: Record<string, DeckParameterValue> | null
   ): void {
     this.state = {
       ...this.state,
@@ -389,6 +444,9 @@ export class DeckStore {
         ...this.state.config,
         ...(activePageId !== null ? { activePageId } : {}),
         filters: cloneConfig(filters),
+        ...(parameterValues !== undefined && parameterValues !== null
+          ? { parameterValues: cloneConfig(parameterValues) }
+          : {}),
         ...(activeBookmarkId ? { activeBookmarkId } : { activeBookmarkId: undefined }),
       },
     };

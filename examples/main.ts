@@ -508,6 +508,152 @@ function makeNamedViewsConfig() {
   });
 }
 
+const PARAM_DEMO_ROWS = [
+  { quarter: '2026-Q1', region: 'North America', revenue: 110000, margin: 44000 },
+  { quarter: '2026-Q1', region: 'EMEA', revenue: 85000, margin: 34000 },
+  { quarter: '2026-Q2', region: 'North America', revenue: 125000, margin: 52000 },
+  { quarter: '2026-Q2', region: 'EMEA', revenue: 95000, margin: 41000 },
+  { quarter: '2026-Q3', region: 'North America', revenue: 105000, margin: 43000 },
+  { quarter: '2026-Q3', region: 'EMEA', revenue: 70000, margin: 29000 },
+  { quarter: '2026-Q4', region: 'North America', revenue: 145000, margin: 64000 },
+  { quarter: '2026-Q4', region: 'EMEA', revenue: 105000, margin: 47000 },
+];
+
+function makeParametersDemoConfig() {
+  return createDefaultConfig({
+    id: 'parameters-demo',
+    title: 'Typed Parameters & Conditional Presentation',
+    parameters: [
+      {
+        id: 'metric',
+        label: 'Metric',
+        type: 'string',
+        defaultValue: 'revenue',
+        allowedValues: [
+          { value: 'revenue', label: 'Revenue' },
+          { value: 'margin', label: 'Gross Margin' },
+        ],
+      },
+      {
+        id: 'target',
+        label: 'Quarterly Target',
+        type: 'number',
+        defaultValue: 180000,
+        min: 50000,
+        max: 500000,
+        step: 10000,
+      },
+      {
+        id: 'showDetail',
+        label: 'Show Detail Breakdown',
+        type: 'boolean',
+        defaultValue: false,
+      },
+    ],
+    parameterValues: {
+      metric: 'revenue',
+      target: 180000,
+      showDetail: false,
+    },
+    widgets: [
+      {
+        id: 'param-kpi',
+        type: 'kpi',
+        title: 'Total {{paramLabel.metric}}',
+        position: { x: 0, y: 0, w: 4, h: 2 },
+        query: {
+          datasetId: 'param_metrics',
+          aggregations: [{ field: '$param.metric', op: 'sum', as: 'selected_total' }],
+        },
+        options: {
+          yField: 'selected_total',
+          valueFormat: 'currency',
+          palette: 'ocean',
+          kpiLabel: 'Target: {{param.target}}',
+        },
+        conditionalPresentation: [
+          {
+            id: 'margin-tone',
+            when: { parameterId: 'metric', operator: 'eq', value: 'margin' },
+            options: {
+              palette: 'emerald',
+              kpiLabel: 'Margin Focus (Target: {{param.target}})',
+            },
+            tone: 'positive',
+          },
+        ],
+      },
+      {
+        id: 'param-chart',
+        type: 'chart',
+        title: 'Quarterly {{paramLabel.metric}} vs Target',
+        position: { x: 4, y: 0, w: 8, h: 4 },
+        query: {
+          datasetId: 'param_metrics',
+          groupBy: ['quarter'],
+          aggregations: [{ field: '$param.metric', op: 'sum', as: 'metric_total' }],
+          postCalculatedFields: [
+            {
+              as: 'variance',
+              label: 'Variance vs Target',
+              expression: 'metric_total - param.target',
+            },
+          ],
+          sort: [{ field: 'quarter', direction: 'asc' }],
+        },
+        options: {
+          chartType: 'bar',
+          xField: 'quarter',
+          yField: 'metric_total',
+          valueFormat: 'currency',
+          palette: 'ocean',
+          referenceLine: { value: '$param.target', label: 'Target {{param.target}}' },
+        },
+        conditionalPresentation: [
+          {
+            id: 'chart-margin-style',
+            when: { parameterId: 'metric', operator: 'eq', value: 'margin' },
+            options: { palette: 'emerald' },
+            tone: 'positive',
+          },
+        ],
+      },
+      {
+        id: 'param-detail-table',
+        type: 'table',
+        title: 'Quarterly {{paramLabel.metric}} & Target Variance',
+        position: { x: 0, y: 4, w: 12, h: 4 },
+        visibleWhen: { parameterId: 'showDetail', operator: 'isTrue' },
+        query: {
+          datasetId: 'param_metrics',
+          groupBy: ['quarter', 'region'],
+          aggregations: [{ field: '$param.metric', op: 'sum', as: 'selected_total' }],
+          postCalculatedFields: [
+            {
+              as: 'variance',
+              label: 'Variance vs Target',
+              expression: 'selected_total - param.target',
+            },
+          ],
+          sort: [
+            { field: 'quarter', direction: 'asc' },
+            { field: 'region', direction: 'asc' },
+          ],
+        },
+        options: {
+          searchable: true,
+          columns: [
+            { key: 'quarter', label: 'Quarter', width: 120 },
+            { key: 'region', label: 'Region', width: 150 },
+            { key: 'selected_total', label: 'Selected Metric', align: 'right', valueFormat: 'currency' },
+            { key: 'variance', label: 'Variance vs Target', align: 'right', valueFormat: 'currency' },
+          ],
+        },
+      },
+    ],
+  });
+}
+
 const deck = new PallattuDeck({
   config: hashConfig ?? savedJson ?? makeDefaultDemoConfig(),
   datasets: [
@@ -517,6 +663,7 @@ const deck = new PallattuDeck({
     { id: 'quarterly_windows', name: 'Quarterly Revenue (Windows)', rows: QUARTERLY_WINDOW_ROWS },
     { id: 'quarterly_orders', name: 'Quarterly Orders (Drill Demo)', rows: QUARTERLY_DRILL_ORDERS },
     { id: 'regional_orders', name: 'Regional Orders (Named Views)', rows: REGIONAL_BOOKMARK_ORDERS },
+    { id: 'param_metrics', name: 'Quarterly Metrics (Parameters)', rows: PARAM_DEMO_ROWS },
   ],
   mode: 'view',
   async onSave(config, meta) {
@@ -642,6 +789,9 @@ templateSelect?.addEventListener('change', () => {
     deck.setMode('view');
   } else if (val === 'named-views') {
     deck.loadConfig(makeNamedViewsConfig());
+    deck.setMode('view');
+  } else if (val === 'parameters') {
+    deck.loadConfig(makeParametersDemoConfig());
     deck.setMode('view');
   } else {
     deck.loadConfig(
@@ -3362,6 +3512,11 @@ const STUDIO_TEMPLATES_META: Record<string, { title: string; description: string
     description:
       'Switch between National Overview and Regional Exceptions views with page, filters, and table/chart states saved across reloads.',
   },
+  parameters: {
+    title: 'Typed Parameters & Conditional Presentation',
+    description:
+      'Switch metrics from Revenue to Gross Margin across KPI and chart, adjust a numeric target reference line and variance calculation, and toggle a conditional detail breakdown.',
+  },
   'executive-kpi': {
     title: 'Executive KPI Overview',
     description:
@@ -3634,6 +3789,14 @@ if (qsDialog && qsInput && qsList) {
       kind: 'Demo',
       keywords: 'bookmarks named views saveBookmark applyBookmark widgetStates persistence reload studio',
       onSelect: () => activateStudioTemplatePage('named-views'),
+    },
+    {
+      id: 'demo-parameters',
+      title: 'Typed Parameters & Conditional Presentation (Studio)',
+      subtitle: 'Switch metrics across KPIs and charts, bind targets to expressions/reference lines, and reveal conditional sections',
+      kind: 'Demo',
+      keywords: 'parameters visibleWhen conditionalPresentation DeckParameterConfig expression target metric studio',
+      onSelect: () => activateStudioTemplatePage('parameters'),
     },
     {
       id: 'demo-explorer-sync',

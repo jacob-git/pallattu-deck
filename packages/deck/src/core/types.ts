@@ -112,6 +112,62 @@ export interface GridPosition {
   minH?: number;
 }
 
+export type DeckParameterType = 'string' | 'number' | 'boolean' | 'date';
+
+export type DeckParameterValue = string | number | boolean;
+
+export interface DeckParameterOption {
+  value: DeckParameterValue;
+  label?: string;
+}
+
+export interface DeckParameterConfig {
+  id: string;
+  label: string;
+  type: DeckParameterType;
+  defaultValue: DeckParameterValue;
+  allowedValues?: Array<DeckParameterValue | DeckParameterOption>;
+  min?: number;
+  max?: number;
+  step?: number;
+  description?: string;
+}
+
+export type DeckConditionOperator =
+  | 'eq'
+  | 'neq'
+  | 'gt'
+  | 'gte'
+  | 'lt'
+  | 'lte'
+  | 'in'
+  | 'notIn'
+  | 'isTrue'
+  | 'isFalse';
+
+export interface DeckConditionRule {
+  parameterId: string;
+  operator: DeckConditionOperator;
+  value?: DeckParameterValue | DeckParameterValue[];
+}
+
+export interface DeckConditionGroup {
+  match?: 'and' | 'or';
+  rules: DeckConditionRule[];
+}
+
+export type WidgetVisibilityRule = DeckConditionRule | DeckConditionGroup;
+
+export type WidgetConditionalTone = 'default' | 'positive' | 'warning' | 'danger' | 'info';
+
+export interface WidgetConditionalPresentation {
+  id?: string;
+  when: WidgetVisibilityRule;
+  title?: string;
+  options?: Record<string, unknown>;
+  tone?: WidgetConditionalTone;
+}
+
 export interface WidgetConfig {
   id: string;
   type: string;
@@ -122,6 +178,8 @@ export interface WidgetConfig {
   datasetId?: string;
   query?: QuerySpec;
   options?: Record<string, unknown>;
+  visibleWhen?: WidgetVisibilityRule;
+  conditionalPresentation?: WidgetConditionalPresentation[];
 }
 
 export interface DeckLayoutConfig {
@@ -243,6 +301,8 @@ export interface DeckBookmarkScope {
   includeFilters?: boolean;
   /** Include widget component states (chart viewport/hiddenSeries/selection, table search/sorts/column filters/visibility) (default true). */
   includeWidgetStates?: boolean;
+  /** Include active dashboard parameter values in this bookmark (default true). */
+  includeParameters?: boolean;
 }
 
 export interface DeckBookmarkConfig {
@@ -253,6 +313,8 @@ export interface DeckBookmarkConfig {
   filters: FilterRule[];
   /** JSON-serializable widget state snapshots keyed by widget ID (ChartState, TableState, or custom widget state). */
   widgetStates?: Record<string, Record<string, unknown>>;
+  /** Optional saved dashboard parameter values keyed by parameter ID. */
+  parameterValues?: Record<string, DeckParameterValue>;
   scope?: DeckBookmarkScope;
   createdAt?: string;
   updatedAt?: string;
@@ -269,6 +331,8 @@ export interface DeckConfig {
   widgets: WidgetConfig[];
   filters: FilterRule[];
   filterControls?: FilterControlConfig[];
+  parameters?: DeckParameterConfig[];
+  parameterValues?: Record<string, DeckParameterValue>;
   actions?: DeckActionConfig[];
   bookmarks?: DeckBookmarkConfig[];
   activeBookmarkId?: string;
@@ -298,6 +362,9 @@ export interface WidgetContext {
   mode: DeckMode;
   filters: FilterRule[];
   getFilters: () => FilterRule[];
+  parameters?: Record<string, DeckParameterValue>;
+  getParameterValues?: () => Record<string, DeckParameterValue>;
+  setParameterValue?: (id: string, value: DeckParameterValue) => void;
   getDataset: (datasetId: string) => RegisteredDataset | undefined;
   isAsyncDataset: (datasetId: string) => boolean;
   query: (spec: QuerySpec) => QueryResult;
@@ -355,6 +422,10 @@ export interface DeckOptions {
     bookmarks: DeckBookmarkConfig[];
     activeBookmarkId: string | null;
   }) => void;
+  onParameterChange?: (event: {
+    parameterId?: string;
+    values: Record<string, DeckParameterValue>;
+  }) => void;
 }
 
 export interface DeckEventMap {
@@ -369,6 +440,7 @@ export interface DeckEventMap {
   actionExecuted: DeckActionExecutedEvent;
   navigationChange: { stack: DeckNavigationEntry[]; activePageId: string | null };
   bookmarkChange: { bookmarks: DeckBookmarkConfig[]; activeBookmarkId: string | null };
+  parameterChange: { parameterId?: string; values: Record<string, DeckParameterValue> };
   save: { config: DeckConfig };
 }
 
