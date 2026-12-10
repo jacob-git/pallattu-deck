@@ -13,7 +13,7 @@ Subpath entry points are available so consumers can import only the format surfa
 - `@pallattu/export`: Full SDK (`ExportDocument` creation, validation, serialization, `renderExportTemplate`, PPTX + PDF generation, `.pptx` corporate template filling, `@pallattu/deck` snapshot adapter, `PallattuExport` UI, and `<pallattu-export>`).
 - `@pallattu/export/pptx`: Zero-dependency OpenXML `.pptx` generator (`exportPptx`, `downloadPptx`) plus existing `.pptx` template inspection and filling (`inspectPptxTemplate`, `fillPptxTemplate`).
 - `@pallattu/export/pdf`: Zero-dependency ISO 32000 `.pdf` generator (`exportPdf`, `exportPdfAsync`, `downloadPdf`, `downloadPdfAsync`), `buildExportPrintHtml()`, and ISO-32000 capability metadata.
-- `@pallattu/export/node`: Node.js headless Chromium rendering pool (`renderHtmlToPdf`, `renderUrlToPdf`, `renderDocumentToPdf`, `renderDocumentToPptx`, `rasterizeSvgToPng`), SSRF URL guard (`validateSafeUrl`), PDF-to-PPTX conversion (`convertPdfToPptx`, `createPopplerConversionEngine`, `createPyMuPdfConversionEngine`), and tenant-scoped `ExportJobRunner`.
+- `@pallattu/export/schema.json`: Draft 2020-12 JSON Schema for validating `ExportDocument` v1 payloads across backends.
 
 ## Quick Start
 
@@ -120,36 +120,6 @@ registerPallattuExportElement();
 | `prepareSerializableExportDocument(doc)` / `serializeExportDocument(doc, options?)` / `parseExportDocument(json, options?)` | Portable JSON serialization and round-trip parsing. |
 | `PPTX_CAPABILITIES` / `PDF_CAPABILITIES` | Format standard and runtime capability descriptors. |
 
-## Node.js Headless Chromium, SSRF Guard & Async Jobs (`@pallattu/export/node`)
-
-`@pallattu/export/node` runs in Node.js (`>= 18`) inside your own backend routes, workers, or CLIs without pulling any `node:*` modules into browser bundles. Install `playwright` (optional peer) or pass a custom `ChromiumLauncher`:
-
-```ts
-import { createExportDocument } from '@pallattu/export';
-import {
-  ExportJobRunner,
-  createChromiumPool,
-  renderDocumentToPdf,
-  renderDocumentToPptx,
-} from '@pallattu/export/node';
-
-const pool = createChromiumPool({ maxConcurrency: 2, recycleAfterJobs: 50 });
-const runner = new ExportJobRunner({ pool });
-
-const doc = createExportDocument({
-  title: 'Board Deck',
-  sections: [{ title: 'Chart', blocks: [{ type: 'svg', markup: '<svg viewBox="0 0 120 40"><rect width="120" height="40"/></svg>', alt: 'Revenue' }] }],
-});
-
-const pdf = await renderDocumentToPdf(pool, doc);
-const pptx = await renderDocumentToPptx(pool, doc);
-const job = await runner.enqueue({ kind: 'url', tenantId: 'acme', url: 'https://app.example.com/report' });
-const done = await runner.waitForJob(job.id, 'acme');
-console.log(pdf.pageCount, pptx.pageCount, done.status);
-await runner.shutdown();
-await pool.close();
-```
-
 ## Structured & Corporate `.pptx` Templates
 
 Use `renderExportTemplate()` to generate both `.pptx` and `.pdf` from reusable JSON brand templates, or pass an existing company `.pptx` deck into `fillPptxTemplate()` to fill split XML `{{placeholders}}`, expand table rows, swap charts, clone or remove slides, and append new branded slides:
@@ -179,39 +149,15 @@ const filled = await fillPptxTemplate(templateBytes, {
 console.log(pptx.pageCount, pdf.pageCount, filled.pageCount);
 ```
 
-## External PDF-to-PPTX Conversion (`@pallattu/export/node`)
-
-Convert third-party or uploaded PDF files to `.pptx` presentations inside Node.js using `convertPdfToPptx()` with Poppler (`pdftoppm` / `pdftotext` / `pdfinfo`) or PyMuPDF (`fitz`). For structured reports your application builds itself, prefer direct `exportPptx(doc)` / `renderDocumentToPptx(pool, doc)` for native editable slides instead of converting a PDF round-trip.
-
-```ts
-import { convertPdfToPptx, createPopplerConversionEngine } from '@pallattu/export/node';
-
-// visual mode (default): high-DPI slide images + extracted speaker notes for exact layout fidelity
-const visualResult = await convertPdfToPptx(pdfBytes, {
-  mode: 'visual',
-  dpi: 150,
-  maxPdfBytes: 25 * 1024 * 1024,
-  maxPages: 100,
-  engine: createPopplerConversionEngine(),
-});
-
-// editable mode: extracts headings, paragraphs, bullets, aligned tables & images, falling back to visual slides for scanned pages
-const editableResult = await convertPdfToPptx(pdfBytes, {
-  mode: 'editable',
-  engine: createPopplerConversionEngine(),
-});
-console.log(visualResult.artifact.pageCount, editableResult.warnings);
-```
-
 ## Spring Boot, Python, Go & Docker Sidecar (`@pallattu/export/schema.json`)
 
-Backends written in Java (Spring Boot), Python, Go, or .NET can validate or generate `ExportDocument` v1 payloads using `@pallattu/export/schema.json` and call a small stateless Node.js worker running `@pallattu/export/node` from `@Scheduled` or batch jobs. See `docs/export-worker-guide.md` for complete `worker.mjs`, `Dockerfile`, and Spring Boot `RestClient` examples.
+Backends written in Java (Spring Boot), Python, Go, or .NET can validate or generate `ExportDocument` v1 payloads using `@pallattu/export/schema.json` and call a small zero-dependency Node.js worker running `@pallattu/export` (`exportPptx`, `exportPdfAsync`, `fillPptxTemplate`) from `@Scheduled` or batch jobs. See `docs/export-worker-guide.md` for complete `worker.mjs`, `Dockerfile`, and Spring Boot `RestClient` examples.
 
 Java 17+ and Spring Boot backends can also generate `.pptx`, `.pdf`, print HTML, and filled corporate `.pptx` templates directly in-process with zero third-party runtime dependencies using the companion library [`pallattu-export-java` (`v0.1.0`)](https://github.com/jacob-git/pallattu-export-java) ([Javadocs](https://jacob-git.github.io/pallattu-export-java/)), which shares the exact `ExportDocument` v1 contract.
 
 ## Built-In PDF Fonts vs. Full Unicode / RTL
 
-The direct ISO 32000 client PDF writer (`exportPdf` / `exportPdfAsync`) uses standard PDF Type 1 Helvetica fonts (`/WinAnsiEncoding`) to keep `@pallattu/export/pdf` small and dependency-free. It handles English and Western European Latin text cleanly. For reports requiring CJK, Arabic, Cyrillic, or right-to-left text shaping, use `buildExportPrintHtml()` with browser Print-to-PDF or render via headless Chromium in `@pallattu/export/node`.
+The direct ISO 32000 client PDF writer (`exportPdf` / `exportPdfAsync`) uses standard PDF Type 1 Helvetica fonts (`/WinAnsiEncoding`) to keep `@pallattu/export/pdf` small and dependency-free. It handles English and Western European Latin text cleanly. For reports requiring CJK, Arabic, Cyrillic, or right-to-left text shaping with system/web fonts, use `buildExportPrintHtml()` with browser Print-to-PDF.
 
 ## Host & Security Boundaries
 

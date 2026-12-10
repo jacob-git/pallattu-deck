@@ -1439,27 +1439,6 @@ new PallattuExport(document.getElementById('export-panel-mount')!, {
   },
 });`,
   },
-  'export-node-mount': {
-    ts: `// Node.js (>= 18) backend route or worker
-import {
-  convertPdfToPptx,
-  createChromiumPool,
-  createPopplerConversionEngine,
-  renderDocumentToPdf,
-  renderDocumentToPptx,
-} from '@pallattu/export/node';
-
-const pool = createChromiumPool({ maxConcurrency: 2 });
-const pdf = await renderDocumentToPdf(pool, doc);
-const pptxWithCharts = await renderDocumentToPptx(pool, doc);
-
-const converted = await convertPdfToPptx(externalPdfBytes, {
-  mode: 'visual', // or 'editable'
-  dpi: 150,
-  engine: createPopplerConversionEngine(),
-});
-await pool.close();`,
-  },
   'export-adapter-mount': {
     ts: `import { buildExportDocumentFromDeckSnapshot } from '@pallattu/export';
 import { exportPptx } from '@pallattu/export/pptx';

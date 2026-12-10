@@ -520,9 +520,6 @@ async function main() {
         'pdf.es.js',
         'pdf.cjs',
         'pdf.d.ts',
-        'node.es.js',
-        'node.cjs',
-        'node.d.ts',
       ]) {
         assert(existsSync(join(pkgDir, 'dist', sub)), `@pallattu/export missing subpath build artifact dist/${sub}`);
       }
@@ -956,31 +953,6 @@ import {
   validateExportDocument as validatePdfDoc,
   type PdfExportOptions,
 } from '@pallattu/export/pdf';
-import {
-  ChromiumRenderPool,
-  ExportJobRunner,
-  ExportNodeError,
-  InMemoryExportJobStore,
-  convertPdfToPptx,
-  createChromiumPool,
-  createPopplerConversionEngine,
-  createPyMuPdfConversionEngine,
-  isPrivateOrReservedIp,
-  parsePopplerBboxHtml,
-  rasterizeSvgToPng,
-  reconstructEditablePage,
-  renderDocumentToPdf,
-  renderDocumentToPptx,
-  renderHtmlToPdf,
-  renderUrlToPdf,
-  validateExternalPdfBytes,
-  validateSafeUrl,
-  type ExportJobRecord,
-  type PdfConversionEngine,
-  type PdfToPptxOptions,
-  type PdfToPptxResult,
-  type SsrfPolicy,
-} from '@pallattu/export/node';
 
 const doc: ExportDocument = createExportDocument({
   title: 'Packed Export Verification',
@@ -1035,24 +1007,6 @@ const check = [
   exportPdf,
   exportPdfAsync,
   buildExportPrintHtml,
-  ChromiumRenderPool,
-  ExportJobRunner,
-  ExportNodeError,
-  InMemoryExportJobStore,
-  convertPdfToPptx,
-  createChromiumPool,
-  createPopplerConversionEngine,
-  createPyMuPdfConversionEngine,
-  isPrivateOrReservedIp,
-  parsePopplerBboxHtml,
-  rasterizeSvgToPng,
-  reconstructEditablePage,
-  renderDocumentToPdf,
-  renderDocumentToPptx,
-  renderHtmlToPdf,
-  renderUrlToPdf,
-  validateExternalPdfBytes,
-  validateSafeUrl,
   validateExportDocument(doc).valid,
   assertValidExportDocument(doc).title,
   validatePptxDoc(doc).valid,
@@ -1081,15 +1035,10 @@ const checkTypes = (
   d: PdfExportOptions,
   s: DeckExportSnapshot,
   o: PallattuExportOptions,
-  j: ExportJobRecord,
-  pol: SsrfPolicy,
-  eng: PdfConversionEngine | null,
-  convOpts: PdfToPptxOptions,
-  convRes: PdfToPptxResult | null,
   tpl: ExportDocumentTemplate | null,
   fillOpts: PptxTemplateFillOptions | null,
   tplInfo: PptxTemplateInfo | null
-) => [b, p, d, s, o, j, pol, eng, convOpts, convRes, tpl, fillOpts, tplInfo];
+) => [b, p, d, s, o, tpl, fillOpts, tplInfo];
 void checkTypes;
 `
   );
@@ -1112,17 +1061,6 @@ void checkTypes;
 } from '@pallattu/export';
 import { PPTX_CAPABILITIES, exportPptx, fillPptxTemplate, inspectPptxTemplate } from '@pallattu/export/pptx';
 import { PDF_CAPABILITIES, buildExportPrintHtml, exportPdf, exportPdfAsync } from '@pallattu/export/pdf';
-import {
-  ExportJobRunner,
-  InMemoryExportJobStore,
-  convertPdfToPptx,
-  createChromiumPool,
-  createPopplerConversionEngine,
-  createPyMuPdfConversionEngine,
-  isPrivateOrReservedIp,
-  validateExternalPdfBytes,
-  validateSafeUrl,
-} from '@pallattu/export/node';
 
 const doc = createExportDocument({
   title: 'ESM Export Test',
@@ -1172,32 +1110,6 @@ const adapted = buildExportDocumentFromDeckSnapshot({
 if (typeof PallattuExport !== 'function' || typeof PallattuExportElement !== 'function' || !defaultExportMessages.exportButton || adapted.sections[0]?.blocks[0]?.type !== 'kpiRow') {
   throw new Error('ESM @pallattu/export UI/adapter verification failed');
 }
-if (!isPrivateOrReservedIp('169.254.169.254') || isPrivateOrReservedIp('93.184.216.34')) {
-  throw new Error('ESM @pallattu/export/node isPrivateOrReservedIp check failed');
-}
-await validateSafeUrl('https://93.184.216.34/report');
-const preflight = validateExternalPdfBytes(pdf.bytes);
-if (preflight.pdfVersion !== '1.4') {
-  throw new Error('ESM @pallattu/export/node validateExternalPdfBytes failed');
-}
-const conv = await convertPdfToPptx(pdf.bytes, {
-  mode: 'editable',
-  engine: {
-    name: 'packed-test-engine',
-    async inspectPageCount() { return 1; },
-    async rasterizePages() { return []; },
-    async extractPages() {
-      return [{ pageNumber: 1, widthPt: 612, heightPt: 792, text: 'Packed check slide body' }];
-    },
-  },
-});
-if (conv.artifact.format !== 'pptx' || conv.artifact.pageCount !== 1 || typeof createPopplerConversionEngine !== 'function' || typeof createPyMuPdfConversionEngine !== 'function') {
-  throw new Error('ESM @pallattu/export/node convertPdfToPptx check failed');
-}
-const pool = createChromiumPool({ maxConcurrency: 1 });
-const runner = new ExportJobRunner({ pool, store: new InMemoryExportJobStore() });
-await runner.shutdown();
-await pool.close();
 
 const renderedTpl = renderExportTemplate(
   { title: 'Hello {{name}}', sections: [{ title: 'Intro', blocks: [{ type: 'text', text: 'Owner: {{name}}' }] }] },
@@ -1228,13 +1140,6 @@ if (renderedTpl.title !== 'Hello Packed' || tplInfo.slideCount < 2 || tplFilled.
 } = require('@pallattu/export');
 const { PPTX_CAPABILITIES, exportPptx, fillPptxTemplate, inspectPptxTemplate } = require('@pallattu/export/pptx');
 const { PDF_CAPABILITIES, buildExportPrintHtml, exportPdf } = require('@pallattu/export/pdf');
-const {
-  createChromiumPool,
-  ExportJobRunner,
-  isPrivateOrReservedIp,
-  convertPdfToPptx,
-  validateExternalPdfBytes,
-} = require('@pallattu/export/node');
 const exportedSchema = require('@pallattu/export/schema.json');
 
 registerPallattuExportElement();
@@ -1264,15 +1169,10 @@ if (
   pdf.format !== 'pdf' ||
   !Buffer.from(pdf.bytes.subarray(0, 8)).toString('ascii').startsWith('%PDF-1.4') ||
   !html.includes('@page') ||
-  typeof createChromiumPool !== 'function' ||
-  typeof ExportJobRunner !== 'function' ||
-  typeof convertPdfToPptx !== 'function' ||
   typeof renderExportTemplate !== 'function' ||
   typeof fillPptxTemplate !== 'function' ||
   typeof inspectPptxTemplate !== 'function' ||
-  validateExternalPdfBytes(pdf.bytes).pdfVersion !== '1.4' ||
-  exportedSchema.properties?.version?.const !== 1 ||
-  !isPrivateOrReservedIp('127.0.0.1')
+  exportedSchema.properties?.version?.const !== 1
 ) {
   throw new Error('CJS @pallattu/export verification failed');
 }

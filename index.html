@@ -1990,7 +1990,6 @@
 
             <div class="sidebar-heading" style="margin-top:10px;"><span>Interactive Examples</span><code>Zero Deps</code></div>
             <button type="button" class="sidebar-item" data-tab-jump="export" data-scroll-target="standalone-export-panel">Export Controls UI</button>
-            <button type="button" class="sidebar-item" data-tab-jump="export" data-scroll-target="standalone-export-node-lab">Node &amp; PDF-to-PPTX Lab</button>
             <button type="button" class="sidebar-item" data-tab-jump="export" data-scroll-target="standalone-export-deck-adapter">Deck Snapshot Adapter</button>
             <button type="button" class="sidebar-item" data-tab-jump="export" data-scroll-target="standalone-export-wc">&lt;pallattu-export&gt; Element</button>
 
@@ -1998,7 +1997,6 @@
             <button type="button" class="sidebar-item" data-doc="export-api">Export API Overview</button>
             <button type="button" class="sidebar-item" data-doc="export-pptx-pdf-api">PPTX &amp; PDF Writers</button>
             <button type="button" class="sidebar-item" data-doc="export-ui-deck-api">Deck Adapter &amp; UI</button>
-            <button type="button" class="sidebar-item" data-doc="export-node-api">Node.js &amp; PDF-to-PPTX</button>
             <button type="button" class="sidebar-item" data-doc="export-java-api">Java / JVM Companion</button>
           </div>
 
@@ -2542,7 +2540,6 @@
                 <div class="hero-frameworks">
                   <span class="hero-fw-badge">@pallattu/export/pptx (10.5 kB gzip)</span>
                   <span class="hero-fw-badge">@pallattu/export/pdf (11.1 kB gzip)</span>
-                  <span class="hero-fw-badge">@pallattu/export/node</span>
                   <span class="hero-fw-badge">PallattuExport UI</span>
                   <span class="hero-fw-badge">&lt;pallattu-export&gt;</span>
                   <span class="hero-fw-badge">Java 17+ (Maven &amp; Gradle)</span>
@@ -2552,7 +2549,6 @@
                   <button type="button" class="cta-secondary" data-hero-doc="export-api">Export API Docs</button>
                   <button type="button" class="cta-secondary" data-hero-doc="export-pptx-pdf-api">PPTX &amp; PDF Writers</button>
                   <button type="button" class="cta-secondary" data-hero-doc="export-ui-deck-api">Deck Adapter &amp; UI</button>
-                  <button type="button" class="cta-secondary" data-hero-doc="export-node-api">Node.js &amp; PDF-to-PPTX</button>
                   <button type="button" class="cta-secondary" data-hero-doc="export-java-api">Java / JVM Companion</button>
                 </div>
               </div>
@@ -2624,16 +2620,16 @@
               <article class="product-card">
                 <div>
                   <div class="product-card-top">
-                    <h2>Node.js Chromium &amp; PDF-to-PPTX</h2>
-                    <span class="product-pkg">@pallattu/export/node</span>
+                    <h2>Java / JVM Companion</h2>
+                    <span class="product-pkg">dev.pallattu (v0.1.0)</span>
                   </div>
                   <p style="margin-top:8px;">
-                    Runs in host Node.js routes with a bounded Chromium pool, SVG-to-PNG rasterization, SSRF guard, tenant job runner, and Poppler/PyMuPDF PDF-to-PPTX conversion.
+                    Zero-dependency Java 17+ companion for direct .pptx and .pdf generation, JSON templates, and Spring Boot REST or scheduled jobs sharing ExportDocument v1.
                   </p>
                 </div>
                 <div class="product-card-footer">
-                  <span class="product-stat">Node >= 18</span>
-                  <button type="button" class="product-link-btn" data-hero-doc="export-node-api">Node &amp; PDF-to-PPTX Docs →</button>
+                  <span class="product-stat">Maven &amp; Gradle</span>
+                  <button type="button" class="product-link-btn" data-hero-doc="export-java-api">Java / JVM Docs →</button>
                 </div>
               </article>
             </div>
@@ -3634,20 +3630,6 @@ const table = new PallattuTable(document.querySelector('#table')!, {
             hidden
             style="width:100%;height:340px;margin-top:12px;border:1px solid var(--pd-border);border-radius:8px;background:#fff;"
           ></iframe>
-        </div>
-
-        <div id="standalone-export-node-lab" class="demo-card" style="margin-bottom:16px;">
-          <div class="demo-card-header">
-            <div>
-              <h2>Node.js Chromium &amp; PDF-to-PPTX Lab (@pallattu/export/node)</h2>
-              <p class="demo-card-subtitle">Exercise live headless Chromium PDF rendering, 2x SVG rasterization for PPTX, and visual or editable PDF-to-PPTX conversion against the local dev server.</p>
-            </div>
-            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-              <button type="button" class="demo-btn" data-doc="export-node-api">Node API Docs →</button>
-              <span class="badge">@pallattu/export/node</span>
-            </div>
-          </div>
-          <div id="export-node-mount"></div>
         </div>
 
         <div class="standalone-grid">

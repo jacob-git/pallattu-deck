@@ -619,48 +619,31 @@ export function mountExportPanel(hostEl: HTMLElement) {
 
 ---
 
-## 8. Node.js Headless Chromium PDF Rendering and PDF-to-PPTX Conversion (`@pallattu/export/node`)
+## 8. Zero-Dependency Node.js Server-Side PPTX & PDF Generation (`@pallattu/export`)
 
-Run `@pallattu/export/node` directly inside your Express, Fastify, Hono, or worker handlers without adding any runtime dependencies or shipping Node built-ins into client bundles:
+Run `@pallattu/export/pptx` and `@pallattu/export/pdf` directly inside Express, Fastify, Hono, or Node.js (>= 18) workers with zero third-party dependencies or external browser binaries:
 
 ```ts
-import { createExportDocument } from '@pallattu/export';
-import {
-  convertPdfToPptx,
-  createChromiumPool,
-  createPopplerConversionEngine,
-  renderDocumentToPdf,
-  renderDocumentToPptx,
-} from '@pallattu/export/node';
+import { createExportDocument, renderExportTemplate } from '@pallattu/export';
+import { exportPdfAsync } from '@pallattu/export/pdf';
+import { exportPptx, fillPptxTemplate } from '@pallattu/export/pptx';
 
-const pool = createChromiumPool({ maxConcurrency: 2, recycleAfterJobs: 50 });
-
-// 1. Render an ExportDocument via headless Chromium (supports complex fonts, RTL, and SVG-to-PNG charts)
 const doc = createExportDocument({
   title: 'Board Metrics Pack',
   sections: [
     {
-      title: 'Revenue Trend',
-      blocks: [{ type: 'svg', markup: '<svg viewBox="0 0 240 80"><rect width="240" height="80"/></svg>', alt: 'Revenue chart' }],
+      title: 'Revenue Summary',
+      blocks: [
+        { type: 'kpiRow', items: [{ label: 'ARR', value: '$14.8M', delta: '+18%', tone: 'positive' }] },
+        { type: 'text', variant: 'paragraph', text: 'Generated in-process with zero external dependencies.' },
+      ],
     },
   ],
 });
 
-const pdfArtifact = await renderDocumentToPdf(pool, doc);
-const pptxArtifact = await renderDocumentToPptx(pool, doc);
-
-// 2. Convert an uploaded external PDF into PPTX (install poppler on the host or use PyMuPDF)
-export async function handlePdfUpload(pdfBytes: Uint8Array) {
-  const result = await convertPdfToPptx(pdfBytes, {
-    mode: 'visual', // 'visual' for exact layout images, 'editable' for native shapes & tables
-    dpi: 150,
-    maxPages: 100,
-    engine: createPopplerConversionEngine(),
-  });
-  return result;
-}
-
-await pool.close();
+const pdfArtifact = await exportPdfAsync(doc);
+const pptxArtifact = exportPptx(doc);
+console.log(pdfArtifact.pageCount, pptxArtifact.pageCount);
 ```
 
 ---
@@ -671,8 +654,8 @@ Pair `renderExportTemplate()` (for structured `.pptx` and `.pdf` brand templates
 
 ```ts
 import { renderExportTemplate } from '@pallattu/export';
+import { exportPdfAsync } from '@pallattu/export/pdf';
 import { fillPptxTemplate } from '@pallattu/export/pptx';
-import { createChromiumPool, renderDocumentToPdf } from '@pallattu/export/node';
 
 // A. Fill an existing corporate .pptx template, repeat slide 2, and append a branded summary slide
 export async function buildCustomerDeckFromTemplate(templateBytes: Uint8Array, customer: { name: string; regions: Array<{ name: string; owner: string }> }) {
@@ -698,14 +681,9 @@ export async function buildCustomerDeckFromTemplate(templateBytes: Uint8Array, c
 export async function runScheduledReportJob(tenantId: string, recipientEmail: string) {
   const freshData = await loadAuthorizedMetrics(tenantId); // Host-owned database/auth query
   const doc = renderExportTemplate(WEEKLY_EXECUTIVE_TEMPLATE, freshData);
-  const pool = createChromiumPool({ maxConcurrency: 2 });
-  try {
-    const pdfArtifact = await renderDocumentToPdf(pool, doc);
-    await sendViaHostMailer({ to: recipientEmail, attachment: pdfArtifact.bytes, fileName: pdfArtifact.fileName });
-  } finally {
-    await pool.close();
-  }
+  const pdfArtifact = await exportPdfAsync(doc);
+  await sendViaHostMailer({ to: recipientEmail, attachment: pdfArtifact.bytes, fileName: pdfArtifact.fileName });
 }
 ```
 
-For Spring Boot, Python, or Go backends invoking a containerized `@pallattu/export/node` sidecar from `@Scheduled` or batch jobs using `@pallattu/export/schema.json`, see [export-worker-guide.md](./export-worker-guide.md).
+For Spring Boot, Python, or Go backends running scheduled or batch exports (either in-process with `pallattu-export-java` or via a lightweight Node.js sidecar using `@pallattu/export/schema.json`), see [export-worker-guide.md](./export-worker-guide.md).

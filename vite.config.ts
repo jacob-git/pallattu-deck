@@ -1,9 +1,7 @@
 import { defineConfig } from 'vite';
 import { resolve } from 'node:path';
-import { exportNodeDevPlugin } from './examples/vite-export-node-plugin.js';
 
 export default defineConfig({
-  plugins: [exportNodeDevPlugin()],
   resolve: {
     alias: {
       '@pallattu/data': resolve(__dirname, 'packages/data/src/index.ts'),
@@ -12,7 +10,6 @@ export default defineConfig({
       '@pallattu/ingest': resolve(__dirname, 'packages/ingest/src/index.ts'),
       '@pallattu/export/pptx': resolve(__dirname, 'packages/export/src/pptx.ts'),
       '@pallattu/export/pdf': resolve(__dirname, 'packages/export/src/pdf.ts'),
-      '@pallattu/export/node': resolve(__dirname, 'packages/export/src/node.ts'),
       '@pallattu/export': resolve(__dirname, 'packages/export/src/index.ts'),
       '@pallattu/charts': resolve(__dirname, 'packages/charts/src/index.ts'),
       '@pallattu/table': resolve(__dirname, 'packages/table/src/index.ts'),
