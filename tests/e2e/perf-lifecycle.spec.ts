@@ -1,4 +1,9 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+
+async function selectProduct(page: Page, product: 'studio' | 'table' | 'charts' | 'transport' | 'layout'): Promise<void> {
+  await page.locator('#btn-products-menu').click();
+  await page.locator(`#products-dropdown-menu [data-product-nav="${product}"]`).click();
+}
 
 test.describe('Performance baselines and lifecycle hygiene', () => {
   test('measures 50K-row table scroll/sort/filter latency and bounded DOM row counts', async ({
@@ -7,7 +12,7 @@ test.describe('Performance baselines and lifecycle hygiene', () => {
     await page.goto('http://127.0.0.1:4173/');
 
     const tInit0 = Date.now();
-    await page.locator('[data-product-nav="table"]').click();
+    await selectProduct(page, 'table');
     const bigTable = page.locator('#standalone-table');
     await expect(bigTable).toContainText('50,000 rows');
     const init50kMs = Date.now() - tInit0;
@@ -42,7 +47,7 @@ test.describe('Performance baselines and lifecycle hygiene', () => {
     const filter50kMs = Date.now() - tFilter0;
 
     // Multi-widget dashboard cross-filtering latency (7 widgets)
-    await page.locator('[data-product-nav="studio"]').click();
+    await selectProduct(page, 'studio');
     const tCross0 = Date.now();
     await page.locator('[data-widget-id="chart-region"] svg rect[role="button"]').first().click();
     await expect(page.locator('[data-widget-id="kpi-revenue"]')).toContainText('$235,800');

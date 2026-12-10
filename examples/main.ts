@@ -32,6 +32,8 @@ import { PallattuTable, mountTableAnalysisControls, matchesColumnFilter, type Ta
 import { DOC_PAGES } from './docs-content.js';
 import { DocsController, initQuickSearch, type SearchEntry } from './docs-ui.js';
 import { attachDemoCodeDrawers } from './demo-code.js';
+import { initNavDropdowns } from './nav-menus.js';
+import { initStandaloneTransport } from './transport-demo.js';
 import {
   EXPLAIN_ORDERS,
   EXPLAIN_RETURNS,
@@ -61,13 +63,22 @@ function showToast(message: string): void {
   }, 2400);
 }
 
-type SiteProduct = 'studio' | 'table' | 'charts' | 'layout';
+type SiteProduct = 'studio' | 'table' | 'charts' | 'transport' | 'layout';
 
 const PRODUCT_INSTALL_COMMANDS: Record<SiteProduct, string> = {
   studio: 'npm i @pallattu/deck',
   table: 'npm i @pallattu/table',
   charts: 'npm i @pallattu/charts',
+  transport: 'npm i @pallattu/transport',
   layout: 'npm i @pallattu/layout',
+};
+
+const PRODUCT_LABELS: Record<SiteProduct, string> = {
+  studio: 'Deck',
+  table: 'Table',
+  charts: 'Charts',
+  transport: 'Transport',
+  layout: 'Foundations',
 };
 
 let activeProduct: SiteProduct = 'studio';
@@ -77,6 +88,7 @@ function getProductForDoc(docId: string): SiteProduct | null {
   if (docId.startsWith('table-')) return 'table';
   if (docId.startsWith('charts-')) return 'charts';
   if (docId.startsWith('studio-')) return 'studio';
+  if (docId.startsWith('transport-')) return 'transport';
   return null;
 }
 
@@ -3820,6 +3832,8 @@ const studioPageDesc = document.getElementById('studio-page-desc');
 const productNavButtons = document.querySelectorAll<HTMLButtonElement>('[data-product-nav]');
 const productHomeButtons = document.querySelectorAll<HTMLButtonElement>('[data-product-home]');
 const docShortcutButtons = document.querySelectorAll<HTMLButtonElement>('[data-doc-shortcut]');
+const topDocButtons = document.querySelectorAll<HTMLButtonElement>('[data-top-doc]');
+const productsMenuLabelEl = document.getElementById('products-menu-label');
 const installPillCmdEl = document.getElementById('install-pill-cmd');
 
 function syncSidebarOverviewHighlight(): void {
@@ -3838,6 +3852,9 @@ function setActiveProduct(product: SiteProduct): void {
   activeInstallCommand = PRODUCT_INSTALL_COMMANDS[product];
   if (installPillCmdEl) {
     installPillCmdEl.textContent = activeInstallCommand;
+  }
+  if (productsMenuLabelEl) {
+    productsMenuLabelEl.textContent = PRODUCT_LABELS[product];
   }
   productNavButtons.forEach((b) => {
     const match = b.dataset.productNav === product;
@@ -3901,9 +3918,11 @@ function activateTab(target: string, updateHash = true): void {
   tabButtons.forEach((b) => b.classList.toggle('active', b.dataset.tab === product));
   templateJumpButtons.forEach((b) => b.classList.remove('active'));
   docButtons.forEach((b) => b.classList.remove('active'));
+  topDocButtons.forEach((b) => b.classList.remove('active'));
   tabPanels.forEach((p) => p.classList.toggle('active', p.id === `tab-${product}`));
   if (product === 'charts') initStandaloneCharts();
   if (product === 'table') initStandaloneTable();
+  if (product === 'transport') initStandaloneTransport();
   if (product === 'layout') initStandaloneLayout();
   if (updateHash && !window.location.hash.startsWith('#deck=')) {
     if (product === 'studio') {
@@ -3930,9 +3949,11 @@ function activateExamplePage(tab: string, targetId: string, label?: string): voi
   tabButtons.forEach((b) => b.classList.toggle('active', b.dataset.tab === product));
   templateJumpButtons.forEach((b) => b.classList.remove('active'));
   docButtons.forEach((b) => b.classList.remove('active'));
+  topDocButtons.forEach((b) => b.classList.remove('active'));
   tabPanels.forEach((p) => p.classList.toggle('active', p.id === `tab-${product}`));
   if (product === 'charts') initStandaloneCharts();
   if (product === 'table') initStandaloneTable();
+  if (product === 'transport') initStandaloneTransport();
   if (product === 'layout') initStandaloneLayout();
 
   const targetEl = document.getElementById(targetId);
@@ -3943,7 +3964,14 @@ function activateExamplePage(tab: string, targetId: string, label?: string): voi
     card.classList.add('focused-example');
     activeFocusParentTab = product;
     jumpButtons.forEach((b) => b.classList.toggle('active', b.dataset.scrollTarget === targetId));
-    const sectionName = product === 'charts' ? 'Charts' : product === 'table' ? 'Data Grid' : 'Layout';
+    const sectionName =
+      product === 'charts'
+        ? 'Charts'
+        : product === 'table'
+          ? 'Data Grid'
+          : product === 'transport'
+            ? 'Transport'
+            : 'Layout';
     if (backToGalleryBtn) {
       backToGalleryBtn.textContent = `← All ${sectionName} Examples`;
     }
@@ -3983,6 +4011,7 @@ function activateDoc(docId: string, sectionId?: string): void {
   }
   templateJumpButtons.forEach((b) => b.classList.remove('active'));
   docButtons.forEach((b) => b.classList.toggle('active', b.dataset.doc === docId));
+  topDocButtons.forEach((b) => b.classList.toggle('active', b.dataset.topDoc === docId));
   tabPanels.forEach((p) => p.classList.toggle('active', p.id === 'tab-docs'));
   docsController?.renderDoc(docId);
   if (!window.location.hash.startsWith('#deck=')) {
@@ -4035,7 +4064,13 @@ function syncDocFromHash(): void {
         matchingBtn.textContent?.trim()
       );
     }
-  } else if (hash === '#table' || hash === '#charts' || hash === '#layout' || hash === '#foundations') {
+  } else if (
+    hash === '#table' ||
+    hash === '#charts' ||
+    hash === '#transport' ||
+    hash === '#layout' ||
+    hash === '#foundations'
+  ) {
     activateTab(hash.slice(1), false);
   } else if (hash === '' || hash === '#studio') {
     setActiveProduct('studio');
@@ -4184,6 +4219,38 @@ if (qsDialog && qsInput && qsList) {
       onSelect: () => activateExamplePage('table', 'standalone-custom-table', 'Renderers & Validation'),
     },
     {
+      id: 'demo-transport-cache',
+      title: 'TTL Cache, SWR & Invalidation (@pallattu/transport)',
+      subtitle: 'Fresh TTL hits, stale-while-revalidate background refresh, Cache-Control, LRU eviction, and invalidation',
+      kind: 'Demo',
+      keywords: 'transport cache ttl swr stale-while-revalidate lru invalidate Cache-Control',
+      onSelect: () => activateExamplePage('transport', 'standalone-transport-cache', 'TTL Cache & SWR'),
+    },
+    {
+      id: 'demo-transport-dedupe',
+      title: 'Dedupe & Concurrency Limit (@pallattu/transport)',
+      subtitle: 'Coalesce identical parallel GETs and cap concurrent upstream requests in FIFO order',
+      kind: 'Demo',
+      keywords: 'transport dedupe concurrency limit withDedupe withConcurrencyLimit',
+      onSelect: () => activateExamplePage('transport', 'standalone-transport-dedupe', 'Dedupe & Concurrency'),
+    },
+    {
+      id: 'demo-transport-retry',
+      title: 'Retry, Backoff & Timeout (@pallattu/transport)',
+      subtitle: 'Retry 503/429 responses with Retry-After and enforce per-attempt AbortSignal timeouts',
+      kind: 'Demo',
+      keywords: 'transport retry backoff timeout withRetry withTimeout TransportError',
+      onSelect: () => activateExamplePage('transport', 'standalone-transport-retry', 'Retry, Backoff & Timeout'),
+    },
+    {
+      id: 'demo-transport-stream',
+      title: 'POST SSE & NDJSON Streaming (@pallattu/transport)',
+      subtitle: 'Stream SSE over POST with Last-Event-ID resume, NDJSON chunks, and micro-batched sink delivery',
+      kind: 'Demo',
+      keywords: 'transport sse ndjson streaming Last-Event-ID connectStreamToSink',
+      onSelect: () => activateExamplePage('transport', 'standalone-transport-stream', 'POST SSE & NDJSON Streams'),
+    },
+    {
       id: 'demo-layout',
       title: 'Standalone Layout Grid (@pallattu/layout)',
       subtitle: '12-column collision/compaction math with Pointer Events drag & resize',
@@ -4288,6 +4355,23 @@ docShortcutButtons.forEach((btn) => {
     activateDoc(btn.dataset.docShortcut!);
   });
 });
+
+topDocButtons.forEach((btn) => {
+  btn.addEventListener('click', () => {
+    activateDoc(btn.dataset.topDoc!);
+  });
+});
+
+const productsTrigger = document.getElementById('btn-products-menu') as HTMLButtonElement | null;
+const productsMenu = document.getElementById('products-dropdown-menu');
+const docsTrigger = document.getElementById('btn-docs-menu') as HTMLButtonElement | null;
+const docsMenu = document.getElementById('docs-dropdown-menu');
+if (productsTrigger && productsMenu && docsTrigger && docsMenu) {
+  initNavDropdowns([
+    { trigger: productsTrigger, menu: productsMenu },
+    { trigger: docsTrigger, menu: docsMenu },
+  ]);
+}
 
 document.querySelectorAll<HTMLElement>('[data-hero-doc]').forEach((btn) => {
   btn.addEventListener('click', () => {

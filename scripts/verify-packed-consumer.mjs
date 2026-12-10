@@ -23,6 +23,7 @@ const TSC_BIN = join(ROOT, 'node_modules', '.bin', process.platform === 'win32' 
 const PACKAGES = [
   { dir: 'packages/data', name: '@pallattu/data', foundation: true },
   { dir: 'packages/layout', name: '@pallattu/layout', foundation: true },
+  { dir: 'packages/transport', name: '@pallattu/transport', foundation: true },
   { dir: 'packages/charts', name: '@pallattu/charts', foundation: true },
   { dir: 'packages/table', name: '@pallattu/table', foundation: true },
   { dir: 'packages/deck', name: '@pallattu/deck', foundation: false },
@@ -462,7 +463,7 @@ async function main() {
   mkdirSync(tarballsDir, { recursive: true });
   mkdirSync(consumersDir, { recursive: true });
 
-  console.log(`\n[1/6] Packing all ${PACKAGES.length} workspaces into ${tarballsDir}`);
+  console.log(`\n[1/8] Packing all ${PACKAGES.length} workspaces into ${tarballsDir}`);
   const packed = {};
   const bundleBaseline = [];
 
@@ -552,8 +553,167 @@ async function main() {
   console.log('\nBundle Size Baseline:');
   console.table(bundleBaseline);
 
-  // 2. Table-only isolated consumer
-  console.log('[2/5] Verifying table-only packed consumer...');
+  // 2. Transport-only isolated consumer
+  console.log('[2/8] Verifying transport-only packed consumer...');
+  const transportDir = join(consumersDir, 'transport-only');
+  mkdirSync(transportDir, { recursive: true });
+  writeFileSync(
+    join(transportDir, 'package.json'),
+    JSON.stringify({ name: 'consumer-transport-only', private: true, type: 'module' }, null, 2)
+  );
+  run('npm', ['install', '--no-audit', '--no-fund', packed['@pallattu/transport']], transportDir);
+  for (const forbidden of ['data', 'layout', 'charts', 'table', 'deck']) {
+    assert(
+      !existsSync(join(transportDir, 'node_modules', '@pallattu', forbidden)),
+      `transport-only consumer must not install @pallattu/${forbidden}`
+    );
+  }
+  writeConsumerTsConfig(transportDir);
+  writeFileSync(
+    join(transportDir, 'consumer.ts'),
+    `import {
+  composeFetch,
+  createTransport,
+  createTransportCache,
+  withBaseUrl,
+  withCache,
+  withHeaders,
+  withDedupe,
+  withConcurrencyLimit,
+  withRetry,
+  withTimeout,
+  fetchJson,
+  parseSseStream,
+  streamSse,
+  parseNdjsonStream,
+  streamNdjson,
+  createHttpRemoteRowSource,
+  createHttpAsyncQueryAdapter,
+  connectStreamToSink,
+  TransportError,
+  isTransportError,
+  isAbortError,
+  type FetchLike,
+  type FetchMiddleware,
+  type SseEvent,
+} from '@pallattu/transport';
+
+const cache = createTransportCache({ ttlMs: 5000 });
+const client: FetchLike = createTransport({
+  baseUrl: 'https://api.example.com',
+  cache,
+  dedupe: true,
+  concurrency: { maxConcurrent: 4 },
+  retry: { maxRetries: 2 },
+  timeoutMs: 5000,
+});
+const check = [
+  composeFetch,
+  createTransportCache,
+  withBaseUrl,
+  withCache,
+  withHeaders,
+  withDedupe,
+  withConcurrencyLimit,
+  withRetry,
+  withTimeout,
+  fetchJson,
+  parseSseStream,
+  streamSse,
+  parseNdjsonStream,
+  streamNdjson,
+  createHttpRemoteRowSource,
+  createHttpAsyncQueryAdapter,
+  connectStreamToSink,
+  TransportError,
+  isTransportError,
+  isAbortError,
+  client,
+];
+void check;
+const checkTypes = (mw: FetchMiddleware, ev: SseEvent<string>) => [mw, ev];
+void checkTypes;
+`
+  );
+  run(TSC_BIN, ['-p', join(transportDir, 'tsconfig.json')], transportDir);
+  writeFileSync(
+    join(transportDir, 'consumer-esm.mjs'),
+    `import {
+  createTransport,
+  createTransportCache,
+  withCache,
+  withDedupe,
+  withRetry,
+  withConcurrencyLimit,
+  fetchJson,
+  parseSseStream,
+  parseNdjsonStream,
+} from '@pallattu/transport';
+
+let calls = 0;
+const cache = createTransportCache({ ttlMs: 5000 });
+const client = createTransport({
+  cache,
+  dedupe: true,
+  concurrency: { maxConcurrent: 2 },
+  retry: { maxRetries: 1, baseDelayMs: 1, jitter: false },
+  fetch: async () => {
+    calls += 1;
+    return new Response(JSON.stringify({ ok: true, calls }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    });
+  },
+});
+
+const [a, b] = await Promise.all([
+  fetchJson(client, '/items'),
+  fetchJson(client, '/items'),
+]);
+const c = await fetchJson(client, '/items');
+if (calls !== 1 || !a.ok || !b.ok || !c.ok) throw new Error('ESM transport cache/dedupe/fetchJson failed');
+if (cache.invalidate('/items') !== 1 || typeof withCache !== 'function') {
+  throw new Error('ESM cache invalidation or withCache export failed');
+}
+
+const enc = new TextEncoder();
+const sseStream = new ReadableStream({
+  start(c) {
+    c.enqueue(enc.encode('event: tick\\ndata: hello\\n\\n'));
+    c.close();
+  },
+});
+const sseEvents = [];
+for await (const ev of parseSseStream(sseStream)) sseEvents.push(ev);
+if (sseEvents.length !== 1 || sseEvents[0].data !== 'hello') throw new Error('ESM parseSseStream failed');
+
+const ndjsonStream = new ReadableStream({
+  start(c) {
+    c.enqueue(enc.encode('{"n":1}\\n{"n":2}\\n'));
+    c.close();
+  },
+});
+const rows = [];
+for await (const row of parseNdjsonStream(ndjsonStream)) rows.push(row);
+if (rows.length !== 2 || rows[1].n !== 2) throw new Error('ESM parseNdjsonStream failed');
+if (typeof withDedupe !== 'function' || typeof withRetry !== 'function' || typeof withConcurrencyLimit !== 'function') {
+  throw new Error('ESM middleware exports missing');
+}
+`
+  );
+  writeFileSync(
+    join(transportDir, 'consumer-cjs.cjs'),
+    `const { createTransport, fetchJson } = require('@pallattu/transport');
+if (typeof createTransport !== 'function' || typeof fetchJson !== 'function') {
+  throw new Error('CJS/UMD missing @pallattu/transport exports');
+}
+`
+  );
+  run(process.execPath, ['consumer-esm.mjs'], transportDir);
+  run(process.execPath, ['consumer-cjs.cjs'], transportDir);
+
+  // 3. Table-only isolated consumer
+  console.log('[3/8] Verifying table-only packed consumer...');
   const tableDir = join(consumersDir, 'table-only');
   mkdirSync(tableDir, { recursive: true });
   writeFileSync(
@@ -614,8 +774,8 @@ if (typeof PallattuTable !== 'function') throw new Error('CJS/UMD missing Pallat
   run(process.execPath, ['consumer-esm.mjs'], tableDir);
   run(process.execPath, ['consumer-cjs.cjs'], tableDir);
 
-  // 3. Charts-only isolated consumer
-  console.log('[3/5] Verifying charts-only packed consumer...');
+  // 4. Charts-only isolated consumer
+  console.log('[4/8] Verifying charts-only packed consumer...');
   const chartsDir = join(consumersDir, 'charts-only');
   mkdirSync(chartsDir, { recursive: true });
   writeFileSync(
@@ -678,8 +838,8 @@ if (typeof PallattuChart !== 'function') throw new Error('CJS/UMD missing Pallat
   run(process.execPath, ['consumer-esm.mjs'], chartsDir);
   run(process.execPath, ['consumer-cjs.cjs'], chartsDir);
 
-  // 4. Full Studio isolated consumer
-  console.log('[4/5] Verifying full studio packed consumer...');
+  // 5. Full Studio isolated consumer
+  console.log('[5/8] Verifying full studio packed consumer...');
   const studioDir = join(consumersDir, 'studio');
   mkdirSync(studioDir, { recursive: true });
   writeFileSync(
@@ -788,8 +948,8 @@ if (deck.query({ datasetId: 'sales' }).totalRows !== 2) throw new Error('Dataset
   run(process.execPath, ['consumer-cjs.cjs'], studioDir);
   run(process.execPath, ['consumer-esm.mjs'], studioDir);
 
-  // 5. Independent React adapter packed consumers (table-only, charts-only, and full studio)
-  console.log('[5/6] Verifying independent @pallattu/react packed consumers (table-only, charts-only, studio)...');
+  // 6. Independent React adapter packed consumers (table-only, charts-only, and full studio)
+  console.log('[6/8] Verifying independent @pallattu/react packed consumers (table-only, charts-only, studio)...');
 
   const linkReactPeers = (dir) => {
     for (const peer of ['react', 'react-dom']) {
@@ -897,8 +1057,8 @@ if (typeof PallattuTableView !== 'object' || typeof PallattuChartView !== 'objec
   );
   run(process.execPath, ['consumer-esm.mjs'], reactDir);
 
-  // 6. Independent @pallattu/vue and @pallattu/angular packed consumers
-  console.log('[6/7] Verifying independent @pallattu/vue packed consumers (table-only, charts-only, studio)...');
+  // 7. Independent @pallattu/vue and @pallattu/angular packed consumers
+  console.log('[7/8] Verifying independent @pallattu/vue packed consumers (table-only, charts-only, studio)...');
 
   const linkVuePeers = (dir) => {
     for (const peer of ['vue', '@vue']) {
@@ -1004,7 +1164,7 @@ if (!PallattuTableView || !PallattuChartView) throw new Error('Root @pallattu/vu
   );
   run(process.execPath, ['consumer.mjs'], vueStudioDir);
 
-  console.log('[7/7] Verifying independent @pallattu/angular packed consumers (table-only, charts-only, studio)...');
+  console.log('[8/8] Verifying independent @pallattu/angular packed consumers (table-only, charts-only, studio)...');
 
   const linkAngularPeers = (dir) => {
     for (const peer of ['@angular', 'rxjs', 'zone.js']) {
@@ -1138,7 +1298,7 @@ for (const cmp of [PallattuDeckComponent, PallattuTableComponent, PallattuChartC
   );
   run(process.execPath, ['consumer.mjs'], ngStudioDir);
 
-  console.log('All packed-package consumer checks passed (table, charts, studio, react, vue, angular)!');
+  console.log('All packed-package consumer checks passed (transport, table, charts, studio, react, vue, angular)!');
 
   if (serveMode) {
     const harnessDir = buildBrowserHarness(consumersDir);

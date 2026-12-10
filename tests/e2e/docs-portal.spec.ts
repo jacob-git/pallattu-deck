@@ -1,6 +1,11 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 const DEV_BASE = 'http://127.0.0.1:4173';
+
+async function selectProduct(page: Page, product: 'studio' | 'table' | 'charts' | 'transport' | 'layout'): Promise<void> {
+  await page.locator('#btn-products-menu').click();
+  await page.locator(`#products-dropdown-menu [data-product-nav="${product}"]`).click();
+}
 
 test.describe('Docs Portal, Interactive Theme Builder, and Quick Search', () => {
   test('renders docs pages from sidebar, supports deep links, and interactive theme builder works live', async ({
@@ -68,6 +73,28 @@ test.describe('Docs Portal, Interactive Theme Builder, and Quick Search', () => 
     await expect(page.locator('body')).toHaveAttribute('data-product', 'table');
     await expect(page.locator('#app-sidebar [data-doc="table-rows-api"]')).toHaveClass(/active/);
     await expect(page.locator('#app-sidebar [data-doc="table-rows-api"]')).toBeVisible();
+
+    // Quick search finds Transport middleware API symbols and navigates to Foundations Transport docs
+    await page.locator('#btn-quick-search').click();
+    await expect(page.locator('#quick-search-modal')).toBeVisible();
+    await page.locator('#quick-search-input').fill('withDedupe');
+    await expect(page.locator('#quick-search-list .qs-item').first()).toContainText('withDedupe');
+    await page.locator('#quick-search-input').press('Enter');
+
+    await expect(page.locator('#quick-search-modal')).not.toBeVisible();
+    await expect(page.locator('#docs-content-root h2')).toHaveText('Middleware & Traffic Control');
+    await expect(page.locator('body')).toHaveAttribute('data-product', 'transport');
+    await expect(page.locator('#install-pill-cmd')).toHaveText('npm i @pallattu/transport');
+    await expect(page.locator('#app-sidebar [data-doc="transport-middleware-api"]')).toHaveClass(/active/);
+
+    // Quick search finds withCache API symbol and jumps directly to Response Caching & SWR
+    await page.locator('#btn-quick-search').click();
+    await expect(page.locator('#quick-search-modal')).toBeVisible();
+    await page.locator('#quick-search-input').fill('withCache');
+    await expect(page.locator('#quick-search-list .qs-item').first()).toContainText('withCache');
+    await page.locator('#quick-search-input').press('Enter');
+    await expect(page.locator('#docs-content-root h2')).toHaveText('Response Caching & SWR');
+    await expect(page.locator('#app-sidebar [data-doc="transport-cache-api"]')).toHaveClass(/active/);
   });
 
   test('product sidebars show flat Table, Charts, and Studio API links directly and switch TS/React tabs', async ({
@@ -88,7 +115,7 @@ test.describe('Docs Portal, Interactive Theme Builder, and Quick Search', () => 
     await expect(page.locator('#app-sidebar [data-doc="studio-config-persistence-api"]')).toBeVisible();
 
     // Switch to Table in top nav -> dedicated Table homepage, flat Table API links, and @pallattu/table install pill
-    await page.locator('[data-product-nav="table"]').click();
+    await selectProduct(page, 'table');
     await expect(page.locator('[data-hero-product="table"]')).toBeVisible();
     await expect(page.locator('[data-hero-product="studio"]')).toBeHidden();
     await expect(page.locator('#install-pill-cmd')).toHaveText('npm i @pallattu/table');
@@ -108,7 +135,7 @@ test.describe('Docs Portal, Interactive Theme Builder, and Quick Search', () => 
     await expect(page.locator('#docs-content-root .docs-breadcrumb')).toContainText('Table API');
 
     // Switch to Charts in top nav -> dedicated Charts homepage & flat Charts API links
-    await page.locator('[data-product-nav="charts"]').click();
+    await selectProduct(page, 'charts');
     await expect(page.locator('[data-hero-product="charts"]')).toBeVisible();
     await expect(page.locator('#install-pill-cmd')).toHaveText('npm i @pallattu/charts');
     await expect(page.locator('#app-sidebar [data-doc="charts-axes-api"]')).toBeVisible();
@@ -123,6 +150,45 @@ test.describe('Docs Portal, Interactive Theme Builder, and Quick Search', () => 
     await expect(page.locator('#docs-content-root h2')).toHaveText(
       'Semantic Modeling, Async Sources & Custom Widgets'
     );
+
+    // Switch to Transport in top Products dropdown -> Transport hero, split sidebar examples + docs, and @pallattu/transport pill
+    await selectProduct(page, 'transport');
+    await expect(page.locator('[data-hero-product="transport"]')).toBeVisible();
+    await expect(page.locator('#products-menu-label')).toHaveText('Transport');
+    await expect(page.locator('#install-pill-cmd')).toHaveText('npm i @pallattu/transport');
+    await expect(page.locator('#app-sidebar [data-scroll-target="standalone-transport-cache"]')).toBeVisible();
+    await expect(page.locator('#app-sidebar [data-scroll-target="standalone-transport-dedupe"]')).toBeVisible();
+    await expect(page.locator('#app-sidebar [data-scroll-target="standalone-transport-retry"]')).toBeVisible();
+    await expect(page.locator('#app-sidebar [data-scroll-target="standalone-transport-stream"]')).toBeVisible();
+    await expect(page.locator('#app-sidebar [data-doc="transport-api"]')).toBeVisible();
+    await expect(page.locator('#app-sidebar [data-doc="transport-cache-api"]')).toBeVisible();
+    await expect(page.locator('#app-sidebar [data-doc="transport-middleware-api"]')).toBeVisible();
+    await expect(page.locator('#app-sidebar [data-doc="transport-streaming-api"]')).toBeVisible();
+    await expect(page.locator('#app-sidebar [data-doc="transport-adapters-api"]')).toBeVisible();
+
+    await page.locator('#btn-transport-dedupe').click();
+    await expect(page.locator('#transport-dedupe-summary')).toContainText('6 caller requests -> 3 upstream fetches');
+
+    await page.locator('#btn-transport-cache').click();
+    await expect(page.locator('#transport-cache-summary')).toContainText('Cache: 3 hits (2 fresh, 1 SWR), 1 invalidated');
+
+    // Focusing a single Transport example from sidebar hides sibling cards and restores via Back button
+    await page.locator('[data-scroll-target="standalone-transport-cache"]').click();
+    expect(page.url()).toContain('#example/standalone-transport-cache');
+    await expect(page.locator('#standalone-transport-cache')).toBeVisible();
+    await expect(page.locator('#standalone-transport-dedupe')).toBeHidden();
+    const cacheCodeToggle = page.locator('[data-code-toggle="standalone-transport-cache"]');
+    await cacheCodeToggle.click();
+    await expect(cacheCodeToggle).toHaveAttribute('aria-expanded', 'true');
+    await page.locator('#btn-back-to-gallery').click();
+    await expect(page.locator('#standalone-transport-dedupe')).toBeVisible();
+
+    // Open Transport API directly from top Docs dropdown
+    await page.locator('#btn-docs-menu').click();
+    await page.locator('#docs-dropdown-menu [data-top-doc="transport-api"]').click();
+    await expect(page.locator('#docs-content-root h2')).toHaveText('Transport API (@pallattu/transport)');
+    await expect(page.locator('body')).toHaveAttribute('data-product', 'transport');
+    await expect(page.locator('#install-pill-cmd')).toHaveText('npm i @pallattu/transport');
   });
 
   test('every demo card exposes an inline </> Code toggle with TypeScript and React tabs', async ({
@@ -139,13 +205,13 @@ test.describe('Docs Portal, Interactive Theme Builder, and Quick Search', () => 
     await expect(page.locator('#studio-code-panel pre')).toContainText('PallattuDeckView');
 
     // Charts tab: Waterfall card code toggle
-    await page.locator('[data-tab="charts"]').click();
+    await selectProduct(page, 'charts');
     const wfToggle = page.locator('[data-code-toggle="standalone-waterfall"]');
     await wfToggle.click();
     await expect(wfToggle).toHaveAttribute('aria-expanded', 'true');
 
     // Table tab: new Data Grid examples mount and expose </> Code toggles
-    await page.locator('[data-tab="table"]').click();
+    await selectProduct(page, 'table');
     await expect(page.locator('#standalone-grouped-table .pt-table-root')).toBeVisible();
     await expect(page.locator('#standalone-stream-table .pt-table-root')).toBeVisible();
     await expect(page.locator('#standalone-remote-table .pt-table-root')).toBeVisible();
@@ -167,7 +233,7 @@ test.describe('Docs Portal, Interactive Theme Builder, and Quick Search', () => 
     await expect(page.locator('#standalone-tree-table')).toBeVisible();
 
     // Layout tab: Layout card code toggle
-    await page.locator('[data-tab="layout"]').click();
+    await selectProduct(page, 'layout');
     const layoutToggle = page.locator('[data-code-toggle="standalone-layout"]');
     await layoutToggle.click();
     await expect(layoutToggle).toHaveAttribute('aria-expanded', 'true');
@@ -209,7 +275,7 @@ test.describe('Docs Portal, Interactive Theme Builder, and Quick Search', () => 
     await expect(page.locator('#deck-mount')).toContainText('options.message must be a non-empty string');
 
     // 3. Charts: Explorer linked table sync + direct flat list of all 21 charts + Bubble/Normalized/Bar/Area/Pie/KPI
-    await page.locator('[data-tab="charts"]').click();
+    await selectProduct(page, 'charts');
     await expect(page.locator('[data-charts-list="true"]')).toBeVisible();
     await expect(page.locator('#btn-charts-menu-toggle')).toHaveCount(0);
     await expect(page.locator('[data-charts-list="true"] [data-tab-jump="charts"]')).toHaveCount(21);
@@ -227,7 +293,7 @@ test.describe('Docs Portal, Interactive Theme Builder, and Quick Search', () => 
     );
 
     // 4. Table: 100K remote row model honors global sort and shows request payload
-    await page.locator('[data-product-nav="table"]').click();
+    await selectProduct(page, 'table');
     await expect(page.locator('[data-hero-product="table"]')).toBeVisible();
     await page.locator('[data-scroll-target="standalone-remote-table"]').click();
     await expect(page.locator('#remote-request-preview')).toContainText('100,000 total matches');

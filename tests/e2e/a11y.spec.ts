@@ -1,4 +1,9 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+
+async function selectProduct(page: Page, product: 'studio' | 'table' | 'charts' | 'transport' | 'layout'): Promise<void> {
+  await page.locator('#btn-products-menu').click();
+  await page.locator(`#products-dropdown-menu [data-product-nav="${product}"]`).click();
+}
 
 test.describe('P2 Accessibility semantics and keyboard validation', () => {
   test('table exposes ARIA grid semantics, sort state, virtualized row indices, and keyboard group toggle', async ({
@@ -24,7 +29,7 @@ test.describe('P2 Accessibility semantics and keyboard validation', () => {
     expect(await firstDataRow.locator('[role="gridcell"]').count()).toBe(9);
 
     // 50K-row table: switch to Table product, keyboard Home/End + group toggle via Enter
-    await page.locator('[data-product-nav="table"]').click();
+    await selectProduct(page, 'table');
     await page.locator('#chk-group-region').check();
     const bigGrid = page.locator('#standalone-table [role="grid"]');
     const firstGroupRow = bigGrid.locator('.pt-table-viewport [role="row"][aria-expanded]').first();
@@ -84,5 +89,29 @@ test.describe('P2 Accessibility semantics and keyboard validation', () => {
     // Keyboard move announces new grid position
     await page.keyboard.press('ArrowRight');
     await expect(liveRegion).toContainText('Moved Total Revenue to column 2, row 1.');
+  });
+
+  test('top Products and Docs dropdown menus support keyboard navigation and Escape focus restoration', async ({
+    page,
+  }) => {
+    await page.goto('http://127.0.0.1:4173/');
+
+    const productsBtn = page.locator('#btn-products-menu');
+    const productsMenu = page.locator('#products-dropdown-menu');
+    await productsBtn.focus();
+    await page.keyboard.press('Enter');
+    await expect(productsMenu).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(productsMenu).toBeHidden();
+    await expect(productsBtn).toBeFocused();
+
+    const docsBtn = page.locator('#btn-docs-menu');
+    const docsMenu = page.locator('#docs-dropdown-menu');
+    await docsBtn.focus();
+    await page.keyboard.press('ArrowDown');
+    await expect(docsMenu).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(docsMenu).toBeHidden();
+    await expect(docsBtn).toBeFocused();
   });
 });

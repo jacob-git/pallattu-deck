@@ -1,6 +1,7 @@
 import { CHARTS_API_PAGES } from './docs-charts-api.js';
 import { STUDIO_API_PAGES } from './docs-studio-api.js';
 import { TABLE_API_PAGES } from './docs-table-api.js';
+import { TRANSPORT_API_PAGES } from './docs-transport-api.js';
 import type { DocPage } from './docs-types.js';
 
 export type { DocApiRow, DocCodeTab, DocPage, DocSection } from './docs-types.js';
@@ -18,7 +19,7 @@ export const DOC_PAGES: DocPage[] = [
         id: 'install',
         heading: 'Install Only What You Need',
         paragraphs: [
-          'Pallattu is organized as six focused packages with strict one-way dependencies. Foundation packages (@pallattu/data, @pallattu/layout, @pallattu/charts, @pallattu/table) and @pallattu/react each have zero runtime dependencies and never force you to install unused products.',
+          'Pallattu is organized into focused packages with strict one-way dependencies. Foundation packages (@pallattu/data, @pallattu/layout, @pallattu/transport, @pallattu/charts, @pallattu/table) and the framework wrapper packages each keep zero runtime dependencies and never force you to install unused products.',
         ],
         code: {
           label: 'Shell',
@@ -28,6 +29,9 @@ npm install @pallattu/table
 
 # Standalone Charts & KPI Cards (zero dependencies)
 npm install @pallattu/charts
+
+# Standalone Fetch Middleware & SSE/NDJSON Streaming (zero dependencies)
+npm install @pallattu/transport
 
 # Full Embeddable Dashboard Studio (includes table, charts, data, layout)
 npm install @pallattu/deck
@@ -114,6 +118,7 @@ const chart = new PallattuChart(document.getElementById('chart')!, {
   ...TABLE_API_PAGES,
   ...CHARTS_API_PAGES,
   ...STUDIO_API_PAGES,
+  ...TRANSPORT_API_PAGES,
   {
     id: 'theming-api',
     title: 'Theming & Brand Builder',
@@ -177,6 +182,7 @@ const chart = new PallattuChart(document.getElementById('chart')!, {
           rows: [
             ['@pallattu/data', '0', '6.8 kB', '6.1 kB', 'none'],
             ['@pallattu/layout', '0', '2.9 kB', '2.7 kB', 'none'],
+            ['@pallattu/transport', '0', '9.1 kB', '8.0 kB', 'none'],
             ['@pallattu/charts', '0', '23.5 kB', '20.5 kB', 'none'],
             ['@pallattu/table', '0', '23.7 kB', '21.4 kB', 'none'],
             ['@pallattu/deck', '4 internal @pallattu/*', '33.0 kB', '29.5 kB', '2.6 kB'],
@@ -209,6 +215,7 @@ const chart = new PallattuChart(document.getElementById('chart')!, {
             ['Inline editing, validation, rollback, undo/redo, saved views', 'Table: [Editing Lifecycle](#example/standalone-custom-table)', 'Editable toggle in Table widget inspector; atomic layout undo/redo', '[Editing API](#docs/table-editing-api)'],
             ['Multi-level grouping, tree data, detail rows, pinned totals', 'Table: [Grouping](#example/standalone-grouped-table), [Tree & Detail](#example/standalone-tree-table)', 'Multi-level groupBy & pinnedTotals in Studio Table inspector', '[Rows API](#docs/table-rows-api)'],
             ['Live streaming transactions & 100K remote row model', 'Table: [Live Stream](#example/standalone-stream-table), [100K Remote](#example/standalone-remote-table)', 'Async query adapters with TTL cache & refresh', '[Rows API](#docs/table-rows-api) / [Modeling API](#docs/studio-modeling-widgets-api)'],
+            ['Composable HTTP transport, caching, SSE/NDJSON streaming & remote adapters', '@pallattu/transport: TTL/SWR LRU cache, middleware pipeline, fetchJson, POST SSE & NDJSON streams', 'createHttpRemoteRowSource, createHttpAsyncQueryAdapter & connectStreamToSink', '[Transport API](#docs/transport-api) / [Caching & SWR](#docs/transport-cache-api) / [Streaming](#docs/transport-streaming-api) / [Adapters](#docs/transport-adapters-api)'],
             ['21 SVG chart families (combo, stacked area, funnel, treemap, bullet, waterfall, boxPlot, heatmap)', 'Charts: [Explorer](#example/standalone-explorer), [Stacked & 100% Area](#example/standalone-stacked-area), [Conversion Funnel](#example/standalone-funnel), [Product Treemap](#example/standalone-treemap), [Regional Bullet](#example/standalone-bullet), [Series Styling & Labels](#example/standalone-series-styling), [Small Multiples](#example/standalone-small-multiples), [Intervals & Error Bars](#example/standalone-intervals), [Bubble](#example/standalone-bubble), [Normalized (+/-)](#example/standalone-normalized), [Waterfall](#example/standalone-waterfall)', 'Built-in Studio Chart widget supports all 21 families (including stackedArea, normalizedStackedArea, funnel, treemap, bullet, sizeField, valueField, bins, zoom, brush, sharedTooltip, facet)', '[Charts API](#docs/charts-api) / [Studio Parity](#docs/studio-modeling-widgets-api)'],
             ['Zoom/pan, navigator, brush, crosshair, downsampling, chart-grid sync', 'Charts: [Explorer & Sync](#example/standalone-explorer), [Point Selection & Lasso](#example/standalone-point-selection), [Incremental Updates](#example/standalone-incremental), [10K Downsample](#example/standalone-dense)', 'Cross-filtering & drill-through built into Studio widgets', '[Interactivity API](#docs/charts-interactivity-api)'],
             ['Semantic joins, distinct conditional counts, post-agg expressions, annotations', 'Data engine (@pallattu/data)', 'Studio Returns Report (Finished & Blank templates in Studio)', '[Modeling API](#docs/studio-modeling-widgets-api)'],
@@ -257,7 +264,7 @@ const chart = new PallattuChart(document.getElementById('chart')!, {
         id: 'csp-exports',
         heading: 'CSP Compatibility & Safe Exports',
         paragraphs: [
-          'No eval(), new Function(), or dynamic script injection is used anywhere in @pallattu/data, @pallattu/layout, @pallattu/charts, @pallattu/table, or @pallattu/deck. Calculated expressions use a safe recursive-descent parser with cycle detection.',
+          'No eval(), new Function(), or dynamic script injection is used anywhere in @pallattu/data, @pallattu/layout, @pallattu/transport, @pallattu/charts, @pallattu/table, or @pallattu/deck. Calculated expressions use a safe recursive-descent parser with cycle detection.',
           'When exporting CSV from @pallattu/table, enable escapeFormulas: true to neutralize spreadsheet formula prefixes (=, +, -, @). Custom cell renderers, detail renderers, and custom widgets are host-supplied code and should use textContent or sanitize untrusted HTML.',
         ],
       },
@@ -283,7 +290,7 @@ for (const issue of issues) {
         id: 'i18n-rtl',
         heading: 'i18n Dictionaries, RTL & SSR',
         paragraphs: [
-          'All five packages are verified SSR-safe for Node/Next.js/Nuxt imports (no top-level window or document access). Pass dir: "rtl" and messages: { ... } to PallattuTable, PallattuChart, or PallattuDeck to localize UI copy and switch layout direction.',
+          'All foundation and studio packages (including @pallattu/transport) are verified SSR-safe for Node/Next.js/Nuxt imports (no top-level window or document access). Pass dir: "rtl" and messages: { ... } to PallattuTable, PallattuChart, or PallattuDeck to localize UI copy and switch layout direction.',
         ],
         code: {
           label: 'TypeScript',

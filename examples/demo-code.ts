@@ -1249,6 +1249,92 @@ export function SpanningGrid({ rows, columns }: { rows: Record<string, unknown>[
   );
 }`,
   },
+  'standalone-transport-cache': {
+    ts: `// npm install @pallattu/transport
+import { createTransport, createTransportCache, fetchJson } from '@pallattu/transport';
+
+const cache = createTransportCache({
+  ttlMs: 30_000,
+  staleWhileRevalidateMs: 60_000,
+  maxEntries: 100,
+});
+
+const apiFetch = createTransport({
+  baseUrl: 'https://api.example.com/v1',
+  cache,
+  dedupe: true,
+});
+
+// Fresh within 30s; stale + background refresh up to 90s
+const orders = await fetchJson(apiFetch, '/orders');
+
+// Clear matching entries after a write
+await fetchJson(apiFetch, '/orders/101', { method: 'PATCH', body: { status: 'closed' } });
+cache.invalidate('/orders');`,
+  },
+  'standalone-transport-dedupe': {
+    ts: `// npm install @pallattu/transport
+import { composeFetch, fetchJson, withConcurrencyLimit, withDedupe } from '@pallattu/transport';
+
+const apiFetch = composeFetch(
+  globalThis.fetch,
+  withDedupe(),
+  withConcurrencyLimit({ maxConcurrent: 4, maxQueue: 32 })
+);
+
+// 4 identical GETs coalesce into 1 upstream request; distinct URLs cap at 4 in-flight
+const results = await Promise.all([
+  fetchJson(apiFetch, '/metrics'),
+  fetchJson(apiFetch, '/metrics'),
+  fetchJson(apiFetch, '/orders?page=1'),
+  fetchJson(apiFetch, '/orders?page=2'),
+]);`,
+  },
+  'standalone-transport-retry': {
+    ts: `// npm install @pallattu/transport
+import { createTransport, fetchJson, isTransportError } from '@pallattu/transport';
+
+const apiFetch = createTransport({
+  retry: { maxRetries: 2, baseDelayMs: 250, respectRetryAfter: true },
+  timeoutMs: 8000,
+});
+
+try {
+  const health = await fetchJson(apiFetch, '/health');
+  console.log(health);
+} catch (err) {
+  if (isTransportError(err)) {
+    console.error(err.code, err.status, err.retryAfterMs);
+  }
+}`,
+  },
+  'standalone-transport-stream': {
+    ts: `// npm install @pallattu/transport
+import { connectStreamToSink, createTransport, streamNdjson, streamSse } from '@pallattu/transport';
+
+const apiFetch = createTransport({ baseUrl: 'https://api.example.com/v1' });
+
+const sub = connectStreamToSink(
+  (signal) =>
+    streamSse(apiFetch, '/telemetry/sse', {
+      method: 'POST',
+      body: { topic: 'orders-throughput' },
+      signal,
+      parseData: (raw) => JSON.parse(raw),
+      heartbeatTimeoutMs: 15_000,
+      reconnect: { maxRetries: 5 },
+    }),
+  {
+    batchWindowMs: 50,
+    maxBatchSize: 25,
+    onBatch: (events) => console.log('Batch:', events.length),
+  }
+);
+
+for await (const row of streamNdjson(apiFetch, '/exports/orders.ndjson')) {
+  console.log(row);
+}`,
+  },
   'standalone-layout': {
     ts: `import { GridInteractionController } from '@pallattu/layout';
 

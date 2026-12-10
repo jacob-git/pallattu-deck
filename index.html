@@ -87,31 +87,147 @@
       .top-product-nav {
         display: inline-flex;
         align-items: center;
-        gap: 4px;
-        padding: 3px;
-        border-radius: 10px;
-        background: var(--bg-subtle);
-        border: 1px solid var(--border);
+        gap: 6px;
+        position: relative;
       }
-      .top-nav-tab {
+      .nav-dropdown {
+        position: relative;
+        display: inline-flex;
+      }
+      .nav-dropdown-trigger {
         appearance: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        border: 1px solid var(--border);
+        background: var(--bg-subtle);
+        color: var(--text);
+        padding: 6px 12px;
+        border-radius: 9px;
+        font-size: 13px;
+        font-weight: 500;
+        cursor: pointer;
+        transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+      }
+      .nav-dropdown-trigger:hover,
+      .nav-dropdown-trigger.open {
+        background: var(--bg-elevated);
+        border-color: var(--border-strong);
+        box-shadow: var(--shadow-sm);
+      }
+      .nav-dropdown-trigger:focus-visible,
+      .nav-dropdown-item:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+      .nav-dropdown-prefix {
+        color: var(--text-muted);
+        font-weight: 500;
+      }
+      .nav-dropdown-caret {
+        font-size: 11px;
+        color: var(--text-muted);
+      }
+      .nav-dropdown-menu {
+        position: absolute;
+        top: calc(100% + 6px);
+        left: 0;
+        min-width: 280px;
+        padding: 6px;
+        border-radius: 12px;
+        background: var(--bg-elevated);
+        border: 1px solid var(--border-strong);
+        box-shadow: var(--shadow-md);
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        z-index: 60;
+      }
+      .nav-dropdown-menu[hidden] {
+        display: none;
+      }
+      .nav-dropdown-item {
+        appearance: none;
+        width: 100%;
         border: none;
         background: transparent;
-        color: var(--text-muted);
-        padding: 6px 13px;
-        border-radius: 7px;
-        font-size: 13px;
-        font-weight: 600;
+        color: var(--text);
+        text-align: left;
+        padding: 8px 10px;
+        border-radius: 8px;
         cursor: pointer;
-        transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        font-size: 13px;
       }
-      .top-nav-tab:hover:not(.active) {
+      .nav-dropdown-item:hover {
+        background: var(--bg-subtle);
+      }
+      .nav-dropdown-item.active {
+        background: var(--accent-soft);
+        color: var(--accent);
+      }
+      .nav-dropdown-item-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        width: 100%;
+      }
+      .nav-dropdown-item-title {
+        font-weight: 600;
+      }
+      .nav-dropdown-item-pkg {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 11px;
+        color: var(--text-muted);
+      }
+      .nav-dropdown-item.active .nav-dropdown-item-pkg {
+        color: var(--accent);
+      }
+      .nav-dropdown-item-desc {
+        font-size: 11.5px;
+        color: var(--text-muted);
+      }
+      .nav-dropdown-divider {
+        height: 1px;
+        background: var(--border);
+        margin: 4px 6px;
+      }
+      .transport-sim {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .transport-sim-toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .transport-sim-summary {
+        padding: 10px 12px;
+        border-radius: 8px;
+        background: var(--bg-subtle);
+        border: 1px solid var(--border);
+        font-size: 13px;
+        font-weight: 500;
         color: var(--text);
       }
-      .top-nav-tab.active {
-        background: var(--bg-elevated);
-        color: var(--accent);
-        box-shadow: var(--shadow-sm);
+      .transport-sim-log {
+        margin: 0;
+        padding: 12px;
+        border-radius: 8px;
+        background: var(--bg-subtle);
+        border: 1px solid var(--border);
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 12px;
+        line-height: 1.5;
+        color: var(--text);
+        min-height: 140px;
+        max-height: 260px;
+        overflow: auto;
+        white-space: pre-wrap;
       }
       .brand {
         display: inline-flex;
@@ -217,6 +333,7 @@
       body[data-product="studio"] .sidebar-product-panel[data-sidebar-product="studio"],
       body[data-product="table"] .sidebar-product-panel[data-sidebar-product="table"],
       body[data-product="charts"] .sidebar-product-panel[data-sidebar-product="charts"],
+      body[data-product="transport"] .sidebar-product-panel[data-sidebar-product="transport"],
       body[data-product="layout"] .sidebar-product-panel[data-sidebar-product="layout"] {
         display: flex;
       }
@@ -390,6 +507,7 @@
       body[data-product="studio"] .hero-product-panel[data-hero-product="studio"],
       body[data-product="table"] .hero-product-panel[data-hero-product="table"],
       body[data-product="charts"] .hero-product-panel[data-hero-product="charts"],
+      body[data-product="transport"] .hero-product-panel[data-hero-product="transport"],
       body[data-product="layout"] .hero-product-panel[data-hero-product="layout"] {
         display: block;
       }
@@ -1536,11 +1654,124 @@
               <span class="brand-sub">Open-Source Analytics & Data Grid Suite</span>
             </span>
           </a>
-          <nav class="top-product-nav" aria-label="Products">
-            <button type="button" class="top-nav-tab active" data-product-nav="studio" data-tab="studio">Deck</button>
-            <button type="button" class="top-nav-tab" data-product-nav="table" data-tab="table">Table</button>
-            <button type="button" class="top-nav-tab" data-product-nav="charts" data-tab="charts">Charts</button>
-            <button type="button" class="top-nav-tab" data-product-nav="layout" data-tab="layout">Foundations</button>
+          <nav class="top-product-nav" aria-label="Products and documentation">
+            <div class="nav-dropdown">
+              <button
+                type="button"
+                id="btn-products-menu"
+                class="nav-dropdown-trigger"
+                aria-haspopup="menu"
+                aria-expanded="false"
+                aria-controls="products-dropdown-menu"
+              >
+                <span class="nav-dropdown-prefix">Product:</span>
+                <strong id="products-menu-label">Deck</strong>
+                <span class="nav-dropdown-caret" aria-hidden="true">▾</span>
+              </button>
+              <div
+                id="products-dropdown-menu"
+                class="nav-dropdown-menu"
+                role="menu"
+                aria-labelledby="btn-products-menu"
+                hidden
+              >
+                <button type="button" role="menuitem" class="nav-dropdown-item active" data-product-nav="studio" data-tab="studio">
+                  <span class="nav-dropdown-item-row">
+                    <span class="nav-dropdown-item-title">Deck</span>
+                    <span class="nav-dropdown-item-pkg">@pallattu/deck</span>
+                  </span>
+                  <span class="nav-dropdown-item-desc">Embeddable dashboard &amp; report studio</span>
+                </button>
+                <button type="button" role="menuitem" class="nav-dropdown-item" data-product-nav="table" data-tab="table">
+                  <span class="nav-dropdown-item-row">
+                    <span class="nav-dropdown-item-title">Table</span>
+                    <span class="nav-dropdown-item-pkg">@pallattu/table</span>
+                  </span>
+                  <span class="nav-dropdown-item-desc">Virtualized, editable &amp; pivot data grid</span>
+                </button>
+                <button type="button" role="menuitem" class="nav-dropdown-item" data-product-nav="charts" data-tab="charts">
+                  <span class="nav-dropdown-item-row">
+                    <span class="nav-dropdown-item-title">Charts</span>
+                    <span class="nav-dropdown-item-pkg">@pallattu/charts</span>
+                  </span>
+                  <span class="nav-dropdown-item-desc">21 native SVG chart families &amp; KPI cards</span>
+                </button>
+                <button type="button" role="menuitem" class="nav-dropdown-item" data-product-nav="transport" data-tab="transport">
+                  <span class="nav-dropdown-item-row">
+                    <span class="nav-dropdown-item-title">Transport</span>
+                    <span class="nav-dropdown-item-pkg">@pallattu/transport</span>
+                  </span>
+                  <span class="nav-dropdown-item-desc">Fetch middleware, POST SSE &amp; NDJSON streaming</span>
+                </button>
+                <button type="button" role="menuitem" class="nav-dropdown-item" data-product-nav="layout" data-tab="layout">
+                  <span class="nav-dropdown-item-row">
+                    <span class="nav-dropdown-item-title">Foundations</span>
+                    <span class="nav-dropdown-item-pkg">@pallattu/layout · data</span>
+                  </span>
+                  <span class="nav-dropdown-item-desc">Grid math &amp; semantic data engine</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="nav-dropdown">
+              <button
+                type="button"
+                id="btn-docs-menu"
+                class="nav-dropdown-trigger"
+                aria-haspopup="menu"
+                aria-expanded="false"
+                aria-controls="docs-dropdown-menu"
+              >
+                <span>Docs</span>
+                <span class="nav-dropdown-caret" aria-hidden="true">▾</span>
+              </button>
+              <div
+                id="docs-dropdown-menu"
+                class="nav-dropdown-menu"
+                role="menu"
+                aria-labelledby="btn-docs-menu"
+                hidden
+              >
+                <button type="button" role="menuitem" class="nav-dropdown-item" data-top-doc="getting-started">
+                  <span class="nav-dropdown-item-title">Getting Started</span>
+                  <span class="nav-dropdown-item-desc">Install guides &amp; Web Components</span>
+                </button>
+                <button type="button" role="menuitem" class="nav-dropdown-item" data-top-doc="studio-api">
+                  <span class="nav-dropdown-item-row">
+                    <span class="nav-dropdown-item-title">Deck Studio API</span>
+                    <span class="nav-dropdown-item-pkg">@pallattu/deck</span>
+                  </span>
+                </button>
+                <button type="button" role="menuitem" class="nav-dropdown-item" data-top-doc="table-api">
+                  <span class="nav-dropdown-item-row">
+                    <span class="nav-dropdown-item-title">Table Grid API</span>
+                    <span class="nav-dropdown-item-pkg">@pallattu/table</span>
+                  </span>
+                </button>
+                <button type="button" role="menuitem" class="nav-dropdown-item" data-top-doc="charts-api">
+                  <span class="nav-dropdown-item-row">
+                    <span class="nav-dropdown-item-title">Charts SVG API</span>
+                    <span class="nav-dropdown-item-pkg">@pallattu/charts</span>
+                  </span>
+                </button>
+                <button type="button" role="menuitem" class="nav-dropdown-item" data-top-doc="transport-api">
+                  <span class="nav-dropdown-item-row">
+                    <span class="nav-dropdown-item-title">Transport &amp; Streaming API</span>
+                    <span class="nav-dropdown-item-pkg">@pallattu/transport</span>
+                  </span>
+                </button>
+                <div class="nav-dropdown-divider" role="separator"></div>
+                <button type="button" role="menuitem" class="nav-dropdown-item" data-top-doc="theming-api">
+                  <span class="nav-dropdown-item-title">Theming &amp; Brand Builder</span>
+                </button>
+                <button type="button" role="menuitem" class="nav-dropdown-item" data-top-doc="matrix">
+                  <span class="nav-dropdown-item-title">Capability &amp; Performance Matrix</span>
+                </button>
+                <button type="button" role="menuitem" class="nav-dropdown-item" data-top-doc="security-csp">
+                  <span class="nav-dropdown-item-title">Security, CSP &amp; Diagnostics</span>
+                </button>
+              </div>
+            </div>
           </nav>
         </div>
         <div class="nav-right">
@@ -1662,6 +1893,25 @@
             <button type="button" class="sidebar-item" data-doc="charts-annotations-export-api">Annotations &amp; Export</button>
           </div>
 
+          <!-- Transport Scoped Sidebar -->
+          <div class="sidebar-product-panel" data-sidebar-product="transport">
+            <div class="sidebar-heading"><span>Pallattu Transport</span><code>@pallattu/transport</code></div>
+            <button type="button" class="sidebar-item" data-product-home="transport">Transport Overview</button>
+
+            <div class="sidebar-heading" style="margin-top:10px;"><span>Interactive Examples</span><code>Zero Deps</code></div>
+            <button type="button" class="sidebar-item" data-tab-jump="transport" data-scroll-target="standalone-transport-cache">TTL Cache &amp; SWR</button>
+            <button type="button" class="sidebar-item" data-tab-jump="transport" data-scroll-target="standalone-transport-dedupe">Dedupe &amp; Concurrency</button>
+            <button type="button" class="sidebar-item" data-tab-jump="transport" data-scroll-target="standalone-transport-retry">Retry, Backoff &amp; Timeout</button>
+            <button type="button" class="sidebar-item" data-tab-jump="transport" data-scroll-target="standalone-transport-stream">POST SSE &amp; NDJSON Streams</button>
+
+            <div class="sidebar-heading" style="margin-top:12px;"><span>Documentation</span><code>Transport API</code></div>
+            <button type="button" class="sidebar-item" data-doc="transport-api">Transport API Overview</button>
+            <button type="button" class="sidebar-item" data-doc="transport-cache-api">Response Caching &amp; SWR</button>
+            <button type="button" class="sidebar-item" data-doc="transport-middleware-api">Middleware &amp; Traffic Control</button>
+            <button type="button" class="sidebar-item" data-doc="transport-streaming-api">SSE &amp; NDJSON Streaming</button>
+            <button type="button" class="sidebar-item" data-doc="transport-adapters-api">Table, Deck &amp; Chart Adapters</button>
+          </div>
+
           <!-- Foundations (Layout & Data) Scoped Sidebar -->
           <div class="sidebar-product-panel" data-sidebar-product="layout">
             <div class="sidebar-heading"><span>Foundations</span><code>layout + data</code></div>
@@ -1673,6 +1923,7 @@
             <div class="sidebar-heading" style="margin-top:12px;"><span>Engine Reference</span><code>Guides</code></div>
             <button type="button" class="sidebar-item" data-doc-shortcut="studio-modeling-widgets-api">Semantic Engine &amp; Joins</button>
             <button type="button" class="sidebar-item" data-doc-shortcut="studio-config-persistence-api">Explain Lineage &amp; State</button>
+            <button type="button" class="sidebar-item" data-doc-shortcut="transport-api">Transport &amp; Streaming API</button>
           </div>
 
           <!-- Shared Guides -->
@@ -1973,6 +2224,111 @@
                 <div class="product-card-footer">
                   <span class="product-stat">Streaming updates</span>
                   <button type="button" class="product-link-btn" data-hero-scroll="standalone-small-multiples">Small Multiples Demo →</button>
+                </div>
+              </article>
+            </div>
+          </div>
+
+          <!-- Transport Dedicated Homepage Hero -->
+          <div class="hero-product-panel" data-hero-product="transport">
+            <div class="home-hero-top">
+              <div class="hero-copy">
+                <span class="hero-eyebrow">Zero Runtime Dependencies · @pallattu/transport</span>
+                <h1>Composable Fetch Middleware &amp; Live Data Streaming</h1>
+                <p>
+                  Wrap standard fetch with deduplication, concurrency limits, Retry-After backoff, and timeouts, plus POST SSE and NDJSON streams and structural adapters for remote Table, async Deck, and live Charts.
+                </p>
+                <div class="hero-frameworks">
+                  <span class="hero-fw-badge">@pallattu/transport (~9.1 kB gzip)</span>
+                  <span class="hero-fw-badge">Standard typeof fetch</span>
+                  <span class="hero-fw-badge">POST SSE &amp; NDJSON</span>
+                  <span class="hero-fw-badge">Browser &amp; Node SSR</span>
+                </div>
+                <div class="hero-ctas">
+                  <button type="button" class="cta-primary" data-hero-scroll="standalone-transport-cache">Try Live Examples ↓</button>
+                  <button type="button" class="cta-secondary" data-hero-doc="transport-api">Transport API Docs</button>
+                  <button type="button" class="cta-secondary" data-hero-doc="transport-cache-api">Caching &amp; SWR Docs</button>
+                  <button type="button" class="cta-secondary" data-hero-doc="transport-streaming-api">Streaming Docs</button>
+                </div>
+              </div>
+              <div class="hero-metrics">
+                <div class="metric-chip">
+                  <div class="metric-val">9.1 kB</div>
+                  <div class="metric-lbl">ESM gzipped</div>
+                </div>
+                <div class="metric-chip">
+                  <div class="metric-val">0 deps</div>
+                  <div class="metric-lbl">Zero dependencies</div>
+                </div>
+                <div class="metric-chip">
+                  <div class="metric-val">SSE + NDJSON</div>
+                  <div class="metric-lbl">POST &amp; resume</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="product-cards">
+              <article class="product-card">
+                <div>
+                  <div class="product-card-top">
+                    <h2>Response Caching &amp; SWR</h2>
+                    <span class="product-pkg">withCache</span>
+                  </div>
+                  <p style="margin-top:8px;">
+                    Bounded LRU cache with TTL, stale-while-revalidate background refresh, Cache-Control directives, Authorization isolation, and epoch-safe invalidation.
+                  </p>
+                </div>
+                <div class="product-card-footer">
+                  <span class="product-stat">TTL + SWR</span>
+                  <button type="button" class="product-link-btn" data-hero-doc="transport-cache-api">Caching Docs →</button>
+                </div>
+              </article>
+
+              <article class="product-card">
+                <div>
+                  <div class="product-card-top">
+                    <h2>Traffic Control Middleware</h2>
+                    <span class="product-pkg">composeFetch</span>
+                  </div>
+                  <p style="margin-top:8px;">
+                    Coalesce duplicate GETs with ref-counted abort safety, cap concurrent requests, retry idempotent calls with Retry-After, and enforce per-attempt timeouts.
+                  </p>
+                </div>
+                <div class="product-card-footer">
+                  <span class="product-stat">Standard fetch</span>
+                  <button type="button" class="product-link-btn" data-hero-doc="transport-middleware-api">Middleware Docs →</button>
+                </div>
+              </article>
+
+              <article class="product-card">
+                <div>
+                  <div class="product-card-top">
+                    <h2>POST SSE &amp; NDJSON Streams</h2>
+                    <span class="product-pkg">streamSse</span>
+                  </div>
+                  <p style="margin-top:8px;">
+                    Stream AI or telemetry feeds over POST with custom Authorization headers, chunk-safe UTF-8 parsing, Last-Event-ID reconnects, and stall timeouts.
+                  </p>
+                </div>
+                <div class="product-card-footer">
+                  <span class="product-stat">AsyncIterable</span>
+                  <button type="button" class="product-link-btn" data-hero-doc="transport-streaming-api">Streaming Docs →</button>
+                </div>
+              </article>
+
+              <article class="product-card">
+                <div>
+                  <div class="product-card-top">
+                    <h2>Table, Deck &amp; Chart Adapters</h2>
+                    <span class="product-pkg">Zero coupling</span>
+                  </div>
+                  <p style="margin-top:8px;">
+                    Wire remote row blocks, async DataEngine queries, and micro-batched live telemetry sinks into Pallattu UI components without cross-package dependencies.
+                  </p>
+                </div>
+                <div class="product-card-footer">
+                  <span class="product-stat">Structural types</span>
+                  <button type="button" class="product-link-btn" data-hero-doc="transport-adapters-api">Adapters Docs →</button>
                 </div>
               </article>
             </div>
@@ -2845,7 +3201,68 @@ const table = new PallattuTable(document.querySelector('#table')!, {
         </details>
       </section>
 
-      <!-- TAB 4: STANDALONE LAYOUT -->
+      <!-- TAB 4: STANDALONE TRANSPORT -->
+      <section id="tab-transport" class="tab-panel">
+        <div class="standalone-grid">
+          <div class="demo-card">
+            <div class="demo-card-header">
+              <div>
+                <h2>TTL Cache, SWR &amp; Invalidation</h2>
+                <p class="demo-card-subtitle">Serve fresh TTL hits instantly, refresh stale hits in the background, enforce Cache-Control and LRU eviction, and clear endpoints by prefix.</p>
+              </div>
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                <button type="button" class="demo-btn" data-doc="transport-cache-api">Caching API →</button>
+                <span class="badge">withCache</span>
+              </div>
+            </div>
+            <div id="standalone-transport-cache"></div>
+          </div>
+
+          <div class="demo-card">
+            <div class="demo-card-header">
+              <div>
+                <h2>In-Flight Deduplication &amp; Concurrency</h2>
+                <p class="demo-card-subtitle">Coalesce identical parallel GET requests and cap simultaneous upstream calls with FIFO queueing.</p>
+              </div>
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                <button type="button" class="demo-btn" data-doc="transport-middleware-api">Middleware API →</button>
+                <span class="badge">withDedupe</span>
+              </div>
+            </div>
+            <div id="standalone-transport-dedupe"></div>
+          </div>
+
+          <div class="demo-card">
+            <div class="demo-card-header">
+              <div>
+                <h2>Retry, Backoff &amp; Timeouts</h2>
+                <p class="demo-card-subtitle">Retry transient 503/429 responses with jittered backoff and abort stalled attempts cleanly with TransportError.</p>
+              </div>
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                <button type="button" class="demo-btn" data-doc="transport-middleware-api">Middleware API →</button>
+                <span class="badge">withRetry</span>
+              </div>
+            </div>
+            <div id="standalone-transport-retry"></div>
+          </div>
+
+          <div class="demo-card">
+            <div class="demo-card-header">
+              <div>
+                <h2>POST SSE &amp; NDJSON Streaming</h2>
+                <p class="demo-card-subtitle">Stream SSE over POST with Last-Event-ID resumption, NDJSON chunk parsing, and micro-batched sink delivery.</p>
+              </div>
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                <button type="button" class="demo-btn" data-doc="transport-streaming-api">Streaming API →</button>
+                <span class="badge">streamSse</span>
+              </div>
+            </div>
+            <div id="standalone-transport-stream"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 5: STANDALONE LAYOUT -->
       <section id="tab-layout" class="tab-panel">
         <div class="demo-card">
           <div class="demo-card-header">

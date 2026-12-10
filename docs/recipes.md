@@ -1,0 +1,506 @@
+# Pallattu Recipes
+
+Copy-pasteable recipes for common production workflows across `@pallattu/table`, `@pallattu/charts`, `@pallattu/deck`, and `@pallattu/react`. Every symbol and option below matches the `v1.0.0` TypeScript declarations.
+
+- [1. Editable Admin Table with Validation, Optimistic Rollback, and `.xlsx` Export (React)](#1-editable-admin-table-with-validation-optimistic-rollback-and-xlsx-export-react)
+- [2. User-Customizable SaaS Dashboards Saved as JSON to Your Backend](#2-user-customizable-saas-dashboards-saved-as-json-to-your-backend)
+- [3. 100K-Row Server-Side Filtered, Sorted, and Grouped Remote Table](#3-100k-row-server-side-filtered-sorted-and-grouped-remote-table)
+- [4. Interactive Pivot Table with Saved Views and Linked Range Chart](#4-interactive-pivot-table-with-saved-views-and-linked-range-chart)
+- [5. Resilient Remote Table, Async Deck Queries, and Live SSE Telemetry with `@pallattu/transport`](#5-resilient-remote-table-async-deck-queries-and-live-sse-telemetry-with-pallattutransport)
+
+---
+
+## 1. Editable Admin Table with Validation, Optimistic Rollback, and `.xlsx` Export (React)
+
+Install only what this screen needs:
+
+```bash
+npm install @pallattu/table @pallattu/react
+```
+
+Use `editable`, `editMode: 'immediate'`, per-column `validate`, and `onBeforeEditCommit`. Returning `false` (or throwing) from `onBeforeEditCommit` rolls the cell back automatically and surfaces a built-in Retry banner. Calling `downloadXlsx()` exports typed dates, currency, and totals without third-party dependencies.
+
+```tsx
+import { useRef, useState } from 'react';
+import { PallattuTableView } from '@pallattu/react/table';
+import type { PallattuTable, TableCellChange, TableRow } from '@pallattu/table';
+
+interface OrderRow extends TableRow {
+  id: string;
+  account: string;
+  status: 'Active' | 'Paused';
+  budget: number;
+}
+
+export function OrdersAdminTable({ initialRows }: { initialRows: OrderRow[] }) {
+  const tableRef = useRef<PallattuTable | null>(null);
+  const [rows, setRows] = useState<OrderRow[]>(initialRows);
+  const [saveError, setSaveError] = useState<string | null>(null);
+
+  async function commitChanges(changes: TableCellChange[]): Promise<boolean> {
+    setSaveError(null);
+    const res = await fetch('/api/orders/bulk-update', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        updates: changes.map((c) => ({
+          id: c.rowKey,
+          field: c.columnKey,
+          value: c.nextValue,
+        })),
+      }),
+    });
+
+    if (!res.ok) {
+      // Returning false triggers automatic rollback + inline Retry button in the grid.
+      setSaveError(`Save rejected (${res.status}). Fix or click Retry in the grid.`);
+      return false;
+    }
+    return true;
+  }
+
+  return (
+    <div style={{ display: 'grid', gap: 12 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <span style={{ color: '#b91c1c', fontSize: 13 }}>{saveError ?? ''}</span>
+        <button
+          type="button"
+          onClick={() => tableRef.current?.downloadXlsx('orders-export.xlsx', { includeTotals: true })}
+        >
+          Export XLSX
+        </button>
+      </div>
+
+      <div style={{ height: 420 }}>
+        <PallattuTableView
+          ref={tableRef}
+          rows={rows}
+          rowKey="id"
+          searchable
+          columnFilters
+          editable
+          editMode="immediate"
+          pinnedTotals
+          columns={[
+            { key: 'id', label: 'Order ID', width: 110, pinned: 'left' },
+            { key: 'account', label: 'Account', width: 180 },
+            {
+              key: 'status',
+              label: 'Status',
+              width: 130,
+              editable: true,
+              editor: 'select',
+              editorOptions: ['Active', 'Paused'],
+            },
+            {
+              key: 'budget',
+              label: 'Budget',
+              width: 150,
+              align: 'right',
+              valueFormat: 'currency',
+              aggFunc: 'sum',
+              editable: true,
+              editor: 'number',
+              validate: (value) => {
+                const n = Number(value);
+                if (!Number.isFinite(n) || n < 0) return 'Budget must be 0 or greater.';
+                return null;
+              },
+            },
+          ]}
+          onBeforeEditCommit={commitChanges}
+          onCellEdit={(changes) => {
+            setRows((prev) =>
+              prev.map((row) => {
+                const match = changes.find((c) => c.rowKey === row.id);
+                return match ? ({ ...row, [match.columnKey]: match.nextValue } as OrderRow) : row;
+              })
+            );
+          }}
+        />
+      </div>
+    </div>
+  );
+}
+```
+
+---
+
+## 2. User-Customizable SaaS Dashboards Saved as JSON to Your Backend
+
+Install Studio (plus `@pallattu/react` if using React):
+
+```bash
+npm install @pallattu/deck
+```
+
+Persist only the validated JSON configuration (`serializeDeckConfig` / `parseDeckConfig`), and supply tenant data from your backend via `datasets` or `asyncSources`. Note that JSON serialization preserves strings, finite numbers, booleans, null, plain objects, and arrays; keep custom formatters declarative (`valueFormat`) so saved dashboards reopen cleanly across sessions.
+
+```ts
+import {
+  PallattuDeck,
+  createDefaultConfig,
+  parseDeckConfig,
+  serializeDeckConfig,
+  type DeckConfig,
+} from '@pallattu/deck';
+import '@pallattu/deck/style.css';
+
+export async function mountTenantDashboard(
+  container: HTMLElement,
+  dashboardId: string,
+  canEdit: boolean
+): Promise<PallattuDeck> {
+  const [configRes, dataRes] = await Promise.all([
+    fetch(`/api/dashboards/${encodeURIComponent(dashboardId)}`),
+    fetch('/api/analytics/sales-rows'),
+  ]);
+
+  const initialConfig: DeckConfig = configRes.ok
+    ? parseDeckConfig(await configRes.text())
+    : createDefaultConfig({
+        id: dashboardId,
+        title: 'Sales Overview',
+        widgets: [
+          {
+            id: 'kpi-rev',
+            type: 'kpi',
+            title: 'Total Revenue',
+            position: { x: 0, y: 0, w: 4, h: 2 },
+            query: {
+              datasetId: 'sales',
+              aggregations: [{ field: 'revenue', op: 'sum', as: 'totalRevenue' }],
+            },
+            options: { yField: 'totalRevenue', valueFormat: 'currency' },
+          },
+          {
+            id: 'chart-region',
+            type: 'chart',
+            title: 'Revenue by Region',
+            position: { x: 4, y: 0, w: 8, h: 4 },
+            query: {
+              datasetId: 'sales',
+              groupBy: ['region'],
+              aggregations: [{ field: 'revenue', op: 'sum', as: 'revenue' }],
+            },
+            options: { chartType: 'bar', xField: 'region', yField: 'revenue', valueFormat: 'currency' },
+          },
+        ],
+      });
+
+  const salesRows = (await dataRes.json()) as Record<string, unknown>[];
+
+  const deck = new PallattuDeck({
+    config: initialConfig,
+    datasets: [{ id: 'sales', rows: salesRows }],
+    capabilities: {
+      // Capability flags control UI affordances only; always enforce permissions on the server.
+      allowEdit: canEdit,
+      allowExport: true,
+      allowShare: false,
+    },
+    onSave: async (nextConfig, { revision }) => {
+      const res = await fetch(`/api/dashboards/${encodeURIComponent(dashboardId)}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          revision,
+          configJson: serializeDeckConfig(nextConfig),
+        }),
+      });
+
+      if (res.status === 409) {
+        return { conflict: true };
+      }
+      if (!res.ok) {
+        throw new Error(`Save failed with status ${res.status}`);
+      }
+      const saved = (await res.json()) as { revision: number };
+      return { revision: saved.revision };
+    },
+  });
+
+  return deck.mount(container);
+}
+```
+
+---
+
+## 3. 100K-Row Server-Side Filtered, Sorted, and Grouped Remote Table
+
+Install only `@pallattu/table`:
+
+```bash
+npm install @pallattu/table
+```
+
+Implement `TableRemoteRowSource.getRows(request)` to forward viewport windows, sorts, column filters, search queries, and `AbortSignal` directly to your API. Use `getSelectionDescriptor()` when running bulk actions so "Select all matching" works across unloaded pages without downloading 100,000 rows to the browser.
+
+```ts
+import {
+  PallattuTable,
+  type TableRemoteBlockRequest,
+  type TableRemoteBlockResult,
+} from '@pallattu/table';
+
+export function mountRemoteAuditTable(container: HTMLElement): {
+  table: PallattuTable;
+  runBulkArchive: () => Promise<void>;
+} {
+  const table = new PallattuTable(container, {
+    rows: [],
+    rowKey: 'id',
+    searchable: true,
+    columnFilters: true,
+    selectable: true,
+    pinnedTotals: true,
+    columns: [
+      { key: 'id', label: 'Event ID', width: 120, pinned: 'left' },
+      { key: 'account', label: 'Account', width: 180, filterType: 'text' },
+      { key: 'region', label: 'Region', width: 120, filterType: 'set' },
+      { key: 'amount', label: 'Amount', width: 140, align: 'right', valueFormat: 'currency', aggFunc: 'sum' },
+      { key: 'createdAt', label: 'Created', width: 150, filterType: 'date' },
+    ],
+    remoteRowSource: {
+      blockSize: 100,
+      maxCachedBlocks: 12,
+      getRows: async (request: TableRemoteBlockRequest): Promise<TableRemoteBlockResult> => {
+        const res = await fetch('/api/audit-events/query', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: request.signal,
+          body: JSON.stringify({
+            startRow: request.startRow,
+            endRow: request.endRow,
+            sorts: request.sorts,
+            searchQuery: request.searchQuery,
+            columnFilters: request.columnFilters,
+            filterExpression: request.filterExpression ?? null,
+            groupKeys: request.groupKeys ?? [],
+            groupPath: request.groupPath ?? [],
+            measures: [{ field: 'amount', aggFunc: 'sum' }],
+          }),
+        });
+
+        if (!res.ok) {
+          throw new Error(`Remote query failed (${res.status})`);
+        }
+        return (await res.json()) as TableRemoteBlockResult;
+      },
+    },
+  });
+
+  async function runBulkArchive(): Promise<void> {
+    const descriptor = table.getSelectionDescriptor();
+    if (descriptor.selectedCount === 0) return;
+
+    // Sends either explicit row keys or query + excludedRowKeys for allMatching selections.
+    await fetch('/api/audit-events/bulk-archive', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(descriptor),
+    });
+    await table.refreshRemote();
+  }
+
+  return { table, runBulkArchive };
+}
+```
+
+---
+
+## 4. Interactive Pivot Table with Saved Views and Linked Range Chart
+
+Install `@pallattu/table` and `@pallattu/charts` (neither imports the other):
+
+```bash
+npm install @pallattu/table @pallattu/charts
+```
+
+Enable `pivotable: true` on `PallattuTable`, persist full `TableState` (including active `pivot`, sorts, filters, and column order) via `getState()` / `setState()`, and connect selected cells to a live chart with `createRangeChartAdapter()`.
+
+```ts
+import { PallattuTable, type TableState } from '@pallattu/table';
+import { PallattuChart, createRangeChartAdapter } from '@pallattu/charts';
+
+const VIEW_STORAGE_KEY = 'pallattu-pivot-named-views';
+
+export function mountPivotAndRangeChart(
+  tableHost: HTMLElement,
+  chartHost: HTMLElement,
+  rows: Record<string, unknown>[]
+) {
+  let chart: PallattuChart | null = null;
+  let table!: PallattuTable;
+
+  const rangeAdapter = createRangeChartAdapter({
+    chartType: 'bar',
+    mode: 'linked',
+    getRangeData: () => table.getSelectedRangeData(),
+    onOptions: (options) => {
+      if (!chart) {
+        chart = new PallattuChart(chartHost, options);
+      } else {
+        chart.update(options);
+      }
+    },
+  });
+
+  table = new PallattuTable(tableHost, {
+    rows,
+    rowKey: 'id',
+    searchable: true,
+    columnFilters: true,
+    pivotable: true,
+    pivot: {
+      enabled: true,
+      rowFields: ['region'],
+      columnFields: ['quarter'],
+      values: [{ field: 'revenue', aggFunc: 'sum', label: 'Revenue' }],
+      showRowTotals: true,
+      showGrandTotals: true,
+    },
+    onCellSelectionChange: () => {
+      // Automatically refreshes the linked chart when selected cells or edits change.
+      rangeAdapter.refresh();
+    },
+  });
+
+  function saveNamedView(name: string): void {
+    const existing = JSON.parse(localStorage.getItem(VIEW_STORAGE_KEY) ?? '{}') as Record<string, TableState>;
+    existing[name] = table.getState();
+    localStorage.setItem(VIEW_STORAGE_KEY, JSON.stringify(existing));
+  }
+
+  function loadNamedView(name: string): boolean {
+    const existing = JSON.parse(localStorage.getItem(VIEW_STORAGE_KEY) ?? '{}') as Record<string, TableState>;
+    const saved = existing[name];
+    if (!saved) return false;
+    table.setState(saved);
+    return true;
+  }
+
+  return {
+    table,
+    rangeAdapter,
+    saveNamedView,
+    loadNamedView,
+    destroy: () => {
+      chart?.destroy();
+      table.destroy();
+    },
+  };
+}
+```
+
+---
+
+## 5. Resilient Remote Table, Async Deck Queries, and Live SSE Telemetry with `@pallattu/transport`
+
+Install `@pallattu/transport` alongside any product package you use:
+
+```bash
+npm install @pallattu/transport @pallattu/table @pallattu/charts @pallattu/deck
+```
+
+Use `createTransport()` with `createTransportCache()` to build one shared `fetch`-compatible pipeline with base URL resolution, fresh per-request host auth headers, TTL + stale-while-revalidate caching, in-flight deduplication, concurrency limits, retries with `Retry-After`, and timeouts. Then pass it into `createHttpRemoteRowSource()`, `createHttpAsyncQueryAdapter()`, and `connectStreamToSink()` with `streamSse()`.
+
+```ts
+import { PallattuChart } from '@pallattu/charts';
+import { PallattuDeck, createDefaultConfig } from '@pallattu/deck';
+import { PallattuTable } from '@pallattu/table';
+import {
+  connectStreamToSink,
+  createHttpAsyncQueryAdapter,
+  createHttpRemoteRowSource,
+  createTransport,
+  createTransportCache,
+  streamSse,
+} from '@pallattu/transport';
+
+export function mountConnectedAnalytics(
+  hosts: { tableEl: HTMLElement; chartEl: HTMLElement; deckEl: HTMLElement },
+  getToken: () => string
+) {
+  const cache = createTransportCache({
+    ttlMs: 30_000,
+    staleWhileRevalidateMs: 60_000,
+    maxEntries: 100,
+  });
+
+  const apiFetch = createTransport({
+    baseUrl: 'https://api.example.com/v1',
+    headers: () => ({ Authorization: `Bearer ${getToken()}` }),
+    cache,
+    dedupe: true,
+    concurrency: { maxConcurrent: 6, maxQueue: 64 },
+    retry: { maxRetries: 2, baseDelayMs: 250 },
+    timeoutMs: 10_000,
+  });
+
+  // 1. Remote virtualized Table
+  const table = new PallattuTable(hosts.tableEl, {
+    columns: [
+      { key: 'id', label: 'Order ID', width: 120, pinned: 'left' },
+      { key: 'region', label: 'Region', width: 120 },
+      { key: 'revenue', label: 'Revenue', width: 140, valueFormat: 'currency' },
+    ],
+    remoteRowSource: createHttpRemoteRowSource({
+      url: '/orders/blocks',
+      fetch: apiFetch,
+      blockSize: 100,
+      maxCachedBlocks: 20,
+    }),
+  });
+
+  // 2. Async Studio data source
+  const deck = new PallattuDeck({
+    config: createDefaultConfig({ id: 'live-ops', title: 'Live Operations' }),
+    asyncSources: [
+      {
+        id: 'orders',
+        query: createHttpAsyncQueryAdapter({
+          url: '/analytics/query',
+          fetch: apiFetch,
+        }),
+      },
+    ],
+  }).mount(hosts.deckEl);
+
+  // 3. POST SSE telemetry stream micro-batched into a live chart
+  const chart = new PallattuChart(hosts.chartEl, {
+    type: 'line',
+    xField: 'ts',
+    yField: 'throughput',
+    streaming: { maxPoints: 300, viewportPolicy: 'follow', keyField: 'ts' },
+    data: [],
+  });
+
+  const subscription = connectStreamToSink(
+    (signal) =>
+      streamSse<{ ts: string; throughput: number }>(apiFetch, '/telemetry/sse', {
+        method: 'POST',
+        body: { stream: 'orders-throughput' },
+        signal,
+        parseData: (raw) => JSON.parse(raw) as { ts: string; throughput: number },
+        heartbeatTimeoutMs: 15_000,
+        reconnect: { maxRetries: 5 },
+      }),
+    {
+      batchWindowMs: 100,
+      maxBatchSize: 50,
+      onBatch: (events) => chart.appendPoints(events.map((ev) => ev.data)),
+      onError: (err) => console.error('Telemetry stream failed:', err),
+    }
+  );
+
+  return {
+    destroy: () => {
+      subscription.stop();
+      chart.destroy();
+      table.destroy();
+      deck.destroy();
+    },
+  };
+}
+```

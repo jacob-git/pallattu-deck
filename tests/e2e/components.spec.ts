@@ -1,5 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 
+async function selectProduct(page: Page, product: 'studio' | 'table' | 'charts' | 'transport' | 'layout'): Promise<void> {
+  await page.locator('#btn-products-menu').click();
+  await page.locator(`#products-dropdown-menu [data-product-nav="${product}"]`).click();
+}
+
 function trackConsoleErrors(page: Page): string[] {
   const errors: string[] = [];
   page.on('console', (msg) => {
@@ -29,7 +34,7 @@ test.describe('DOM & UI component coverage', () => {
     await expect(page.locator('[data-widget-id="chart-region"] .pc-chart-tooltip')).toBeVisible();
 
     // Switch to Charts product in top nav
-    await page.locator('[data-product-nav="charts"]').click();
+    await selectProduct(page, 'charts');
     await expect(page.locator('#standalone-stacked svg rect').first()).toBeVisible();
     await expect(page.locator('#standalone-horizontal svg rect').first()).toBeVisible();
     await expect(page.locator('#standalone-scatter svg circle').first()).toBeVisible();
@@ -73,7 +78,7 @@ test.describe('DOM & UI component coverage', () => {
     await orderTable.getByLabel('Select all rows').uncheck();
 
     // Switch to Table product in top nav
-    await page.locator('[data-product-nav="table"]').click();
+    await selectProduct(page, 'table');
     const bigTable = page.locator('#standalone-table');
     await expect(bigTable).toContainText('50,000 rows');
 
@@ -115,7 +120,7 @@ test.describe('DOM & UI component coverage', () => {
     const errors = trackConsoleErrors(page);
     await page.goto('http://127.0.0.1:4173/');
 
-    await page.locator('[data-product-nav="layout"]').click();
+    await selectProduct(page, 'layout');
     const firstHandle = page.locator('#standalone-layout [data-pd-drag-handle]').first();
     await expect(firstHandle).toBeVisible();
 

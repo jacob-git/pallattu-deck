@@ -9,14 +9,14 @@ Pallattu is an open-source TypeScript product family for embedding data explorat
 - **Table:** A standalone interactive data grid for exploring and, as the product develops, editing application data.
 - **Charts:** A standalone visualization toolkit with its own configuration, interactions, themes, and exports.
 - **Studio:** An embeddable dashboard and report builder composing tables, charts, filters, KPI cards, and custom widgets.
-- **Foundations:** Independently usable data-processing and layout packages supporting the product family.
+- **Foundations:** Independently usable data-processing, layout, and transport packages supporting the product family.
 
 Keep the foundation packages free of runtime dependencies and implement runtime features with native browser APIs. Each product needs its own installation guide, examples, stable public API, accessibility coverage, performance measurements, and release acceptance checks. `BACKLOG.md` distinguishes existing capabilities from planned work.
 
 ## Dependency Policy
 
 - **No third-party runtime components:** Never introduce third-party grid, drag-and-drop, charting, data table, or UI component libraries. Every runtime feature must be built from scratch using native browser APIs (DOM, Pointer Events, ResizeObserver, SVG, CSS Grid).
-- **Zero runtime dependencies on foundation packages:** `@pallattu/data`, `@pallattu/layout`, `@pallattu/charts`, and `@pallattu/table` must each keep `"dependencies": {}`.
+- **Zero runtime dependencies on foundation packages:** `@pallattu/data`, `@pallattu/layout`, `@pallattu/transport`, `@pallattu/charts`, and `@pallattu/table` must each keep `"dependencies": {}`.
 - **Dev tooling:** Limited to `typescript`, `vite`, `vitest`, `@playwright/test`, React (`react`, `react-dom`, `@types/react`), Vue (`vue`), and Angular (`@angular/core`, `@angular/compiler`, `@angular/compiler-cli`, `rxjs`, `zone.js`) testing/build dev dependencies at the workspace root. Confirm with the maintainer before adding any new external dependency (runtime or dev).
 
 ## Monorepo Architecture & Package Boundaries
@@ -25,17 +25,18 @@ The repository uses native **npm workspaces** (`packages/*`) with strict one-way
 
 ```text
 packages/
-├── data/     # @pallattu/data: schema inference, filtering, grouping, aggregations, sorting, pivoting, computed fields, CSV, async adapter
-├── layout/   # @pallattu/layout: grid math (collision, compaction, responsive breakpoints) & Pointer Events drag/resize
-├── charts/   # @pallattu/charts: native SVG charts (21 chart families) & KPI cards
-├── table/    # @pallattu/table: virtualized data table, editing, grouping, tree/detail rows, remote row model, CSV export
-├── deck/     # @pallattu/deck: dashboard controller, store, save coordinator, config schema, widget adapters, builder UI, Web Component
-├── react/    # @pallattu/react: optional thin React wrappers (peerDependency: react >= 18)
-├── vue/      # @pallattu/vue: optional thin Vue 3 wrappers (peerDependency: vue >= 3.3)
-└── angular/  # @pallattu/angular: optional thin standalone Angular wrappers (peerDependency: @angular/core >= 17)
+├── data/      # @pallattu/data: schema inference, filtering, grouping, aggregations, sorting, pivoting, computed fields, CSV, async adapter
+├── layout/    # @pallattu/layout: grid math (collision, compaction, responsive breakpoints) & Pointer Events drag/resize
+├── transport/ # @pallattu/transport: composable fetch middleware, SSE/NDJSON streaming, and remote data transport helpers
+├── charts/    # @pallattu/charts: native SVG charts (21 chart families) & KPI cards
+├── table/     # @pallattu/table: virtualized data table, editing, grouping, tree/detail rows, remote row model, CSV export
+├── deck/      # @pallattu/deck: dashboard controller, store, save coordinator, config schema, widget adapters, builder UI, Web Component
+├── react/     # @pallattu/react: optional thin React wrappers (peerDependency: react >= 18)
+├── vue/       # @pallattu/vue: optional thin Vue 3 wrappers (peerDependency: vue >= 3.3)
+└── angular/   # @pallattu/angular: optional thin standalone Angular wrappers (peerDependency: @angular/core >= 17)
 ```
 
-- **Strict isolation rule:** `data`, `layout`, `charts`, and `table` must never import from `@pallattu/deck`.
+- **Strict isolation rule:** `data`, `layout`, `transport`, `charts`, and `table` must never import from `@pallattu/deck`, and `transport` must remain free of imports from all sibling `@pallattu/*` packages.
 - **Independent adoption:** Standalone tables and charts must not require studio CSS, initialization, services, or a full-suite bundle. Compose cross-product behavior in `deck` or an explicit integration layer. Coordinate compatible data/event contracts without adding runtime imports between foundation packages; any proposed dependency or new shared package requires an architectural review.
 - **Build order:** Run root `npm run build` before `npm run typecheck` so foundation package `.d.ts` files are up to date. The typecheck script checks packages in dependency order but does not generate declarations.
 
@@ -60,7 +61,11 @@ packages/
 - **Product Contracts:** Treat public options, events, state formats, extension hooks, and lifecycle behavior as compatibility commitments. Document breaking changes and migration paths. Add framework integrations as optional adapters without making the core depend on a framework.
 - **Host Integration:** The host application owns authentication, authorization, credentials, data fetching, and durable storage. Studio capability flags control UI behavior; they are not a security boundary. Keep data transmission and optional remote services explicit, and keep credentials out of serialized configs and shareable URLs.
 - **Performance Claims:** Measure bundle size, initialization, interaction latency, rendering, and memory on documented workloads and devices. Treat targets as targets until verified; a large demo dataset alone does not establish production capacity.
-- **Documentation & Backlog:** Keep `README.md` and per-package READMEs in sync when public APIs or user-facing features change. Track planned work, wishlist items, and known fixes in `BACKLOG.md`, updating status as items are completed or discovered.
+- **Documentation & Backlog Parity:** Keep documentation in sync across every product surface whenever a new package, public API, or user-facing capability is added or changed:
+  1. **Per-package README:** Update `packages/<pkg>/README.md` with installation steps, quick-start code verified against current declarations, key public exports, and host/security boundaries.
+  2. **Root README & Recipes:** Update `README.md` (Packages table, measured bundle sizes, and recipe/guide links) and add a copy-pasteable TypeScript/framework recipe to `docs/recipes.md` for new integration workflows.
+  3. **Unified Docs Portal (`examples/` & `index.html`):** Add or update the product's API reference module (`examples/docs-*.ts`), wire it into `DOC_PAGES`, Getting Started, Capability Matrix, and Security/SSR sections in `examples/docs-content.ts`, expose flat sidebar links and hero/CTA cards in `index.html`, and wire product navigation, install-pill commands, and Quick Search indexing in `examples/main.ts`.
+  4. **Backlog & Verification:** Update `BACKLOG.md` as items are completed or discovered, then verify docs portal changes with `npm run build:demo` and `tests/e2e/docs-portal.spec.ts` (including Quick Search navigation and 0 console errors).
 - **Bug Tracking:** Use one GitHub issue per distinct bug, with severity, affected product, reproduction steps, expected/actual behavior, affected code, and regression-test acceptance criteria. Keep `BACKLOG.md` as the roadmap with short links to open issues. Link fixes and tests from the closing PR; retain completed milestones with follow-up issue links unless their acceptance criteria were never met.
 
 ## Code Hygiene & Best Practices
