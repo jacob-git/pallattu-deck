@@ -207,6 +207,8 @@ console.log(visualResult.artifact.pageCount, editableResult.warnings);
 
 Backends written in Java (Spring Boot), Python, Go, or .NET can validate or generate `ExportDocument` v1 payloads using `@pallattu/export/schema.json` and call a small stateless Node.js worker running `@pallattu/export/node` from `@Scheduled` or batch jobs. See `docs/export-worker-guide.md` for complete `worker.mjs`, `Dockerfile`, and Spring Boot `RestClient` examples.
 
+Java 17+ and Spring Boot backends can also generate `.pptx`, `.pdf`, print HTML, and filled corporate `.pptx` templates directly in-process with zero third-party runtime dependencies using the companion library [`pallattu-export-java` (`v0.1.0`)](https://github.com/jacob-git/pallattu-export-java) ([Javadocs](https://jacob-git.github.io/pallattu-export-java/)), which shares the exact `ExportDocument` v1 contract.
+
 ## Built-In PDF Fonts vs. Full Unicode / RTL
 
 The direct ISO 32000 client PDF writer (`exportPdf` / `exportPdfAsync`) uses standard PDF Type 1 Helvetica fonts (`/WinAnsiEncoding`) to keep `@pallattu/export/pdf` small and dependency-free. It handles English and Western European Latin text cleanly. For reports requiring CJK, Arabic, Cyrillic, or right-to-left text shaping, use `buildExportPrintHtml()` with browser Print-to-PDF or render via headless Chromium in `@pallattu/export/node`.

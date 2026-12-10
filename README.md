@@ -36,6 +36,8 @@ The standalone Table includes pinned records, manual row ordering, column fittin
 | `@pallattu/ingest` | Standalone client-side CSV, TSV, and native XLSX ingestion engine (streaming parser, ZIP/OpenXML reader, column auto-mapper & presets, locale-aware validation, failed-row CSV export, chunked upload, `PallattuIngest` wizard UI, and `<pallattu-ingest>`) | None (`{}`) |
 | `@pallattu/export` | Standalone isomorphic PPTX (ECMA-376) and PDF (ISO 32000) export SDK with `/pptx` and `/pdf` subpaths, print-ready HTML composer, structural `@pallattu/deck` snapshot adapter, `PallattuExport` UI, and `<pallattu-export>` Web Component | None (`{}`) |
 
+For Java 17+ / Spring Boot backends, see the zero-dependency companion [`pallattu-export-java` (`v0.1.0`)](https://github.com/jacob-git/pallattu-export-java) ([Javadocs](https://jacob-git.github.io/pallattu-export-java/)) sharing the `ExportDocument` v1 schema.
+
 ## Try in StackBlitz
 
 Open a runnable starter directly in the browser without cloning the repo:

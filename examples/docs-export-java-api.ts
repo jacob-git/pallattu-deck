@@ -41,14 +41,14 @@ export const EXPORT_JAVA_API_PAGES: DocPage[] = [
 <dependency>
   <groupId>dev.pallattu</groupId>
   <artifactId>pallattu-pptx</artifactId>
-  <version>0.1.0-SNAPSHOT</version>
+  <version>0.1.0</version>
 </dependency>
 
 <!-- Core + PDF only (zero third-party runtime dependencies) -->
 <dependency>
   <groupId>dev.pallattu</groupId>
   <artifactId>pallattu-pdf</artifactId>
-  <version>0.1.0-SNAPSHOT</version>
+  <version>0.1.0</version>
 </dependency>`,
           },
           {
@@ -60,8 +60,8 @@ export const EXPORT_JAVA_API_PAGES: DocPage[] = [
 }
 
 dependencies {
-  implementation("dev.pallattu:pallattu-pptx:0.1.0-SNAPSHOT")
-  implementation("dev.pallattu:pallattu-pdf:0.1.0-SNAPSHOT")
+  implementation("dev.pallattu:pallattu-pptx:0.1.0")
+  implementation("dev.pallattu:pallattu-pdf:0.1.0")
 }`,
           },
           {
@@ -73,8 +73,8 @@ dependencies {
 }
 
 dependencies {
-  implementation 'dev.pallattu:pallattu-pptx:0.1.0-SNAPSHOT'
-  implementation 'dev.pallattu:pallattu-pdf:0.1.0-SNAPSHOT'
+  implementation 'dev.pallattu:pallattu-pptx:0.1.0'
+  implementation 'dev.pallattu:pallattu-pdf:0.1.0'
 }`,
           },
         ],
