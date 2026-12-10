@@ -13,7 +13,7 @@ Subpath entry points are available so consumers can import only the format surfa
 - `@pallattu/export`: Full SDK (`ExportDocument` creation, validation, serialization, PPTX + PDF generation, `@pallattu/deck` snapshot adapter, `PallattuExport` UI, and `<pallattu-export>`).
 - `@pallattu/export/pptx`: Zero-dependency OpenXML `.pptx` generator (`exportPptx`, `downloadPptx`) and ECMA-376 capability metadata.
 - `@pallattu/export/pdf`: Zero-dependency ISO 32000 `.pdf` generator (`exportPdf`, `exportPdfAsync`, `downloadPdf`, `downloadPdfAsync`), `buildExportPrintHtml()`, and ISO-32000 capability metadata.
-- `@pallattu/export/node`: Node.js headless Chromium rendering pool (`renderHtmlToPdf`, `renderUrlToPdf`, `renderDocumentToPdf`, `renderDocumentToPptx`, `rasterizeSvgToPng`), SSRF URL guard (`validateSafeUrl`), and tenant-scoped `ExportJobRunner`.
+- `@pallattu/export/node`: Node.js headless Chromium rendering pool (`renderHtmlToPdf`, `renderUrlToPdf`, `renderDocumentToPdf`, `renderDocumentToPptx`, `rasterizeSvgToPng`), SSRF URL guard (`validateSafeUrl`), PDF-to-PPTX conversion (`convertPdfToPptx`, `createPopplerConversionEngine`, `createPyMuPdfConversionEngine`), and tenant-scoped `ExportJobRunner`.
 
 ## Quick Start
 
@@ -146,6 +146,30 @@ const done = await runner.waitForJob(job.id, 'acme');
 console.log(pdf.pageCount, pptx.pageCount, done.status);
 await runner.shutdown();
 await pool.close();
+```
+
+## External PDF-to-PPTX Conversion (`@pallattu/export/node`)
+
+Convert third-party or uploaded PDF files to `.pptx` presentations inside Node.js using `convertPdfToPptx()` with Poppler (`pdftoppm` / `pdftotext` / `pdfinfo`) or PyMuPDF (`fitz`). For structured reports your application builds itself, prefer direct `exportPptx(doc)` / `renderDocumentToPptx(pool, doc)` for native editable slides instead of converting a PDF round-trip.
+
+```ts
+import { convertPdfToPptx, createPopplerConversionEngine } from '@pallattu/export/node';
+
+// visual mode (default): high-DPI slide images + extracted speaker notes for exact layout fidelity
+const visualResult = await convertPdfToPptx(pdfBytes, {
+  mode: 'visual',
+  dpi: 150,
+  maxPdfBytes: 25 * 1024 * 1024,
+  maxPages: 100,
+  engine: createPopplerConversionEngine(),
+});
+
+// editable mode: extracts headings, paragraphs, bullets, aligned tables & images, falling back to visual slides for scanned pages
+const editableResult = await convertPdfToPptx(pdfBytes, {
+  mode: 'editable',
+  engine: createPopplerConversionEngine(),
+});
+console.log(visualResult.artifact.pageCount, editableResult.warnings);
 ```
 
 ## Built-In PDF Fonts vs. Full Unicode / RTL

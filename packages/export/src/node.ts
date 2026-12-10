@@ -8,6 +8,16 @@ export {
   InMemoryExportJobStore,
 } from './node-job-runner.js';
 export {
+  createPopplerConversionEngine,
+  createPyMuPdfConversionEngine,
+} from './node-pdf-engines.js';
+export {
+  parsePopplerBboxHtml,
+  reconstructEditablePage,
+  validateExternalPdfBytes,
+} from './node-pdf-layout.js';
+export { convertPdfToPptx } from './node-pdf-to-pptx.js';
+export {
   rasterizeSvgToPng,
   renderDocumentToPdf,
   renderDocumentToPptx,
@@ -36,6 +46,21 @@ export {
   type ExportNodeErrorCode,
   type HtmlPdfRenderOptions,
   type NodePptxRenderOptions,
+  type PdfConversionEngine,
+  type PdfExtractPagesOptions,
+  type PdfExtractedImage,
+  type PdfExtractedPage,
+  type PdfExtractedTable,
+  type PdfOcrFallback,
+  type PdfPageRaster,
+  type PdfPreflightResult,
+  type PdfRasterizePagesOptions,
+  type PdfTextBlock,
+  type PdfToPptxMode,
+  type PdfToPptxOptions,
+  type PdfToPptxResult,
+  type PopplerEngineOptions,
+  type PyMuPdfEngineOptions,
   type SsrfPolicy,
   type SvgRasterizeOptions,
   type UrlPdfRenderOptions,

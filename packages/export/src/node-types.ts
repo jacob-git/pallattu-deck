@@ -2,6 +2,7 @@ import type {
   ExportArtifact,
   ExportDocument,
   ExportMargins,
+  ExportSlideAspect,
   PdfExportOptions,
   PptxExportOptions,
 } from './types.js';
@@ -15,7 +16,11 @@ export type ExportNodeErrorCode =
   | 'NOT_FOUND'
   | 'FORBIDDEN'
   | 'BROWSER_UNAVAILABLE'
-  | 'RENDER_FAILED';
+  | 'RENDER_FAILED'
+  | 'INVALID_PDF'
+  | 'PAGE_LIMIT_EXCEEDED'
+  | 'CONVERSION_ENGINE_UNAVAILABLE'
+  | 'CONVERSION_FAILED';
 
 export class ExportNodeError extends Error {
   readonly code: ExportNodeErrorCode;
@@ -203,4 +208,122 @@ export interface ExportJobRunnerOptions {
   };
   store?: ExportJobStore;
   defaultTimeoutMs?: number;
+}
+
+export type PdfToPptxMode = 'visual' | 'editable';
+
+export interface PdfPreflightResult {
+  byteLength: number;
+  estimatedPageCount: number;
+  pdfVersion: string;
+}
+
+export interface PdfPageRaster {
+  pageNumber: number;
+  pngBytes: Uint8Array;
+  widthPx?: number;
+  heightPx?: number;
+  widthPt?: number;
+  heightPt?: number;
+  text?: string;
+}
+
+export interface PdfTextBlock {
+  text: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  fontSizePt?: number;
+  bold?: boolean;
+}
+
+export interface PdfExtractedTable {
+  columns: string[];
+  rows: string[][];
+  caption?: string;
+}
+
+export interface PdfExtractedImage {
+  bytes: Uint8Array;
+  mimeType: 'image/png' | 'image/jpeg';
+  widthPx?: number;
+  heightPx?: number;
+  alt?: string;
+}
+
+export interface PdfExtractedPage {
+  pageNumber: number;
+  widthPt: number;
+  heightPt: number;
+  text: string;
+  blocks?: PdfTextBlock[];
+  tables?: PdfExtractedTable[];
+  images?: PdfExtractedImage[];
+  isLikelyScanned?: boolean;
+  hasComplexGraphics?: boolean;
+  rasterPngBytes?: Uint8Array;
+}
+
+export interface PdfRasterizePagesOptions {
+  dpi: number;
+  includeText: boolean;
+  maxPages: number;
+  timeoutMs: number;
+  signal?: AbortSignal;
+}
+
+export interface PdfExtractPagesOptions {
+  dpi: number;
+  maxPages: number;
+  timeoutMs: number;
+  signal?: AbortSignal;
+}
+
+export interface PdfConversionEngine {
+  readonly name: string;
+  inspectPageCount(
+    pdfBytes: Uint8Array,
+    options?: { timeoutMs?: number; signal?: AbortSignal }
+  ): Promise<number>;
+  rasterizePages(pdfBytes: Uint8Array, options: PdfRasterizePagesOptions): Promise<PdfPageRaster[]>;
+  extractPages?(pdfBytes: Uint8Array, options: PdfExtractPagesOptions): Promise<PdfExtractedPage[]>;
+}
+
+export interface PopplerEngineOptions {
+  pdfinfoBin?: string;
+  pdftoppmBin?: string;
+  pdftotextBin?: string;
+  pdfimagesBin?: string;
+}
+
+export interface PyMuPdfEngineOptions {
+  pythonBin?: string;
+}
+
+export type PdfOcrFallback = (page: PdfPageRaster, signal?: AbortSignal) => Promise<string | PdfTextBlock[]>;
+
+export interface PdfToPptxOptions {
+  mode?: PdfToPptxMode;
+  dpi?: number;
+  includeSpeakerNotes?: boolean;
+  maxPdfBytes?: number;
+  maxPages?: number;
+  allowEncrypted?: boolean;
+  slideAspect?: ExportSlideAspect;
+  title?: string;
+  author?: string;
+  fileName?: string;
+  engine?: PdfConversionEngine;
+  ocrFallback?: PdfOcrFallback;
+  timeoutMs?: number;
+  signal?: AbortSignal;
+}
+
+export interface PdfToPptxResult {
+  artifact: ExportArtifact;
+  mode: PdfToPptxMode;
+  sourcePageCount: number;
+  warnings: string[];
+  document: ExportDocument;
 }

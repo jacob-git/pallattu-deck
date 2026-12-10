@@ -200,6 +200,34 @@ const exporter = new PallattuExport(document.getElementById('export-host')!, {
 });`,
         },
       },
+      {
+        id: 'export-node-subpath',
+        heading: 'Node.js Chromium Rendering & PDF-to-PPTX (@pallattu/export/node)',
+        paragraphs: [
+          'Import @pallattu/export/node in your Node.js (>= 18) route handlers or workers for headless Chromium PDF rendering (renderHtmlToPdf, renderUrlToPdf, renderDocumentToPdf), SVG-to-PNG PPTX rasterization (renderDocumentToPptx), SSRF-safe URL fetching (validateSafeUrl), tenant-scoped async jobs (ExportJobRunner), and external PDF-to-PPTX conversion (convertPdfToPptx with visual or editable mode via Poppler, PyMuPDF, or a custom PdfConversionEngine).',
+        ],
+        code: {
+          label: 'Node.js Worker',
+          language: 'ts',
+          content: `import {
+  convertPdfToPptx,
+  createChromiumPool,
+  createPopplerConversionEngine,
+  renderDocumentToPdf,
+} from '@pallattu/export/node';
+
+const pool = createChromiumPool({ maxConcurrency: 2, recycleAfterJobs: 50 });
+const renderedPdf = await renderDocumentToPdf(pool, doc);
+
+const pptxFromExternalPdf = await convertPdfToPptx(pdfBytes, {
+  mode: 'visual',
+  dpi: 150,
+  maxPages: 100,
+  engine: createPopplerConversionEngine(),
+});
+await pool.close();`,
+        },
+      },
     ],
   },
 ];

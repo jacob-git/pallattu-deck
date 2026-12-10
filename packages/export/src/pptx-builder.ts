@@ -352,6 +352,7 @@ class PptxDeckBuilder {
     alt: string;
     caption?: string;
     sectionTitle?: string;
+    fullSlide?: boolean;
   }): boolean {
     let mediaBytes = opts.bytes;
     let mediaMime = opts.mimeType;
@@ -376,9 +377,24 @@ class PptxDeckBuilder {
       slide = this.createSlide(false, opts.sectionTitle ? `${opts.sectionTitle} (cont.)` : undefined);
     }
 
-    const boxH = Math.min(Math.round(3.8 * EMU_PER_INCH), Math.max(minImageH, CONTENT_BOTTOM - this.cursorY - captionH));
+    const pad = Math.round(0.15 * EMU_PER_INCH);
+    const targetBounds =
+      opts.fullSlide && !slide.hasBodyContent && !opts.caption
+        ? {
+            x: pad,
+            y: pad,
+            w: this.slideWidth - pad * 2,
+            h: SLIDE_HEIGHT_EMU - pad * 2,
+          }
+        : {
+            x: MARGIN_X,
+            y: this.cursorY,
+            w: this.contentWidth,
+            h: Math.min(Math.round(3.8 * EMU_PER_INCH), Math.max(minImageH, CONTENT_BOTTOM - this.cursorY - captionH)),
+          };
+
     const fitted = fitImageBox(
-      { x: MARGIN_X, y: this.cursorY, w: this.contentWidth, h: boxH },
+      targetBounds,
       opts.widthPx ?? entry.naturalWidth,
       opts.heightPx ?? entry.naturalHeight,
       opts.fit ?? 'contain'
@@ -415,7 +431,11 @@ class PptxDeckBuilder {
     return true;
   }
 
-  private addImageOrSvgBlock(block: ExportImageBlock | ExportSvgBlock, sectionTitle?: string): void {
+  private addImageOrSvgBlock(
+    block: ExportImageBlock | ExportSvgBlock,
+    sectionTitle?: string,
+    fullSlide?: boolean
+  ): void {
     if (block.type === 'image') {
       const rendered = this.addVisualMedia({
         bytes: block.bytes,
@@ -427,6 +447,7 @@ class PptxDeckBuilder {
         alt: block.alt,
         caption: block.caption,
         sectionTitle,
+        fullSlide,
       });
       if (!rendered) {
         const h = Math.round(1.4 * EMU_PER_INCH);
@@ -477,7 +498,7 @@ class PptxDeckBuilder {
     this.cursorY += h + BLOCK_GAP;
   }
 
-  private processBlock(block: ExportBlock, sectionTitle?: string): void {
+  private processBlock(block: ExportBlock, sectionTitle?: string, fullSlideImage?: boolean): void {
     switch (block.type) {
       case 'heading':
         this.addHeadingBlock(block, sectionTitle);
@@ -500,7 +521,7 @@ class PptxDeckBuilder {
         return;
       case 'image':
       case 'svg':
-        this.addImageOrSvgBlock(block, sectionTitle);
+        this.addImageOrSvgBlock(block, sectionTitle, fullSlideImage && block.type === 'image');
         return;
       case 'pageBreak':
       case 'slideBreak':
@@ -524,8 +545,15 @@ class PptxDeckBuilder {
 
     for (const section of this.doc.sections) {
       this.createSlide(false, section.title, section.subtitle, section.speakerNotes);
+      const bodyBlocks = section.blocks.filter((b) => b.type !== 'speakerNotes');
+      const isSoloImage =
+        !section.title &&
+        !section.subtitle &&
+        bodyBlocks.length === 1 &&
+        bodyBlocks[0]?.type === 'image' &&
+        !bodyBlocks[0].caption;
       for (const block of section.blocks) {
-        this.processBlock(block, section.title);
+        this.processBlock(block, section.title, isSoloImage);
       }
     }
 
