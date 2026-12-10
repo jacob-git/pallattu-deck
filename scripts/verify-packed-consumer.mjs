@@ -911,6 +911,11 @@ import {
 } from '@pallattu/export/pptx';
 import {
   PDF_CAPABILITIES,
+  buildExportPrintHtml,
+  downloadPdf,
+  downloadPdfAsync,
+  exportPdf,
+  exportPdfAsync,
   validateExportDocument as validatePdfDoc,
   type PdfExportOptions,
 } from '@pallattu/export/pdf';
@@ -944,6 +949,16 @@ const pptxArtifact: ExportArtifact = exportPptx(doc);
 if (pptxArtifact.format !== 'pptx' || pptxArtifact.pageCount < 2 || pptxArtifact.bytes[0] !== 0x50 || pptxArtifact.bytes[1] !== 0x4b) {
   throw new Error('TS packed exportPptx produced invalid artifact');
 }
+const pdfArtifact: ExportArtifact = exportPdf(doc);
+const printHtml: string = buildExportPrintHtml(doc);
+if (
+  pdfArtifact.format !== 'pdf' ||
+  pdfArtifact.pageCount < 1 ||
+  !new TextDecoder().decode(pdfArtifact.bytes.subarray(0, 8)).startsWith('%PDF-1.4') ||
+  !printHtml.includes('@page')
+) {
+  throw new Error('TS packed exportPdf / buildExportPrintHtml produced invalid output');
+}
 const check = [
   EXPORT_DOCUMENT_VERSION,
   ExportValidationError,
@@ -953,6 +968,11 @@ const check = [
   PDF_CAPABILITIES,
   downloadPptx,
   exportPptx,
+  downloadPdf,
+  downloadPdfAsync,
+  exportPdf,
+  exportPdfAsync,
+  buildExportPrintHtml,
   validateExportDocument(doc).valid,
   assertValidExportDocument(doc).title,
   validatePptxDoc(doc).valid,
@@ -962,6 +982,7 @@ const check = [
   encodeBytesToBase64(new Uint8Array([1, 2, 3])),
   parsed.valid,
   pptxArtifact,
+  pdfArtifact,
 ];
 void check;
 const checkTypes = (b: ExportBlock, p: PptxExportOptions, d: PdfExportOptions) => [b, p, d];
@@ -980,7 +1001,7 @@ void checkTypes;
   PDF_CAPABILITIES as ROOT_PDF,
 } from '@pallattu/export';
 import { PPTX_CAPABILITIES, exportPptx } from '@pallattu/export/pptx';
-import { PDF_CAPABILITIES } from '@pallattu/export/pdf';
+import { PDF_CAPABILITIES, buildExportPrintHtml, exportPdf, exportPdfAsync } from '@pallattu/export/pdf';
 
 const doc = createExportDocument({
   title: 'ESM Export Test',
@@ -1011,6 +1032,17 @@ if (PPTX_CAPABILITIES.format !== 'pptx' || ROOT_PPTX.standard !== 'ECMA-376') {
 if (PDF_CAPABILITIES.format !== 'pdf' || ROOT_PDF.standard !== 'ISO-32000') {
   throw new Error('ESM @pallattu/export/pdf capabilities mismatch');
 }
+const pdf = exportPdf(doc);
+const pdfAsync = await exportPdfAsync(doc);
+const pdfHead = new TextDecoder().decode(pdf.bytes.subarray(0, 8));
+const pdfTail = new TextDecoder().decode(pdf.bytes.subarray(pdf.bytes.length - 8));
+if (pdf.format !== 'pdf' || !pdfHead.startsWith('%PDF-1.4') || !pdfTail.includes('%%EOF') || pdfAsync.pageCount < 1) {
+  throw new Error('ESM exportPdf / exportPdfAsync failed PDF checks');
+}
+const html = buildExportPrintHtml(doc);
+if (!html.includes('@page') || !html.includes('print-color-adjust: exact')) {
+  throw new Error('ESM buildExportPrintHtml missing @page or print-color-adjust');
+}
 `
   );
   writeFileSync(
@@ -1022,7 +1054,7 @@ if (PDF_CAPABILITIES.format !== 'pdf' || ROOT_PDF.standard !== 'ISO-32000') {
   parseExportDocument,
 } = require('@pallattu/export');
 const { PPTX_CAPABILITIES, exportPptx } = require('@pallattu/export/pptx');
-const { PDF_CAPABILITIES } = require('@pallattu/export/pdf');
+const { PDF_CAPABILITIES, buildExportPrintHtml, exportPdf } = require('@pallattu/export/pdf');
 
 const doc = createExportDocument({
   title: 'CJS Export Test',
@@ -1030,6 +1062,8 @@ const doc = createExportDocument({
 });
 const res = parseExportDocument(serializeExportDocument(doc));
 const pptx = exportPptx(doc);
+const pdf = exportPdf(doc);
+const html = buildExportPrintHtml(doc);
 if (
   !validateExportDocument(doc).valid ||
   !res.valid ||
@@ -1038,7 +1072,10 @@ if (
   pptx.format !== 'pptx' ||
   pptx.pageCount < 2 ||
   pptx.bytes[0] !== 0x50 ||
-  pptx.bytes[1] !== 0x4b
+  pptx.bytes[1] !== 0x4b ||
+  pdf.format !== 'pdf' ||
+  !Buffer.from(pdf.bytes.subarray(0, 8)).toString('ascii').startsWith('%PDF-1.4') ||
+  !html.includes('@page')
 ) {
   throw new Error('CJS @pallattu/export verification failed');
 }

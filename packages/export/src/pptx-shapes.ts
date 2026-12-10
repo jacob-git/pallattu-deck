@@ -4,11 +4,10 @@ import type {
   ExportSvgBlock,
   ExportTableAlign,
   ExportTableBlock,
-  ExportTableCellValue,
-  ExportTableFormat,
   ExportTableRow,
 } from './types.js';
 import type { ResolvedPptxTheme } from './pptx-xml.js';
+import { formatTableCellValue } from './theme-format.js';
 import { escapeXml } from './zip.js';
 
 export const EMU_PER_INCH = 914400;
@@ -53,40 +52,7 @@ const ALIGN_MAP: Record<ExportTableAlign, 'l' | 'ctr' | 'r'> = {
   right: 'r',
 };
 
-export function formatTableCellValue(
-  value: ExportTableCellValue,
-  format?: ExportTableFormat,
-  locale = 'en-US'
-): string {
-  if (value === null || value === undefined) return '';
-  if (typeof value === 'boolean') return value ? 'Yes' : 'No';
-  if (typeof value === 'number') {
-    if (!Number.isFinite(value)) return '';
-    try {
-      if (format === 'currency') {
-        return new Intl.NumberFormat(locale, {
-          style: 'currency',
-          currency: 'USD',
-          maximumFractionDigits: Math.abs(value) >= 100 ? 0 : 2,
-        }).format(value);
-      }
-      if (format === 'percent') {
-        const pct = Math.abs(value) <= 1 ? value : value / 100;
-        return new Intl.NumberFormat(locale, {
-          style: 'percent',
-          maximumFractionDigits: 1,
-        }).format(pct);
-      }
-      if (format === 'number') {
-        return new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(value);
-      }
-    } catch {
-      return String(value);
-    }
-    return String(value);
-  }
-  return String(value);
-}
+export { formatTableCellValue };
 
 function buildParagraphXml(p: TextParagraphSpec, defaultFont: string): string {
   const align = ALIGN_MAP[p.align ?? 'left'];

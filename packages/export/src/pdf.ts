@@ -1,5 +1,7 @@
 import { EXPORT_DOCUMENT_VERSION, type ExportFormatCapabilities } from './types.js';
 import { ExportValidationError, assertValidExportDocument, validateExportDocument } from './validate.js';
+import { downloadPdf, downloadPdfAsync, exportPdf, exportPdfAsync } from './pdf-builder.js';
+import { buildExportPrintHtml } from './print-html.js';
 
 export const PDF_CAPABILITIES: ExportFormatCapabilities = {
   format: 'pdf',
@@ -11,6 +13,11 @@ export {
   EXPORT_DOCUMENT_VERSION,
   ExportValidationError,
   assertValidExportDocument,
+  buildExportPrintHtml,
+  downloadPdf,
+  downloadPdfAsync,
+  exportPdf,
+  exportPdfAsync,
   validateExportDocument,
 };
 

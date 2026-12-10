@@ -4,7 +4,7 @@ import * as pptxExport from '@pallattu/export/pptx';
 import * as pdfExport from '@pallattu/export/pdf';
 
 describe('@pallattu/export SSR safety', () => {
-  it('imports and runs root, /pptx, and /pdf entry points without window or document', () => {
+  it('imports and runs root, /pptx, and /pdf entry points without window or document', async () => {
     expect(typeof globalThis.window).toBe('undefined');
     expect(typeof globalThis.document).toBe('undefined');
 
@@ -29,10 +29,20 @@ describe('@pallattu/export SSR safety', () => {
     expect(pdfExport.validateExportDocument(doc).valid).toBe(true);
     expect(rootExport.parseExportDocument(rootExport.serializeExportDocument(doc)).valid).toBe(true);
 
-    const artifact = pptxExport.exportPptx(doc);
-    expect(artifact.format).toBe('pptx');
-    expect(artifact.pageCount).toBe(2);
-    expect(artifact.bytes[0]).toBe(0x50);
-    expect(artifact.bytes[1]).toBe(0x4b);
+    const pptxArtifact = pptxExport.exportPptx(doc);
+    expect(pptxArtifact.format).toBe('pptx');
+    expect(pptxArtifact.pageCount).toBe(2);
+    expect(pptxArtifact.bytes[0]).toBe(0x50);
+    expect(pptxArtifact.bytes[1]).toBe(0x4b);
+
+    const pdfArtifact = pdfExport.exportPdf(doc);
+    const asyncPdfArtifact = await pdfExport.exportPdfAsync(doc);
+    expect(pdfArtifact.format).toBe('pdf');
+    expect(pdfArtifact.pageCount).toBe(1);
+    expect(new TextDecoder().decode(pdfArtifact.bytes.subarray(0, 8))).toBe('%PDF-1.4');
+    expect(asyncPdfArtifact.bytes.byteLength).toBe(pdfArtifact.bytes.byteLength);
+
+    const html = pdfExport.buildExportPrintHtml(doc);
+    expect(html).toContain('@page');
   });
 });
