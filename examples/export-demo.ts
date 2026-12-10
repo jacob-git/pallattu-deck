@@ -9,6 +9,7 @@ import {
 } from '@pallattu/export';
 import { exportPdfAsync } from '@pallattu/export/pdf';
 import { exportPptx } from '@pallattu/export/pptx';
+import { initExportNodeLab } from './export-node-demo.js';
 
 let initialized = false;
 
@@ -245,4 +246,7 @@ export function initStandaloneExport(): void {
   script.textContent = JSON.stringify(adapted);
   el.appendChild(script);
   wcMount.replaceChildren(el);
+
+  // Card 4: Node.js Chromium & PDF-to-PPTX Lab (active in npm run dev)
+  initExportNodeLab(sampleDoc);
 }

@@ -200,32 +200,137 @@ const exporter = new PallattuExport(document.getElementById('export-host')!, {
 });`,
         },
       },
+    ],
+  },
+  {
+    id: 'export-node-api',
+    title: 'Node.js & PDF-to-PPTX (@pallattu/export/node)',
+    category: 'API Reference',
+    summary:
+      'Pure headless Node.js subpath for Chromium PDF rendering, 2x PNG SVG rasterization for PPTX, SSRF-safe URL validation, tenant-scoped job execution, and external PDF-to-PPTX conversion.',
+    keywords: [
+      'export/node',
+      'createChromiumPool',
+      'renderHtmlToPdf',
+      'renderUrlToPdf',
+      'renderDocumentToPdf',
+      'renderDocumentToPptx',
+      'rasterizeSvgToPng',
+      'validateSafeUrl',
+      'ExportJobRunner',
+      'convertPdfToPptx',
+      'createPopplerConversionEngine',
+      'createPyMuPdfConversionEngine',
+      'validateExternalPdfBytes',
+    ],
+    sections: [
       {
-        id: 'export-node-subpath',
-        heading: 'Node.js Chromium Rendering & PDF-to-PPTX (@pallattu/export/node)',
+        id: 'node-quickstart',
+        heading: 'Quick Start (Headless Chromium, Jobs & PDF-to-PPTX)',
         paragraphs: [
-          'Import @pallattu/export/node in your Node.js (>= 18) route handlers or workers for headless Chromium PDF rendering (renderHtmlToPdf, renderUrlToPdf, renderDocumentToPdf), SVG-to-PNG PPTX rasterization (renderDocumentToPptx), SSRF-safe URL fetching (validateSafeUrl), tenant-scoped async jobs (ExportJobRunner), and external PDF-to-PPTX conversion (convertPdfToPptx with visual or editable mode via Poppler, PyMuPDF, or a custom PdfConversionEngine).',
+          '@pallattu/export/node is a pure library subpath designed to run inside your own Express, Fastify, Hono, Next.js, or worker processes. Your host application keeps complete ownership of HTTP routes, authentication, tenant authorization, and storage.',
+          'All node:* built-ins and Playwright imports live strictly under @pallattu/export/node so browser bundles (@pallattu/export, /pptx, /pdf) stay untouched.',
         ],
-        code: {
-          label: 'Node.js Worker',
-          language: 'ts',
-          content: `import {
-  convertPdfToPptx,
+        codeTabs: [
+          {
+            label: 'Chromium & Jobs',
+            language: 'ts',
+            content: `import {
+  ExportJobRunner,
   createChromiumPool,
-  createPopplerConversionEngine,
   renderDocumentToPdf,
+  renderDocumentToPptx,
 } from '@pallattu/export/node';
 
 const pool = createChromiumPool({ maxConcurrency: 2, recycleAfterJobs: 50 });
-const renderedPdf = await renderDocumentToPdf(pool, doc);
+const runner = new ExportJobRunner({ pool });
 
-const pptxFromExternalPdf = await convertPdfToPptx(pdfBytes, {
+const pdf = await renderDocumentToPdf(pool, doc);
+const pptx = await renderDocumentToPptx(pool, doc); // rasterizes inline SVG blocks at 2x PNG DPI
+
+const job = await runner.enqueue({
+  kind: 'url',
+  tenantId: 'acme',
+  url: 'https://reports.example.com/quarterly',
+});
+const done = await runner.waitForJob(job.id, 'acme');
+console.log(pdf.pageCount, pptx.pageCount, done.status);
+
+await runner.shutdown();
+await pool.close();`,
+          },
+          {
+            label: 'PDF-to-PPTX',
+            language: 'ts',
+            content: `import {
+  convertPdfToPptx,
+  createPopplerConversionEngine,
+  validateExternalPdfBytes,
+} from '@pallattu/export/node';
+
+validateExternalPdfBytes(pdfBytes, { maxPdfBytes: 25 * 1024 * 1024, maxPages: 100 });
+
+const visualDeck = await convertPdfToPptx(pdfBytes, {
   mode: 'visual',
   dpi: 150,
-  maxPages: 100,
   engine: createPopplerConversionEngine(),
 });
-await pool.close();`,
+
+const editableDeck = await convertPdfToPptx(pdfBytes, {
+  mode: 'editable',
+  engine: createPopplerConversionEngine(),
+});
+console.log(visualDeck.artifact.pageCount, editableDeck.warnings);`,
+          },
+          {
+            label: 'Host Route Example',
+            language: 'ts',
+            content: `import express from 'express';
+import { createChromiumPool, renderDocumentToPdf } from '@pallattu/export/node';
+
+const app = express();
+const pool = createChromiumPool({ maxConcurrency: 2 });
+
+app.post('/api/reports/export', express.json({ limit: '5mb' }), async (req, res) => {
+  const artifact = await renderDocumentToPdf(pool, req.body.document);
+  res.setHeader('Content-Type', artifact.mimeType);
+  res.setHeader('Content-Disposition', \`attachment; filename="\${artifact.fileName}"\`);
+  res.send(Buffer.from(artifact.bytes));
+});`,
+          },
+        ],
+      },
+      {
+        id: 'node-render-table',
+        heading: 'Chromium Rendering, SSRF Guard & Job Runner',
+        table: {
+          headers: ['Export', 'Purpose', 'Safety & Behavior'],
+          rows: [
+            ['createChromiumPool(options?)', 'Bounded Playwright browser context pool', 'Limits concurrency, isolates contexts, recycles after N jobs, cancels via AbortSignal'],
+            ['renderHtmlToPdf(pool, html, opts?)', 'Render HTML/Print CSS via Chromium', 'Blocks external network requests and validates HTML payload size caps'],
+            ['renderUrlToPdf(pool, url, opts?)', 'Print an authorized report URL to PDF', 'Validates target and subresource requests against SSRF allowlist/private IP policy'],
+            ['renderDocumentToPdf(pool, doc, opts?)', 'Full Unicode/RTL PDF from ExportDocument', 'Builds print HTML and renders via Chromium fonts and CSS Grid'],
+            ['renderDocumentToPptx(pool, doc, opts?)', 'PPTX with 2x PNG chart rasterization', 'Converts inline SVG blocks to high-DPI PNGs in Chromium before packing .pptx'],
+            ['validateSafeUrl(url, ssrfPolicy?)', 'SSRF URL & DNS resolution guard', 'Blocks private/loopback/metadata IPs (IPv4 + IPv6), file:, and embedded credentials'],
+            ['ExportJobRunner / InMemoryExportJobStore', 'Tenant-scoped async job orchestrator', 'Enforces tenantId ownership, timeouts, and cancellation cleanly'],
+          ],
+        },
+      },
+      {
+        id: 'node-pdf-to-pptx-table',
+        heading: 'External PDF-to-PPTX Conversion',
+        paragraphs: [
+          'Install Poppler (brew install poppler on macOS, apt install poppler-utils on Linux) or PyMuPDF (pip install pymupdf) on the host where Node runs. For reports your application constructs directly, keep using exportPptx(doc) or renderDocumentToPptx(pool, doc) so every slide starts with exact native text, KPIs, and tables.',
+        ],
+        table: {
+          headers: ['Export', 'Purpose', 'Notes'],
+          rows: [
+            ['convertPdfToPptx(pdfBytes, opts?)', 'Convert external PDFs to .pptx', 'Supports visual mode (exact image + notes) and editable mode (shapes, tables, warnings)'],
+            ['validateExternalPdfBytes(bytes, opts?)', 'Pre-flight external PDF check', 'Verifies %PDF- signature, rejects encrypted /Encrypt PDFs, enforces size & page limits'],
+            ['createPopplerConversionEngine(opts?)', 'Poppler CLI engine adapter', 'Uses arg-array execFile on pdfinfo, pdftoppm, and pdftotext -bbox-layout'],
+            ['createPyMuPdfConversionEngine(opts?)', 'Python 3 + PyMuPDF (fitz) adapter', 'Extracts raster images, styled text blocks, and vector graphics indicators'],
+            ['reconstructEditablePage(page)', 'Pure layout reconstructor', 'Linearizes multi-column layouts, builds <a:tbl> from aligned grids, flags scanned pages'],
+          ],
         },
       },
     ],

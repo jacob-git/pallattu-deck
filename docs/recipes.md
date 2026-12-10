@@ -616,3 +616,49 @@ export function mountExportPanel(hostEl: HTMLElement) {
   });
 }
 ```
+
+---
+
+## 8. Node.js Headless Chromium PDF Rendering and PDF-to-PPTX Conversion (`@pallattu/export/node`)
+
+Run `@pallattu/export/node` directly inside your Express, Fastify, Hono, or worker handlers without adding any runtime dependencies or shipping Node built-ins into client bundles:
+
+```ts
+import { createExportDocument } from '@pallattu/export';
+import {
+  convertPdfToPptx,
+  createChromiumPool,
+  createPopplerConversionEngine,
+  renderDocumentToPdf,
+  renderDocumentToPptx,
+} from '@pallattu/export/node';
+
+const pool = createChromiumPool({ maxConcurrency: 2, recycleAfterJobs: 50 });
+
+// 1. Render an ExportDocument via headless Chromium (supports complex fonts, RTL, and SVG-to-PNG charts)
+const doc = createExportDocument({
+  title: 'Board Metrics Pack',
+  sections: [
+    {
+      title: 'Revenue Trend',
+      blocks: [{ type: 'svg', markup: '<svg viewBox="0 0 240 80"><rect width="240" height="80"/></svg>', alt: 'Revenue chart' }],
+    },
+  ],
+});
+
+const pdfArtifact = await renderDocumentToPdf(pool, doc);
+const pptxArtifact = await renderDocumentToPptx(pool, doc);
+
+// 2. Convert an uploaded external PDF into PPTX (install poppler on the host or use PyMuPDF)
+export async function handlePdfUpload(pdfBytes: Uint8Array) {
+  const result = await convertPdfToPptx(pdfBytes, {
+    mode: 'visual', // 'visual' for exact layout images, 'editable' for native shapes & tables
+    dpi: 150,
+    maxPages: 100,
+    engine: createPopplerConversionEngine(),
+  });
+  return result;
+}
+
+await pool.close();
+```

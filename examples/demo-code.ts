@@ -1421,6 +1421,64 @@ el.addEventListener('pi-complete', (ev) => {
   console.log('Accepted rows:', ev.detail.result.acceptedRowIndexes.length);
 });`,
   },
+  'export-panel-mount': {
+    ts: `// npm install @pallattu/export
+import { PallattuExport, createExportDocument } from '@pallattu/export';
+
+const doc = createExportDocument({
+  title: 'Quarterly Revenue & Margin Pack',
+  page: { pdfSize: 'letter', slideAspect: '16:9', showPageNumbers: true },
+  sections: [{ title: 'Summary', blocks: [{ type: 'kpiRow', items: [{ label: 'Revenue', value: '$4.2M', delta: '+14%', tone: 'positive' }] }] }],
+});
+
+new PallattuExport(document.getElementById('export-panel-mount')!, {
+  document: doc,
+  defaultFormat: 'pptx',
+  onPrintPreview: (html) => {
+    document.getElementById('preview')!.setAttribute('srcdoc', html);
+  },
+});`,
+  },
+  'export-node-mount': {
+    ts: `// Node.js (>= 18) backend route or worker
+import {
+  convertPdfToPptx,
+  createChromiumPool,
+  createPopplerConversionEngine,
+  renderDocumentToPdf,
+  renderDocumentToPptx,
+} from '@pallattu/export/node';
+
+const pool = createChromiumPool({ maxConcurrency: 2 });
+const pdf = await renderDocumentToPdf(pool, doc);
+const pptxWithCharts = await renderDocumentToPptx(pool, doc);
+
+const converted = await convertPdfToPptx(externalPdfBytes, {
+  mode: 'visual', // or 'editable'
+  dpi: 150,
+  engine: createPopplerConversionEngine(),
+});
+await pool.close();`,
+  },
+  'export-adapter-mount': {
+    ts: `import { buildExportDocumentFromDeckSnapshot } from '@pallattu/export';
+import { exportPptx } from '@pallattu/export/pptx';
+
+const doc = buildExportDocumentFromDeckSnapshot({
+  title: 'Sales Operations Overview',
+  activeFilters: [{ field: 'region', label: 'Region', value: 'North America' }],
+  widgets: [
+    { id: 'kpi-1', title: 'Pipeline', type: 'kpi', position: { x: 0, y: 0, w: 4, h: 2 }, kpi: { value: '$14.8M', delta: '+18%', tone: 'positive' } },
+  ],
+});
+const pptx = exportPptx(doc);`,
+  },
+  'export-wc-mount': {
+    ts: `import { registerPallattuExportElement } from '@pallattu/export';
+
+registerPallattuExportElement();
+// <pallattu-export format="pdf"><script type="application/json">{ ... }</script></pallattu-export>`,
+  },
   'standalone-layout': {
     ts: `import { GridInteractionController } from '@pallattu/layout';
 

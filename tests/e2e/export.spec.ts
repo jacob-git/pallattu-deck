@@ -84,4 +84,54 @@ test.describe('Embeddable Export UI, Deck Adapter & <pallattu-export> (@pallattu
     expect(consoleErrors).toEqual([]);
     expect(pageErrors).toEqual([]);
   });
+
+  test('renders real Chromium PDF & 2x SVG PPTX and exercises PDF-to-PPTX in the Node Lab', async ({ page }) => {
+    const consoleErrors: string[] = [];
+    const pageErrors: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') consoleErrors.push(msg.text());
+    });
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+
+    await page.goto(DEV_BASE);
+    await page.waitForSelector('.pd-root');
+
+    await page.locator('#btn-products-menu').click();
+    await page.locator('#products-dropdown-menu [data-product-nav="export"]').click();
+
+    await expect(page.locator('#standalone-export-node-lab')).toBeVisible();
+    await expect(page.locator('#export-node-capabilities')).toContainText('Node Dev Server: Ready');
+    await expect(page.locator('#export-node-capabilities')).toContainText('Chromium: Ready');
+
+    // 1. Headless Chromium PDF render via dev middleware
+    const [nodePdfDownload] = await Promise.all([
+      page.waitForEvent('download'),
+      page.locator('#btn-node-chromium-pdf').click(),
+    ]);
+    expect(nodePdfDownload.suggestedFilename()).toMatch(/\.pdf$/);
+    const pdfBytes = readFileSync((await nodePdfDownload.path())!);
+    expect(pdfBytes.subarray(0, 5).toString('latin1')).toBe('%PDF-');
+    await expect(page.locator('#export-node-status')).toContainText('@pallattu/export/node');
+
+    // 2. Headless Chromium 2x PNG SVG-to-PPTX render via dev middleware
+    const [nodePptxDownload] = await Promise.all([
+      page.waitForEvent('download'),
+      page.locator('#btn-node-chromium-pptx').click(),
+    ]);
+    expect(nodePptxDownload.suggestedFilename()).toMatch(/\.pptx$/);
+    const pptxBytes = readFileSync((await nodePptxDownload.path())!);
+    expect(pptxBytes[0]).toBe(0x50);
+    expect(pptxBytes[1]).toBe(0x4b);
+
+    // 3. External PDF-to-PPTX sample conversion (downloads .pptx if Poppler/PyMuPDF installed, else shows install guidance cleanly)
+    await page.locator('#btn-node-convert-sample').click();
+    await expect(page.locator('#export-node-status')).toContainText(/CONVERSION_ENGINE_UNAVAILABLE|Downloaded/);
+
+    // 4. Open Node API Docs page directly from card CTA
+    await page.locator('#standalone-export-node-lab [data-doc="export-node-api"]').click();
+    await expect(page.locator('#docs-content-root h2')).toHaveText('Node.js & PDF-to-PPTX (@pallattu/export/node)');
+
+    expect(consoleErrors).toEqual([]);
+    expect(pageErrors).toEqual([]);
+  });
 });

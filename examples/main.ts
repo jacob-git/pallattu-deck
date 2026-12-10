@@ -4301,6 +4301,14 @@ if (qsDialog && qsInput && qsList) {
       onSelect: () => activateExamplePage('export', 'standalone-export-panel', 'Export Controls UI'),
     },
     {
+      id: 'demo-export-node-lab',
+      title: 'Node.js Chromium & PDF-to-PPTX Lab (@pallattu/export/node)',
+      subtitle: 'Live headless Chromium PDF/PPTX rendering and visual/editable PDF-to-PPTX conversion in npm run dev',
+      kind: 'Demo',
+      keywords: 'export node chromium pdf-to-pptx poppler pymupdf renderDocumentToPdf convertPdfToPptx',
+      onSelect: () => activateExamplePage('export', 'standalone-export-node-lab', 'Node & PDF-to-PPTX Lab'),
+    },
+    {
       id: 'demo-export-adapter',
       title: 'Dashboard Snapshot Adapter (@pallattu/export)',
       subtitle: 'Translate dashboard widgets and filters by grid reading order into ExportDocument',

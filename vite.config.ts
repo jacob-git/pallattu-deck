@@ -1,7 +1,9 @@
 import { defineConfig } from 'vite';
 import { resolve } from 'node:path';
+import { exportNodeDevPlugin } from './examples/vite-export-node-plugin.js';
 
 export default defineConfig({
+  plugins: [exportNodeDevPlugin()],
   resolve: {
     alias: {
       '@pallattu/data': resolve(__dirname, 'packages/data/src/index.ts'),
