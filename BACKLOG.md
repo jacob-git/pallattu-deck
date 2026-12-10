@@ -251,6 +251,10 @@ Separate standalone document export, conversion, and scheduling product usable i
   - Implement zero-dependency `parseCron()`, `getNextScheduledRun()`, `ExportScheduler`, and pluggable `ExportScheduleStore` / `ArtifactStorageAdapter` / `DeliveryAdapter` interfaces supporting IANA timezones (including DST handling), deterministic idempotency keys, exponential-backoff retries, and dead-letter handling.
   - Enforce host-supplied tenant/recipient-scoped resolver callbacks for data fetching and deliver generated artifacts via S3-compatible presigned links, signed webhooks, or pluggable email adapters.
   - Acceptance: end-to-end scheduler tests covering DST transitions, idempotent retries, tenant-scoped data isolation, and delivery target verification.
+- [ ] **E8: Structured report templates & existing `.pptx` corporate template filling (`@pallattu/export`, Browser & Node)**
+  - Implement zero-dependency `renderExportTemplate()` for reusable `ExportDocument` brand templates (`{{placeholder}}` interpolation, bound table/KPI/chart slots, optional sections, and multi-page/slide generation for both `.pptx` and `.pdf`).
+  - Implement zero-dependency `.pptx` corporate template filling (`fillPptxTemplate()` in `@pallattu/export/pptx`) that reads an existing `.pptx` ZIP archive, merges split XML `<a:r>` text runs, replaces `{{tokens}}`, populates tables and image slots, supports cloning/repeating or removing template slides, and appends new branded slides linked to the template's existing `slideMaster` / `slideLayout`.
+  - Acceptance: round-trip tests covering `ExportDocument` brand templates, existing `.pptx` placeholder/table/image replacement, slide cloning and removal, appending new slides inheriting template branding, and valid OOXML ZIP output in both Browser and Node.js.
 
 ### Product-Family Engineering and Adoption
 
