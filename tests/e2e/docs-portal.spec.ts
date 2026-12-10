@@ -123,6 +123,24 @@ test.describe('Docs Portal, Interactive Theme Builder, and Quick Search', () => 
     await expect(page.locator('body')).toHaveAttribute('data-product', 'export');
     await expect(page.locator('#install-pill-cmd')).toHaveText('npm i @pallattu/export');
 
+    // Quick search finds Java / JVM Companion docs and switches Gradle Kotlin DSL tab
+    await page.locator('#btn-quick-search').click();
+    await expect(page.locator('#quick-search-modal')).toBeVisible();
+    await page.locator('#quick-search-input').fill('ExportTemplateRenderer');
+    await expect(page.locator('#quick-search-list .qs-item').first()).toContainText(
+      'Java / JVM Companion'
+    );
+    await page.locator('#quick-search-input').press('Enter');
+    await expect(page.locator('#docs-content-root h2')).toHaveText(
+      'Java / JVM Companion (pallattu-export-java)'
+    );
+    await expect(page.locator('body')).toHaveAttribute('data-product', 'export');
+    await expect(page.locator('#app-sidebar [data-doc="export-java-api"]')).toHaveClass(/active/);
+    await page.locator('.docs-code-tab', { hasText: 'Gradle (Kotlin DSL)' }).click();
+    await expect(page.locator('#docs-content-root .docs-code-block pre').first()).toContainText(
+      'dev.pallattu:pallattu-pdf'
+    );
+
     // Quick search finds per-product framework adapter docs directly
     await page.locator('#btn-quick-search').click();
     await expect(page.locator('#quick-search-modal')).toBeVisible();
