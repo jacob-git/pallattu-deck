@@ -903,7 +903,10 @@ if (typeof parseDelimitedText !== 'function' || detectDelimiter('a;b\\n1;2') !==
 } from '@pallattu/export';
 import {
   PPTX_CAPABILITIES,
+  downloadPptx,
+  exportPptx,
   validateExportDocument as validatePptxDoc,
+  type ExportArtifact,
   type PptxExportOptions,
 } from '@pallattu/export/pptx';
 import {
@@ -937,6 +940,10 @@ const doc: ExportDocument = createExportDocument({
 
 const json = serializeExportDocument(doc, { encodeBinaryMedia: true });
 const parsed = parseExportDocument(json);
+const pptxArtifact: ExportArtifact = exportPptx(doc);
+if (pptxArtifact.format !== 'pptx' || pptxArtifact.pageCount < 2 || pptxArtifact.bytes[0] !== 0x50 || pptxArtifact.bytes[1] !== 0x4b) {
+  throw new Error('TS packed exportPptx produced invalid artifact');
+}
 const check = [
   EXPORT_DOCUMENT_VERSION,
   ExportValidationError,
@@ -944,6 +951,8 @@ const check = [
   ROOT_PDF,
   PPTX_CAPABILITIES,
   PDF_CAPABILITIES,
+  downloadPptx,
+  exportPptx,
   validateExportDocument(doc).valid,
   assertValidExportDocument(doc).title,
   validatePptxDoc(doc).valid,
@@ -952,6 +961,7 @@ const check = [
   cloneExportDocument(doc).title,
   encodeBytesToBase64(new Uint8Array([1, 2, 3])),
   parsed.valid,
+  pptxArtifact,
 ];
 void check;
 const checkTypes = (b: ExportBlock, p: PptxExportOptions, d: PdfExportOptions) => [b, p, d];
@@ -969,12 +979,12 @@ void checkTypes;
   PPTX_CAPABILITIES as ROOT_PPTX,
   PDF_CAPABILITIES as ROOT_PDF,
 } from '@pallattu/export';
-import { PPTX_CAPABILITIES } from '@pallattu/export/pptx';
+import { PPTX_CAPABILITIES, exportPptx } from '@pallattu/export/pptx';
 import { PDF_CAPABILITIES } from '@pallattu/export/pdf';
 
 const doc = createExportDocument({
   title: 'ESM Export Test',
-  sections: [{ blocks: [{ type: 'text', text: 'Hello world' }] }],
+  sections: [{ title: 'Slide One', blocks: [{ type: 'text', text: 'Hello world' }] }],
 });
 if (!validateExportDocument(doc).valid) {
   throw new Error('ESM validateExportDocument failed');
@@ -983,6 +993,17 @@ const json = serializeExportDocument(doc);
 const parsed = parseExportDocument(json);
 if (!parsed.valid || parsed.document?.title !== 'ESM Export Test') {
   throw new Error('ESM parseExportDocument round-trip failed');
+}
+const pptx = exportPptx(doc);
+if (
+  pptx.format !== 'pptx' ||
+  pptx.pageCount < 2 ||
+  pptx.bytes[0] !== 0x50 ||
+  pptx.bytes[1] !== 0x4b ||
+  pptx.bytes[2] !== 0x03 ||
+  pptx.bytes[3] !== 0x04
+) {
+  throw new Error('ESM exportPptx failed ZIP/artifact checks');
 }
 if (PPTX_CAPABILITIES.format !== 'pptx' || ROOT_PPTX.standard !== 'ECMA-376') {
   throw new Error('ESM @pallattu/export/pptx capabilities mismatch');
@@ -1000,15 +1021,25 @@ if (PDF_CAPABILITIES.format !== 'pdf' || ROOT_PDF.standard !== 'ISO-32000') {
   serializeExportDocument,
   parseExportDocument,
 } = require('@pallattu/export');
-const { PPTX_CAPABILITIES } = require('@pallattu/export/pptx');
+const { PPTX_CAPABILITIES, exportPptx } = require('@pallattu/export/pptx');
 const { PDF_CAPABILITIES } = require('@pallattu/export/pdf');
 
 const doc = createExportDocument({
   title: 'CJS Export Test',
-  sections: [{ blocks: [{ type: 'heading', level: 1, text: 'Title' }] }],
+  sections: [{ title: 'Overview', blocks: [{ type: 'heading', level: 1, text: 'Title' }] }],
 });
 const res = parseExportDocument(serializeExportDocument(doc));
-if (!validateExportDocument(doc).valid || !res.valid || PPTX_CAPABILITIES.format !== 'pptx' || PDF_CAPABILITIES.format !== 'pdf') {
+const pptx = exportPptx(doc);
+if (
+  !validateExportDocument(doc).valid ||
+  !res.valid ||
+  PPTX_CAPABILITIES.format !== 'pptx' ||
+  PDF_CAPABILITIES.format !== 'pdf' ||
+  pptx.format !== 'pptx' ||
+  pptx.pageCount < 2 ||
+  pptx.bytes[0] !== 0x50 ||
+  pptx.bytes[1] !== 0x4b
+) {
   throw new Error('CJS @pallattu/export verification failed');
 }
 `

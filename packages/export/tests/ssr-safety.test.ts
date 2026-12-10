@@ -22,11 +22,17 @@ describe('@pallattu/export SSR safety', () => {
 
     const doc = rootExport.createExportDocument({
       title: 'SSR Safety Check',
-      sections: [{ blocks: [{ type: 'text', text: 'Runs cleanly in Node.' }] }],
+      sections: [{ title: 'Node Slide', blocks: [{ type: 'text', text: 'Runs cleanly in Node.' }] }],
     });
 
     expect(pptxExport.validateExportDocument(doc).valid).toBe(true);
     expect(pdfExport.validateExportDocument(doc).valid).toBe(true);
     expect(rootExport.parseExportDocument(rootExport.serializeExportDocument(doc)).valid).toBe(true);
+
+    const artifact = pptxExport.exportPptx(doc);
+    expect(artifact.format).toBe('pptx');
+    expect(artifact.pageCount).toBe(2);
+    expect(artifact.bytes[0]).toBe(0x50);
+    expect(artifact.bytes[1]).toBe(0x4b);
   });
 });

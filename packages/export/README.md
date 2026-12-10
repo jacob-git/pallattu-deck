@@ -10,19 +10,15 @@ npm install @pallattu/export
 
 Subpath entry points are available so consumers can import only the format surface they need:
 
-- `@pallattu/export`: Full SDK (`ExportDocument` creation, validation, serialization, and format capabilities).
-- `@pallattu/export/pptx`: PPTX contract, validation helpers, and ECMA-376 capability metadata.
+- `@pallattu/export`: Full SDK (`ExportDocument` creation, validation, serialization, PPTX generation, and format capabilities).
+- `@pallattu/export/pptx`: Zero-dependency OpenXML `.pptx` generator (`exportPptx`, `downloadPptx`) and ECMA-376 capability metadata.
 - `@pallattu/export/pdf`: PDF contract, validation helpers, and ISO-32000 capability metadata.
 
 ## Quick Start
 
 ```ts
-import {
-  createExportDocument,
-  parseExportDocument,
-  serializeExportDocument,
-  validateExportDocument,
-} from '@pallattu/export';
+import { createExportDocument, serializeExportDocument, parseExportDocument } from '@pallattu/export';
+import { exportPptx, downloadPptx } from '@pallattu/export/pptx';
 
 const doc = createExportDocument({
   title: 'Quarterly Revenue Summary',
@@ -35,7 +31,7 @@ const doc = createExportDocument({
         {
           type: 'kpiRow',
           items: [
-            { label: 'Net Revenue', value: '$4.2M', delta: '+12%', tone: 'positive' },
+            { label: 'Net Revenue', value: '$4.2M', delta: '+14%', tone: 'positive' },
             { label: 'Gross Margin', value: '71.4%', delta: '+1.8 pts', tone: 'positive' },
           ],
         },
@@ -56,12 +52,17 @@ const doc = createExportDocument({
   ],
 });
 
-const check = validateExportDocument(doc);
-if (check.valid) {
-  const json = serializeExportDocument(doc, { encodeBinaryMedia: true });
-  const parsed = parseExportDocument(json);
-  console.log(parsed.valid, parsed.document?.title);
-}
+// Isomorphic PPTX bytes (works in Node.js and browsers)
+const pptxArtifact = exportPptx(doc);
+console.log(pptxArtifact.fileName, pptxArtifact.pageCount, pptxArtifact.bytes.byteLength);
+
+// Browser-only download helper:
+// downloadPptx(doc);
+
+// Portable JSON round-trip:
+const json = serializeExportDocument(doc, { encodeBinaryMedia: true });
+const parsed = parseExportDocument(json);
+console.log(parsed.valid, parsed.document?.title);
 ```
 
 ## Key Public Exports
@@ -72,6 +73,8 @@ if (check.valid) {
 | `createExportDocument(input)` | Applies `version: 1`, validates, and returns a cloned `ExportDocument`. |
 | `validateExportDocument(input, options?)` | Validates structure, types, media rules, and credentials with field-level paths. |
 | `assertValidExportDocument(input, options?)` | Returns a validated `ExportDocument` or throws `ExportValidationError`. |
+| `exportPptx(doc, options?)` | Builds a self-contained ECMA-376 `.pptx` `ExportArtifact` (`Uint8Array`) in Browser or Node.js. |
+| `downloadPptx(doc, options?)` | Triggers an instant browser `.pptx` file download and returns the `ExportArtifact`. |
 | `prepareSerializableExportDocument(doc)` | Encodes in-memory image `Uint8Array` buffers into base64 data URLs for JSON persistence. |
 | `serializeExportDocument(doc, options?)` | Validates serializability and outputs JSON string. |
 | `parseExportDocument(json, options?)` | Safely parses JSON and validates the resulting `ExportDocument`. |

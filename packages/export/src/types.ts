@@ -202,6 +202,7 @@ export interface ExportDocumentParseResult extends ExportValidationResult {}
 
 export interface PptxExportOptions {
   slideAspect?: ExportSlideAspect;
+  includeCoverSlide?: boolean;
   includeSpeakerNotes?: boolean;
   author?: string;
   fileName?: string;

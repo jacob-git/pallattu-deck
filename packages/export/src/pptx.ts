@@ -1,5 +1,6 @@
 import { EXPORT_DOCUMENT_VERSION, type ExportFormatCapabilities } from './types.js';
 import { ExportValidationError, assertValidExportDocument, validateExportDocument } from './validate.js';
+import { downloadPptx, exportPptx } from './pptx-builder.js';
 
 export const PPTX_CAPABILITIES: ExportFormatCapabilities = {
   format: 'pptx',
@@ -11,6 +12,8 @@ export {
   EXPORT_DOCUMENT_VERSION,
   ExportValidationError,
   assertValidExportDocument,
+  downloadPptx,
+  exportPptx,
   validateExportDocument,
 };
 
