@@ -1,6 +1,7 @@
 import { EXPORT_DOCUMENT_VERSION, type ExportFormatCapabilities } from './types.js';
 import { ExportValidationError, assertValidExportDocument, validateExportDocument } from './validate.js';
 import { downloadPptx, exportPptx } from './pptx-builder.js';
+import { fillPptxTemplate, inspectPptxTemplate } from './pptx-template.js';
 
 export const PPTX_CAPABILITIES: ExportFormatCapabilities = {
   format: 'pptx',
@@ -14,8 +15,22 @@ export {
   assertValidExportDocument,
   downloadPptx,
   exportPptx,
+  fillPptxTemplate,
+  inspectPptxTemplate,
   validateExportDocument,
 };
+
+export type {
+  PptxTemplateAppendSlide,
+  PptxTemplateFillOptions,
+  PptxTemplateImagePatch,
+  PptxTemplateInfo,
+  PptxTemplateRepeatItem,
+  PptxTemplateRepeatSlide,
+  PptxTemplateSlideInfo,
+  PptxTemplateTablePatch,
+} from './pptx-template.js';
+export type { TemplateMissingPlaceholderPolicy } from './template.js';
 
 export type {
   ExportArtifact,

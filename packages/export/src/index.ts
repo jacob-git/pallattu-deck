@@ -9,7 +9,31 @@ export {
   registerPallattuExportElement,
   type PallattuExportElementAttributes,
 } from './web-component.js';
-export { PPTX_CAPABILITIES, downloadPptx, exportPptx } from './pptx.js';
+export {
+  interpolateTemplateString,
+  renderExportTemplate,
+  resolveTemplatePath,
+  type ExportDocumentTemplate,
+  type ExportTemplateBlock,
+  type ExportTemplateSection,
+  type RenderExportTemplateOptions,
+  type TemplateMissingPlaceholderPolicy,
+} from './template.js';
+export {
+  PPTX_CAPABILITIES,
+  downloadPptx,
+  exportPptx,
+  fillPptxTemplate,
+  inspectPptxTemplate,
+  type PptxTemplateAppendSlide,
+  type PptxTemplateFillOptions,
+  type PptxTemplateImagePatch,
+  type PptxTemplateInfo,
+  type PptxTemplateRepeatItem,
+  type PptxTemplateRepeatSlide,
+  type PptxTemplateSlideInfo,
+  type PptxTemplateTablePatch,
+} from './pptx.js';
 export {
   PDF_CAPABILITIES,
   buildExportPrintHtml,

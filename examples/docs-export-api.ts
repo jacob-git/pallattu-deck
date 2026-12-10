@@ -97,6 +97,9 @@ if (check.valid) {
     keywords: [
       'exportPptx',
       'downloadPptx',
+      'renderExportTemplate',
+      'fillPptxTemplate',
+      'inspectPptxTemplate',
       'exportPdf',
       'exportPdfAsync',
       'downloadPdf',
@@ -107,17 +110,36 @@ if (check.valid) {
     sections: [
       {
         id: 'pptx-writer',
-        heading: 'OpenXML Presentation Writer (@pallattu/export/pptx)',
+        heading: 'OpenXML Presentation Writer & Templates (@pallattu/export/pptx)',
         paragraphs: [
           'Builds native editable slides with headings, paragraphs, bullets, callouts, KPI cards, native <a:tbl> tables with continuation-slide splitting and repeated headers, embedded PNG/JPEG media with alt text, and speaker notes. Uses cross-platform font stacks and generous cell padding for PowerPoint, Keynote, LibreOffice Impress, and Google Slides.',
+          'Also includes zero-dependency template authoring: renderExportTemplate() evaluates structured JSON templates for both .pptx and .pdf output, while inspectPptxTemplate() and fillPptxTemplate() fill uploaded corporate .pptx decks (split XML runs, tables, images, slide cloning/removal, and appending branded slides).',
         ],
         table: {
           headers: ['Export', 'Signature', 'Behavior'],
           rows: [
             ['exportPptx', '(doc, options?) => ExportArtifact', 'Returns self-contained .pptx Uint8Array and slide count in Browser or Node'],
             ['downloadPptx', '(doc, options?) => ExportArtifact', 'Triggers instant browser .pptx download (throws clear error in Node)'],
+            ['renderExportTemplate', '(template, data, options?) => ExportDocument', 'Interpolates {{placeholders}}, evaluates when/repeatFor rules, and binds tables/KPIs/images'],
+            ['inspectPptxTemplate', '(pptxBytes) => Promise<PptxTemplateInfo>', 'Lists slides, dimensions, layout count, split-run placeholders, tables, and image alts'],
+            ['fillPptxTemplate', '(pptxBytes, options?) => Promise<ExportArtifact>', 'Fills placeholders/tables/images in existing .pptx decks, clones/removes slides, and appends branded slides'],
             ['PPTX_CAPABILITIES', 'ExportFormatCapabilities', '{ format: "pptx", standard: "ECMA-376", runtime: "isomorphic" }'],
           ],
+        },
+        code: {
+          label: 'Templates & PPTX Filling',
+          language: 'ts',
+          content: `import { renderExportTemplate } from '@pallattu/export';
+import { fillPptxTemplate, inspectPptxTemplate } from '@pallattu/export/pptx';
+
+const doc = renderExportTemplate(brandTemplate, { quarter: 'Q4', regions });
+const info = await inspectPptxTemplate(corporatePptxBytes);
+const filled = await fillPptxTemplate(corporatePptxBytes, {
+  values: { client: { name: 'Northwind' } },
+  repeatSlides: [{ slide: 2, items: regions.map((r) => ({ values: { region: r } })) }],
+  appendSlides: [{ title: 'Next Steps', blocks: [{ type: 'text', variant: 'bullets', items: ['Kickoff Q1'] }] }],
+});
+console.log(doc.sections.length, info.slideCount, filled.pageCount);`,
         },
       },
       {

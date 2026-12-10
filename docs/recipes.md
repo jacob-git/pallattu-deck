@@ -662,3 +662,48 @@ export async function handlePdfUpload(pdfBytes: Uint8Array) {
 
 await pool.close();
 ```
+
+---
+
+## 9. Reusable Templates, Existing `.pptx` Filling & Scheduled Host Workers
+
+Pair `renderExportTemplate()` (for structured `.pptx` and `.pdf` brand templates) or `fillPptxTemplate()` (for existing corporate `.pptx` decks) with your backend's own cron/queue scheduler:
+
+```ts
+import { renderExportTemplate } from '@pallattu/export';
+import { fillPptxTemplate } from '@pallattu/export/pptx';
+import { createChromiumPool, renderDocumentToPdf } from '@pallattu/export/node';
+
+// A. Fill an existing corporate .pptx template, repeat slide 2, and append a branded summary slide
+export async function buildCustomerDeckFromTemplate(templateBytes: Uint8Array, customer: { name: string; regions: Array<{ name: string; owner: string }> }) {
+  return fillPptxTemplate(templateBytes, {
+    title: `${customer.name} Quarterly Deck`,
+    values: { customer },
+    repeatSlides: [
+      {
+        slide: 2,
+        items: customer.regions.map((r) => ({ values: { region: r } })),
+      },
+    ],
+    appendSlides: [
+      {
+        title: 'Action Plan',
+        blocks: [{ type: 'text', variant: 'bullets', items: ['Review renewal milestones', 'Confirm Q1 rollout targets'] }],
+      },
+    ],
+  });
+}
+
+// B. Invoked by your backend cron / BullMQ / EventBridge worker with fresh tenant data
+export async function runScheduledReportJob(tenantId: string, recipientEmail: string) {
+  const freshData = await loadAuthorizedMetrics(tenantId); // Host-owned database/auth query
+  const doc = renderExportTemplate(WEEKLY_EXECUTIVE_TEMPLATE, freshData);
+  const pool = createChromiumPool({ maxConcurrency: 2 });
+  try {
+    const pdfArtifact = await renderDocumentToPdf(pool, doc);
+    await sendViaHostMailer({ to: recipientEmail, attachment: pdfArtifact.bytes, fileName: pdfArtifact.fileName });
+  } finally {
+    await pool.close();
+  }
+}
+```

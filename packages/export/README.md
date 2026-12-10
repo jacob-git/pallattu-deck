@@ -10,8 +10,8 @@ npm install @pallattu/export
 
 Subpath entry points are available so consumers can import only the format surface they need:
 
-- `@pallattu/export`: Full SDK (`ExportDocument` creation, validation, serialization, PPTX + PDF generation, `@pallattu/deck` snapshot adapter, `PallattuExport` UI, and `<pallattu-export>`).
-- `@pallattu/export/pptx`: Zero-dependency OpenXML `.pptx` generator (`exportPptx`, `downloadPptx`) and ECMA-376 capability metadata.
+- `@pallattu/export`: Full SDK (`ExportDocument` creation, validation, serialization, `renderExportTemplate`, PPTX + PDF generation, `.pptx` corporate template filling, `@pallattu/deck` snapshot adapter, `PallattuExport` UI, and `<pallattu-export>`).
+- `@pallattu/export/pptx`: Zero-dependency OpenXML `.pptx` generator (`exportPptx`, `downloadPptx`) plus existing `.pptx` template inspection and filling (`inspectPptxTemplate`, `fillPptxTemplate`).
 - `@pallattu/export/pdf`: Zero-dependency ISO 32000 `.pdf` generator (`exportPdf`, `exportPdfAsync`, `downloadPdf`, `downloadPdfAsync`), `buildExportPrintHtml()`, and ISO-32000 capability metadata.
 - `@pallattu/export/node`: Node.js headless Chromium rendering pool (`renderHtmlToPdf`, `renderUrlToPdf`, `renderDocumentToPdf`, `renderDocumentToPptx`, `rasterizeSvgToPng`), SSRF URL guard (`validateSafeUrl`), PDF-to-PPTX conversion (`convertPdfToPptx`, `createPopplerConversionEngine`, `createPyMuPdfConversionEngine`), and tenant-scoped `ExportJobRunner`.
 
@@ -110,6 +110,8 @@ registerPallattuExportElement();
 | `validateExportDocument(input, options?)` | Validates structure, types, media rules, and credentials with field-level paths. |
 | `assertValidExportDocument(input, options?)` | Returns a validated `ExportDocument` or throws `ExportValidationError`. |
 | `exportPptx(doc, options?)` / `downloadPptx(doc, options?)` | Builds or downloads an ECMA-376 `.pptx` `ExportArtifact` in Browser or Node.js. |
+| `renderExportTemplate(template, data, opts?)` | Evaluates structured `ExportDocument` brand templates (`{{placeholders}}`, `when`, `repeatFor`, bindings) for `.pptx` and `.pdf`. |
+| `inspectPptxTemplate(bytes)` / `fillPptxTemplate(bytes, opts?)` | Reads an existing `.pptx` ZIP archive, fills split-run `{{tokens}}`, tables, and images, clones/removes slides, and appends branded slides. |
 | `exportPdf(doc, options?)` / `exportPdfAsync(doc, options?)` | Builds an ISO 32000 `.pdf` `ExportArtifact` synchronously or with RGBA PNG `/SMask` decoding. |
 | `downloadPdf(doc, options?)` / `downloadPdfAsync(doc, options?)` | Triggers an instant browser `.pdf` file download and returns the `ExportArtifact`. |
 | `buildExportPrintHtml(doc, options?)` | Builds a self-contained HTML5 document with `@page` CSS, `print-color-adjust: exact`, and sanitized inline SVGs. |
@@ -146,6 +148,35 @@ const done = await runner.waitForJob(job.id, 'acme');
 console.log(pdf.pageCount, pptx.pageCount, done.status);
 await runner.shutdown();
 await pool.close();
+```
+
+## Structured & Corporate `.pptx` Templates
+
+Use `renderExportTemplate()` to generate both `.pptx` and `.pdf` from reusable JSON brand templates, or pass an existing company `.pptx` deck into `fillPptxTemplate()` to fill split XML `{{placeholders}}`, expand table rows, swap charts, clone or remove slides, and append new branded slides:
+
+```ts
+import { renderExportTemplate } from '@pallattu/export';
+import { exportPdfAsync } from '@pallattu/export/pdf';
+import { exportPptx, fillPptxTemplate } from '@pallattu/export/pptx';
+
+// 1. Structured JSON brand template -> .pptx or .pdf
+const doc = renderExportTemplate(
+  {
+    title: '{{quarter}} Executive Pack',
+    sections: [{ repeatFor: 'regions', itemAs: 'r', title: '{{r.name}}', blocks: [{ type: 'text', text: 'Owner: {{r.owner}}' }] }],
+  },
+  { quarter: 'Q4', regions: [{ name: 'North America', owner: 'Alice' }] }
+);
+const pptx = exportPptx(doc);
+const pdf = await exportPdfAsync(doc);
+
+// 2. Existing corporate .pptx template -> fill, repeat slide, and append branded slide
+const filled = await fillPptxTemplate(templateBytes, {
+  values: { client: { name: 'Northwind' } },
+  repeatSlides: [{ slide: 2, items: [{ values: { region: 'EMEA' } }, { values: { region: 'APAC' } }] }],
+  appendSlides: [{ title: 'Next Steps', blocks: [{ type: 'text', variant: 'bullets', items: ['Finalize rollout'] }] }],
+});
+console.log(pptx.pageCount, pdf.pageCount, filled.pageCount);
 ```
 
 ## External PDF-to-PPTX Conversion (`@pallattu/export/node`)

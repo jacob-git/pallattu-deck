@@ -1,39 +1,40 @@
-# Pallattu Export Architecture: PDF, PPTX, Conversion & Scheduling
+# Pallattu Export Architecture: PDF, PPTX, Templates & Conversion
 
-This document defines the architecture for **Pallattu Export** (`@pallattu/export`), a standalone document generation, conversion, and scheduling library. It pairs naturally with `@pallattu/ingest` (data in) by handling structured document output (PDF and PPTX out), external PDF-to-PPTX conversion, and scheduled execution. Any web application, Node.js backend, or data pipeline can adopt it independently without `@pallattu/deck`, while Pallattu Deck consumers can connect through a thin optional adapter.
+This document defines the architecture for **Pallattu Export** (`@pallattu/export`), a standalone document generation, templating, and conversion library. It pairs naturally with `@pallattu/ingest` (data in) by handling structured document output (PDF and PPTX out), reusable brand and corporate `.pptx` templates, server Chromium rendering, and external PDF-to-PPTX conversion. Any web application, Node.js backend, or data pipeline can adopt it independently without `@pallattu/deck`, while Pallattu Deck consumers can connect through a thin optional adapter.
 
 ## 1. Product Scope & Standalone Boundaries
 
-Pallattu Export solves three workflows around one versioned document contract (`ExportDocument` v1):
+Pallattu Export solves three document workflows around one versioned contract (`ExportDocument` v1):
 
-1. **Instant export in the browser (and Node.js):** Zero-dependency TypeScript generation of `.pptx` presentations, direct `.pdf` downloads, and print-ready HTML views from live application state.
-2. **External PDF-to-PPTX conversion (Node.js):** Headless library conversion of uploaded PDFs into either high-fidelity visual slides or best-effort editable slides.
-3. **Scheduled and async export generation (Node.js):** Headless Chromium rendering for pixel-exact HTML/URL-to-PDF, server-side PPTX assembly with SVG rasterization, and timezone-aware cron scheduling inside the host's own backend.
+1. **Instant export in the browser (and Node.js):** Zero-dependency TypeScript generation of `.pptx` presentations, direct `.pdf` downloads, and print-ready HTML views from live application state or reusable templates (`renderExportTemplate()`, `fillPptxTemplate()`).
+2. **Server-side rendering in host backends (Node.js):** Headless Chromium rendering for pixel-exact HTML/URL-to-PDF and server-side PPTX assembly with SVG rasterization, invoked inside your application's own API routes or existing cron/queue workers.
+3. **External PDF-to-PPTX conversion (Node.js):** Headless library conversion of uploaded PDFs into either high-fidelity visual slides or best-effort editable slides.
+
+Scheduling, retries, and artifact delivery (email, object storage, webhooks) remain intentionally owned by the consuming application's existing backend scheduler and messaging stack (Kubernetes CronJobs, EventBridge, BullMQ, S3, SES, etc.) rather than duplicating job infrastructure inside `@pallattu/export`.
 
 ### Three-Layer Architecture & Subpath Packaging
 
 Consumers install one package (`@pallattu/export`, `"dependencies": {}`) and adopt only the layer and bundle footprint they need:
 
 - **Layer 1: Isomorphic Browser & Node Subpaths (`@pallattu/export`):** Zero runtime dependencies and zero imports from sibling `@pallattu/*` packages:
-  - `@pallattu/export/pptx`: Instant OpenXML `.pptx` writer only.
+  - `@pallattu/export/pptx`: Instant OpenXML `.pptx` writer (`exportPptx`, `downloadPptx`) and `.pptx` corporate template filling (`inspectPptxTemplate`, `fillPptxTemplate`).
   - `@pallattu/export/pdf`: Instant ISO 32000 `.pdf` writer and print-ready HTML composer only.
-  - `@pallattu/export`: Full client/isomorphic SDK (`ExportDocument` schema/validation, PPTX + PDF writers, structural `@pallattu/deck` adapter, `PallattuExport` UI, and `<pallattu-export>` Web Component).
-- **Layer 2: Node.js Server-Side Subpath (`@pallattu/export/node`):** Tree-shaken Node-only entry point inside the same package for headless Chromium HTML/URL-to-PDF rendering, SVG rasterization, SSRF URL protection, async job running, external PDF-to-PPTX conversion, and cron scheduling. Browser bundles never import `@pallattu/export/node` or any `node:*` APIs, and the consuming application owns 100% of its HTTP routes, auth, and persistence.
+  - `@pallattu/export`: Full client/isomorphic SDK (`ExportDocument` schema/validation, `renderExportTemplate()`, PPTX + PDF writers, structural `@pallattu/deck` adapter, `PallattuExport` UI, and `<pallattu-export>` Web Component).
+- **Layer 2: Node.js Server-Side Subpath (`@pallattu/export/node`):** Tree-shaken Node-only entry point inside the same package for headless Chromium HTML/URL-to-PDF rendering, SVG rasterization, SSRF URL protection, bounded async jobs, and external PDF-to-PPTX conversion. Browser bundles never import `@pallattu/export/node` or any `node:*` APIs, and the consuming application owns 100% of its HTTP routes, cron schedules, auth, delivery, and persistence.
 - **Layer 3: Optional Pallattu Deck Adapter:** Maps a `@pallattu/deck` configuration and live widget outputs (chart PNGs or SVGs from `exportPngDataUrl()` / `exportSvg()`, table rows, KPI summaries, active filters) into an `ExportDocument`. `@pallattu/export` itself has no knowledge of `@pallattu/deck`.
 
 ```text
                 [ ExportDocument (v1 JSON) ]  <--- Optional @pallattu/deck Adapter
-                              |                    (or any React/Vue/API caller)
+                              |                    (or renderExportTemplate / caller)
         +---------------------+---------------------+
         |                                           |
  Browser / Isomorphic                    Host Backend (@pallattu/export/node)
- - @pallattu/export                      - Host owns HTTP routes, auth & DB
-   * /pptx (ZIP + PresentationML)        - Headless Chromium Pool (Playwright)
+ - @pallattu/export                      - Host owns routes, cron, auth & delivery
+   * /pptx (ZIP, writer & fillPptxTemplate) - Headless Chromium Pool (Playwright)
    * /pdf  (ISO 32000 + Print HTML)        * renderHtmlToPdf / renderUrlToPdf
-   * <pallattu-export> Web Component       * renderDocumentToPdf / rasterizeSvgToPng
-                                         - renderDocumentToPptx (with 2x SVG PNGs)
-                                         - ExportJobRunner + ExportScheduler
-                                         - Delivery: Storage / Email / Webhook
+   * renderExportTemplate()                * renderDocumentToPdf / rasterizeSvgToPng
+   * <pallattu-export> Web Component     - renderDocumentToPptx (with 2x SVG PNGs)
+                                         - ExportJobRunner (bounded concurrency)
 
                 External Uploaded PDFs (@pallattu/export/node)
                 - convertPdfToPptx(pdfBytes, { mode: 'visual' | 'editable' })
@@ -201,7 +202,7 @@ export type ExportBlock =
 | **Headless Rendering** | `renderHtmlToPdf()`, `renderUrlToPdf()`, `renderDocumentToPdf()`, `renderDocumentToPptx()`, `rasterizeSvgToPng()` | Renders HTML/URL/`ExportDocument` via Chromium `page.pdf()` or 2x SVG-to-PNG rasterization + `@pallattu/export/pptx` |
 | **Async Job Runner** | `ExportJobRunner`, `InMemoryExportJobStore`, `ExportJobStore` | Bounded async job execution, `AbortController` cancellation, tenant-scoped `get`/`list`/`cancel`, pluggable persistence |
 | **PDF-to-PPTX (E6)** | `convertPdfToPptx()`, `PdfConversionEngine` | Converts external PDFs via pluggable Poppler/PyMuPDF engine in `'visual'` or `'editable'` mode |
-| **Scheduler & Delivery (E7)** | `parseCron()`, `getNextScheduledRun()`, `ExportScheduler`, `ArtifactStorageAdapter`, `DeliveryAdapter` | IANA timezone cron evaluation (DST-safe), deterministic idempotency keys, retries, tenant-scoped resolvers, pluggable delivery |
+| **Templates (E8, Client & Node)** | `renderExportTemplate()`, `fillPptxTemplate()`, `inspectPptxTemplate()` | Structured `ExportDocument` templates and existing `.pptx` filling, slide cloning/removal, and appending branded slides |
 
 ### Capability 1: Headless Chromium Pool (HTML/URL-to-PDF & SVG Rasterization)
 
@@ -223,11 +224,14 @@ export type ExportBlock =
   - Extracts text blocks with bounding coordinates, font sizes/weights, embedded raster images, and detected table grids (with optional OCR fallback for image-only pages).
   - Reconstructs native PPTX text boxes, images, and tables while clearly surfacing best-effort warnings when complex multi-column layouts or vector graphics cannot map cleanly to editable shapes.
 
-### Capability 3: Scheduler & Pluggable Delivery
+### Capability 3: Host-Owned Scheduling & Delivery
 
-- **Timing & idempotency:** Evaluates cron schedules in the configured IANA timezone (correctly handling daylight saving transitions) and assigns each trigger a deterministic idempotency key (`scheduleId + scheduledWindowUtc`) so retries never double-send exports.
-- **Tenant-scoped data execution:** Scheduled jobs must never execute with unrestricted global admin privileges. Host applications supply a tenant/recipient-scoped resolver callback so row-level security applies identically to interactive viewing.
-- **Retries & delivery:** Failed runs retry with exponential backoff before moving to a dead-letter status with structured diagnostics. Pluggable `ArtifactStorageAdapter` and `DeliveryAdapter` interfaces support S3-compatible object storage, signed webhooks, and email adapters.
+Recurring schedules, retries, and artifact delivery (S3, presigned URLs, email, webhooks) are handled directly by the host application's existing job/cron worker rather than re-implemented inside `@pallattu/export`. The worker fetches fresh authorized data for the tenant at runtime, invokes `exportPptx()`, `exportPdfAsync()`, `renderDocumentToPdf()`, or `renderDocumentToPptx()`, and delivers the returned `ExportArtifact` (`bytes`, `mimeType`, `fileName`).
+
+### Capability 4: Structured Templates & Corporate `.pptx` Template Filling
+
+- **`renderExportTemplate(template, data)` (`@pallattu/export`):** Interpolates `{{placeholders}}`, evaluates `when` visibility conditions, repeats sections over arrays (`repeatFor`), and binds rows, KPIs, and chart images before producing a validated `ExportDocument` for `.pptx`, `.pdf`, or print HTML output.
+- **`fillPptxTemplate(templateBytes, options)` (`@pallattu/export/pptx` & `@pallattu/export`):** Unzips an existing corporate `.pptx` (supporting both STORE and DEFLATE entries), merges split `<a:r>` XML runs so `{{tokens}}` replace reliably without losing formatting, expands `<a:tbl>` template rows, swaps `<p:pic>` images, clones/repeats or removes existing slides, and appends new branded slides linked to the template's `slideLayout` / `slideMaster`.
 
 ---
 

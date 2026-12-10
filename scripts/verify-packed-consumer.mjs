@@ -925,18 +925,26 @@ if (typeof parseDelimitedText !== 'function' || detectDelimiter('a;b\\n1;2') !==
   PallattuExportElement,
   registerPallattuExportElement,
   defaultExportMessages,
+  renderExportTemplate,
+  interpolateTemplateString,
+  resolveTemplatePath,
   type DeckExportSnapshot,
   type PallattuExportOptions,
   type ExportDocument,
+  type ExportDocumentTemplate,
   type ExportBlock,
 } from '@pallattu/export';
 import {
   PPTX_CAPABILITIES,
   downloadPptx,
   exportPptx,
+  fillPptxTemplate,
+  inspectPptxTemplate,
   validateExportDocument as validatePptxDoc,
   type ExportArtifact,
   type PptxExportOptions,
+  type PptxTemplateFillOptions,
+  type PptxTemplateInfo,
 } from '@pallattu/export/pptx';
 import {
   PDF_CAPABILITIES,
@@ -1057,6 +1065,11 @@ const check = [
   PallattuExportElement,
   registerPallattuExportElement,
   defaultExportMessages,
+  renderExportTemplate,
+  interpolateTemplateString,
+  resolveTemplatePath,
+  fillPptxTemplate,
+  inspectPptxTemplate,
   parsed.valid,
   pptxArtifact,
   pdfArtifact,
@@ -1072,8 +1085,11 @@ const checkTypes = (
   pol: SsrfPolicy,
   eng: PdfConversionEngine | null,
   convOpts: PdfToPptxOptions,
-  convRes: PdfToPptxResult | null
-) => [b, p, d, s, o, j, pol, eng, convOpts, convRes];
+  convRes: PdfToPptxResult | null,
+  tpl: ExportDocumentTemplate | null,
+  fillOpts: PptxTemplateFillOptions | null,
+  tplInfo: PptxTemplateInfo | null
+) => [b, p, d, s, o, j, pol, eng, convOpts, convRes, tpl, fillOpts, tplInfo];
 void checkTypes;
 `
   );
@@ -1092,8 +1108,9 @@ void checkTypes;
   PallattuExportElement,
   registerPallattuExportElement,
   defaultExportMessages,
+  renderExportTemplate,
 } from '@pallattu/export';
-import { PPTX_CAPABILITIES, exportPptx } from '@pallattu/export/pptx';
+import { PPTX_CAPABILITIES, exportPptx, fillPptxTemplate, inspectPptxTemplate } from '@pallattu/export/pptx';
 import { PDF_CAPABILITIES, buildExportPrintHtml, exportPdf, exportPdfAsync } from '@pallattu/export/pdf';
 import {
   ExportJobRunner,
@@ -1181,6 +1198,20 @@ const pool = createChromiumPool({ maxConcurrency: 1 });
 const runner = new ExportJobRunner({ pool, store: new InMemoryExportJobStore() });
 await runner.shutdown();
 await pool.close();
+
+const renderedTpl = renderExportTemplate(
+  { title: 'Hello {{name}}', sections: [{ title: 'Intro', blocks: [{ type: 'text', text: 'Owner: {{name}}' }] }] },
+  { name: 'Packed' }
+);
+const tplBase = exportPptx(renderedTpl);
+const tplInfo = await inspectPptxTemplate(tplBase.bytes);
+const tplFilled = await fillPptxTemplate(tplBase.bytes, {
+  values: { name: 'Updated' },
+  appendSlides: [{ title: 'Added Slide', blocks: [{ type: 'text', text: 'Branded continuation' }] }],
+});
+if (renderedTpl.title !== 'Hello Packed' || tplInfo.slideCount < 2 || tplFilled.pageCount !== tplInfo.slideCount + 1) {
+  throw new Error('ESM template filling check failed');
+}
 `
   );
   writeFileSync(
@@ -1193,8 +1224,9 @@ await pool.close();
   buildExportDocumentFromDeckSnapshot,
   PallattuExport,
   registerPallattuExportElement,
+  renderExportTemplate,
 } = require('@pallattu/export');
-const { PPTX_CAPABILITIES, exportPptx } = require('@pallattu/export/pptx');
+const { PPTX_CAPABILITIES, exportPptx, fillPptxTemplate, inspectPptxTemplate } = require('@pallattu/export/pptx');
 const { PDF_CAPABILITIES, buildExportPrintHtml, exportPdf } = require('@pallattu/export/pdf');
 const {
   createChromiumPool,
@@ -1234,6 +1266,9 @@ if (
   typeof createChromiumPool !== 'function' ||
   typeof ExportJobRunner !== 'function' ||
   typeof convertPdfToPptx !== 'function' ||
+  typeof renderExportTemplate !== 'function' ||
+  typeof fillPptxTemplate !== 'function' ||
+  typeof inspectPptxTemplate !== 'function' ||
   validateExternalPdfBytes(pdf.bytes).pdfVersion !== '1.4' ||
   !isPrivateOrReservedIp('127.0.0.1')
 ) {
