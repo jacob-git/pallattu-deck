@@ -1,0 +1,48 @@
+{
+  "name": "@pallattu/export",
+  "version": "1.0.0",
+  "description": "Zero-dependency isomorphic document export SDK for PDF and PPTX generation with ExportDocument v1 validation.",
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.es.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.es.js",
+      "require": "./dist/index.cjs"
+    },
+    "./pptx": {
+      "types": "./dist/pptx.d.ts",
+      "import": "./dist/pptx.es.js",
+      "require": "./dist/pptx.cjs"
+    },
+    "./pdf": {
+      "types": "./dist/pdf.d.ts",
+      "import": "./dist/pdf.es.js",
+      "require": "./dist/pdf.cjs"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jacob-git/pallattu-deck.git",
+    "directory": "packages/export"
+  },
+  "homepage": "https://deck.pallattu.dev",
+  "bugs": "https://github.com/jacob-git/pallattu-deck/issues",
+  "scripts": {
+    "build": "vite build && tsc --emitDeclarationOnly --declarationDir dist",
+    "typecheck": "tsc --noEmit"
+  },
+  "author": "Jacob George",
+  "license": "MIT",
+  "dependencies": {}
+}

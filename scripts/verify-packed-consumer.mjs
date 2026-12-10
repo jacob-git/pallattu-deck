@@ -25,6 +25,7 @@ const PACKAGES = [
   { dir: 'packages/layout', name: '@pallattu/layout', foundation: true },
   { dir: 'packages/transport', name: '@pallattu/transport', foundation: true },
   { dir: 'packages/ingest', name: '@pallattu/ingest', foundation: true },
+  { dir: 'packages/export', name: '@pallattu/export', foundation: true },
   { dir: 'packages/charts', name: '@pallattu/charts', foundation: true },
   { dir: 'packages/table', name: '@pallattu/table', foundation: true },
   { dir: 'packages/deck', name: '@pallattu/deck', foundation: false },
@@ -464,7 +465,7 @@ async function main() {
   mkdirSync(tarballsDir, { recursive: true });
   mkdirSync(consumersDir, { recursive: true });
 
-  console.log(`\n[1/9] Packing all ${PACKAGES.length} workspaces into ${tarballsDir}`);
+  console.log(`\n[1/10] Packing all ${PACKAGES.length} workspaces into ${tarballsDir}`);
   const packed = {};
   const bundleBaseline = [];
 
@@ -485,7 +486,7 @@ async function main() {
         ? join(pkgDir, 'dist', 'index.js')
         : join(pkgDir, 'dist', 'index.es.js');
     const umdPath =
-      pkg.name === '@pallattu/react' || pkg.name === '@pallattu/vue'
+      pkg.name === '@pallattu/react' || pkg.name === '@pallattu/vue' || pkg.name === '@pallattu/export'
         ? join(pkgDir, 'dist', 'index.cjs')
         : pkg.name === '@pallattu/angular'
           ? null
@@ -509,6 +510,11 @@ async function main() {
           manifest.dependencies?.[depName] === manifest.version,
           `${pkg.name} internal dependency ${depName} (${manifest.dependencies?.[depName]}) must match version ${manifest.version}`
         );
+      }
+    }
+    if (pkg.name === '@pallattu/export') {
+      for (const sub of ['pptx.es.js', 'pptx.cjs', 'pptx.d.ts', 'pdf.es.js', 'pdf.cjs', 'pdf.d.ts']) {
+        assert(existsSync(join(pkgDir, 'dist', sub)), `@pallattu/export missing subpath build artifact dist/${sub}`);
       }
     }
     if (pkg.name === '@pallattu/react' || pkg.name === '@pallattu/vue') {
@@ -555,7 +561,7 @@ async function main() {
   console.table(bundleBaseline);
 
   // 2. Transport-only isolated consumer
-  console.log('[2/9] Verifying transport-only packed consumer...');
+  console.log('[2/10] Verifying transport-only packed consumer...');
   const transportDir = join(consumersDir, 'transport-only');
   mkdirSync(transportDir, { recursive: true });
   writeFileSync(
@@ -714,7 +720,7 @@ if (typeof createTransport !== 'function' || typeof fetchJson !== 'function') {
   run(process.execPath, ['consumer-cjs.cjs'], transportDir);
 
   // 3. Ingest-only isolated consumer
-  console.log('[3/9] Verifying ingest-only packed consumer...');
+  console.log('[3/10] Verifying ingest-only packed consumer...');
   const ingestDir = join(consumersDir, 'ingest-only');
   mkdirSync(ingestDir, { recursive: true });
   writeFileSync(
@@ -861,8 +867,157 @@ if (typeof parseDelimitedText !== 'function' || detectDelimiter('a;b\\n1;2') !==
   run(process.execPath, ['consumer-esm.mjs'], ingestDir);
   run(process.execPath, ['consumer-cjs.cjs'], ingestDir);
 
-  // 4. Table-only isolated consumer
-  console.log('[4/9] Verifying table-only packed consumer...');
+  // 4. Export-only isolated consumer
+  console.log('[4/10] Verifying export-only packed consumer...');
+  const exportDir = join(consumersDir, 'export-only');
+  mkdirSync(exportDir, { recursive: true });
+  writeFileSync(
+    join(exportDir, 'package.json'),
+    JSON.stringify({ name: 'consumer-export-only', private: true, type: 'module' }, null, 2)
+  );
+  run('npm', ['install', '--no-audit', '--no-fund', packed['@pallattu/export']], exportDir);
+  for (const forbidden of ['data', 'layout', 'transport', 'ingest', 'charts', 'table', 'deck']) {
+    assert(
+      !existsSync(join(exportDir, 'node_modules', '@pallattu', forbidden)),
+      `export-only consumer must not install @pallattu/${forbidden}`
+    );
+  }
+  writeConsumerTsConfig(exportDir);
+  writeFileSync(
+    join(exportDir, 'consumer.ts'),
+    `import {
+  EXPORT_DOCUMENT_VERSION,
+  ExportValidationError,
+  PPTX_CAPABILITIES as ROOT_PPTX,
+  PDF_CAPABILITIES as ROOT_PDF,
+  createExportDocument,
+  validateExportDocument,
+  assertValidExportDocument,
+  prepareSerializableExportDocument,
+  serializeExportDocument,
+  parseExportDocument,
+  cloneExportDocument,
+  encodeBytesToBase64,
+  type ExportDocument,
+  type ExportBlock,
+} from '@pallattu/export';
+import {
+  PPTX_CAPABILITIES,
+  validateExportDocument as validatePptxDoc,
+  type PptxExportOptions,
+} from '@pallattu/export/pptx';
+import {
+  PDF_CAPABILITIES,
+  validateExportDocument as validatePdfDoc,
+  type PdfExportOptions,
+} from '@pallattu/export/pdf';
+
+const doc: ExportDocument = createExportDocument({
+  title: 'Packed Export Verification',
+  sections: [
+    {
+      title: 'Summary',
+      blocks: [
+        { type: 'heading', level: 2, text: 'Quarterly Metrics' },
+        { type: 'text', variant: 'paragraph', text: 'Revenue grew 14% year over year.' },
+        { type: 'kpiRow', items: [{ label: 'Revenue', value: '$1.4M', delta: '+14%', tone: 'positive' }] },
+        {
+          type: 'table',
+          columns: [
+            { key: 'region', label: 'Region', align: 'left' },
+            { key: 'rev', label: 'Revenue', align: 'right', format: 'currency' },
+          ],
+          rows: [{ region: 'North', rev: 1400000 }],
+          totalsRow: { region: 'Total', rev: 1400000 },
+        },
+      ],
+    },
+  ],
+});
+
+const json = serializeExportDocument(doc, { encodeBinaryMedia: true });
+const parsed = parseExportDocument(json);
+const check = [
+  EXPORT_DOCUMENT_VERSION,
+  ExportValidationError,
+  ROOT_PPTX,
+  ROOT_PDF,
+  PPTX_CAPABILITIES,
+  PDF_CAPABILITIES,
+  validateExportDocument(doc).valid,
+  assertValidExportDocument(doc).title,
+  validatePptxDoc(doc).valid,
+  validatePdfDoc(doc).valid,
+  prepareSerializableExportDocument(doc).version,
+  cloneExportDocument(doc).title,
+  encodeBytesToBase64(new Uint8Array([1, 2, 3])),
+  parsed.valid,
+];
+void check;
+const checkTypes = (b: ExportBlock, p: PptxExportOptions, d: PdfExportOptions) => [b, p, d];
+void checkTypes;
+`
+  );
+  run(TSC_BIN, ['-p', join(exportDir, 'tsconfig.json')], exportDir);
+  writeFileSync(
+    join(exportDir, 'consumer-esm.mjs'),
+    `import {
+  createExportDocument,
+  validateExportDocument,
+  serializeExportDocument,
+  parseExportDocument,
+  PPTX_CAPABILITIES as ROOT_PPTX,
+  PDF_CAPABILITIES as ROOT_PDF,
+} from '@pallattu/export';
+import { PPTX_CAPABILITIES } from '@pallattu/export/pptx';
+import { PDF_CAPABILITIES } from '@pallattu/export/pdf';
+
+const doc = createExportDocument({
+  title: 'ESM Export Test',
+  sections: [{ blocks: [{ type: 'text', text: 'Hello world' }] }],
+});
+if (!validateExportDocument(doc).valid) {
+  throw new Error('ESM validateExportDocument failed');
+}
+const json = serializeExportDocument(doc);
+const parsed = parseExportDocument(json);
+if (!parsed.valid || parsed.document?.title !== 'ESM Export Test') {
+  throw new Error('ESM parseExportDocument round-trip failed');
+}
+if (PPTX_CAPABILITIES.format !== 'pptx' || ROOT_PPTX.standard !== 'ECMA-376') {
+  throw new Error('ESM @pallattu/export/pptx capabilities mismatch');
+}
+if (PDF_CAPABILITIES.format !== 'pdf' || ROOT_PDF.standard !== 'ISO-32000') {
+  throw new Error('ESM @pallattu/export/pdf capabilities mismatch');
+}
+`
+  );
+  writeFileSync(
+    join(exportDir, 'consumer-cjs.cjs'),
+    `const {
+  createExportDocument,
+  validateExportDocument,
+  serializeExportDocument,
+  parseExportDocument,
+} = require('@pallattu/export');
+const { PPTX_CAPABILITIES } = require('@pallattu/export/pptx');
+const { PDF_CAPABILITIES } = require('@pallattu/export/pdf');
+
+const doc = createExportDocument({
+  title: 'CJS Export Test',
+  sections: [{ blocks: [{ type: 'heading', level: 1, text: 'Title' }] }],
+});
+const res = parseExportDocument(serializeExportDocument(doc));
+if (!validateExportDocument(doc).valid || !res.valid || PPTX_CAPABILITIES.format !== 'pptx' || PDF_CAPABILITIES.format !== 'pdf') {
+  throw new Error('CJS @pallattu/export verification failed');
+}
+`
+  );
+  run(process.execPath, ['consumer-esm.mjs'], exportDir);
+  run(process.execPath, ['consumer-cjs.cjs'], exportDir);
+
+  // 5. Table-only isolated consumer
+  console.log('[5/10] Verifying table-only packed consumer...');
   const tableDir = join(consumersDir, 'table-only');
   mkdirSync(tableDir, { recursive: true });
   writeFileSync(
@@ -924,7 +1079,7 @@ if (typeof PallattuTable !== 'function') throw new Error('CJS/UMD missing Pallat
   run(process.execPath, ['consumer-cjs.cjs'], tableDir);
 
   // 5. Charts-only isolated consumer
-  console.log('[5/9] Verifying charts-only packed consumer...');
+  console.log('[6/10] Verifying charts-only packed consumer...');
   const chartsDir = join(consumersDir, 'charts-only');
   mkdirSync(chartsDir, { recursive: true });
   writeFileSync(
@@ -988,7 +1143,7 @@ if (typeof PallattuChart !== 'function') throw new Error('CJS/UMD missing Pallat
   run(process.execPath, ['consumer-cjs.cjs'], chartsDir);
 
   // 6. Full Studio isolated consumer
-  console.log('[6/9] Verifying full studio packed consumer...');
+  console.log('[7/10] Verifying full studio packed consumer...');
   const studioDir = join(consumersDir, 'studio');
   mkdirSync(studioDir, { recursive: true });
   writeFileSync(
@@ -1098,7 +1253,7 @@ if (deck.query({ datasetId: 'sales' }).totalRows !== 2) throw new Error('Dataset
   run(process.execPath, ['consumer-esm.mjs'], studioDir);
 
   // 7. Independent React adapter packed consumers (table-only, charts-only, ingest-only, and full studio)
-  console.log('[7/9] Verifying independent @pallattu/react packed consumers (table-only, charts-only, ingest-only, studio)...');
+  console.log('[8/10] Verifying independent @pallattu/react packed consumers (table-only, charts-only, ingest-only, studio)...');
 
   const linkReactPeers = (dir) => {
     for (const peer of ['react', 'react-dom']) {
@@ -1240,7 +1395,7 @@ if (typeof PallattuTableView !== 'object' || typeof PallattuChartView !== 'objec
   run(process.execPath, ['consumer-esm.mjs'], reactDir);
 
   // 8. Independent @pallattu/vue and @pallattu/angular packed consumers
-  console.log('[8/9] Verifying independent @pallattu/vue packed consumers (table-only, charts-only, ingest-only, studio)...');
+  console.log('[9/10] Verifying independent @pallattu/vue packed consumers (table-only, charts-only, ingest-only, studio)...');
 
   const linkVuePeers = (dir) => {
     for (const peer of ['vue', '@vue']) {
@@ -1376,7 +1531,7 @@ if (!PallattuTableView || !PallattuChartView || !PallattuIngestView) throw new E
   );
   run(process.execPath, ['consumer.mjs'], vueStudioDir);
 
-  console.log('[9/9] Verifying independent @pallattu/angular packed consumers (table-only, charts-only, ingest-only, studio)...');
+  console.log('[10/10] Verifying independent @pallattu/angular packed consumers (table-only, charts-only, ingest-only, studio)...');
 
   const linkAngularPeers = (dir) => {
     for (const peer of ['@angular', 'rxjs', 'zone.js']) {
