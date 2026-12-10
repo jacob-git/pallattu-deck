@@ -1,6 +1,6 @@
 {
   "name": "@pallattu/data",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Zero-dependency in-memory data engine for schema inference, filtering, grouping, and aggregations.",
   "type": "module",
   "main": "./dist/index.umd.cjs",

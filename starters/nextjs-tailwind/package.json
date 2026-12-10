@@ -9,10 +9,10 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@pallattu/charts": "^1.0.0",
-    "@pallattu/deck": "^1.0.0",
-    "@pallattu/react": "^1.0.0",
-    "@pallattu/table": "^1.0.0",
+    "@pallattu/charts": "^1.1.0",
+    "@pallattu/deck": "^1.1.0",
+    "@pallattu/react": "^1.1.0",
+    "@pallattu/table": "^1.1.0",
     "next": "^15.2.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"

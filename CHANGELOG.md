@@ -2,6 +2,12 @@
 
 All notable changes to the Pallattu Deck monorepo are documented in this file.
 
+## [1.1.0] - 2026-12-10
+
+- First public npm release of `@pallattu/transport`, `@pallattu/ingest`, and zero-dependency isomorphic `@pallattu/export` (`/pptx`, `/pdf`, `/schema.json`, `renderExportTemplate()`, `fillPptxTemplate()`, `buildExportPrintHtml()`, and `<pallattu-export>`) for both Browser and Node.js (`>= 18`).
+- Added `./ingest` framework adapters (`@pallattu/react/ingest`, `@pallattu/vue/ingest`, `@pallattu/angular/ingest`) and `<pallattu-ingest>` Web Component.
+- Expanded the unified docs portal (`https://deck.pallattu.dev`), interactive examples, and Recipes with dedicated `@pallattu/transport`, `@pallattu/ingest`, `@pallattu/export`, and Java / JVM Companion (`pallattu-export-java`) documentation.
+
 ## [1.0.0] - 2026-12-09
 
 - First stable major release covering all eight workspace packages (`@pallattu/data`, `@pallattu/layout`, `@pallattu/charts`, `@pallattu/table`, `@pallattu/deck`, `@pallattu/react`, `@pallattu/vue`, and `@pallattu/angular`) with semantic versioning commitments for public APIs, JSON configuration/state schemas, and `--pd-*` theme tokens.
