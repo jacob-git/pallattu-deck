@@ -1,0 +1,248 @@
+import {
+  PallattuExport,
+  buildExportDocumentFromDeckSnapshot,
+  createExportDocument,
+  registerPallattuExportElement,
+  type DeckExportSnapshot,
+  type ExportDocument,
+  type PallattuExportElement,
+} from '@pallattu/export';
+import { exportPdfAsync } from '@pallattu/export/pdf';
+import { exportPptx } from '@pallattu/export/pptx';
+
+let initialized = false;
+
+function buildCanvasChartDataUrl(): string {
+  const canvas = document.createElement('canvas');
+  canvas.width = 480;
+  canvas.height = 180;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return '';
+
+  ctx.clearRect(0, 0, 480, 180);
+  const bars = [
+    { label: 'Q1', val: 68 },
+    { label: 'Q2', val: 92 },
+    { label: 'Q3', val: 114 },
+    { label: 'Q4', val: 138 },
+  ];
+  ctx.font = '12px system-ui, sans-serif';
+  bars.forEach((b, idx) => {
+    const x = 44 + idx * 105;
+    const h = b.val;
+    const y = 148 - h;
+    ctx.fillStyle = idx === 3 ? '#2563eb' : '#60a5fa';
+    ctx.fillRect(x, y, 56, h);
+    ctx.fillStyle = '#475569';
+    ctx.fillText(b.label, x + 18, 166);
+  });
+  return canvas.toDataURL('image/png');
+}
+
+function createSampleExportDocument(): ExportDocument {
+  const chartDataUrl = buildCanvasChartDataUrl();
+  return createExportDocument({
+    title: 'Quarterly Revenue & Margin Pack',
+    subtitle: 'Q4 Operating Review',
+    author: 'Pallattu Export Demo',
+    createdAt: '2026-12-09T20:00:00Z',
+    page: { pdfSize: 'letter', slideAspect: '16:9', showPageNumbers: true, footerText: 'Sample Financial Pack' },
+    sections: [
+      {
+        title: 'Executive Highlights',
+        subtitle: 'Consolidated revenue and margin performance',
+        blocks: [
+          {
+            type: 'kpiRow',
+            items: [
+              { label: 'Net Revenue', value: '$4.2M', delta: '+14%', tone: 'positive' },
+              { label: 'Gross Margin', value: '71.4%', delta: '+1.8 pts', tone: 'positive' },
+              { label: 'Net Retention', value: '114%', delta: '+2.0 pts', tone: 'positive' },
+            ],
+          },
+          {
+            type: 'text',
+            variant: 'callout',
+            tone: 'positive',
+            text: 'Enterprise expansion drove Q4 performance ahead of plan across all regions.',
+          },
+          ...(chartDataUrl
+            ? [
+                {
+                  type: 'image' as const,
+                  dataUrl: chartDataUrl,
+                  mimeType: 'image/png' as const,
+                  widthPx: 480,
+                  heightPx: 180,
+                  alt: 'Quarterly revenue bar chart',
+                  caption: 'Canvas RGBA chart snapshot embedded directly into PPTX and PDF',
+                },
+              ]
+            : []),
+          {
+            type: 'table',
+            caption: 'Regional Breakdown',
+            columns: [
+              { key: 'region', label: 'Region', align: 'left', widthRatio: 2 },
+              { key: 'revenue', label: 'Revenue', align: 'right', format: 'currency', widthRatio: 1 },
+              { key: 'share', label: 'Share', align: 'right', format: 'percent', widthRatio: 1 },
+            ],
+            rows: [
+              { region: 'North America', revenue: 2400000, share: 0.571 },
+              { region: 'Europe', revenue: 1200000, share: 0.286 },
+              { region: 'Asia-Pacific', revenue: 600000, share: 0.143 },
+            ],
+            totalsRow: { region: 'Total', revenue: 4200000, share: 1 },
+          },
+        ],
+      },
+    ],
+  });
+}
+
+const SAMPLE_DECK_SNAPSHOT: DeckExportSnapshot = {
+  id: 'sales-ops-deck',
+  title: 'Sales Operations Overview',
+  subtitle: 'Adapted from Dashboard Snapshot',
+  activePageId: 'p-exec',
+  activeFilters: [
+    { field: 'region', label: 'Region', value: ['North America', 'EMEA'] },
+    { field: 'segment', label: 'Segment', value: 'Enterprise' },
+  ],
+  pages: [{ id: 'p-exec', title: 'Executive View', subtitle: 'Reading-order layout' }],
+  widgets: [
+    {
+      id: 'w-table',
+      title: 'Top Accounts',
+      type: 'table',
+      pageId: 'p-exec',
+      position: { x: 0, y: 2, w: 12, h: 4 },
+      table: {
+        columns: [
+          { key: 'account', label: 'Account' },
+          { key: 'arr', label: 'ARR', align: 'right', format: 'currency' },
+        ],
+        rows: [
+          { account: 'Northwind Traders', arr: 420000 },
+          { account: 'Contoso Enterprise', arr: 315000 },
+        ],
+        totalsRow: { account: 'Total', arr: 735000 },
+      },
+    },
+    {
+      id: 'w-kpi-1',
+      title: 'Pipeline',
+      type: 'kpi',
+      pageId: 'p-exec',
+      position: { x: 0, y: 0, w: 4, h: 2 },
+      kpi: { value: '$14.8M', delta: '+18%', tone: 'positive' },
+    },
+    {
+      id: 'w-kpi-2',
+      title: 'Win Rate',
+      type: 'kpi',
+      pageId: 'p-exec',
+      position: { x: 4, y: 0, w: 4, h: 2 },
+      kpi: { value: '34.2%', delta: '+2.4 pts', tone: 'positive' },
+    },
+  ],
+};
+
+export function initStandaloneExport(): void {
+  if (initialized) return;
+  const panelMount = document.getElementById('export-panel-mount');
+  const previewFrame = document.getElementById('export-print-preview-frame') as HTMLIFrameElement | null;
+  const adapterMount = document.getElementById('export-adapter-mount');
+  const wcMount = document.getElementById('export-wc-mount');
+  if (!panelMount || !adapterMount || !wcMount) return;
+
+  initialized = true;
+  registerPallattuExportElement();
+
+  const sampleDoc = createSampleExportDocument();
+
+  new PallattuExport(panelMount, {
+    document: sampleDoc,
+    defaultFormat: 'pptx',
+    onPrintPreview: (html) => {
+      if (previewFrame) {
+        previewFrame.hidden = false;
+        previewFrame.srcdoc = html;
+      }
+    },
+    onServerExport: async ({ format, signal }) =>
+      new Promise((resolve, reject) => {
+        const timer = setTimeout(() => {
+          resolve({ jobId: `job-${format}-demo`, message: `Server job job-${format}-demo ready.` });
+        }, 900);
+        signal.addEventListener(
+          'abort',
+          () => {
+            clearTimeout(timer);
+            const err = new Error('Server export cancelled');
+            err.name = 'AbortError';
+            reject(err);
+          },
+          { once: true }
+        );
+      }),
+  });
+
+  // Card 2: Deck Snapshot Adapter preview + instant export checks
+  const adapted = buildExportDocumentFromDeckSnapshot(SAMPLE_DECK_SNAPSHOT, { scope: 'activePage' });
+  const adapterControls = document.createElement('div');
+  adapterControls.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;';
+  const btnPptx = document.createElement('button');
+  btnPptx.type = 'button';
+  btnPptx.className = 'btn btn-sm';
+  btnPptx.id = 'btn-adapter-pptx';
+  btnPptx.textContent = 'Build Adapted PPTX';
+  const btnPdf = document.createElement('button');
+  btnPdf.type = 'button';
+  btnPdf.className = 'btn btn-sm';
+  btnPdf.id = 'btn-adapter-pdf';
+  btnPdf.textContent = 'Build Adapted PDF';
+  const adapterStatus = document.createElement('span');
+  adapterStatus.id = 'adapter-export-status';
+  adapterStatus.style.cssText = 'font-size:12px;color:var(--pd-text-muted);align-self:center;';
+  adapterStatus.setAttribute('role', 'status');
+  adapterStatus.setAttribute('aria-live', 'polite');
+
+  btnPptx.addEventListener('click', () => {
+    const res = exportPptx(adapted);
+    adapterStatus.textContent = `Adapted PPTX built: ${res.bytes.byteLength} bytes (${res.pageCount} slides).`;
+  });
+  btnPdf.addEventListener('click', async () => {
+    const res = await exportPdfAsync(adapted);
+    adapterStatus.textContent = `Adapted PDF built: ${res.bytes.byteLength} bytes (${res.pageCount} pages).`;
+  });
+
+  const pre = document.createElement('pre');
+  pre.id = 'adapter-doc-preview';
+  pre.style.cssText =
+    'margin:0;padding:10px;border-radius:8px;background:var(--pd-surface-subtle);border:1px solid var(--pd-border);font-size:12px;overflow:auto;max-height:220px;';
+  pre.textContent = JSON.stringify(
+    {
+      title: adapted.title,
+      sections: adapted.sections.map((s) => ({
+        title: s.title,
+        blockTypes: s.blocks.map((b) => b.type),
+      })),
+    },
+    null,
+    2
+  );
+
+  adapterControls.append(btnPptx, btnPdf, adapterStatus);
+  adapterMount.replaceChildren(adapterControls, pre);
+
+  // Card 3: Declarative <pallattu-export> Web Component
+  const el = document.createElement('pallattu-export') as PallattuExportElement;
+  el.id = 'export-wc-demo';
+  el.setAttribute('format', 'pdf');
+  const script = document.createElement('script');
+  script.type = 'application/json';
+  script.textContent = JSON.stringify(adapted);
+  el.appendChild(script);
+  wcMount.replaceChildren(el);
+}

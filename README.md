@@ -15,7 +15,7 @@ The standalone Table includes pinned records, manual row ordering, column fittin
 ## Why Pallattu?
 
 - **Adopt one piece or the full studio:** Install `@pallattu/table`, `@pallattu/charts`, or `@pallattu/deck` independently. Foundation packages keep `"dependencies": {}` and never force a framework or studio bundle.
-- **Measured `v1.0.0` bundle sizes (ESM gzip):** `@pallattu/data` `11.02 kB`, `@pallattu/layout` `2.92 kB`, `@pallattu/transport` `9.05 kB`, `@pallattu/ingest` `22.29 kB`, `@pallattu/table` `58.15 kB`, `@pallattu/charts` `65.65 kB`, `@pallattu/deck` `69.63 kB` (+ `4.44 kB` CSS), and thin React/Vue subpaths under `0.85 kB`.
+- **Measured `v1.0.0` bundle sizes (ESM gzip):** `@pallattu/data` `11.02 kB`, `@pallattu/layout` `2.92 kB`, `@pallattu/transport` `9.05 kB`, `@pallattu/ingest` `22.29 kB`, `@pallattu/export/pdf` `11.12 kB` (`/pptx` `10.50 kB`), `@pallattu/table` `58.15 kB`, `@pallattu/charts` `65.65 kB`, `@pallattu/deck` `69.63 kB` (+ `4.44 kB` CSS), and thin React/Vue subpaths under `0.85 kB`.
 - **Measured browser performance (Playwright CI):** 50,000-row x 6-col Table initializes in ~140 ms (bounded to ~28 rendered DOM rows), 120-column wide Table initializes in 4-5 ms, 10,000-point dense line charts downsample in 2-3 ms, and 7-widget Studio cross-filters propagate in ~100 ms with 0 DOM leaks across mount/destroy cycles.
 - **Host-owned data and strict CSP safety:** Runs 100% client-side with zero telemetry or `eval`/`new Function()`. JSON config serialization validates schema and separates layout from tenant data and credentials.
 - **Keyboard and accessibility baseline:** Verified ARIA grid semantics, keyboard focus restoration, accessible SVG summaries, and light/dark theme contrast across Chromium, Firefox, and WebKit.
@@ -34,6 +34,7 @@ The standalone Table includes pinned records, manual row ordering, column fittin
 | `@pallattu/layout` | Standalone responsive grid layout math (collision resolution, vertical compaction, breakpoints) and Pointer Events drag/resize controller | None (`{}`) |
 | `@pallattu/transport` | Standalone composable `fetch` middleware (TTL/SWR response caching with LRU eviction, deduplication, concurrency limits, retries with `Retry-After`, timeouts), `POST` SSE and NDJSON streaming readers, and structural adapters for remote Table, async Deck, and live Charts | None (`{}`) |
 | `@pallattu/ingest` | Standalone client-side CSV, TSV, and native XLSX ingestion engine (streaming parser, ZIP/OpenXML reader, column auto-mapper & presets, locale-aware validation, failed-row CSV export, chunked upload, `PallattuIngest` wizard UI, and `<pallattu-ingest>`) | None (`{}`) |
+| `@pallattu/export` | Standalone isomorphic PPTX (ECMA-376) and PDF (ISO 32000) export SDK with `/pptx` and `/pdf` subpaths, print-ready HTML composer, structural `@pallattu/deck` snapshot adapter, `PallattuExport` UI, and `<pallattu-export>` Web Component | None (`{}`) |
 
 ## Try in StackBlitz
 
@@ -55,6 +56,7 @@ Copy-pasteable examples verified against `v1.0.0` TypeScript APIs in [docs/recip
 - [Interactive pivot table with saved views and linked range chart](docs/recipes.md#4-interactive-pivot-table-with-saved-views-and-linked-range-chart)
 - [Resilient remote Table, async Deck queries, and live SSE telemetry with `@pallattu/transport`](docs/recipes.md#5-resilient-remote-table-async-deck-queries-and-live-sse-telemetry-with-pallattutransport)
 - [Client-side CSV/XLSX import wizard with schema validation, failed-row export, and chunked upload using `@pallattu/ingest`](docs/recipes.md#6-client-side-csvxlsx-import-wizard-with-schema-validation-failed-row-export-and-chunked-upload-using-pallattuingest)
+- [Instant PPTX, PDF, and Print HTML export (plus Dashboard adapter) using `@pallattu/export`](docs/recipes.md#7-instant-pptx-pdf-and-print-html-export-using-pallattuexport)
 
 ## React Quick Start
 

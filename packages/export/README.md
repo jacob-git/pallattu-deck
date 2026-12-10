@@ -10,7 +10,7 @@ npm install @pallattu/export
 
 Subpath entry points are available so consumers can import only the format surface they need:
 
-- `@pallattu/export`: Full SDK (`ExportDocument` creation, validation, serialization, PPTX + PDF generation, and format capabilities).
+- `@pallattu/export`: Full SDK (`ExportDocument` creation, validation, serialization, PPTX + PDF generation, `@pallattu/deck` snapshot adapter, `PallattuExport` UI, and `<pallattu-export>`).
 - `@pallattu/export/pptx`: Zero-dependency OpenXML `.pptx` generator (`exportPptx`, `downloadPptx`) and ECMA-376 capability metadata.
 - `@pallattu/export/pdf`: Zero-dependency ISO 32000 `.pdf` generator (`exportPdf`, `exportPdfAsync`, `downloadPdf`, `downloadPdfAsync`), `buildExportPrintHtml()`, and ISO-32000 capability metadata.
 
@@ -53,18 +53,51 @@ const doc = createExportDocument({
   ],
 });
 
-// Isomorphic PPTX and PDF bytes (works in Node.js and browsers)
 const pptxArtifact = exportPptx(doc);
 const pdfArtifact = exportPdf(doc);
-// Use exportPdfAsync(doc) / downloadPdfAsync(doc) when embedding RGBA PNGs (such as <canvas> charts)
 const asyncPdfArtifact = await exportPdfAsync(doc);
-// Print-ready HTML with @page CSS and vector SVGs:
 const printHtml = buildExportPrintHtml(doc);
 
-// Portable JSON round-trip:
 const json = serializeExportDocument(doc, { encodeBinaryMedia: true });
 const parsed = parseExportDocument(json);
 console.log(pptxArtifact.pageCount, pdfArtifact.pageCount, asyncPdfArtifact.bytes.byteLength, printHtml.length, parsed.valid);
+```
+
+## Embeddable UI, Web Component & Deck Adapter
+
+```ts
+import {
+  PallattuExport,
+  buildExportDocumentFromDeckSnapshot,
+  registerPallattuExportElement,
+} from '@pallattu/export';
+
+const doc = buildExportDocumentFromDeckSnapshot({
+  title: 'Executive Dashboard',
+  activeFilters: [{ field: 'region', label: 'Region', value: 'North America' }],
+  widgets: [
+    { id: 'w1', title: 'Revenue', type: 'kpi', position: { x: 0, y: 0, w: 4, h: 2 }, kpi: { value: '$4.2M', delta: '+14%', tone: 'positive' } },
+    { id: 'w2', title: 'Quarterly Table', type: 'table', position: { x: 0, y: 2, w: 12, h: 4 }, table: { columns: [{ key: 'q', label: 'Quarter' }], rows: [{ q: 'Q4' }] } },
+  ],
+});
+
+// Mount accessible export controls
+const exporter = new PallattuExport(document.getElementById('export-host')!, {
+  document: doc,
+  defaultFormat: 'pptx',
+  onServerExport: async ({ document: payload, format, signal }) => {
+    const res = await fetch('/v1/exports', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ document: payload, format }),
+      signal,
+    });
+    return res.json();
+  },
+});
+
+// Or register <pallattu-export> custom element
+registerPallattuExportElement();
 ```
 
 ## Key Public Exports
@@ -75,17 +108,13 @@ console.log(pptxArtifact.pageCount, pdfArtifact.pageCount, asyncPdfArtifact.byte
 | `createExportDocument(input)` | Applies `version: 1`, validates, and returns a cloned `ExportDocument`. |
 | `validateExportDocument(input, options?)` | Validates structure, types, media rules, and credentials with field-level paths. |
 | `assertValidExportDocument(input, options?)` | Returns a validated `ExportDocument` or throws `ExportValidationError`. |
-| `exportPptx(doc, options?)` | Builds a self-contained ECMA-376 `.pptx` `ExportArtifact` (`Uint8Array`) in Browser or Node.js. |
-| `downloadPptx(doc, options?)` | Triggers an instant browser `.pptx` file download and returns the `ExportArtifact`. |
-| `exportPdf(doc, options?)` | Builds a self-contained ISO 32000 `.pdf` `ExportArtifact` (`Uint8Array`) synchronously. |
-| `exportPdfAsync(doc, options?)` | Builds a `.pdf` `ExportArtifact` asynchronously, decoding RGBA PNG transparency into PDF `/SMask` streams. |
+| `exportPptx(doc, options?)` / `downloadPptx(doc, options?)` | Builds or downloads an ECMA-376 `.pptx` `ExportArtifact` in Browser or Node.js. |
+| `exportPdf(doc, options?)` / `exportPdfAsync(doc, options?)` | Builds an ISO 32000 `.pdf` `ExportArtifact` synchronously or with RGBA PNG `/SMask` decoding. |
 | `downloadPdf(doc, options?)` / `downloadPdfAsync(doc, options?)` | Triggers an instant browser `.pdf` file download and returns the `ExportArtifact`. |
 | `buildExportPrintHtml(doc, options?)` | Builds a self-contained HTML5 document with `@page` CSS, `print-color-adjust: exact`, and sanitized inline SVGs. |
-| `prepareSerializableExportDocument(doc)` | Encodes in-memory image `Uint8Array` buffers into base64 data URLs for JSON persistence. |
-| `serializeExportDocument(doc, options?)` | Validates serializability and outputs JSON string. |
-| `parseExportDocument(json, options?)` | Safely parses JSON and validates the resulting `ExportDocument`. |
-| `cloneExportDocument(doc)` | Deep-clones an `ExportDocument` including `Uint8Array` media buffers. |
-| `encodeBytesToBase64(bytes)` | Pure JS base64 encoder safe in browsers, Node.js, and edge runtimes. |
+| `buildExportDocumentFromDeckSnapshot(snapshot, options?)` | Structural adapter converting a dashboard snapshot (reading order, KPIs, charts, tables, active filters) into `ExportDocument`. |
+| `PallattuExport` / `PallattuExportElement` / `registerPallattuExportElement()` | Accessible export control UI and `<pallattu-export>` Web Component with keyboard support and `aria-live` status updates. |
+| `prepareSerializableExportDocument(doc)` / `serializeExportDocument(doc, options?)` / `parseExportDocument(json, options?)` | Portable JSON serialization and round-trip parsing. |
 | `PPTX_CAPABILITIES` / `PDF_CAPABILITIES` | Format standard and runtime capability descriptors. |
 
 ## Built-In PDF Fonts vs. Full Unicode / RTL

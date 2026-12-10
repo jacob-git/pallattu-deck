@@ -4,7 +4,7 @@ const DEV_BASE = 'http://127.0.0.1:4173';
 
 async function selectProduct(
   page: Page,
-  product: 'studio' | 'table' | 'charts' | 'transport' | 'ingest' | 'layout'
+  product: 'studio' | 'table' | 'charts' | 'transport' | 'ingest' | 'export' | 'layout'
 ): Promise<void> {
   await page.locator('#btn-products-menu').click();
   await page.locator(`#products-dropdown-menu [data-product-nav="${product}"]`).click();
@@ -110,6 +110,18 @@ test.describe('Docs Portal, Interactive Theme Builder, and Quick Search', () => 
     );
     await expect(page.locator('body')).toHaveAttribute('data-product', 'ingest');
     await expect(page.locator('#install-pill-cmd')).toHaveText('npm i @pallattu/ingest');
+
+    // Quick search finds Export symbols and navigates directly to Export docs
+    await page.locator('#btn-quick-search').click();
+    await expect(page.locator('#quick-search-modal')).toBeVisible();
+    await page.locator('#quick-search-input').fill('onServerExport');
+    await expect(page.locator('#quick-search-list .qs-item').first()).toContainText(
+      'Deck Adapter & Export UI'
+    );
+    await page.locator('#quick-search-input').press('Enter');
+    await expect(page.locator('#docs-content-root h2')).toHaveText('Deck Adapter & Export UI');
+    await expect(page.locator('body')).toHaveAttribute('data-product', 'export');
+    await expect(page.locator('#install-pill-cmd')).toHaveText('npm i @pallattu/export');
 
     // Quick search finds per-product framework adapter docs directly
     await page.locator('#btn-quick-search').click();

@@ -1,4 +1,5 @@
 import { CHARTS_API_PAGES } from './docs-charts-api.js';
+import { EXPORT_API_PAGES } from './docs-export-api.js';
 import { FRAMEWORK_DOC_PAGES } from './docs-frameworks.js';
 import { INGEST_API_PAGES } from './docs-ingest-api.js';
 import { STUDIO_API_PAGES } from './docs-studio-api.js';
@@ -37,6 +38,9 @@ npm install @pallattu/transport
 
 # Standalone Client-Side CSV/TSV/XLSX Ingestion & Wizard UI (zero dependencies)
 npm install @pallattu/ingest
+
+# Standalone Isomorphic PPTX & PDF Export SDK (zero dependencies)
+npm install @pallattu/export
 
 # Full Embeddable Dashboard Studio (includes table, charts, data, layout)
 npm install @pallattu/deck
@@ -125,6 +129,7 @@ const chart = new PallattuChart(document.getElementById('chart')!, {
   ...STUDIO_API_PAGES,
   ...TRANSPORT_API_PAGES,
   ...INGEST_API_PAGES,
+  ...EXPORT_API_PAGES,
   ...FRAMEWORK_DOC_PAGES,
   {
     id: 'theming-api',
@@ -191,6 +196,8 @@ const chart = new PallattuChart(document.getElementById('chart')!, {
             ['@pallattu/layout', '0', '2.9 kB', '2.7 kB', 'none'],
             ['@pallattu/transport', '0', '9.1 kB', '8.0 kB', 'none'],
             ['@pallattu/ingest', '0', '22.3 kB', '20.3 kB', 'none'],
+            ['@pallattu/export/pdf', '0', '11.1 kB (+5.9 kB shared)', '10.1 kB CJS', 'none'],
+            ['@pallattu/export/pptx', '0', '10.5 kB (+5.9 kB shared)', '9.5 kB CJS', 'none'],
             ['@pallattu/charts', '0', '23.5 kB', '20.5 kB', 'none'],
             ['@pallattu/table', '0', '23.7 kB', '21.4 kB', 'none'],
             ['@pallattu/deck', '4 internal @pallattu/*', '33.0 kB', '29.5 kB', '2.6 kB'],
@@ -225,6 +232,7 @@ const chart = new PallattuChart(document.getElementById('chart')!, {
             ['Live streaming transactions & 100K remote row model', 'Table: [Live Stream](#example/standalone-stream-table), [100K Remote](#example/standalone-remote-table)', 'Async query adapters with TTL cache & refresh', '[Rows API](#docs/table-rows-api) / [Modeling API](#docs/studio-modeling-widgets-api)'],
             ['Composable HTTP transport, caching, SSE/NDJSON streaming & remote adapters', '@pallattu/transport: TTL/SWR LRU cache, middleware pipeline, fetchJson, POST SSE & NDJSON streams', 'createHttpRemoteRowSource, createHttpAsyncQueryAdapter & connectStreamToSink', '[Transport API](#docs/transport-api) / [Caching & SWR](#docs/transport-cache-api) / [Streaming](#docs/transport-streaming-api) / [Adapters](#docs/transport-adapters-api)'],
             ['Client-side CSV/TSV/XLSX import, mapping, validation & chunked upload', '@pallattu/ingest: streaming delimited & XLSX parser, fuzzy column mapper, validation, PallattuIngest & <pallattu-ingest>', 'Zero cross-package dependencies; pair onCommit with @pallattu/transport or load validated rows into Table/Deck', '[Ingest API](#docs/ingest-api) / [Parsing](#docs/ingest-parsing-api) / [Mapping & Validation](#docs/ingest-mapping-validation-api) / [Commit & UI](#docs/ingest-commit-ui-api)'],
+            ['Isomorphic PPTX & PDF generation, print HTML & dashboard snapshot adapter', '@pallattu/export: ECMA-376 .pptx writer (/pptx), ISO 32000 .pdf writer & print HTML (/pdf), PallattuExport & <pallattu-export>', 'Zero cross-package dependencies; bridge Deck snapshots via buildExportDocumentFromDeckSnapshot()', '[Export API](#docs/export-api) / [PPTX & PDF Writers](#docs/export-pptx-pdf-api) / [Deck Adapter & UI](#docs/export-ui-deck-api)'],
             ['21 SVG chart families (combo, stacked area, funnel, treemap, bullet, waterfall, boxPlot, heatmap)', 'Charts: [Explorer](#example/standalone-explorer), [Stacked & 100% Area](#example/standalone-stacked-area), [Conversion Funnel](#example/standalone-funnel), [Product Treemap](#example/standalone-treemap), [Regional Bullet](#example/standalone-bullet), [Series Styling & Labels](#example/standalone-series-styling), [Small Multiples](#example/standalone-small-multiples), [Intervals & Error Bars](#example/standalone-intervals), [Bubble](#example/standalone-bubble), [Normalized (+/-)](#example/standalone-normalized), [Waterfall](#example/standalone-waterfall)', 'Built-in Studio Chart widget supports all 21 families (including stackedArea, normalizedStackedArea, funnel, treemap, bullet, sizeField, valueField, bins, zoom, brush, sharedTooltip, facet)', '[Charts API](#docs/charts-api) / [Studio Parity](#docs/studio-modeling-widgets-api)'],
             ['Zoom/pan, navigator, brush, crosshair, downsampling, chart-grid sync', 'Charts: [Explorer & Sync](#example/standalone-explorer), [Point Selection & Lasso](#example/standalone-point-selection), [Incremental Updates](#example/standalone-incremental), [10K Downsample](#example/standalone-dense)', 'Cross-filtering & drill-through built into Studio widgets', '[Interactivity API](#docs/charts-interactivity-api)'],
             ['Semantic joins, distinct conditional counts, post-agg expressions, annotations', 'Data engine (@pallattu/data)', 'Studio Returns Report (Finished & Blank templates in Studio)', '[Modeling API](#docs/studio-modeling-widgets-api)'],
@@ -273,7 +281,7 @@ const chart = new PallattuChart(document.getElementById('chart')!, {
         id: 'csp-exports',
         heading: 'CSP Compatibility & Safe Exports',
         paragraphs: [
-          'No eval(), new Function(), or dynamic script injection is used anywhere in @pallattu/data, @pallattu/layout, @pallattu/transport, @pallattu/ingest, @pallattu/charts, @pallattu/table, or @pallattu/deck. Calculated expressions use a safe recursive-descent parser with cycle detection.',
+          'No eval(), new Function(), or dynamic script injection is used anywhere in @pallattu/data, @pallattu/layout, @pallattu/transport, @pallattu/ingest, @pallattu/export, @pallattu/charts, @pallattu/table, or @pallattu/deck. Calculated expressions use a safe recursive-descent parser with cycle detection.',
           'When exporting CSV from @pallattu/table, enable escapeFormulas: true to neutralize spreadsheet formula prefixes (=, +, -, @). Custom cell renderers, detail renderers, and custom widgets are host-supplied code and should use textContent or sanitize untrusted HTML.',
         ],
       },

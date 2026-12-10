@@ -554,3 +554,65 @@ export function mountOrdersImporter(hostEl: HTMLElement) {
   return wizard;
 }
 ```
+
+---
+
+## 7. Instant PPTX, PDF, and Print HTML export using `@pallattu/export`
+
+Build an `ExportDocument` directly or translate a dashboard snapshot with `buildExportDocumentFromDeckSnapshot()`, then trigger instant PPTX or PDF downloads or mount the accessible `PallattuExport` UI / `<pallattu-export>` Web Component:
+
+```ts
+import {
+  PallattuExport,
+  buildExportDocumentFromDeckSnapshot,
+  registerPallattuExportElement,
+} from '@pallattu/export';
+import { exportPptx } from '@pallattu/export/pptx';
+import { buildExportPrintHtml, exportPdfAsync } from '@pallattu/export/pdf';
+
+const doc = buildExportDocumentFromDeckSnapshot({
+  title: 'Quarterly Revenue Review',
+  activeFilters: [{ field: 'region', label: 'Region', value: 'North America' }],
+  widgets: [
+    {
+      id: 'kpi-rev',
+      title: 'Net Revenue',
+      type: 'kpi',
+      position: { x: 0, y: 0, w: 4, h: 2 },
+      kpi: { value: '$4.2M', delta: '+14%', tone: 'positive' },
+    },
+    {
+      id: 'tbl-regions',
+      title: 'Regional Breakdown',
+      type: 'table',
+      position: { x: 0, y: 2, w: 12, h: 4 },
+      table: {
+        columns: [
+          { key: 'region', label: 'Region' },
+          { key: 'revenue', label: 'Revenue', align: 'right', format: 'currency' },
+        ],
+        rows: [
+          { region: 'North America', revenue: 2400000 },
+          { region: 'Europe', revenue: 1800000 },
+        ],
+        totalsRow: { region: 'Total', revenue: 4200000 },
+      },
+    },
+  ],
+});
+
+// Headless generation in Browser or Node.js
+const pptxArtifact = exportPptx(doc);
+const pdfArtifact = await exportPdfAsync(doc);
+const printHtml = buildExportPrintHtml(doc);
+console.log(pptxArtifact.pageCount, pdfArtifact.pageCount, printHtml.length);
+
+// Or mount the accessible UI / register <pallattu-export>
+export function mountExportPanel(hostEl: HTMLElement) {
+  registerPallattuExportElement();
+  return new PallattuExport(hostEl, {
+    document: doc,
+    defaultFormat: 'pptx',
+  });
+}
+```

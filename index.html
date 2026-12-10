@@ -335,6 +335,7 @@
       body[data-product="charts"] .sidebar-product-panel[data-sidebar-product="charts"],
       body[data-product="transport"] .sidebar-product-panel[data-sidebar-product="transport"],
       body[data-product="ingest"] .sidebar-product-panel[data-sidebar-product="ingest"],
+      body[data-product="export"] .sidebar-product-panel[data-sidebar-product="export"],
       body[data-product="layout"] .sidebar-product-panel[data-sidebar-product="layout"] {
         display: flex;
       }
@@ -510,6 +511,7 @@
       body[data-product="charts"] .hero-product-panel[data-hero-product="charts"],
       body[data-product="transport"] .hero-product-panel[data-hero-product="transport"],
       body[data-product="ingest"] .hero-product-panel[data-hero-product="ingest"],
+      body[data-product="export"] .hero-product-panel[data-hero-product="export"],
       body[data-product="layout"] .hero-product-panel[data-hero-product="layout"] {
         display: block;
       }
@@ -1712,6 +1714,13 @@
                   </span>
                   <span class="nav-dropdown-item-desc">Client-side CSV/XLSX import, mapping &amp; validation</span>
                 </button>
+                <button type="button" role="menuitem" class="nav-dropdown-item" data-product-nav="export" data-tab="export">
+                  <span class="nav-dropdown-item-row">
+                    <span class="nav-dropdown-item-title">Export</span>
+                    <span class="nav-dropdown-item-pkg">@pallattu/export</span>
+                  </span>
+                  <span class="nav-dropdown-item-desc">Zero-dependency PPTX, PDF &amp; print-ready HTML export</span>
+                </button>
                 <button type="button" role="menuitem" class="nav-dropdown-item" data-product-nav="layout" data-tab="layout">
                   <span class="nav-dropdown-item-row">
                     <span class="nav-dropdown-item-title">Foundations</span>
@@ -1773,6 +1782,12 @@
                   <span class="nav-dropdown-item-row">
                     <span class="nav-dropdown-item-title">Ingest &amp; Wizard API</span>
                     <span class="nav-dropdown-item-pkg">@pallattu/ingest</span>
+                  </span>
+                </button>
+                <button type="button" role="menuitem" class="nav-dropdown-item" data-top-doc="export-api">
+                  <span class="nav-dropdown-item-row">
+                    <span class="nav-dropdown-item-title">Export &amp; Document API</span>
+                    <span class="nav-dropdown-item-pkg">@pallattu/export</span>
                   </span>
                 </button>
                 <div class="nav-dropdown-divider" role="separator"></div>
@@ -1966,6 +1981,22 @@
             <button type="button" class="sidebar-item" data-doc="ingest-vue">Vue</button>
             <button type="button" class="sidebar-item" data-doc="ingest-angular">Angular</button>
             <button type="button" class="sidebar-item" data-doc="ingest-web-component">Web Component</button>
+          </div>
+
+          <!-- Export Scoped Sidebar -->
+          <div class="sidebar-product-panel" data-sidebar-product="export">
+            <div class="sidebar-heading"><span>Pallattu Export</span><code>@pallattu/export</code></div>
+            <button type="button" class="sidebar-item" data-product-home="export">Export Overview</button>
+
+            <div class="sidebar-heading" style="margin-top:10px;"><span>Interactive Examples</span><code>Zero Deps</code></div>
+            <button type="button" class="sidebar-item" data-tab-jump="export" data-scroll-target="standalone-export-panel">Export Controls UI</button>
+            <button type="button" class="sidebar-item" data-tab-jump="export" data-scroll-target="standalone-export-deck-adapter">Deck Snapshot Adapter</button>
+            <button type="button" class="sidebar-item" data-tab-jump="export" data-scroll-target="standalone-export-wc">&lt;pallattu-export&gt; Element</button>
+
+            <div class="sidebar-heading" style="margin-top:12px;"><span>Documentation</span><code>Export API</code></div>
+            <button type="button" class="sidebar-item" data-doc="export-api">Export API Overview</button>
+            <button type="button" class="sidebar-item" data-doc="export-pptx-pdf-api">PPTX &amp; PDF Writers</button>
+            <button type="button" class="sidebar-item" data-doc="export-ui-deck-api">Deck Adapter &amp; UI</button>
           </div>
 
           <!-- Foundations (Layout & Data) Scoped Sidebar -->
@@ -2491,6 +2522,95 @@
                 <div class="product-card-footer">
                   <span class="product-stat">WCAG 2.2 AA</span>
                   <button type="button" class="product-link-btn" data-hero-doc="ingest-commit-ui-api">UI &amp; Commit Docs →</button>
+                </div>
+              </article>
+            </div>
+          </div>
+
+          <!-- Export Dedicated Homepage Hero -->
+          <div class="hero-product-panel" data-hero-product="export">
+            <div class="home-hero-top">
+              <div class="hero-copy">
+                <span class="hero-eyebrow">Zero Runtime Dependencies · @pallattu/export</span>
+                <h1>Isomorphic PPTX, PDF &amp; Print HTML Export SDK</h1>
+                <p>
+                  Generate native OpenXML .pptx decks and ISO 32000 .pdf documents directly in browsers or Node.js from a single ExportDocument v1 contract, or bridge dashboard snapshots with zero coupling.
+                </p>
+                <div class="hero-frameworks">
+                  <span class="hero-fw-badge">@pallattu/export/pptx (10.5 kB gzip)</span>
+                  <span class="hero-fw-badge">@pallattu/export/pdf (11.1 kB gzip)</span>
+                  <span class="hero-fw-badge">PallattuExport UI</span>
+                  <span class="hero-fw-badge">&lt;pallattu-export&gt;</span>
+                </div>
+                <div class="hero-ctas">
+                  <button type="button" class="cta-primary" data-hero-scroll="standalone-export-panel">Try Live Exporter ↓</button>
+                  <button type="button" class="cta-secondary" data-hero-doc="export-api">Export API Docs</button>
+                  <button type="button" class="cta-secondary" data-hero-doc="export-pptx-pdf-api">PPTX &amp; PDF Writers</button>
+                  <button type="button" class="cta-secondary" data-hero-doc="export-ui-deck-api">Deck Adapter &amp; UI</button>
+                </div>
+              </div>
+              <div class="hero-metrics">
+                <div class="metric-chip">
+                  <div class="metric-val">10.5 kB</div>
+                  <div class="metric-lbl">/pptx ESM gzip</div>
+                </div>
+                <div class="metric-chip">
+                  <div class="metric-val">11.1 kB</div>
+                  <div class="metric-lbl">/pdf ESM gzip</div>
+                </div>
+                <div class="metric-chip">
+                  <div class="metric-val">0 deps</div>
+                  <div class="metric-lbl">Browser + Node</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="product-cards">
+              <article class="product-card">
+                <div>
+                  <div class="product-card-top">
+                    <h2>Native OpenXML PPTX</h2>
+                    <span class="product-pkg">exportPptx</span>
+                  </div>
+                  <p style="margin-top:8px;">
+                    Emits editable slide text, KPI cards, paginated &lt;a:tbl&gt; tables, embedded PNG/JPEG charts, and speaker notes across PowerPoint, Keynote, LibreOffice, and Google Slides.
+                  </p>
+                </div>
+                <div class="product-card-footer">
+                  <span class="product-stat">ECMA-376</span>
+                  <button type="button" class="product-link-btn" data-hero-doc="export-pptx-pdf-api">PPTX Docs →</button>
+                </div>
+              </article>
+
+              <article class="product-card">
+                <div>
+                  <div class="product-card-top">
+                    <h2>Client PDF &amp; Print HTML</h2>
+                    <span class="product-pkg">exportPdfAsync</span>
+                  </div>
+                  <p style="margin-top:8px;">
+                    Generates one-click ISO 32000 PDFs with /Outlines bookmarks and canvas RGBA /SMask transparency alongside @page print-ready HTML with sanitized vector SVGs.
+                  </p>
+                </div>
+                <div class="product-card-footer">
+                  <span class="product-stat">ISO 32000</span>
+                  <button type="button" class="product-link-btn" data-hero-doc="export-pptx-pdf-api">PDF Docs →</button>
+                </div>
+              </article>
+
+              <article class="product-card">
+                <div>
+                  <div class="product-card-top">
+                    <h2>Deck Adapter &amp; Web Component</h2>
+                    <span class="product-pkg">PallattuExport</span>
+                  </div>
+                  <p style="margin-top:8px;">
+                    Translates dashboard snapshots by grid reading order and mounts accessible export controls with AbortController cancellation and aria-live announcements.
+                  </p>
+                </div>
+                <div class="product-card-footer">
+                  <span class="product-stat">WCAG 2.2 AA</span>
+                  <button type="button" class="product-link-btn" data-hero-doc="export-ui-deck-api">Adapter &amp; UI Docs →</button>
                 </div>
               </article>
             </div>
@@ -3467,6 +3587,59 @@ const table = new PallattuTable(document.querySelector('#table')!, {
               </div>
             </div>
             <div id="standalone-ingest-wc"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 5B: STANDALONE EXPORT -->
+      <section id="tab-export" class="tab-panel">
+        <div id="standalone-export-panel" class="demo-card" style="margin-bottom:16px;">
+          <div class="demo-card-header">
+            <div>
+              <h2>Accessible Export Panel (PallattuExport)</h2>
+              <p class="demo-card-subtitle">Download instant .pptx decks or .pdf documents (with canvas RGBA chart), preview print-ready HTML, or test cancellable server export jobs.</p>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="demo-btn" data-doc="export-ui-deck-api">Export UI API →</button>
+              <span class="badge">PallattuExport</span>
+            </div>
+          </div>
+          <div id="export-panel-mount"></div>
+          <iframe
+            id="export-print-preview-frame"
+            title="Print-ready HTML preview"
+            hidden
+            style="width:100%;height:340px;margin-top:12px;border:1px solid var(--pd-border);border-radius:8px;background:#fff;"
+          ></iframe>
+        </div>
+
+        <div class="standalone-grid">
+          <div id="standalone-export-deck-adapter" class="demo-card">
+            <div class="demo-card-header">
+              <div>
+                <h2>Dashboard Snapshot Adapter</h2>
+                <p class="demo-card-subtitle">Translate dashboard widgets and active filters by grid reading order with buildExportDocumentFromDeckSnapshot().</p>
+              </div>
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                <button type="button" class="demo-btn" data-doc="export-ui-deck-api">Adapter Docs →</button>
+                <span class="badge">Zero Coupling</span>
+              </div>
+            </div>
+            <div id="export-adapter-mount"></div>
+          </div>
+
+          <div id="standalone-export-wc" class="demo-card">
+            <div class="demo-card-header">
+              <div>
+                <h2>&lt;pallattu-export&gt; Web Component</h2>
+                <p class="demo-card-subtitle">Declarative JSON document slot, format/layout attributes, and pe-export-* DOM events.</p>
+              </div>
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                <button type="button" class="demo-btn" data-doc="export-ui-deck-api">Element Docs →</button>
+                <span class="badge">&lt;pallattu-export&gt;</span>
+              </div>
+            </div>
+            <div id="export-wc-mount"></div>
           </div>
         </div>
       </section>

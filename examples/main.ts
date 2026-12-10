@@ -35,6 +35,7 @@ import { attachDemoCodeDrawers } from './demo-code.js';
 import { initNavDropdowns } from './nav-menus.js';
 import { initStandaloneTransport } from './transport-demo.js';
 import { initStandaloneIngest } from './ingest-demo.js';
+import { initStandaloneExport } from './export-demo.js';
 import {
   EXPLAIN_ORDERS,
   EXPLAIN_RETURNS,
@@ -64,7 +65,7 @@ function showToast(message: string): void {
   }, 2400);
 }
 
-type SiteProduct = 'studio' | 'table' | 'charts' | 'transport' | 'ingest' | 'layout';
+type SiteProduct = 'studio' | 'table' | 'charts' | 'transport' | 'ingest' | 'export' | 'layout';
 
 const PRODUCT_INSTALL_COMMANDS: Record<SiteProduct, string> = {
   studio: 'npm i @pallattu/deck',
@@ -72,6 +73,7 @@ const PRODUCT_INSTALL_COMMANDS: Record<SiteProduct, string> = {
   charts: 'npm i @pallattu/charts',
   transport: 'npm i @pallattu/transport',
   ingest: 'npm i @pallattu/ingest',
+  export: 'npm i @pallattu/export',
   layout: 'npm i @pallattu/layout',
 };
 
@@ -81,6 +83,7 @@ const PRODUCT_LABELS: Record<SiteProduct, string> = {
   charts: 'Charts',
   transport: 'Transport',
   ingest: 'Ingest',
+  export: 'Export',
   layout: 'Foundations',
 };
 
@@ -93,6 +96,7 @@ function getProductForDoc(docId: string): SiteProduct | null {
   if (docId.startsWith('studio-')) return 'studio';
   if (docId.startsWith('transport-')) return 'transport';
   if (docId.startsWith('ingest-')) return 'ingest';
+  if (docId.startsWith('export-')) return 'export';
   return null;
 }
 
@@ -3928,6 +3932,7 @@ function activateTab(target: string, updateHash = true): void {
   if (product === 'table') initStandaloneTable();
   if (product === 'transport') initStandaloneTransport();
   if (product === 'ingest') initStandaloneIngest();
+  if (product === 'export') initStandaloneExport();
   if (product === 'layout') initStandaloneLayout();
   if (updateHash && !window.location.hash.startsWith('#deck=')) {
     if (product === 'studio') {
@@ -3960,6 +3965,7 @@ function activateExamplePage(tab: string, targetId: string, label?: string): voi
   if (product === 'table') initStandaloneTable();
   if (product === 'transport') initStandaloneTransport();
   if (product === 'ingest') initStandaloneIngest();
+  if (product === 'export') initStandaloneExport();
   if (product === 'layout') initStandaloneLayout();
 
   const targetEl = document.getElementById(targetId);
@@ -3979,7 +3985,9 @@ function activateExamplePage(tab: string, targetId: string, label?: string): voi
             ? 'Transport'
             : product === 'ingest'
               ? 'Ingest'
-              : 'Layout';
+              : product === 'export'
+                ? 'Export'
+                : 'Layout';
     if (backToGalleryBtn) {
       backToGalleryBtn.textContent = `← All ${sectionName} Examples`;
     }
@@ -4077,6 +4085,7 @@ function syncDocFromHash(): void {
     hash === '#charts' ||
     hash === '#transport' ||
     hash === '#ingest' ||
+    hash === '#export' ||
     hash === '#layout' ||
     hash === '#foundations'
   ) {
@@ -4282,6 +4291,30 @@ if (qsDialog && qsInput && qsList) {
       kind: 'Demo',
       keywords: 'pallattu-ingest PallattuIngestElement registerPallattuIngestElement web component',
       onSelect: () => activateExamplePage('ingest', 'standalone-ingest-wc', '<pallattu-ingest> Element'),
+    },
+    {
+      id: 'demo-export-panel',
+      title: 'Accessible Export Panel (@pallattu/export)',
+      subtitle: 'Instant .pptx / .pdf downloads, print HTML preview, and cancellable server export jobs',
+      kind: 'Demo',
+      keywords: 'export pptx pdf print PallattuExport downloadPptx downloadPdfAsync',
+      onSelect: () => activateExamplePage('export', 'standalone-export-panel', 'Export Controls UI'),
+    },
+    {
+      id: 'demo-export-adapter',
+      title: 'Dashboard Snapshot Adapter (@pallattu/export)',
+      subtitle: 'Translate dashboard widgets and filters by grid reading order into ExportDocument',
+      kind: 'Demo',
+      keywords: 'export deck adapter buildExportDocumentFromDeckSnapshot snapshot',
+      onSelect: () => activateExamplePage('export', 'standalone-export-deck-adapter', 'Deck Snapshot Adapter'),
+    },
+    {
+      id: 'demo-export-wc',
+      title: '<pallattu-export> Web Component (@pallattu/export)',
+      subtitle: 'Declarative ExportDocument slot, format attributes, and pe-export-* DOM events',
+      kind: 'Demo',
+      keywords: 'pallattu-export PallattuExportElement registerPallattuExportElement web component',
+      onSelect: () => activateExamplePage('export', 'standalone-export-wc', '<pallattu-export> Element'),
     },
     {
       id: 'demo-layout',

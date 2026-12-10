@@ -898,6 +898,13 @@ if (typeof parseDelimitedText !== 'function' || detectDelimiter('a;b\\n1;2') !==
   parseExportDocument,
   cloneExportDocument,
   encodeBytesToBase64,
+  buildExportDocumentFromDeckSnapshot,
+  PallattuExport,
+  PallattuExportElement,
+  registerPallattuExportElement,
+  defaultExportMessages,
+  type DeckExportSnapshot,
+  type PallattuExportOptions,
   type ExportDocument,
   type ExportBlock,
 } from '@pallattu/export';
@@ -980,12 +987,23 @@ const check = [
   prepareSerializableExportDocument(doc).version,
   cloneExportDocument(doc).title,
   encodeBytesToBase64(new Uint8Array([1, 2, 3])),
+  buildExportDocumentFromDeckSnapshot,
+  PallattuExport,
+  PallattuExportElement,
+  registerPallattuExportElement,
+  defaultExportMessages,
   parsed.valid,
   pptxArtifact,
   pdfArtifact,
 ];
 void check;
-const checkTypes = (b: ExportBlock, p: PptxExportOptions, d: PdfExportOptions) => [b, p, d];
+const checkTypes = (
+  b: ExportBlock,
+  p: PptxExportOptions,
+  d: PdfExportOptions,
+  s: DeckExportSnapshot,
+  o: PallattuExportOptions
+) => [b, p, d, s, o];
 void checkTypes;
 `
   );
@@ -999,6 +1017,11 @@ void checkTypes;
   parseExportDocument,
   PPTX_CAPABILITIES as ROOT_PPTX,
   PDF_CAPABILITIES as ROOT_PDF,
+  buildExportDocumentFromDeckSnapshot,
+  PallattuExport,
+  PallattuExportElement,
+  registerPallattuExportElement,
+  defaultExportMessages,
 } from '@pallattu/export';
 import { PPTX_CAPABILITIES, exportPptx } from '@pallattu/export/pptx';
 import { PDF_CAPABILITIES, buildExportPrintHtml, exportPdf, exportPdfAsync } from '@pallattu/export/pdf';
@@ -1043,6 +1066,14 @@ const html = buildExportPrintHtml(doc);
 if (!html.includes('@page') || !html.includes('print-color-adjust: exact')) {
   throw new Error('ESM buildExportPrintHtml missing @page or print-color-adjust');
 }
+registerPallattuExportElement();
+const adapted = buildExportDocumentFromDeckSnapshot({
+  title: 'Adapted ESM',
+  widgets: [{ id: 'k1', title: 'Rev', type: 'kpi', kpi: { value: '$100' } }],
+});
+if (typeof PallattuExport !== 'function' || typeof PallattuExportElement !== 'function' || !defaultExportMessages.exportButton || adapted.sections[0]?.blocks[0]?.type !== 'kpiRow') {
+  throw new Error('ESM @pallattu/export UI/adapter verification failed');
+}
 `
   );
   writeFileSync(
@@ -1052,21 +1083,31 @@ if (!html.includes('@page') || !html.includes('print-color-adjust: exact')) {
   validateExportDocument,
   serializeExportDocument,
   parseExportDocument,
+  buildExportDocumentFromDeckSnapshot,
+  PallattuExport,
+  registerPallattuExportElement,
 } = require('@pallattu/export');
 const { PPTX_CAPABILITIES, exportPptx } = require('@pallattu/export/pptx');
 const { PDF_CAPABILITIES, buildExportPrintHtml, exportPdf } = require('@pallattu/export/pdf');
 
+registerPallattuExportElement();
 const doc = createExportDocument({
   title: 'CJS Export Test',
   sections: [{ title: 'Overview', blocks: [{ type: 'heading', level: 1, text: 'Title' }] }],
 });
 const res = parseExportDocument(serializeExportDocument(doc));
+const adapted = buildExportDocumentFromDeckSnapshot({
+  title: 'CJS Deck',
+  widgets: [{ id: 'k1', title: 'ARR', type: 'kpi', kpi: { value: '$5M' } }],
+});
 const pptx = exportPptx(doc);
 const pdf = exportPdf(doc);
 const html = buildExportPrintHtml(doc);
 if (
   !validateExportDocument(doc).valid ||
   !res.valid ||
+  typeof PallattuExport !== 'function' ||
+  adapted.sections[0]?.blocks[0]?.type !== 'kpiRow' ||
   PPTX_CAPABILITIES.format !== 'pptx' ||
   PDF_CAPABILITIES.format !== 'pdf' ||
   pptx.format !== 'pptx' ||
