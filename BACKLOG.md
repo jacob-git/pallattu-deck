@@ -194,6 +194,27 @@ Current base: widget creation, inspector, layout editing, undo/redo, filters, cr
 - [x] **S4: Optional advanced workflows**
   - Implemented: widget comments/annotations (`DeckComment`, `addComment`, `resolveComment`, `removeComment`, `getComments` with JSON persistence and undo) and provider-neutral natural-language authoring adapter (`createNaturalLanguageAuthoringAdapter` with schema/diagnostics validation, diff preview, and atomic undo; zero core network calls).
 
+### Ingest: Client-Side Spreadsheet & Data Ingestion (`@pallattu/ingest`)
+
+Zero-dependency client-side CSV, TSV, and native XLSX ingestion engine and embeddable import flow (keeping `"dependencies": {}` and zero imports from sibling `@pallattu/*` packages).
+
+- [x] **I1: Package foundation, streaming CSV/TSV parser & native XLSX reader**
+  - Created `packages/ingest/` (`@pallattu/ingest`, `19.65 kB` / `5.87 kB` gzip ESM, `14.90 kB` / `5.39 kB` gzip UMD, `"dependencies": {}`) with strict TypeScript declarations, ESM + UMD bundles, and SSR-safe Node/browser support.
+  - Implemented delimiter auto-detection (`,`, `;`, `\t`, `|`), header normalization, chunk-safe RFC-4180 streaming CSV/TSV parsing (`parseDelimitedStream`, `parseDelimitedText`, `parseDelimitedReadable`), native ZIP/DEFLATE reader (`DecompressionStream('deflate-raw')`), OpenXML `.xlsx` workbook/sheet listing and cell extraction (`listXlsxSheets`, `parseXlsxBuffer`), and unified `parseIngestSource()`.
+  - Acceptance: verified in unit tests (`packages/ingest/tests/parser.test.ts`, `packages/ingest/tests/xlsx.test.ts` including round-trip of `@pallattu/table` `.xlsx` output) and isolated `ingest-only` packed-consumer verification (`scripts/verify-packed-consumer.mjs`).
+- [x] **I2: Schema contract, fuzzy/alias column auto-mapper & mapping presets**
+  - Defined target field schema (`key`, `label`, `type`, `required`, `aliases`, `transform`, `validate`, `unique`) and 1-to-1 column auto-mapping (`autoMapColumns`, `computeHeaderSimilarity`, `applyColumnMappingOverride`) with `exact`/`alias`/`fuzzy`/`manual`/`unmapped` confidence scores, required-field checks, and duplicate-target detection in `packages/ingest/src/mapper.ts`.
+  - Added JSON mapping preset export/import (`serializeMappingPreset`, `parseMappingPreset`) verified in `packages/ingest/tests/mapper.test.ts`.
+- [x] **I3: Locale-aware coercion, validation engine, duplicate detection & failed-row CSV export**
+  - Implemented `coerceIngestValue()` and `validateIngestRows()` (`packages/ingest/src/validation.ts`) supporting currency/percent/accounting-negative/European-decimal numbers, booleans, calendar-checked dates + Excel serials, case-insensitive enums, bounds/regex checks, file-wide `unique` duplicate detection, async field validators, and cross-column `validateRow`.
+  - Implemented `applyIngestCellEdit()`, `applyIngestBulkFix()` (`trim`, `fillBlank`, `replace`), and `exportFailedRowsCsv()` with `_row_number`, `_import_errors`, and formula-injection escaping (`escapeFormulas: true` default), verified in `packages/ingest/tests/validation.test.ts`.
+- [x] **I4: Chunked batch uploader with progress, retry, cancellation & partial server rejection**
+  - Implemented `runBatchCommit()` and `mergeServerRejections()` (`packages/ingest/src/commit.ts`) with bounded concurrency, exponential backoff retries, monotonic `onProgress`, `AbortSignal` cancellation preserving already-committed batches, and partial server rejection reconciliation (`38.09 kB` / `11.08 kB` gzip ESM, `28.13 kB` / `9.98 kB` gzip UMD), verified in `packages/ingest/tests/commit.test.ts` and `scripts/verify-packed-consumer.mjs`.
+- [x] **I5: Embeddable Wizard UI, `<pallattu-ingest>` Web Component, Docs Portal & Playwright E2E parity**
+  - Implemented zero-dependency accessible `PallattuIngest` wizard (`packages/ingest/src/wizard.ts`, `wizard-steps.ts`, `ui-styles.ts`, `ui-types.ts`) using shared `--pd-*` tokens, `i18n` `messages`, `dir="rtl"`, focus restoration, polite live-region announcements, inline error review/fixes, failed-row CSV export, and partial server rejection retry.
+  - Implemented SSR-safe `<pallattu-ingest>` Web Component (`PallattuIngestElement`, `registerPallattuIngestElement` in `packages/ingest/src/web-component.ts`; `83.32 kB` / `22.29 kB` gzip ESM, `65.92 kB` / `20.33 kB` gzip UMD), thin `./ingest` framework adapters (`@pallattu/react/ingest`, `@pallattu/vue/ingest`, `@pallattu/angular/ingest`), full Docs Portal integration (`examples/docs-ingest-api.ts`, `examples/ingest-demo.ts`, `index.html`, `examples/main.ts`), `docs/recipes.md`, and `packages/ingest/README.md`.
+  - Acceptance: verified in `packages/ingest/tests/web-component.test.ts`, framework SSR/adapter tests (`packages/react/tests/react-ssr.test.ts`, `packages/vue/tests/vue-ssr.test.ts`, `packages/angular/tests/angular-adapter.test.ts`), isolated `ingest-only` / `react-ingest-only` / `vue-ingest-only` / `angular-ingest-only` packed-consumer verification (`scripts/verify-packed-consumer.mjs`), `npm run build:demo`, `tests/e2e/ingest.spec.ts`, and `tests/e2e/docs-portal.spec.ts` (7/7 Playwright tests passing with 0 console/page errors).
+
 ### Product-Family Engineering and Adoption
 
 - [x] **F1: Independent product contracts and distribution**

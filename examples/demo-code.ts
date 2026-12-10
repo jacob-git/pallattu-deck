@@ -1335,6 +1335,92 @@ for await (const row of streamNdjson(apiFetch, '/exports/orders.ndjson')) {
   console.log(row);
 }`,
   },
+  'standalone-ingest-wizard': {
+    ts: `// npm install @pallattu/ingest
+import { PallattuIngest, type IngestSchema } from '@pallattu/ingest';
+
+const schema: IngestSchema = {
+  fields: [
+    { key: 'orderId', label: 'Order ID', type: 'string', required: true, unique: true, aliases: ['Order #'] },
+    { key: 'amount', label: 'Amount', type: 'number', required: true, min: 0, aliases: ['Total ($)'] },
+    { key: 'orderDate', label: 'Order Date', type: 'date', required: true },
+  ],
+};
+
+const wizard = new PallattuIngest(document.getElementById('ingest-host')!, {
+  schema,
+  batchSize: 200,
+  onCommit: async ({ rows, signal }) => {
+    const res = await fetch('/api/orders/import', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ rows }),
+      signal,
+    });
+    return res.json();
+  },
+});`,
+    react: `// npm install @pallattu/ingest @pallattu/react react react-dom
+import { useRef } from 'react';
+import { PallattuIngestView } from '@pallattu/react/ingest';
+import type { IngestSchema, PallattuIngest } from '@pallattu/ingest';
+
+const schema: IngestSchema = {
+  fields: [
+    { key: 'orderId', label: 'Order ID', type: 'string', required: true, unique: true, aliases: ['Order #'] },
+    { key: 'amount', label: 'Amount', type: 'number', required: true, min: 0, aliases: ['Total ($)'] },
+    { key: 'orderDate', label: 'Order Date', type: 'date', required: true },
+  ],
+};
+
+export function OrdersImporter() {
+  const ref = useRef<PallattuIngest | null>(null);
+  return (
+    <PallattuIngestView
+      ref={ref}
+      schema={schema}
+      batchSize={200}
+      onCommit={async ({ rows, signal }) => {
+        const res = await fetch('/api/orders/import', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ rows }),
+          signal,
+        });
+        return res.json();
+      }}
+    />
+  );
+}`,
+  },
+  'standalone-ingest-headless': {
+    ts: `// npm install @pallattu/ingest
+import {
+  autoMapColumns,
+  exportFailedRowsCsv,
+  parseDelimitedText,
+  validateIngestRows,
+} from '@pallattu/ingest';
+
+const table = parseDelimitedText(csvText);
+const mapping = autoMapColumns(table.headers, schema);
+const validation = await validateIngestRows(table, mapping, schema);
+if (validation.invalidCount > 0) {
+  const errorCsv = exportFailedRowsCsv(validation);
+  console.log(errorCsv);
+}`,
+  },
+  'standalone-ingest-wc': {
+    ts: `// Declarative HTML + <pallattu-ingest> Web Component
+import { registerPallattuIngestElement } from '@pallattu/ingest';
+
+registerPallattuIngestElement();
+
+const el = document.querySelector('pallattu-ingest')!;
+el.addEventListener('pi-complete', (ev) => {
+  console.log('Accepted rows:', ev.detail.result.acceptedRowIndexes.length);
+});`,
+  },
   'standalone-layout': {
     ts: `import { GridInteractionController } from '@pallattu/layout';
 

@@ -1,6 +1,6 @@
 # @pallattu/vue
 
-Optional thin Vue 3 adapters for `@pallattu/table`, `@pallattu/charts`, and `@pallattu/deck`.
+Optional thin Vue 3 adapters for `@pallattu/table`, `@pallattu/charts`, `@pallattu/ingest`, and `@pallattu/deck`.
 
 Install `@pallattu/vue` alongside whichever standalone Pallattu product you use. Subpath entry points ensure table-only or chart-only apps never pull Studio into their bundle.
 
@@ -49,6 +49,27 @@ import { PallattuChartView } from '@pallattu/vue/charts';
 </template>
 ```
 
+## Ingest Only
+
+```bash
+npm install @pallattu/ingest @pallattu/vue
+```
+
+```vue
+<script setup lang="ts">
+import { PallattuIngestView } from '@pallattu/vue/ingest';
+</script>
+
+<template>
+  <PallattuIngestView
+    :options="{
+      schema: { fields: [{ key: 'orderId', type: 'string', required: true }] },
+      batchSize: 200,
+    }"
+  />
+</template>
+```
+
 ## Studio (`@pallattu/deck`)
 
 ```bash
@@ -66,4 +87,4 @@ import { PallattuDeckView } from '@pallattu/vue/deck';
 </template>
 ```
 
-Use a template `ref` and call `viewRef.value?.getInstance()` to invoke imperative methods on `PallattuTable`, `PallattuChart`, or `PallattuDeck`.
+Use a template `ref` and call `viewRef.value?.getInstance()` to invoke imperative methods on `PallattuTable`, `PallattuChart`, `PallattuIngest`, or `PallattuDeck`.

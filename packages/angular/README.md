@@ -1,6 +1,6 @@
 # @pallattu/angular
 
-Optional thin standalone Angular adapters for `@pallattu/table`, `@pallattu/charts`, and `@pallattu/deck`.
+Optional thin standalone Angular adapters for `@pallattu/table`, `@pallattu/charts`, `@pallattu/ingest`, and `@pallattu/deck`.
 
 Compiled with Angular Ivy partial compilation and exposed via independent subpath entry points so table-only or chart-only apps never pull Studio into their bundle.
 
@@ -40,10 +40,20 @@ npm install @pallattu/charts @pallattu/angular
 import { PallattuChartComponent } from '@pallattu/angular/charts';
 ```
 
+## Ingest Only
+
+```bash
+npm install @pallattu/ingest @pallattu/angular
+```
+
+```ts
+import { PallattuIngestComponent } from '@pallattu/angular/ingest';
+```
+
 ## Studio (`@pallattu/deck`)
 
 ```bash
 npm install @pallattu/deck @pallattu/angular
 ```
 
-Import `@pallattu/deck/style.css` in your global stylesheet and use `<pallattu-deck-view>` from `@pallattu/angular/deck`. Access underlying `PallattuTable`, `PallattuChart`, or `PallattuDeck` instances via `@ViewChild` and `getInstance()`.
+Import `@pallattu/deck/style.css` in your global stylesheet and use `<pallattu-deck-view>` from `@pallattu/angular/deck`. Access underlying `PallattuTable`, `PallattuChart`, `PallattuIngest`, or `PallattuDeck` instances via `@ViewChild` and `getInstance()`.

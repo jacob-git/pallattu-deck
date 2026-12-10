@@ -1,7 +1,7 @@
 {
   "name": "@pallattu/angular",
   "version": "1.0.0",
-  "description": "Optional thin standalone Angular adapters for @pallattu/table, @pallattu/charts, and @pallattu/deck with independent subpath entry points",
+  "description": "Optional thin standalone Angular adapters for @pallattu/table, @pallattu/charts, @pallattu/ingest, and @pallattu/deck with independent subpath entry points",
   "author": "Jacob George",
   "license": "MIT",
   "type": "module",
@@ -21,6 +21,10 @@
     "./charts": {
       "types": "./dist/charts.d.ts",
       "default": "./dist/charts.js"
+    },
+    "./ingest": {
+      "types": "./dist/ingest.d.ts",
+      "default": "./dist/ingest.js"
     },
     "./deck": {
       "types": "./dist/deck.d.ts",
@@ -51,6 +55,7 @@
     "@angular/core": ">=17.0.0",
     "@pallattu/table": ">=1.0.0",
     "@pallattu/charts": ">=1.0.0",
+    "@pallattu/ingest": ">=1.0.0",
     "@pallattu/deck": ">=1.0.0"
   },
   "peerDependenciesMeta": {
@@ -58,6 +63,9 @@
       "optional": true
     },
     "@pallattu/charts": {
+      "optional": true
+    },
+    "@pallattu/ingest": {
       "optional": true
     },
     "@pallattu/deck": {

@@ -1,10 +1,15 @@
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { PallattuChartView, PallattuDeckView, PallattuTableView } from '../src/index.js';
+import {
+  PallattuChartView,
+  PallattuDeckView,
+  PallattuIngestView,
+  PallattuTableView,
+} from '../src/index.js';
 
 describe('@pallattu/react SSR rendering', () => {
-  it('renders PallattuTableView, PallattuChartView, and PallattuDeckView cleanly via renderToString', () => {
+  it('renders PallattuTableView, PallattuChartView, PallattuIngestView, and PallattuDeckView cleanly via renderToString', () => {
     const tableHtml = renderToString(
       createElement(PallattuTableView, {
         rows: [{ id: '1', name: 'Alpha', amount: 100 }],
@@ -32,5 +37,13 @@ describe('@pallattu/react SSR rendering', () => {
       })
     );
     expect(deckHtml).toContain('ssr-deck');
+
+    const ingestHtml = renderToString(
+      createElement(PallattuIngestView, {
+        schema: { fields: [{ key: 'orderId', type: 'string', required: true }] },
+        className: 'ssr-ingest',
+      })
+    );
+    expect(ingestHtml).toContain('ssr-ingest');
   });
 });

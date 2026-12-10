@@ -2,7 +2,10 @@ import { expect, test, type Page } from '@playwright/test';
 
 const DEV_BASE = 'http://127.0.0.1:4173';
 
-async function selectProduct(page: Page, product: 'studio' | 'table' | 'charts' | 'transport' | 'layout'): Promise<void> {
+async function selectProduct(
+  page: Page,
+  product: 'studio' | 'table' | 'charts' | 'transport' | 'ingest' | 'layout'
+): Promise<void> {
   await page.locator('#btn-products-menu').click();
   await page.locator(`#products-dropdown-menu [data-product-nav="${product}"]`).click();
 }
@@ -95,6 +98,18 @@ test.describe('Docs Portal, Interactive Theme Builder, and Quick Search', () => 
     await page.locator('#quick-search-input').press('Enter');
     await expect(page.locator('#docs-content-root h2')).toHaveText('Response Caching & SWR');
     await expect(page.locator('#app-sidebar [data-doc="transport-cache-api"]')).toHaveClass(/active/);
+
+    // Quick search finds Ingest symbols and navigates directly to Ingest docs
+    await page.locator('#btn-quick-search').click();
+    await expect(page.locator('#quick-search-modal')).toBeVisible();
+    await page.locator('#quick-search-input').fill('serializeMappingPreset');
+    await expect(page.locator('#quick-search-list .qs-item').first()).toContainText('Column Mapping');
+    await page.locator('#quick-search-input').press('Enter');
+    await expect(page.locator('#docs-content-root h2')).toHaveText(
+      'Column Mapping, Coercion & Validation'
+    );
+    await expect(page.locator('body')).toHaveAttribute('data-product', 'ingest');
+    await expect(page.locator('#install-pill-cmd')).toHaveText('npm i @pallattu/ingest');
   });
 
   test('product sidebars show flat Table, Charts, and Studio API links directly and switch TS/React tabs', async ({
@@ -189,6 +204,19 @@ test.describe('Docs Portal, Interactive Theme Builder, and Quick Search', () => 
     await expect(page.locator('#docs-content-root h2')).toHaveText('Transport API (@pallattu/transport)');
     await expect(page.locator('body')).toHaveAttribute('data-product', 'transport');
     await expect(page.locator('#install-pill-cmd')).toHaveText('npm i @pallattu/transport');
+
+    // Switch to Ingest in top Products dropdown -> Ingest hero, flat sidebar links, and @pallattu/ingest pill
+    await selectProduct(page, 'ingest');
+    await expect(page.locator('[data-hero-product="ingest"]')).toBeVisible();
+    await expect(page.locator('#products-menu-label')).toHaveText('Ingest');
+    await expect(page.locator('#install-pill-cmd')).toHaveText('npm i @pallattu/ingest');
+    await expect(page.locator('#app-sidebar [data-doc="ingest-api"]')).toBeVisible();
+
+    // Open Ingest API directly from top Docs dropdown
+    await page.locator('#btn-docs-menu').click();
+    await page.locator('#docs-dropdown-menu [data-top-doc="ingest-api"]').click();
+    await expect(page.locator('#docs-content-root h2')).toHaveText('Ingest API (@pallattu/ingest)');
+    await expect(page.locator('body')).toHaveAttribute('data-product', 'ingest');
   });
 
   test('every demo card exposes an inline </> Code toggle with TypeScript and React tabs', async ({

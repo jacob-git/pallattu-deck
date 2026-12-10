@@ -24,6 +24,7 @@ const PACKAGES = [
   { dir: 'packages/data', name: '@pallattu/data', foundation: true },
   { dir: 'packages/layout', name: '@pallattu/layout', foundation: true },
   { dir: 'packages/transport', name: '@pallattu/transport', foundation: true },
+  { dir: 'packages/ingest', name: '@pallattu/ingest', foundation: true },
   { dir: 'packages/charts', name: '@pallattu/charts', foundation: true },
   { dir: 'packages/table', name: '@pallattu/table', foundation: true },
   { dir: 'packages/deck', name: '@pallattu/deck', foundation: false },
@@ -463,7 +464,7 @@ async function main() {
   mkdirSync(tarballsDir, { recursive: true });
   mkdirSync(consumersDir, { recursive: true });
 
-  console.log(`\n[1/8] Packing all ${PACKAGES.length} workspaces into ${tarballsDir}`);
+  console.log(`\n[1/9] Packing all ${PACKAGES.length} workspaces into ${tarballsDir}`);
   const packed = {};
   const bundleBaseline = [];
 
@@ -554,7 +555,7 @@ async function main() {
   console.table(bundleBaseline);
 
   // 2. Transport-only isolated consumer
-  console.log('[2/8] Verifying transport-only packed consumer...');
+  console.log('[2/9] Verifying transport-only packed consumer...');
   const transportDir = join(consumersDir, 'transport-only');
   mkdirSync(transportDir, { recursive: true });
   writeFileSync(
@@ -712,8 +713,156 @@ if (typeof createTransport !== 'function' || typeof fetchJson !== 'function') {
   run(process.execPath, ['consumer-esm.mjs'], transportDir);
   run(process.execPath, ['consumer-cjs.cjs'], transportDir);
 
-  // 3. Table-only isolated consumer
-  console.log('[3/8] Verifying table-only packed consumer...');
+  // 3. Ingest-only isolated consumer
+  console.log('[3/9] Verifying ingest-only packed consumer...');
+  const ingestDir = join(consumersDir, 'ingest-only');
+  mkdirSync(ingestDir, { recursive: true });
+  writeFileSync(
+    join(ingestDir, 'package.json'),
+    JSON.stringify({ name: 'consumer-ingest-only', private: true, type: 'module' }, null, 2)
+  );
+  run('npm', ['install', '--no-audit', '--no-fund', packed['@pallattu/ingest']], ingestDir);
+  for (const forbidden of ['data', 'layout', 'transport', 'charts', 'table', 'deck']) {
+    assert(
+      !existsSync(join(ingestDir, 'node_modules', '@pallattu', forbidden)),
+      `ingest-only consumer must not install @pallattu/${forbidden}`
+    );
+  }
+  writeConsumerTsConfig(ingestDir);
+  writeFileSync(
+    join(ingestDir, 'consumer.ts'),
+    `import {
+  detectDelimiter,
+  normalizeHeaders,
+  parseDelimitedText,
+  parseDelimitedStream,
+  parseDelimitedReadable,
+  listXlsxSheets,
+  parseXlsxBuffer,
+  parseIngestSource,
+  autoMapColumns,
+  applyColumnMappingOverride,
+  serializeMappingPreset,
+  parseMappingPreset,
+  validateIngestRows,
+  applyIngestBulkFix,
+  exportFailedRowsCsv,
+  runBatchCommit,
+  mergeServerRejections,
+  IngestError,
+  isIngestError,
+  PallattuIngest,
+  PallattuIngestElement,
+  registerPallattuIngestElement,
+  defaultIngestMessages,
+  type DelimitedParseOptions,
+  type IngestSchema,
+  type PallattuIngestOptions,
+  type ParsedIngestTable,
+  type XlsxParseOptions,
+} from '@pallattu/ingest';
+
+const table: ParsedIngestTable = parseDelimitedText('a,b\\n1,2');
+const delim = detectDelimiter('a;b\\n1;2');
+const headers = normalizeHeaders(['A', '', 'A']);
+const schema: IngestSchema = { fields: [{ key: 'a', type: 'string', required: true }] };
+const mapping = autoMapColumns(table.headers, schema);
+const check = [
+  parseDelimitedStream,
+  parseDelimitedReadable,
+  listXlsxSheets,
+  parseXlsxBuffer,
+  parseIngestSource,
+  applyColumnMappingOverride,
+  serializeMappingPreset,
+  parseMappingPreset,
+  validateIngestRows,
+  applyIngestBulkFix,
+  exportFailedRowsCsv,
+  runBatchCommit,
+  mergeServerRejections,
+  IngestError,
+  isIngestError,
+  PallattuIngest,
+  PallattuIngestElement,
+  registerPallattuIngestElement,
+  defaultIngestMessages,
+  table,
+  delim,
+  headers,
+  mapping,
+];
+void check;
+const checkTypes = (d: DelimitedParseOptions, x: XlsxParseOptions, o: PallattuIngestOptions | null) => [d, x, o];
+void checkTypes;
+`
+  );
+  run(TSC_BIN, ['-p', join(ingestDir, 'tsconfig.json')], ingestDir);
+  writeFileSync(
+    join(ingestDir, 'consumer-esm.mjs'),
+    `import {
+  parseDelimitedText,
+  parseIngestSource,
+  autoMapColumns,
+  validateIngestRows,
+  exportFailedRowsCsv,
+  runBatchCommit,
+  mergeServerRejections,
+  PallattuIngest,
+  PallattuIngestElement,
+  registerPallattuIngestElement,
+  defaultIngestMessages,
+} from '@pallattu/ingest';
+registerPallattuIngestElement();
+if (typeof PallattuIngest !== 'function' || typeof PallattuIngestElement !== 'function' || !defaultIngestMessages.chooseFile) {
+  throw new Error('ESM @pallattu/ingest UI exports missing or unsafe in Node SSR');
+}
+const t1 = parseDelimitedText('Order #;Total ($)\\nORD-1;$1,250.50\\n;bad');
+if (t1.delimiter !== ';') {
+  throw new Error('ESM parseDelimitedText failed');
+}
+const schema = {
+  fields: [
+    { key: 'orderId', type: 'string', required: true, aliases: ['Order #'] },
+    { key: 'amount', type: 'number', required: true, aliases: ['Total ($)'] },
+  ],
+};
+const mapping = autoMapColumns(t1.headers, schema);
+const validation = await validateIngestRows(t1, mapping, schema);
+if (validation.validCount !== 1 || validation.invalidCount !== 1) {
+  throw new Error('ESM validateIngestRows failed');
+}
+const failedCsv = exportFailedRowsCsv(validation);
+if (!failedCsv.includes('_import_errors')) {
+  throw new Error('ESM exportFailedRowsCsv failed');
+}
+const commitRes = await runBatchCommit(validation.validRows, {
+  onBatch: async ({ rowIndexes }) => ({ rejectedRows: { [rowIndexes[0]]: 'Server duplicate' } }),
+});
+const merged = mergeServerRejections(validation, commitRes);
+if (merged.invalidCount !== 2) {
+  throw new Error('ESM mergeServerRejections failed');
+}
+const t2 = await parseIngestSource('k,v\\nx,9');
+if (t2.rows[0].record.v !== '9') {
+  throw new Error('ESM parseIngestSource failed');
+}
+`
+  );
+  writeFileSync(
+    join(ingestDir, 'consumer-cjs.cjs'),
+    `const { parseDelimitedText, detectDelimiter, PallattuIngest, registerPallattuIngestElement } = require('@pallattu/ingest');
+registerPallattuIngestElement();
+if (typeof parseDelimitedText !== 'function' || detectDelimiter('a;b\\n1;2') !== ';' || typeof PallattuIngest !== 'function') {
+  throw new Error('CJS/UMD missing @pallattu/ingest exports');
+}
+`
+  );
+  run(process.execPath, ['consumer-esm.mjs'], ingestDir);
+  run(process.execPath, ['consumer-cjs.cjs'], ingestDir);
+
+  // 4. Table-only isolated consumer
+  console.log('[4/9] Verifying table-only packed consumer...');
   const tableDir = join(consumersDir, 'table-only');
   mkdirSync(tableDir, { recursive: true });
   writeFileSync(
@@ -774,8 +923,8 @@ if (typeof PallattuTable !== 'function') throw new Error('CJS/UMD missing Pallat
   run(process.execPath, ['consumer-esm.mjs'], tableDir);
   run(process.execPath, ['consumer-cjs.cjs'], tableDir);
 
-  // 4. Charts-only isolated consumer
-  console.log('[4/8] Verifying charts-only packed consumer...');
+  // 5. Charts-only isolated consumer
+  console.log('[5/9] Verifying charts-only packed consumer...');
   const chartsDir = join(consumersDir, 'charts-only');
   mkdirSync(chartsDir, { recursive: true });
   writeFileSync(
@@ -838,8 +987,8 @@ if (typeof PallattuChart !== 'function') throw new Error('CJS/UMD missing Pallat
   run(process.execPath, ['consumer-esm.mjs'], chartsDir);
   run(process.execPath, ['consumer-cjs.cjs'], chartsDir);
 
-  // 5. Full Studio isolated consumer
-  console.log('[5/8] Verifying full studio packed consumer...');
+  // 6. Full Studio isolated consumer
+  console.log('[6/9] Verifying full studio packed consumer...');
   const studioDir = join(consumersDir, 'studio');
   mkdirSync(studioDir, { recursive: true });
   writeFileSync(
@@ -948,8 +1097,8 @@ if (deck.query({ datasetId: 'sales' }).totalRows !== 2) throw new Error('Dataset
   run(process.execPath, ['consumer-cjs.cjs'], studioDir);
   run(process.execPath, ['consumer-esm.mjs'], studioDir);
 
-  // 6. Independent React adapter packed consumers (table-only, charts-only, and full studio)
-  console.log('[6/8] Verifying independent @pallattu/react packed consumers (table-only, charts-only, studio)...');
+  // 7. Independent React adapter packed consumers (table-only, charts-only, ingest-only, and full studio)
+  console.log('[7/9] Verifying independent @pallattu/react packed consumers (table-only, charts-only, ingest-only, studio)...');
 
   const linkReactPeers = (dir) => {
     for (const peer of ['react', 'react-dom']) {
@@ -1020,6 +1169,36 @@ if (!html.includes('isolated-react-chart')) throw new Error('Isolated @pallattu/
   );
   run(process.execPath, ['consumer.mjs'], reactChartsDir);
 
+  // 5b-2. Ingest-only React consumer: ONLY @pallattu/ingest + @pallattu/react
+  const reactIngestDir = join(consumersDir, 'react-ingest-only');
+  mkdirSync(reactIngestDir, { recursive: true });
+  writeFileSync(
+    join(reactIngestDir, 'package.json'),
+    JSON.stringify({ name: 'react-ingest-only', private: true, type: 'module' }, null, 2)
+  );
+  run(
+    'npm',
+    ['install', '--no-audit', '--no-fund', '--legacy-peer-deps', packed['@pallattu/ingest'], packed['@pallattu/react']],
+    reactIngestDir
+  );
+  for (const forbidden of ['deck', 'table', 'charts', 'data', 'layout', 'transport']) {
+    assert(
+      !existsSync(join(reactIngestDir, 'node_modules', '@pallattu', forbidden)),
+      `Ingest-only React consumer must not install @pallattu/${forbidden}`
+    );
+  }
+  linkReactPeers(reactIngestDir);
+  writeFileSync(
+    join(reactIngestDir, 'consumer.mjs'),
+    `import { createElement } from 'react';
+import { renderToString } from 'react-dom/server';
+import { PallattuIngestView } from '@pallattu/react/ingest';
+const html = renderToString(createElement(PallattuIngestView, { schema: { fields: [{ key: 'id', type: 'string', required: true }] }, className: 'isolated-react-ingest' }));
+if (!html.includes('isolated-react-ingest')) throw new Error('Isolated @pallattu/react/ingest SSR failed');
+`
+  );
+  run(process.execPath, ['consumer.mjs'], reactIngestDir);
+
   // 5c. Full Studio React consumer: verifies @pallattu/react/deck and root @pallattu/react imports
   const reactDir = join(consumersDir, 'react-consumer');
   mkdirSync(reactDir, { recursive: true });
@@ -1038,6 +1217,7 @@ if (!html.includes('isolated-react-chart')) throw new Error('Isolated @pallattu/
       packed['@pallattu/layout'],
       packed['@pallattu/charts'],
       packed['@pallattu/table'],
+      packed['@pallattu/ingest'],
       packed['@pallattu/deck'],
       packed['@pallattu/react'],
     ],
@@ -1049,16 +1229,18 @@ if (!html.includes('isolated-react-chart')) throw new Error('Isolated @pallattu/
     `import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { PallattuDeckView } from '@pallattu/react/deck';
-import { PallattuTableView, PallattuChartView } from '@pallattu/react';
+import { PallattuTableView, PallattuChartView, PallattuIngestView } from '@pallattu/react';
 const html = renderToString(createElement(PallattuDeckView, { mode: 'view', theme: 'light', className: 'packed-react-deck' }));
 if (!html.includes('packed-react-deck')) throw new Error('Packed @pallattu/react/deck SSR failed');
-if (typeof PallattuTableView !== 'object' || typeof PallattuChartView !== 'object') throw new Error('Root @pallattu/react exports missing');
+if (typeof PallattuTableView !== 'object' || typeof PallattuChartView !== 'object' || typeof PallattuIngestView !== 'object') {
+  throw new Error('Root @pallattu/react exports missing');
+}
 `
   );
   run(process.execPath, ['consumer-esm.mjs'], reactDir);
 
-  // 7. Independent @pallattu/vue and @pallattu/angular packed consumers
-  console.log('[7/8] Verifying independent @pallattu/vue packed consumers (table-only, charts-only, studio)...');
+  // 8. Independent @pallattu/vue and @pallattu/angular packed consumers
+  console.log('[8/9] Verifying independent @pallattu/vue packed consumers (table-only, charts-only, ingest-only, studio)...');
 
   const linkVuePeers = (dir) => {
     for (const peer of ['vue', '@vue']) {
@@ -1128,6 +1310,35 @@ if (!html.includes('isolated-vue-chart')) throw new Error('Isolated @pallattu/vu
   );
   run(process.execPath, ['consumer.mjs'], vueChartsDir);
 
+  const vueIngestDir = join(consumersDir, 'vue-ingest-only');
+  mkdirSync(vueIngestDir, { recursive: true });
+  writeFileSync(
+    join(vueIngestDir, 'package.json'),
+    JSON.stringify({ name: 'vue-ingest-only', private: true, type: 'module' }, null, 2)
+  );
+  run(
+    'npm',
+    ['install', '--no-audit', '--no-fund', '--legacy-peer-deps', packed['@pallattu/ingest'], packed['@pallattu/vue']],
+    vueIngestDir
+  );
+  for (const forbidden of ['deck', 'table', 'charts', 'data', 'layout', 'transport']) {
+    assert(
+      !existsSync(join(vueIngestDir, 'node_modules', '@pallattu', forbidden)),
+      `Ingest-only Vue consumer must not install @pallattu/${forbidden}`
+    );
+  }
+  linkVuePeers(vueIngestDir);
+  writeFileSync(
+    join(vueIngestDir, 'consumer.mjs'),
+    `import { createSSRApp, h } from 'vue';
+import { renderToString } from 'vue/server-renderer';
+import { PallattuIngestView } from '@pallattu/vue/ingest';
+const html = await renderToString(createSSRApp({ render: () => h(PallattuIngestView, { options: { schema: { fields: [{ key: 'id', type: 'string', required: true }] } }, className: 'isolated-vue-ingest' }) }));
+if (!html.includes('isolated-vue-ingest')) throw new Error('Isolated @pallattu/vue/ingest SSR failed');
+`
+  );
+  run(process.execPath, ['consumer.mjs'], vueIngestDir);
+
   const vueStudioDir = join(consumersDir, 'vue-consumer');
   mkdirSync(vueStudioDir, { recursive: true });
   writeFileSync(
@@ -1145,6 +1356,7 @@ if (!html.includes('isolated-vue-chart')) throw new Error('Isolated @pallattu/vu
       packed['@pallattu/layout'],
       packed['@pallattu/charts'],
       packed['@pallattu/table'],
+      packed['@pallattu/ingest'],
       packed['@pallattu/deck'],
       packed['@pallattu/vue'],
     ],
@@ -1156,15 +1368,15 @@ if (!html.includes('isolated-vue-chart')) throw new Error('Isolated @pallattu/vu
     `import { createSSRApp, h } from 'vue';
 import { renderToString } from 'vue/server-renderer';
 import { PallattuDeckView } from '@pallattu/vue/deck';
-import { PallattuTableView, PallattuChartView } from '@pallattu/vue';
+import { PallattuTableView, PallattuChartView, PallattuIngestView } from '@pallattu/vue';
 const html = await renderToString(createSSRApp({ render: () => h(PallattuDeckView, { mode: 'view', theme: 'light', className: 'packed-vue-deck' }) }));
 if (!html.includes('packed-vue-deck')) throw new Error('Packed @pallattu/vue/deck SSR failed');
-if (!PallattuTableView || !PallattuChartView) throw new Error('Root @pallattu/vue exports missing');
+if (!PallattuTableView || !PallattuChartView || !PallattuIngestView) throw new Error('Root @pallattu/vue exports missing');
 `
   );
   run(process.execPath, ['consumer.mjs'], vueStudioDir);
 
-  console.log('[8/8] Verifying independent @pallattu/angular packed consumers (table-only, charts-only, studio)...');
+  console.log('[9/9] Verifying independent @pallattu/angular packed consumers (table-only, charts-only, ingest-only, studio)...');
 
   const linkAngularPeers = (dir) => {
     for (const peer of ['@angular', 'rxjs', 'zone.js']) {
@@ -1252,6 +1464,44 @@ if (!PallattuChartComponent || !('ɵcmp' in PallattuChartComponent)) {
   );
   run(process.execPath, ['consumer.mjs'], ngChartsDir);
 
+  const ngIngestDir = join(consumersDir, 'angular-ingest-only');
+  mkdirSync(ngIngestDir, { recursive: true });
+  writeFileSync(
+    join(ngIngestDir, 'package.json'),
+    JSON.stringify({ name: 'angular-ingest-only', private: true, type: 'module' }, null, 2)
+  );
+  run(
+    'npm',
+    ['install', '--no-audit', '--no-fund', '--legacy-peer-deps', packed['@pallattu/ingest'], packed['@pallattu/angular']],
+    ngIngestDir
+  );
+  for (const forbidden of ['deck', 'table', 'charts', 'data', 'layout', 'transport']) {
+    assert(
+      !existsSync(join(ngIngestDir, 'node_modules', '@pallattu', forbidden)),
+      `Ingest-only Angular consumer must not install @pallattu/${forbidden}`
+    );
+  }
+  linkAngularPeers(ngIngestDir);
+  writeConsumerTsConfig(ngIngestDir);
+  writeFileSync(
+    join(ngIngestDir, 'consumer.ts'),
+    `import { PallattuIngestComponent } from '@pallattu/angular/ingest';
+const check = PallattuIngestComponent;
+void check;
+`
+  );
+  run(TSC_BIN, ['-p', join(ngIngestDir, 'tsconfig.json')], ngIngestDir);
+  writeFileSync(
+    join(ngIngestDir, 'consumer.mjs'),
+    `import '@angular/compiler';
+import { PallattuIngestComponent } from '@pallattu/angular/ingest';
+if (!PallattuIngestComponent || !('ɵcmp' in PallattuIngestComponent)) {
+  throw new Error('Isolated @pallattu/angular/ingest missing Ivy ɵcmp definition');
+}
+`
+  );
+  run(process.execPath, ['consumer.mjs'], ngIngestDir);
+
   const ngStudioDir = join(consumersDir, 'angular-consumer');
   mkdirSync(ngStudioDir, { recursive: true });
   writeFileSync(
@@ -1269,6 +1519,7 @@ if (!PallattuChartComponent || !('ɵcmp' in PallattuChartComponent)) {
       packed['@pallattu/layout'],
       packed['@pallattu/charts'],
       packed['@pallattu/table'],
+      packed['@pallattu/ingest'],
       packed['@pallattu/deck'],
       packed['@pallattu/angular'],
     ],
@@ -1279,8 +1530,8 @@ if (!PallattuChartComponent || !('ɵcmp' in PallattuChartComponent)) {
   writeFileSync(
     join(ngStudioDir, 'consumer.ts'),
     `import { PallattuDeckComponent } from '@pallattu/angular/deck';
-import { PallattuTableComponent, PallattuChartComponent } from '@pallattu/angular';
-void [PallattuDeckComponent, PallattuTableComponent, PallattuChartComponent];
+import { PallattuTableComponent, PallattuChartComponent, PallattuIngestComponent } from '@pallattu/angular';
+void [PallattuDeckComponent, PallattuTableComponent, PallattuChartComponent, PallattuIngestComponent];
 `
   );
   run(TSC_BIN, ['-p', join(ngStudioDir, 'tsconfig.json')], ngStudioDir);
@@ -1288,8 +1539,8 @@ void [PallattuDeckComponent, PallattuTableComponent, PallattuChartComponent];
     join(ngStudioDir, 'consumer.mjs'),
     `import '@angular/compiler';
 import { PallattuDeckComponent } from '@pallattu/angular/deck';
-import { PallattuTableComponent, PallattuChartComponent } from '@pallattu/angular';
-for (const cmp of [PallattuDeckComponent, PallattuTableComponent, PallattuChartComponent]) {
+import { PallattuTableComponent, PallattuChartComponent, PallattuIngestComponent } from '@pallattu/angular';
+for (const cmp of [PallattuDeckComponent, PallattuTableComponent, PallattuChartComponent, PallattuIngestComponent]) {
   if (!cmp || !('ɵcmp' in cmp) || !('ɵfac' in cmp)) {
     throw new Error('Packed @pallattu/angular component missing Ivy metadata');
   }
@@ -1298,7 +1549,7 @@ for (const cmp of [PallattuDeckComponent, PallattuTableComponent, PallattuChartC
   );
   run(process.execPath, ['consumer.mjs'], ngStudioDir);
 
-  console.log('All packed-package consumer checks passed (transport, table, charts, studio, react, vue, angular)!');
+  console.log('All packed-package consumer checks passed (transport, ingest, table, charts, studio, react, vue, angular)!');
 
   if (serveMode) {
     const harnessDir = buildBrowserHarness(consumersDir);

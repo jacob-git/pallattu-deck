@@ -3,12 +3,18 @@ import { describe, expect, it } from 'vitest';
 import {
   PallattuChartComponent,
   PallattuDeckComponent,
+  PallattuIngestComponent,
   PallattuTableComponent,
 } from '../dist/index.js';
 
 describe('@pallattu/angular compiled adapters & SSR safety', () => {
-  it('exposes Angular Ivy partial compilation metadata on all 3 standalone components', () => {
-    for (const cmp of [PallattuTableComponent, PallattuChartComponent, PallattuDeckComponent]) {
+  it('exposes Angular Ivy partial compilation metadata on all 4 standalone components', () => {
+    for (const cmp of [
+      PallattuTableComponent,
+      PallattuChartComponent,
+      PallattuIngestComponent,
+      PallattuDeckComponent,
+    ]) {
       const def = cmp as unknown as {
         ɵcmp?: { standalone?: boolean; selectors?: string[][] };
         ɵfac?: unknown;
@@ -45,5 +51,14 @@ describe('@pallattu/angular compiled adapters & SSR safety', () => {
       deck.ngOnDestroy();
     }).not.toThrow();
     expect(deck.getInstance()).toBeNull();
+
+    const ingest = new PallattuIngestComponent();
+    ingest.options = { schema: { fields: [{ key: 'orderId', type: 'string', required: true }] } };
+    expect(() => {
+      ingest.ngAfterViewInit();
+      ingest.ngOnChanges();
+      ingest.ngOnDestroy();
+    }).not.toThrow();
+    expect(ingest.getInstance()).toBeNull();
   });
 });

@@ -1,10 +1,10 @@
 # `@pallattu/react`
 
-Optional wrappers for `@pallattu/table`, `@pallattu/charts`, and `@pallattu/deck` in React 18 and newer.
+Optional wrappers for `@pallattu/table`, `@pallattu/charts`, `@pallattu/ingest`, and `@pallattu/deck` in React 18 and newer.
 
 The examples use TSX. In a JavaScript React app, use the same JSX and omit TypeScript annotations, type imports, and ref type parameters.
 
-All three product packages are **optional peer dependencies**, so a Table-only or Charts-only React app installs only the package it uses with zero studio CSS or unused visualization code. Existing root imports from `@pallattu/react` remain supported when all packages are installed.
+All four product packages are **optional peer dependencies**, so a Table-only, Charts-only, or Ingest-only React app installs only the package it uses with zero studio CSS or unused visualization code. Existing root imports from `@pallattu/react` remain supported when all packages are installed.
 
 ## Independent Installation
 
@@ -49,6 +49,35 @@ export function RevenueChart({ data }: { data: Record<string, unknown>[] }) {
 ```
 
 See the [Charts example](https://github.com/jacob-git/pallattu-deck/blob/main/packages/charts/README.md#react-quick-start) for keyboard selection and a download button.
+
+### Ingest-only React app
+```bash
+npm install @pallattu/react @pallattu/ingest react react-dom
+```
+```tsx
+import { useRef } from 'react';
+import { PallattuIngestView } from '@pallattu/react/ingest';
+import type { IngestSchema, PallattuIngest } from '@pallattu/ingest';
+
+const schema: IngestSchema = {
+  fields: [
+    { key: 'orderId', label: 'Order ID', type: 'string', required: true, unique: true },
+    { key: 'amount', label: 'Amount', type: 'number', required: true, min: 0 },
+  ],
+};
+
+export function OrdersImporter() {
+  const ingestRef = useRef<PallattuIngest | null>(null);
+  return (
+    <PallattuIngestView
+      ref={ingestRef}
+      schema={schema}
+      batchSize={200}
+      onComplete={(res) => console.log('Accepted rows:', res.acceptedRowIndexes.length)}
+    />
+  );
+}
+```
 
 ### Full Dashboard Studio React app
 ```bash

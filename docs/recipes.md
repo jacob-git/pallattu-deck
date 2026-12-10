@@ -504,3 +504,53 @@ export function mountConnectedAnalytics(
   };
 }
 ```
+
+## 6. Client-side CSV/XLSX import wizard with schema validation, failed-row export, and chunked upload using `@pallattu/ingest`
+
+Embed `PallattuIngest` to let end users upload CSV, TSV, or multi-sheet `.xlsx` files, adjust column mappings, fix invalid cells inline, download formula-safe error CSVs, and commit validated rows over `@pallattu/transport`:
+
+```ts
+import { PallattuIngest, registerPallattuIngestElement, type IngestSchema } from '@pallattu/ingest';
+import { createTransport, fetchJson } from '@pallattu/transport';
+
+const apiFetch = createTransport({
+  baseUrl: 'https://api.example.com/v1',
+  retry: { maxRetries: 2, baseDelayMs: 250 },
+  timeoutMs: 15_000,
+});
+
+const ordersSchema: IngestSchema = {
+  fields: [
+    { key: 'orderId', label: 'Order ID', type: 'string', required: true, unique: true, aliases: ['Order #'] },
+    { key: 'customer', label: 'Customer', type: 'string', required: true, aliases: ['Client'] },
+    { key: 'amount', label: 'Amount', type: 'number', required: true, min: 0, aliases: ['Total ($)'] },
+    { key: 'orderDate', label: 'Order Date', type: 'date', required: true, aliases: ['Date'] },
+  ],
+};
+
+export function mountOrdersImporter(hostEl: HTMLElement) {
+  const wizard = new PallattuIngest(hostEl, {
+    schema: ordersSchema,
+    batchSize: 200,
+    maxConcurrent: 2,
+    onCommit: async ({ rows, rowIndexes, signal }) =>
+      fetchJson<{ acceptedRowIndexes?: number[]; rejectedRows?: Record<number, string> }>(
+        apiFetch,
+        '/orders/import',
+        {
+          method: 'POST',
+          body: { rows, rowIndexes },
+          signal,
+        }
+      ),
+    onComplete: (result) => {
+      console.log('Accepted rows:', result.acceptedRowIndexes.length);
+    },
+  });
+
+  // Or register <pallattu-ingest> to use declaratively in HTML/React/Vue:
+  registerPallattuIngestElement();
+
+  return wizard;
+}
+```

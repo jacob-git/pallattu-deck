@@ -16,7 +16,7 @@ Keep the foundation packages free of runtime dependencies and implement runtime 
 ## Dependency Policy
 
 - **No third-party runtime components:** Never introduce third-party grid, drag-and-drop, charting, data table, or UI component libraries. Every runtime feature must be built from scratch using native browser APIs (DOM, Pointer Events, ResizeObserver, SVG, CSS Grid).
-- **Zero runtime dependencies on foundation packages:** `@pallattu/data`, `@pallattu/layout`, `@pallattu/transport`, `@pallattu/charts`, and `@pallattu/table` must each keep `"dependencies": {}`.
+- **Zero runtime dependencies on foundation packages:** `@pallattu/data`, `@pallattu/layout`, `@pallattu/transport`, `@pallattu/ingest`, `@pallattu/charts`, and `@pallattu/table` must each keep `"dependencies": {}`.
 - **Dev tooling:** Limited to `typescript`, `vite`, `vitest`, `@playwright/test`, React (`react`, `react-dom`, `@types/react`), Vue (`vue`), and Angular (`@angular/core`, `@angular/compiler`, `@angular/compiler-cli`, `rxjs`, `zone.js`) testing/build dev dependencies at the workspace root. Confirm with the maintainer before adding any new external dependency (runtime or dev).
 
 ## Monorepo Architecture & Package Boundaries
@@ -28,6 +28,7 @@ packages/
 ├── data/      # @pallattu/data: schema inference, filtering, grouping, aggregations, sorting, pivoting, computed fields, CSV, async adapter
 ├── layout/    # @pallattu/layout: grid math (collision, compaction, responsive breakpoints) & Pointer Events drag/resize
 ├── transport/ # @pallattu/transport: composable fetch middleware, SSE/NDJSON streaming, and remote data transport helpers
+├── ingest/    # @pallattu/ingest: client-side streaming CSV/TSV/XLSX ingestion, schema mapping, validation, and chunked upload
 ├── charts/    # @pallattu/charts: native SVG charts (21 chart families) & KPI cards
 ├── table/     # @pallattu/table: virtualized data table, editing, grouping, tree/detail rows, remote row model, CSV export
 ├── deck/      # @pallattu/deck: dashboard controller, store, save coordinator, config schema, widget adapters, builder UI, Web Component
@@ -36,7 +37,7 @@ packages/
 └── angular/   # @pallattu/angular: optional thin standalone Angular wrappers (peerDependency: @angular/core >= 17)
 ```
 
-- **Strict isolation rule:** `data`, `layout`, `transport`, `charts`, and `table` must never import from `@pallattu/deck`, and `transport` must remain free of imports from all sibling `@pallattu/*` packages.
+- **Strict isolation rule:** `data`, `layout`, `transport`, `ingest`, `charts`, and `table` must never import from `@pallattu/deck`, and `transport` and `ingest` must remain free of imports from all sibling `@pallattu/*` packages.
 - **Independent adoption:** Standalone tables and charts must not require studio CSS, initialization, services, or a full-suite bundle. Compose cross-product behavior in `deck` or an explicit integration layer. Coordinate compatible data/event contracts without adding runtime imports between foundation packages; any proposed dependency or new shared package requires an architectural review.
 - **Build order:** Run root `npm run build` before `npm run typecheck` so foundation package `.d.ts` files are up to date. The typecheck script checks packages in dependency order but does not generate declarations.
 

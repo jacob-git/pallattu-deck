@@ -7,6 +7,7 @@ export default defineConfig({
       '@pallattu/data': resolve(__dirname, 'packages/data/src/index.ts'),
       '@pallattu/layout': resolve(__dirname, 'packages/layout/src/index.ts'),
       '@pallattu/transport': resolve(__dirname, 'packages/transport/src/index.ts'),
+      '@pallattu/ingest': resolve(__dirname, 'packages/ingest/src/index.ts'),
       '@pallattu/charts': resolve(__dirname, 'packages/charts/src/index.ts'),
       '@pallattu/table': resolve(__dirname, 'packages/table/src/index.ts'),
       '@pallattu/deck': resolve(__dirname, 'packages/deck/src/index.ts'),

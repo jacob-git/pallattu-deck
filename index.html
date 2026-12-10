@@ -334,6 +334,7 @@
       body[data-product="table"] .sidebar-product-panel[data-sidebar-product="table"],
       body[data-product="charts"] .sidebar-product-panel[data-sidebar-product="charts"],
       body[data-product="transport"] .sidebar-product-panel[data-sidebar-product="transport"],
+      body[data-product="ingest"] .sidebar-product-panel[data-sidebar-product="ingest"],
       body[data-product="layout"] .sidebar-product-panel[data-sidebar-product="layout"] {
         display: flex;
       }
@@ -508,6 +509,7 @@
       body[data-product="table"] .hero-product-panel[data-hero-product="table"],
       body[data-product="charts"] .hero-product-panel[data-hero-product="charts"],
       body[data-product="transport"] .hero-product-panel[data-hero-product="transport"],
+      body[data-product="ingest"] .hero-product-panel[data-hero-product="ingest"],
       body[data-product="layout"] .hero-product-panel[data-hero-product="layout"] {
         display: block;
       }
@@ -1703,6 +1705,13 @@
                   </span>
                   <span class="nav-dropdown-item-desc">Fetch middleware, POST SSE &amp; NDJSON streaming</span>
                 </button>
+                <button type="button" role="menuitem" class="nav-dropdown-item" data-product-nav="ingest" data-tab="ingest">
+                  <span class="nav-dropdown-item-row">
+                    <span class="nav-dropdown-item-title">Ingest</span>
+                    <span class="nav-dropdown-item-pkg">@pallattu/ingest</span>
+                  </span>
+                  <span class="nav-dropdown-item-desc">Client-side CSV/XLSX import, mapping &amp; validation</span>
+                </button>
                 <button type="button" role="menuitem" class="nav-dropdown-item" data-product-nav="layout" data-tab="layout">
                   <span class="nav-dropdown-item-row">
                     <span class="nav-dropdown-item-title">Foundations</span>
@@ -1758,6 +1767,12 @@
                   <span class="nav-dropdown-item-row">
                     <span class="nav-dropdown-item-title">Transport &amp; Streaming API</span>
                     <span class="nav-dropdown-item-pkg">@pallattu/transport</span>
+                  </span>
+                </button>
+                <button type="button" role="menuitem" class="nav-dropdown-item" data-top-doc="ingest-api">
+                  <span class="nav-dropdown-item-row">
+                    <span class="nav-dropdown-item-title">Ingest &amp; Wizard API</span>
+                    <span class="nav-dropdown-item-pkg">@pallattu/ingest</span>
                   </span>
                 </button>
                 <div class="nav-dropdown-divider" role="separator"></div>
@@ -1912,6 +1927,23 @@
             <button type="button" class="sidebar-item" data-doc="transport-adapters-api">Table, Deck &amp; Chart Adapters</button>
           </div>
 
+          <!-- Ingest Scoped Sidebar -->
+          <div class="sidebar-product-panel" data-sidebar-product="ingest">
+            <div class="sidebar-heading"><span>Pallattu Ingest</span><code>@pallattu/ingest</code></div>
+            <button type="button" class="sidebar-item" data-product-home="ingest">Ingest Overview</button>
+
+            <div class="sidebar-heading" style="margin-top:10px;"><span>Interactive Examples</span><code>Zero Deps</code></div>
+            <button type="button" class="sidebar-item" data-tab-jump="ingest" data-scroll-target="standalone-ingest-wizard">Import Wizard UI</button>
+            <button type="button" class="sidebar-item" data-tab-jump="ingest" data-scroll-target="standalone-ingest-headless">Headless Pipeline</button>
+            <button type="button" class="sidebar-item" data-tab-jump="ingest" data-scroll-target="standalone-ingest-wc">&lt;pallattu-ingest&gt; Element</button>
+
+            <div class="sidebar-heading" style="margin-top:12px;"><span>Documentation</span><code>Ingest API</code></div>
+            <button type="button" class="sidebar-item" data-doc="ingest-api">Ingest API Overview</button>
+            <button type="button" class="sidebar-item" data-doc="ingest-parsing-api">CSV, TSV &amp; XLSX Parsing</button>
+            <button type="button" class="sidebar-item" data-doc="ingest-mapping-validation-api">Mapping &amp; Validation</button>
+            <button type="button" class="sidebar-item" data-doc="ingest-commit-ui-api">Batch Commit &amp; UI</button>
+          </div>
+
           <!-- Foundations (Layout & Data) Scoped Sidebar -->
           <div class="sidebar-product-panel" data-sidebar-product="layout">
             <div class="sidebar-heading"><span>Foundations</span><code>layout + data</code></div>
@@ -1924,6 +1956,7 @@
             <button type="button" class="sidebar-item" data-doc-shortcut="studio-modeling-widgets-api">Semantic Engine &amp; Joins</button>
             <button type="button" class="sidebar-item" data-doc-shortcut="studio-config-persistence-api">Explain Lineage &amp; State</button>
             <button type="button" class="sidebar-item" data-doc-shortcut="transport-api">Transport &amp; Streaming API</button>
+            <button type="button" class="sidebar-item" data-doc-shortcut="ingest-api">Ingest &amp; Wizard API</button>
           </div>
 
           <!-- Shared Guides -->
@@ -2329,6 +2362,111 @@
                 <div class="product-card-footer">
                   <span class="product-stat">Structural types</span>
                   <button type="button" class="product-link-btn" data-hero-doc="transport-adapters-api">Adapters Docs →</button>
+                </div>
+              </article>
+            </div>
+          </div>
+
+          <!-- Ingest Dedicated Homepage Hero -->
+          <div class="hero-product-panel" data-hero-product="ingest">
+            <div class="home-hero-top">
+              <div class="hero-copy">
+                <span class="hero-eyebrow">Zero Runtime Dependencies · @pallattu/ingest</span>
+                <h1>Client-Side CSV, TSV &amp; XLSX Ingestion Engine</h1>
+                <p>
+                  Parse delimited streams and multi-sheet .xlsx workbooks in the browser with fuzzy column mapping, locale-aware coercion, failed-row CSV export, chunked upload, and an accessible embeddable wizard.
+                </p>
+                <div class="hero-frameworks">
+                  <span class="hero-fw-badge">@pallattu/ingest (~22.3 kB gzip)</span>
+                  <span class="hero-fw-badge">Native ZIP &amp; OpenXML</span>
+                  <span class="hero-fw-badge">PallattuIngest Wizard</span>
+                  <span class="hero-fw-badge">&lt;pallattu-ingest&gt;</span>
+                </div>
+                <div class="hero-ctas">
+                  <button type="button" class="cta-primary" data-hero-scroll="standalone-ingest-wizard">Try Live Wizard ↓</button>
+                  <button type="button" class="cta-secondary" data-hero-doc="ingest-api">Ingest API Docs</button>
+                  <button type="button" class="cta-secondary" data-hero-doc="ingest-mapping-validation-api">Mapping &amp; Validation Docs</button>
+                  <button type="button" class="cta-secondary" data-hero-doc="ingest-commit-ui-api">UI &amp; Web Component Docs</button>
+                </div>
+              </div>
+              <div class="hero-metrics">
+                <div class="metric-chip">
+                  <div class="metric-val">22.3 kB</div>
+                  <div class="metric-lbl">ESM gzipped</div>
+                </div>
+                <div class="metric-chip">
+                  <div class="metric-val">0 deps</div>
+                  <div class="metric-lbl">Zero dependencies</div>
+                </div>
+                <div class="metric-chip">
+                  <div class="metric-val">CSV + XLSX</div>
+                  <div class="metric-lbl">100% client-side</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="product-cards">
+              <article class="product-card">
+                <div>
+                  <div class="product-card-top">
+                    <h2>Streaming CSV &amp; Native XLSX</h2>
+                    <span class="product-pkg">parseIngestSource</span>
+                  </div>
+                  <p style="margin-top:8px;">
+                    Chunk-safe RFC-4180 streaming parser with delimiter detection plus zero-dependency OpenXML workbook sheet listing and cell extraction.
+                  </p>
+                </div>
+                <div class="product-card-footer">
+                  <span class="product-stat">Native ZIP</span>
+                  <button type="button" class="product-link-btn" data-hero-doc="ingest-parsing-api">Parsing Docs →</button>
+                </div>
+              </article>
+
+              <article class="product-card">
+                <div>
+                  <div class="product-card-top">
+                    <h2>Column Mapping &amp; Presets</h2>
+                    <span class="product-pkg">autoMapColumns</span>
+                  </div>
+                  <p style="margin-top:8px;">
+                    1-to-1 greedy exact, alias, and fuzzy header matching with required-field checks, duplicate detection, and JSON preset reuse.
+                  </p>
+                </div>
+                <div class="product-card-footer">
+                  <span class="product-stat">Presets + UI</span>
+                  <button type="button" class="product-link-btn" data-hero-doc="ingest-mapping-validation-api">Mapping Docs →</button>
+                </div>
+              </article>
+
+              <article class="product-card">
+                <div>
+                  <div class="product-card-top">
+                    <h2>Validation &amp; Error CSV</h2>
+                    <span class="product-pkg">validateIngestRows</span>
+                  </div>
+                  <p style="margin-top:8px;">
+                    Coerces currency, European decimals, dates, and enums, flags duplicates, supports inline/bulk fixes, and exports formula-safe failed CSVs.
+                  </p>
+                </div>
+                <div class="product-card-footer">
+                  <span class="product-stat">Failed CSV</span>
+                  <button type="button" class="product-link-btn" data-hero-doc="ingest-mapping-validation-api">Validation Docs →</button>
+                </div>
+              </article>
+
+              <article class="product-card">
+                <div>
+                  <div class="product-card-top">
+                    <h2>Batch Upload &amp; Wizard UI</h2>
+                    <span class="product-pkg">PallattuIngest</span>
+                  </div>
+                  <p style="margin-top:8px;">
+                    Accessible 4-step import wizard and &lt;pallattu-ingest&gt; custom element with chunked upload, cancellation, and server rejection retry.
+                  </p>
+                </div>
+                <div class="product-card-footer">
+                  <span class="product-stat">WCAG 2.2 AA</span>
+                  <button type="button" class="product-link-btn" data-hero-doc="ingest-commit-ui-api">UI &amp; Commit Docs →</button>
                 </div>
               </article>
             </div>
@@ -3262,7 +3400,54 @@ const table = new PallattuTable(document.querySelector('#table')!, {
         </div>
       </section>
 
-      <!-- TAB 5: STANDALONE LAYOUT -->
+      <!-- TAB 5: STANDALONE INGEST -->
+      <section id="tab-ingest" class="tab-panel">
+        <div class="demo-card" style="margin-bottom:16px;">
+          <div class="demo-card-header">
+            <div>
+              <h2>Embeddable Import Wizard (PallattuIngest)</h2>
+              <p class="demo-card-subtitle">Load a dirty CSV or multi-sheet XLSX, adjust column mappings, fix invalid cells inline, download failed rows, and retry server-rejected rows.</p>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="demo-btn" data-doc="ingest-commit-ui-api">Wizard UI API →</button>
+              <span class="badge">PallattuIngest</span>
+            </div>
+          </div>
+          <div id="standalone-ingest-wizard"></div>
+        </div>
+
+        <div class="standalone-grid">
+          <div class="demo-card">
+            <div class="demo-card-header">
+              <div>
+                <h2>Headless Parsing, Mapping &amp; Error CSV</h2>
+                <p class="demo-card-subtitle">Compose parseDelimitedText, autoMapColumns, validateIngestRows, and formula-escaped exportFailedRowsCsv without UI chrome.</p>
+              </div>
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                <button type="button" class="demo-btn" data-doc="ingest-mapping-validation-api">Validation API →</button>
+                <span class="badge">Headless</span>
+              </div>
+            </div>
+            <div id="standalone-ingest-headless"></div>
+          </div>
+
+          <div class="demo-card">
+            <div class="demo-card-header">
+              <div>
+                <h2>&lt;pallattu-ingest&gt; Web Component</h2>
+                <p class="demo-card-subtitle">Declarative &lt;script type="application/json"&gt; schema slot, theme/dir attributes, and pi-* custom DOM events.</p>
+              </div>
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                <button type="button" class="demo-btn" data-doc="ingest-commit-ui-api">Element Docs →</button>
+                <span class="badge">&lt;pallattu-ingest&gt;</span>
+              </div>
+            </div>
+            <div id="standalone-ingest-wc"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 6: STANDALONE LAYOUT -->
       <section id="tab-layout" class="tab-panel">
         <div class="demo-card">
           <div class="demo-card-header">

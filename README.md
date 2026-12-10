@@ -15,7 +15,7 @@ The standalone Table includes pinned records, manual row ordering, column fittin
 ## Why Pallattu?
 
 - **Adopt one piece or the full studio:** Install `@pallattu/table`, `@pallattu/charts`, or `@pallattu/deck` independently. Foundation packages keep `"dependencies": {}` and never force a framework or studio bundle.
-- **Measured `v1.0.0` bundle sizes (ESM gzip):** `@pallattu/data` `11.02 kB`, `@pallattu/layout` `2.92 kB`, `@pallattu/transport` `9.05 kB`, `@pallattu/table` `58.15 kB`, `@pallattu/charts` `65.65 kB`, `@pallattu/deck` `69.63 kB` (+ `4.44 kB` CSS), and thin React/Vue subpaths under `0.85 kB`.
+- **Measured `v1.0.0` bundle sizes (ESM gzip):** `@pallattu/data` `11.02 kB`, `@pallattu/layout` `2.92 kB`, `@pallattu/transport` `9.05 kB`, `@pallattu/ingest` `22.29 kB`, `@pallattu/table` `58.15 kB`, `@pallattu/charts` `65.65 kB`, `@pallattu/deck` `69.63 kB` (+ `4.44 kB` CSS), and thin React/Vue subpaths under `0.85 kB`.
 - **Measured browser performance (Playwright CI):** 50,000-row x 6-col Table initializes in ~140 ms (bounded to ~28 rendered DOM rows), 120-column wide Table initializes in 4-5 ms, 10,000-point dense line charts downsample in 2-3 ms, and 7-widget Studio cross-filters propagate in ~100 ms with 0 DOM leaks across mount/destroy cycles.
 - **Host-owned data and strict CSP safety:** Runs 100% client-side with zero telemetry or `eval`/`new Function()`. JSON config serialization validates schema and separates layout from tenant data and credentials.
 - **Keyboard and accessibility baseline:** Verified ARIA grid semantics, keyboard focus restoration, accessible SVG summaries, and light/dark theme contrast across Chromium, Firefox, and WebKit.
@@ -27,12 +27,13 @@ The standalone Table includes pinned records, manual row ordering, column fittin
 | `@pallattu/table` | Standalone virtualized interactive data table (row & wide-column virtualization, inline editing with undo/rollback, interactive pivot mode, multi-level grouping, tree & detail rows, pinned totals, streaming transactions, remote row model, CSV, XLSX & print export) | None (`{}`) |
 | `@pallattu/charts` | Standalone native SVG charts (21 chart families including combo, stacked area, funnel, treemap, bullet, waterfall, heatmap, box plot, histogram, bubble, scatter, KPI cards; zoom/pan, range navigator, downsampling, annotations, SVG/PNG export) | None (`{}`) |
 | `@pallattu/deck` | Embeddable dashboard studio composing tables, charts, multi-page reports, templates, semantic joins, scoped cross-filters, custom themes, diagnostics, comments, NL authoring adapter, async sources, and `<pallattu-deck>` Web Component | `@pallattu/*` workspace packages only |
-| `@pallattu/react` | Optional thin React wrappers (`PallattuTableView`, `PallattuChartView`, `PallattuDeckView`) with forwarded instance refs, Strict Mode cleanup, and SSR support | `@pallattu/*` + `react >= 18` peer |
-| `@pallattu/vue` | Optional thin Vue 3 wrappers (`PallattuTableView`, `PallattuChartView`, `PallattuDeckView`) with independent subpath imports, instance access, and SSR support | `@pallattu/*` + `vue >= 3.3` peer |
-| `@pallattu/angular` | Optional thin standalone Angular wrappers (`PallattuTableComponent`, `PallattuChartComponent`, `PallattuDeckComponent`) with `NgZone.runOutsideAngular` isolation and independent subpath imports | `@pallattu/*` + `@angular/core >= 17` peer |
+| `@pallattu/react` | Optional thin React wrappers (`PallattuTableView`, `PallattuChartView`, `PallattuIngestView`, `PallattuDeckView`) with forwarded instance refs, Strict Mode cleanup, and SSR support | `@pallattu/*` + `react >= 18` peer |
+| `@pallattu/vue` | Optional thin Vue 3 wrappers (`PallattuTableView`, `PallattuChartView`, `PallattuIngestView`, `PallattuDeckView`) with independent subpath imports, instance access, and SSR support | `@pallattu/*` + `vue >= 3.3` peer |
+| `@pallattu/angular` | Optional thin standalone Angular wrappers (`PallattuTableComponent`, `PallattuChartComponent`, `PallattuIngestComponent`, `PallattuDeckComponent`) with `NgZone.runOutsideAngular` isolation and independent subpath imports | `@pallattu/*` + `@angular/core >= 17` peer |
 | `@pallattu/data` | Standalone data engine (schema inference, filtering, grouping, aggregations, sorting, pivoting, calculated expressions, relationships, measures, CSV parser, async adapter) | None (`{}`) |
 | `@pallattu/layout` | Standalone responsive grid layout math (collision resolution, vertical compaction, breakpoints) and Pointer Events drag/resize controller | None (`{}`) |
 | `@pallattu/transport` | Standalone composable `fetch` middleware (TTL/SWR response caching with LRU eviction, deduplication, concurrency limits, retries with `Retry-After`, timeouts), `POST` SSE and NDJSON streaming readers, and structural adapters for remote Table, async Deck, and live Charts | None (`{}`) |
+| `@pallattu/ingest` | Standalone client-side CSV, TSV, and native XLSX ingestion engine (streaming parser, ZIP/OpenXML reader, column auto-mapper & presets, locale-aware validation, failed-row CSV export, chunked upload, `PallattuIngest` wizard UI, and `<pallattu-ingest>`) | None (`{}`) |
 
 ## Try in StackBlitz
 
@@ -53,6 +54,7 @@ Copy-pasteable examples verified against `v1.0.0` TypeScript APIs in [docs/recip
 - [100K-row server-side filtered, sorted, and grouped remote table](docs/recipes.md#3-100k-row-server-side-filtered-sorted-and-grouped-remote-table)
 - [Interactive pivot table with saved views and linked range chart](docs/recipes.md#4-interactive-pivot-table-with-saved-views-and-linked-range-chart)
 - [Resilient remote Table, async Deck queries, and live SSE telemetry with `@pallattu/transport`](docs/recipes.md#5-resilient-remote-table-async-deck-queries-and-live-sse-telemetry-with-pallattutransport)
+- [Client-side CSV/XLSX import wizard with schema validation, failed-row export, and chunked upload using `@pallattu/ingest`](docs/recipes.md#6-client-side-csvxlsx-import-wizard-with-schema-validation-failed-row-export-and-chunked-upload-using-pallattuingest)
 
 ## React Quick Start
 
@@ -62,6 +64,7 @@ In an existing React 18 or newer app, install `@pallattu/react` and the product 
 | --- | --- | --- | --- |
 | Table | `npm install @pallattu/table @pallattu/react` | `PallattuTableView` from `@pallattu/react/table` | [Editable orders table](packages/table/README.md#react-quick-start) |
 | Charts | `npm install @pallattu/charts @pallattu/react` | `PallattuChartView` from `@pallattu/react/charts` | [Revenue chart with SVG export](packages/charts/README.md#react-quick-start) |
+| Ingest | `npm install @pallattu/ingest @pallattu/react` | `PallattuIngestView` from `@pallattu/react/ingest` | [Import wizard (`PallattuIngestView`)](packages/react/README.md#ingest-only-react-app) |
 | Studio | `npm install @pallattu/deck @pallattu/react` | `PallattuDeckView` from `@pallattu/react/deck` | [Dashboard with save and reopen](packages/deck/README.md#react-quick-start) |
 
 Render the wrapper as JSX. Give Table and Charts a container height, and import `@pallattu/deck/style.css` once when using Studio. The wrappers create and clean up the product instances. See the [React adapter guide](packages/react/README.md) for props, refs, and server rendering.

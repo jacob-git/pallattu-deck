@@ -34,6 +34,7 @@ import { DocsController, initQuickSearch, type SearchEntry } from './docs-ui.js'
 import { attachDemoCodeDrawers } from './demo-code.js';
 import { initNavDropdowns } from './nav-menus.js';
 import { initStandaloneTransport } from './transport-demo.js';
+import { initStandaloneIngest } from './ingest-demo.js';
 import {
   EXPLAIN_ORDERS,
   EXPLAIN_RETURNS,
@@ -63,13 +64,14 @@ function showToast(message: string): void {
   }, 2400);
 }
 
-type SiteProduct = 'studio' | 'table' | 'charts' | 'transport' | 'layout';
+type SiteProduct = 'studio' | 'table' | 'charts' | 'transport' | 'ingest' | 'layout';
 
 const PRODUCT_INSTALL_COMMANDS: Record<SiteProduct, string> = {
   studio: 'npm i @pallattu/deck',
   table: 'npm i @pallattu/table',
   charts: 'npm i @pallattu/charts',
   transport: 'npm i @pallattu/transport',
+  ingest: 'npm i @pallattu/ingest',
   layout: 'npm i @pallattu/layout',
 };
 
@@ -78,6 +80,7 @@ const PRODUCT_LABELS: Record<SiteProduct, string> = {
   table: 'Table',
   charts: 'Charts',
   transport: 'Transport',
+  ingest: 'Ingest',
   layout: 'Foundations',
 };
 
@@ -89,6 +92,7 @@ function getProductForDoc(docId: string): SiteProduct | null {
   if (docId.startsWith('charts-')) return 'charts';
   if (docId.startsWith('studio-')) return 'studio';
   if (docId.startsWith('transport-')) return 'transport';
+  if (docId.startsWith('ingest-')) return 'ingest';
   return null;
 }
 
@@ -3923,6 +3927,7 @@ function activateTab(target: string, updateHash = true): void {
   if (product === 'charts') initStandaloneCharts();
   if (product === 'table') initStandaloneTable();
   if (product === 'transport') initStandaloneTransport();
+  if (product === 'ingest') initStandaloneIngest();
   if (product === 'layout') initStandaloneLayout();
   if (updateHash && !window.location.hash.startsWith('#deck=')) {
     if (product === 'studio') {
@@ -3954,6 +3959,7 @@ function activateExamplePage(tab: string, targetId: string, label?: string): voi
   if (product === 'charts') initStandaloneCharts();
   if (product === 'table') initStandaloneTable();
   if (product === 'transport') initStandaloneTransport();
+  if (product === 'ingest') initStandaloneIngest();
   if (product === 'layout') initStandaloneLayout();
 
   const targetEl = document.getElementById(targetId);
@@ -3971,7 +3977,9 @@ function activateExamplePage(tab: string, targetId: string, label?: string): voi
           ? 'Data Grid'
           : product === 'transport'
             ? 'Transport'
-            : 'Layout';
+            : product === 'ingest'
+              ? 'Ingest'
+              : 'Layout';
     if (backToGalleryBtn) {
       backToGalleryBtn.textContent = `← All ${sectionName} Examples`;
     }
@@ -4068,6 +4076,7 @@ function syncDocFromHash(): void {
     hash === '#table' ||
     hash === '#charts' ||
     hash === '#transport' ||
+    hash === '#ingest' ||
     hash === '#layout' ||
     hash === '#foundations'
   ) {
@@ -4249,6 +4258,30 @@ if (qsDialog && qsInput && qsList) {
       kind: 'Demo',
       keywords: 'transport sse ndjson streaming Last-Event-ID connectStreamToSink',
       onSelect: () => activateExamplePage('transport', 'standalone-transport-stream', 'POST SSE & NDJSON Streams'),
+    },
+    {
+      id: 'demo-ingest-wizard',
+      title: 'Import Wizard UI (@pallattu/ingest)',
+      subtitle: 'Upload CSV/TSV/XLSX, auto-map columns, fix validation errors inline, export failed CSV, and retry rejections',
+      kind: 'Demo',
+      keywords: 'ingest wizard csv xlsx mapping validation batch commit PallattuIngest',
+      onSelect: () => activateExamplePage('ingest', 'standalone-ingest-wizard', 'Import Wizard UI'),
+    },
+    {
+      id: 'demo-ingest-headless',
+      title: 'Headless Ingestion Pipeline (@pallattu/ingest)',
+      subtitle: 'Compose parseDelimitedText, autoMapColumns, validateIngestRows, and exportFailedRowsCsv',
+      kind: 'Demo',
+      keywords: 'ingest headless parseDelimitedText autoMapColumns validateIngestRows exportFailedRowsCsv',
+      onSelect: () => activateExamplePage('ingest', 'standalone-ingest-headless', 'Headless Pipeline'),
+    },
+    {
+      id: 'demo-ingest-wc',
+      title: '<pallattu-ingest> Web Component (@pallattu/ingest)',
+      subtitle: 'Declarative JSON schema slot, theme/dir attributes, and pi-* custom DOM events',
+      kind: 'Demo',
+      keywords: 'pallattu-ingest PallattuIngestElement registerPallattuIngestElement web component',
+      onSelect: () => activateExamplePage('ingest', 'standalone-ingest-wc', '<pallattu-ingest> Element'),
     },
     {
       id: 'demo-layout',

@@ -1,10 +1,15 @@
 import { createSSRApp, h } from 'vue';
 import { renderToString } from 'vue/server-renderer';
 import { describe, expect, it } from 'vitest';
-import { PallattuChartView, PallattuDeckView, PallattuTableView } from '../src/index.js';
+import {
+  PallattuChartView,
+  PallattuDeckView,
+  PallattuIngestView,
+  PallattuTableView,
+} from '../src/index.js';
 
 describe('@pallattu/vue SSR rendering', () => {
-  it('renders PallattuTableView, PallattuChartView, and PallattuDeckView cleanly via vue/server-renderer', async () => {
+  it('renders PallattuTableView, PallattuChartView, PallattuIngestView, and PallattuDeckView cleanly via vue/server-renderer', async () => {
     const tableHtml = await renderToString(
       createSSRApp({
         render: () =>
@@ -43,5 +48,16 @@ describe('@pallattu/vue SSR rendering', () => {
       })
     );
     expect(deckHtml).toContain('ssr-vue-deck');
+
+    const ingestHtml = await renderToString(
+      createSSRApp({
+        render: () =>
+          h(PallattuIngestView, {
+            options: { schema: { fields: [{ key: 'orderId', type: 'string', required: true }] } },
+            className: 'ssr-vue-ingest',
+          }),
+      })
+    );
+    expect(ingestHtml).toContain('ssr-vue-ingest');
   });
 });

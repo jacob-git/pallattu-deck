@@ -1,7 +1,7 @@
 {
   "name": "@pallattu/react",
   "version": "1.0.0",
-  "description": "Optional thin React wrappers for @pallattu/table, @pallattu/charts, and @pallattu/deck with independent subpath entry points",
+  "description": "Optional thin React wrappers for @pallattu/table, @pallattu/charts, @pallattu/ingest, and @pallattu/deck with independent subpath entry points",
   "author": "Jacob George",
   "license": "MIT",
   "type": "module",
@@ -23,6 +23,11 @@
       "types": "./dist/charts.d.ts",
       "import": "./dist/charts.es.js",
       "require": "./dist/charts.cjs"
+    },
+    "./ingest": {
+      "types": "./dist/ingest.d.ts",
+      "import": "./dist/ingest.es.js",
+      "require": "./dist/ingest.cjs"
     },
     "./deck": {
       "types": "./dist/deck.d.ts",
@@ -54,6 +59,7 @@
     "react": ">=18.0.0",
     "@pallattu/table": ">=1.0.0",
     "@pallattu/charts": ">=1.0.0",
+    "@pallattu/ingest": ">=1.0.0",
     "@pallattu/deck": ">=1.0.0"
   },
   "peerDependenciesMeta": {
@@ -61,6 +67,9 @@
       "optional": true
     },
     "@pallattu/charts": {
+      "optional": true
+    },
+    "@pallattu/ingest": {
       "optional": true
     },
     "@pallattu/deck": {
