@@ -13,6 +13,7 @@ Subpath entry points are available so consumers can import only the format surfa
 - `@pallattu/export`: Full SDK (`ExportDocument` creation, validation, serialization, PPTX + PDF generation, `@pallattu/deck` snapshot adapter, `PallattuExport` UI, and `<pallattu-export>`).
 - `@pallattu/export/pptx`: Zero-dependency OpenXML `.pptx` generator (`exportPptx`, `downloadPptx`) and ECMA-376 capability metadata.
 - `@pallattu/export/pdf`: Zero-dependency ISO 32000 `.pdf` generator (`exportPdf`, `exportPdfAsync`, `downloadPdf`, `downloadPdfAsync`), `buildExportPrintHtml()`, and ISO-32000 capability metadata.
+- `@pallattu/export/node`: Node.js headless Chromium rendering pool (`renderHtmlToPdf`, `renderUrlToPdf`, `renderDocumentToPdf`, `renderDocumentToPptx`, `rasterizeSvgToPng`), SSRF URL guard (`validateSafeUrl`), and tenant-scoped `ExportJobRunner`.
 
 ## Quick Start
 
@@ -117,9 +118,39 @@ registerPallattuExportElement();
 | `prepareSerializableExportDocument(doc)` / `serializeExportDocument(doc, options?)` / `parseExportDocument(json, options?)` | Portable JSON serialization and round-trip parsing. |
 | `PPTX_CAPABILITIES` / `PDF_CAPABILITIES` | Format standard and runtime capability descriptors. |
 
+## Node.js Headless Chromium, SSRF Guard & Async Jobs (`@pallattu/export/node`)
+
+`@pallattu/export/node` runs in Node.js (`>= 18`) inside your own backend routes, workers, or CLIs without pulling any `node:*` modules into browser bundles. Install `playwright` (optional peer) or pass a custom `ChromiumLauncher`:
+
+```ts
+import { createExportDocument } from '@pallattu/export';
+import {
+  ExportJobRunner,
+  createChromiumPool,
+  renderDocumentToPdf,
+  renderDocumentToPptx,
+} from '@pallattu/export/node';
+
+const pool = createChromiumPool({ maxConcurrency: 2, recycleAfterJobs: 50 });
+const runner = new ExportJobRunner({ pool });
+
+const doc = createExportDocument({
+  title: 'Board Deck',
+  sections: [{ title: 'Chart', blocks: [{ type: 'svg', markup: '<svg viewBox="0 0 120 40"><rect width="120" height="40"/></svg>', alt: 'Revenue' }] }],
+});
+
+const pdf = await renderDocumentToPdf(pool, doc);
+const pptx = await renderDocumentToPptx(pool, doc);
+const job = await runner.enqueue({ kind: 'url', tenantId: 'acme', url: 'https://app.example.com/report' });
+const done = await runner.waitForJob(job.id, 'acme');
+console.log(pdf.pageCount, pptx.pageCount, done.status);
+await runner.shutdown();
+await pool.close();
+```
+
 ## Built-In PDF Fonts vs. Full Unicode / RTL
 
-The direct ISO 32000 client PDF writer (`exportPdf` / `exportPdfAsync`) uses standard PDF Type 1 Helvetica fonts (`/WinAnsiEncoding`) to keep `@pallattu/export/pdf` small and dependency-free. It handles English and Western European Latin text cleanly. For reports requiring CJK, Arabic, Cyrillic, or right-to-left text shaping, use `buildExportPrintHtml()` with browser Print-to-PDF or route through the headless Chromium worker in `@pallattu/export-server`.
+The direct ISO 32000 client PDF writer (`exportPdf` / `exportPdfAsync`) uses standard PDF Type 1 Helvetica fonts (`/WinAnsiEncoding`) to keep `@pallattu/export/pdf` small and dependency-free. It handles English and Western European Latin text cleanly. For reports requiring CJK, Arabic, Cyrillic, or right-to-left text shaping, use `buildExportPrintHtml()` with browser Print-to-PDF or render via headless Chromium in `@pallattu/export/node`.
 
 ## Host & Security Boundaries
 

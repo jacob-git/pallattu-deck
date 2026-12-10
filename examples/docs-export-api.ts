@@ -125,7 +125,7 @@ if (check.valid) {
         heading: 'ISO 32000 PDF & Print HTML (@pallattu/export/pdf)',
         paragraphs: [
           'exportPdf() writes a binary PDF 1.4 document with exact byte-offset xref tables, /Outlines bookmarks, Letter/A4 sizing, multi-page tables, and JPEG/RGB/Indexed PNG images. exportPdfAsync() / downloadPdfAsync() also decode RGBA PNG alpha channels via DecompressionStream into PDF /SMask streams for transparent <canvas> charts.',
-          'The direct PDF writer uses standard Helvetica (/WinAnsiEncoding) fonts for minimal bundle size. For CJK, Arabic, or RTL scripts, use buildExportPrintHtml() with browser Print-to-PDF or route to @pallattu/export-server.',
+          'The direct PDF writer uses standard Helvetica (/WinAnsiEncoding) fonts for minimal bundle size. For CJK, Arabic, or RTL scripts, use buildExportPrintHtml() with browser Print-to-PDF or route to @pallattu/export/node Chromium rendering.',
         ],
         table: {
           headers: ['Export', 'Signature', 'Behavior'],

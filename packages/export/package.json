@@ -21,6 +21,11 @@
       "types": "./dist/pdf.d.ts",
       "import": "./dist/pdf.es.js",
       "require": "./dist/pdf.cjs"
+    },
+    "./node": {
+      "types": "./dist/node.d.ts",
+      "import": "./dist/node.es.js",
+      "require": "./dist/node.cjs"
     }
   },
   "files": [

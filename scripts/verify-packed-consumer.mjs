@@ -513,8 +513,25 @@ async function main() {
       }
     }
     if (pkg.name === '@pallattu/export') {
-      for (const sub of ['pptx.es.js', 'pptx.cjs', 'pptx.d.ts', 'pdf.es.js', 'pdf.cjs', 'pdf.d.ts']) {
+      for (const sub of [
+        'pptx.es.js',
+        'pptx.cjs',
+        'pptx.d.ts',
+        'pdf.es.js',
+        'pdf.cjs',
+        'pdf.d.ts',
+        'node.es.js',
+        'node.cjs',
+        'node.d.ts',
+      ]) {
         assert(existsSync(join(pkgDir, 'dist', sub)), `@pallattu/export missing subpath build artifact dist/${sub}`);
+      }
+      for (const browserBundle of ['index.es.js', 'pptx.es.js', 'pdf.es.js']) {
+        const code = readFileSync(join(pkgDir, 'dist', browserBundle), 'utf8');
+        assert(
+          !code.includes('node:dns') && !code.includes('playwright-core'),
+          `@pallattu/export browser bundle dist/${browserBundle} must not contain Node/Playwright code`
+        );
       }
     }
     if (pkg.name === '@pallattu/react' || pkg.name === '@pallattu/vue') {
@@ -926,6 +943,22 @@ import {
   validateExportDocument as validatePdfDoc,
   type PdfExportOptions,
 } from '@pallattu/export/pdf';
+import {
+  ChromiumRenderPool,
+  ExportJobRunner,
+  ExportNodeError,
+  InMemoryExportJobStore,
+  createChromiumPool,
+  isPrivateOrReservedIp,
+  rasterizeSvgToPng,
+  renderDocumentToPdf,
+  renderDocumentToPptx,
+  renderHtmlToPdf,
+  renderUrlToPdf,
+  validateSafeUrl,
+  type ExportJobRecord,
+  type SsrfPolicy,
+} from '@pallattu/export/node';
 
 const doc: ExportDocument = createExportDocument({
   title: 'Packed Export Verification',
@@ -980,6 +1013,18 @@ const check = [
   exportPdf,
   exportPdfAsync,
   buildExportPrintHtml,
+  ChromiumRenderPool,
+  ExportJobRunner,
+  ExportNodeError,
+  InMemoryExportJobStore,
+  createChromiumPool,
+  isPrivateOrReservedIp,
+  rasterizeSvgToPng,
+  renderDocumentToPdf,
+  renderDocumentToPptx,
+  renderHtmlToPdf,
+  renderUrlToPdf,
+  validateSafeUrl,
   validateExportDocument(doc).valid,
   assertValidExportDocument(doc).title,
   validatePptxDoc(doc).valid,
@@ -1002,8 +1047,10 @@ const checkTypes = (
   p: PptxExportOptions,
   d: PdfExportOptions,
   s: DeckExportSnapshot,
-  o: PallattuExportOptions
-) => [b, p, d, s, o];
+  o: PallattuExportOptions,
+  j: ExportJobRecord,
+  pol: SsrfPolicy
+) => [b, p, d, s, o, j, pol];
 void checkTypes;
 `
   );
@@ -1025,6 +1072,13 @@ void checkTypes;
 } from '@pallattu/export';
 import { PPTX_CAPABILITIES, exportPptx } from '@pallattu/export/pptx';
 import { PDF_CAPABILITIES, buildExportPrintHtml, exportPdf, exportPdfAsync } from '@pallattu/export/pdf';
+import {
+  ExportJobRunner,
+  InMemoryExportJobStore,
+  createChromiumPool,
+  isPrivateOrReservedIp,
+  validateSafeUrl,
+} from '@pallattu/export/node';
 
 const doc = createExportDocument({
   title: 'ESM Export Test',
@@ -1074,6 +1128,14 @@ const adapted = buildExportDocumentFromDeckSnapshot({
 if (typeof PallattuExport !== 'function' || typeof PallattuExportElement !== 'function' || !defaultExportMessages.exportButton || adapted.sections[0]?.blocks[0]?.type !== 'kpiRow') {
   throw new Error('ESM @pallattu/export UI/adapter verification failed');
 }
+if (!isPrivateOrReservedIp('169.254.169.254') || isPrivateOrReservedIp('93.184.216.34')) {
+  throw new Error('ESM @pallattu/export/node isPrivateOrReservedIp check failed');
+}
+await validateSafeUrl('https://93.184.216.34/report');
+const pool = createChromiumPool({ maxConcurrency: 1 });
+const runner = new ExportJobRunner({ pool, store: new InMemoryExportJobStore() });
+await runner.shutdown();
+await pool.close();
 `
   );
   writeFileSync(
@@ -1089,6 +1151,7 @@ if (typeof PallattuExport !== 'function' || typeof PallattuExportElement !== 'fu
 } = require('@pallattu/export');
 const { PPTX_CAPABILITIES, exportPptx } = require('@pallattu/export/pptx');
 const { PDF_CAPABILITIES, buildExportPrintHtml, exportPdf } = require('@pallattu/export/pdf');
+const { createChromiumPool, ExportJobRunner, isPrivateOrReservedIp } = require('@pallattu/export/node');
 
 registerPallattuExportElement();
 const doc = createExportDocument({
@@ -1116,7 +1179,10 @@ if (
   pptx.bytes[1] !== 0x4b ||
   pdf.format !== 'pdf' ||
   !Buffer.from(pdf.bytes.subarray(0, 8)).toString('ascii').startsWith('%PDF-1.4') ||
-  !html.includes('@page')
+  !html.includes('@page') ||
+  typeof createChromiumPool !== 'function' ||
+  typeof ExportJobRunner !== 'function' ||
+  !isPrivateOrReservedIp('127.0.0.1')
 ) {
   throw new Error('CJS @pallattu/export verification failed');
 }

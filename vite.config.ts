@@ -10,6 +10,7 @@ export default defineConfig({
       '@pallattu/ingest': resolve(__dirname, 'packages/ingest/src/index.ts'),
       '@pallattu/export/pptx': resolve(__dirname, 'packages/export/src/pptx.ts'),
       '@pallattu/export/pdf': resolve(__dirname, 'packages/export/src/pdf.ts'),
+      '@pallattu/export/node': resolve(__dirname, 'packages/export/src/node.ts'),
       '@pallattu/export': resolve(__dirname, 'packages/export/src/index.ts'),
       '@pallattu/charts': resolve(__dirname, 'packages/charts/src/index.ts'),
       '@pallattu/table': resolve(__dirname, 'packages/table/src/index.ts'),
