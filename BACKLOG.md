@@ -215,6 +215,39 @@ Zero-dependency client-side CSV, TSV, and native XLSX ingestion engine and embed
   - Implemented SSR-safe `<pallattu-ingest>` Web Component (`PallattuIngestElement`, `registerPallattuIngestElement` in `packages/ingest/src/web-component.ts`; `83.32 kB` / `22.29 kB` gzip ESM, `65.92 kB` / `20.33 kB` gzip UMD), thin `./ingest` framework adapters (`@pallattu/react/ingest`, `@pallattu/vue/ingest`, `@pallattu/angular/ingest`), full Docs Portal integration (`examples/docs-ingest-api.ts`, `examples/ingest-demo.ts`, `index.html`, `examples/main.ts`), `docs/recipes.md`, and `packages/ingest/README.md`.
   - Acceptance: verified in `packages/ingest/tests/web-component.test.ts`, framework SSR/adapter tests (`packages/react/tests/react-ssr.test.ts`, `packages/vue/tests/vue-ssr.test.ts`, `packages/angular/tests/angular-adapter.test.ts`), isolated `ingest-only` / `react-ingest-only` / `vue-ingest-only` / `angular-ingest-only` packed-consumer verification (`scripts/verify-packed-consumer.mjs`), `npm run build:demo`, `tests/e2e/ingest.spec.ts`, and `tests/e2e/docs-portal.spec.ts` (7/7 Playwright tests passing with 0 console/page errors).
 
+### Export: Standalone PDF & PPTX Generation, Conversion & Scheduling (`@pallattu/export`)
+
+Separate standalone document export, conversion, and scheduling product usable independently by any consumer or bridged to `@pallattu/deck` via a thin optional adapter (see [docs/export-architecture.md](docs/export-architecture.md)). Pairing with `@pallattu/ingest` (data in), the isomorphic `@pallattu/export` SDK exposes tree-shakeable `/pptx` and `/pdf` subpaths with `"dependencies": {}` and zero imports from sibling `@pallattu/*` packages, while an optional `@pallattu/export-server` backend handles headless Chromium PDF rendering, external PDF-to-PPTX conversion, and cron-scheduled delivery.
+
+- [ ] **E1: Document schema, validation & isomorphic SDK foundation (`@pallattu/export`)**
+  - Define versioned `ExportDocument` v1 schema (`sections`, `theme`, `page`, `heading`, `text`, `kpiRow`, `table`, `image`, `svg`, `pageBreak`, `slideBreak`, `speakerNotes`) with deterministic validation and actionable error paths.
+  - Enforce clean separation between serializable schedule-safe export definitions and runtime-resolved media payloads, keeping credentials out of serialized configs.
+  - Acceptance: zero-dependency ESM + UMD + `.d.ts` package with `/pptx` and `/pdf` subpaths verified in Node and browser SSR-safety unit tests plus isolated packed-consumer checks (`npm run verify:packages`).
+- [ ] **E2: Instant zero-dependency PPTX generator (`@pallattu/export/pptx`, Browser & Node)**
+  - Implement pure TypeScript ZIP + CRC-32 + ECMA-376 PresentationML `.pptx` writer producing native editable headings/text boxes, KPI cards, native `<a:tbl>` tables with continuation-slide pagination, embedded high-DPI PNG/JPEG media with alt text (`descr`), logical reading order, and speaker notes.
+  - Use cross-platform font stacks and generous cell/box padding so generated decks open cleanly on Windows, macOS, and Linux across PowerPoint, Keynote, LibreOffice Impress, and Google Slides.
+  - Acceptance: unit-tested XML structure, table pagination, and media embedding in both browser `Blob` and Node `Uint8Array` outputs, plus cross-viewer opening verification.
+- [ ] **E3: Instant client-side PDF writer & print-ready HTML export (`@pallattu/export/pdf`)**
+  - Implement a direct ISO 32000 PDF writer for one-click client `.pdf` downloads (cover/title block, wrapped text, KPI rows, multi-page tables with repeated headers, embedded PNG/JPEG images, page numbers, document outline) alongside a print-ready HTML/CSS composer (`@page`, `print-color-adjust: exact`, vector SVG fidelity).
+  - Document built-in Latin font scope vs. custom font subset embedding or `@pallattu/export-server` Chromium routing for complex Unicode and RTL scripts.
+  - Acceptance: unit tests for pagination, escaping, and outline metadata, plus Playwright download and print-layout verification in light and dark themes.
+- [ ] **E4: Optional `@pallattu/deck` adapter & embeddable export UI (`<pallattu-export>`)**
+  - Provide a thin optional adapter translating `@pallattu/deck` dashboards (layout order, chart PNG/SVG outputs, table rows, KPI summaries, active filters) into `ExportDocument` without coupling `@pallattu/export` to `@pallattu/deck`.
+  - Ship an accessible `<pallattu-export>` Web Component supporting format/layout selection, instant client downloads, optional `@pallattu/export-server` async job submission/cancellation, focus restoration, and polite `aria-live` status announcements.
+  - Acceptance: Playwright E2E and keyboard accessibility tests covering standalone `ExportDocument` export, `<pallattu-export>` flows, and `@pallattu/deck` adapter output with 0 console errors.
+- [ ] **E5: Backend Export Service (`@pallattu/export-server`: headless HTML/URL-to-PDF & server-side PPTX workers)**
+  - Implement `POST /v1/exports`, `GET /v1/jobs/:id`, and `DELETE /v1/jobs/:id` backed by a sandboxed headless Chromium (Playwright) worker pool (per-job isolated contexts, concurrency caps, deterministic readiness checks, `page.pdf()`, and SVG-to-PNG rasterization) and shared `@pallattu/export/pptx` workers.
+  - Enforce SSRF host allowlists, private/metadata IP blocking, upload/page caps, and strict tenant isolation.
+  - Acceptance: integration tests covering sync and async PDF/PPTX exports, cancellation, SSRF rejection, readiness waits, and tenant isolation.
+- [ ] **E6: Backend PDF-to-PPTX conversion worker (external PDFs: visual & editable modes)**
+  - Implement `POST /v1/conversions/pdf-to-pptx` supporting `visual` mode (high-DPI page rasterization via Poppler/PDFium/PyMuPDF + extracted text in speaker notes for 100% layout fidelity) and `editable` mode (best-effort extraction of text blocks, images, and tables with optional OCR fallback and diagnostic warnings).
+  - Enforce upload size, page count, and decompression limits; keep system-generated exports strictly on the direct `ExportDocument` -> PPTX path.
+  - Acceptance: conversion regression suite across text-heavy, multi-column, chart, and scanned PDFs verifying both modes, error caps, and valid `.pptx` output.
+- [ ] **E7: Scheduled export generation, tenant-scoped execution & delivery**
+  - Implement `/v1/schedules` CRUD, ad-hoc run triggers, run history (`/v1/schedules/:id/runs`), IANA timezone-aware cron evaluation (including DST handling), idempotent run keys, exponential-backoff retries, and dead-letter handling.
+  - Enforce host-scoped tenant/recipient credentials for data fetching and deliver generated artifacts to S3-compatible object storage (expiring presigned URLs), email, or signed webhooks.
+  - Acceptance: end-to-end scheduler tests covering DST transitions, idempotent retries, tenant-scoped data isolation, and delivery target verification.
+
 ### Product-Family Engineering and Adoption
 
 - [x] **F1: Independent product contracts and distribution**
