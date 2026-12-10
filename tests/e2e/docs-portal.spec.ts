@@ -110,6 +110,15 @@ test.describe('Docs Portal, Interactive Theme Builder, and Quick Search', () => 
     );
     await expect(page.locator('body')).toHaveAttribute('data-product', 'ingest');
     await expect(page.locator('#install-pill-cmd')).toHaveText('npm i @pallattu/ingest');
+
+    // Quick search finds per-product framework adapter docs directly
+    await page.locator('#btn-quick-search').click();
+    await expect(page.locator('#quick-search-modal')).toBeVisible();
+    await page.locator('#quick-search-input').fill('PallattuIngestComponent');
+    await expect(page.locator('#quick-search-list .qs-item').first()).toContainText('Ingest in Angular');
+    await page.locator('#quick-search-input').press('Enter');
+    await expect(page.locator('#docs-content-root h2')).toHaveText('Ingest in Angular');
+    await expect(page.locator('#app-sidebar [data-doc="ingest-angular"]')).toHaveClass(/active/);
   });
 
   test('product sidebars show flat Table, Charts, and Studio API links directly and switch TS/React tabs', async ({
@@ -128,6 +137,14 @@ test.describe('Docs Portal, Interactive Theme Builder, and Quick Search', () => 
     await expect(page.locator('.sidebar-product-panel[data-sidebar-product="studio"]')).toBeVisible();
     await expect(page.locator('.sidebar-product-panel[data-sidebar-product="table"]')).toBeHidden();
     await expect(page.locator('#app-sidebar [data-doc="studio-config-persistence-api"]')).toBeVisible();
+    await expect(page.locator('#app-sidebar [data-doc="studio-react"]')).toBeVisible();
+    await expect(page.locator('#app-sidebar [data-doc="studio-vue"]')).toBeVisible();
+    await expect(page.locator('#app-sidebar [data-doc="studio-angular"]')).toBeVisible();
+    await expect(page.locator('#app-sidebar [data-doc="studio-web-component"]')).toBeVisible();
+
+    await page.locator('#app-sidebar [data-doc="studio-web-component"]').click();
+    await expect(page.locator('#docs-content-root h2')).toHaveText('Studio Web Component (<pallattu-deck>)');
+    await expect(page.locator('#docs-content-root .docs-table tbody tr')).toHaveCount(3);
 
     // Switch to Table in top nav -> dedicated Table homepage, flat Table API links, and @pallattu/table install pill
     await selectProduct(page, 'table');
@@ -137,6 +154,15 @@ test.describe('Docs Portal, Interactive Theme Builder, and Quick Search', () => 
     await expect(page.locator('.sidebar-product-panel[data-sidebar-product="table"]')).toBeVisible();
     await expect(page.locator('.sidebar-product-panel[data-sidebar-product="studio"]')).toBeHidden();
     await expect(page.locator('#app-sidebar [data-doc="table-columns-api"]')).toBeVisible();
+    await expect(page.locator('#app-sidebar [data-doc="table-react"]')).toBeVisible();
+    await expect(page.locator('#app-sidebar [data-doc="table-vue"]')).toBeVisible();
+    await expect(page.locator('#app-sidebar [data-doc="table-angular"]')).toBeVisible();
+    await expect(page.locator('#app-sidebar [data-doc="table-web-component"]')).toBeVisible();
+
+    await page.locator('#app-sidebar [data-doc="table-vue"]').click();
+    await expect(page.locator('#docs-content-root h2')).toHaveText('Table in Vue 3');
+    await expect(page.locator('#docs-content-root .docs-code-block pre').nth(1)).toContainText('@pallattu/vue/table');
+    await expect(page.locator('#docs-content-root .docs-table tbody tr')).toHaveCount(3);
 
     // Open Table API Overview directly -> shows TS + React code tabs
     await page.locator('[data-doc="table-api"]').click();
@@ -154,6 +180,13 @@ test.describe('Docs Portal, Interactive Theme Builder, and Quick Search', () => 
     await expect(page.locator('[data-hero-product="charts"]')).toBeVisible();
     await expect(page.locator('#install-pill-cmd')).toHaveText('npm i @pallattu/charts');
     await expect(page.locator('#app-sidebar [data-doc="charts-axes-api"]')).toBeVisible();
+    await expect(page.locator('#app-sidebar [data-doc="charts-react"]')).toBeVisible();
+    await expect(page.locator('#app-sidebar [data-doc="charts-vue"]')).toBeVisible();
+    await expect(page.locator('#app-sidebar [data-doc="charts-angular"]')).toBeVisible();
+    await expect(page.locator('#app-sidebar [data-doc="charts-web-component"]')).toBeVisible();
+    await page.locator('#app-sidebar [data-doc="charts-angular"]').click();
+    await expect(page.locator('#docs-content-root h2')).toHaveText('Charts in Angular');
+    await expect(page.locator('#docs-content-root .docs-code-block pre').nth(1)).toContainText('@pallattu/angular/charts');
     await page.locator('[data-doc="charts-axes-api"]').click();
     await expect(page.locator('#docs-content-root h2')).toHaveText('Axes, Scales & Formatting API');
 
@@ -211,11 +244,20 @@ test.describe('Docs Portal, Interactive Theme Builder, and Quick Search', () => 
     await expect(page.locator('#products-menu-label')).toHaveText('Ingest');
     await expect(page.locator('#install-pill-cmd')).toHaveText('npm i @pallattu/ingest');
     await expect(page.locator('#app-sidebar [data-doc="ingest-api"]')).toBeVisible();
+    await expect(page.locator('#app-sidebar [data-doc="ingest-react"]')).toBeVisible();
+    await expect(page.locator('#app-sidebar [data-doc="ingest-vue"]')).toBeVisible();
+    await expect(page.locator('#app-sidebar [data-doc="ingest-angular"]')).toBeVisible();
+    await expect(page.locator('#app-sidebar [data-doc="ingest-web-component"]')).toBeVisible();
+
+    await page.locator('#app-sidebar [data-doc="ingest-react"]').click();
+    await expect(page.locator('#docs-content-root h2')).toHaveText('Ingest in React');
+    await expect(page.locator('#docs-content-root .docs-code-block pre').nth(1)).toContainText('@pallattu/react/ingest');
 
     // Open Ingest API directly from top Docs dropdown
     await page.locator('#btn-docs-menu').click();
     await page.locator('#docs-dropdown-menu [data-top-doc="ingest-api"]').click();
     await expect(page.locator('#docs-content-root h2')).toHaveText('Ingest API (@pallattu/ingest)');
+    await expect(page.locator('#docs-content-root .docs-table tbody tr')).toHaveCount(7);
     await expect(page.locator('body')).toHaveAttribute('data-product', 'ingest');
   });
 

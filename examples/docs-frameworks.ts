@@ -1,0 +1,483 @@
+import type { DocApiRow, DocPage } from './docs-types.js';
+
+interface FrameworkProductMeta {
+  prefix: 'studio' | 'table' | 'charts' | 'ingest';
+  productTitle: string;
+  pkg: string;
+  parentTitle: string;
+  cssNote?: string;
+  reactComponent: string;
+  reactSubpath: string;
+  reactExample: string;
+  vueComponent: string;
+  vueSubpath: string;
+  vueExample: string;
+  angularComponent: string;
+  angularSelector: string;
+  angularSubpath: string;
+  angularExample: string;
+  wcTag: string;
+  wcClass: string;
+  wcRegister: string;
+  wcEvents: string;
+  wcExample: string;
+}
+
+const FRAMEWORK_PRODUCTS: FrameworkProductMeta[] = [
+  {
+    prefix: 'studio',
+    productTitle: 'Studio',
+    pkg: '@pallattu/deck',
+    parentTitle: 'Studio API',
+    cssNote: "Import '@pallattu/deck/style.css' once at your application root.",
+    reactComponent: 'PallattuDeckView',
+    reactSubpath: '@pallattu/react/deck',
+    reactExample: `import '@pallattu/deck/style.css';
+import { useRef } from 'react';
+import { PallattuDeckView } from '@pallattu/react/deck';
+import { createDefaultConfig, type PallattuDeck } from '@pallattu/deck';
+
+const config = createDefaultConfig({ id: 'sales', title: 'Sales Overview' });
+
+export function SalesDashboard() {
+  const deckRef = useRef<PallattuDeck | null>(null);
+  return (
+    <PallattuDeckView
+      ref={deckRef}
+      config={config}
+      datasets={[{ id: 'orders', rows: [{ region: 'North', revenue: 42000 }] }]}
+      mode="view"
+      theme="light"
+    />
+  );
+}`,
+    vueComponent: 'PallattuDeckView',
+    vueSubpath: '@pallattu/vue/deck',
+    vueExample: `<script setup lang="ts">
+import '@pallattu/deck/style.css';
+import { ref } from 'vue';
+import { PallattuDeckView } from '@pallattu/vue/deck';
+import { createDefaultConfig } from '@pallattu/deck';
+
+const deckView = ref<InstanceType<typeof PallattuDeckView> | null>(null);
+const config = createDefaultConfig({ id: 'sales', title: 'Sales Overview' });
+</script>
+
+<template>
+  <PallattuDeckView
+    ref="deckView"
+    :config="config"
+    :datasets="[{ id: 'orders', rows: [{ region: 'North', revenue: 42000 }] }]"
+    mode="view"
+    theme="light"
+  />
+</template>`,
+    angularComponent: 'PallattuDeckComponent',
+    angularSelector: '<pallattu-deck-view>',
+    angularSubpath: '@pallattu/angular/deck',
+    angularExample: `// Also import '@pallattu/deck/style.css' in angular.json styles or styles.css
+import { Component, ViewChild } from '@angular/core';
+import { PallattuDeckComponent } from '@pallattu/angular/deck';
+import { createDefaultConfig } from '@pallattu/deck';
+
+@Component({
+  selector: 'app-sales-dashboard',
+  standalone: true,
+  imports: [PallattuDeckComponent],
+  template: '<pallattu-deck-view #deck [config]="config" mode="view" theme="light" />',
+})
+export class SalesDashboardComponent {
+  @ViewChild('deck') deckCmp?: PallattuDeckComponent;
+  config = createDefaultConfig({ id: 'sales', title: 'Sales Overview' });
+}`,
+    wcTag: 'pallattu-deck',
+    wcClass: 'PallattuDeckElement',
+    wcRegister: 'registerPallattuDeckElement',
+    wcEvents: 'pd-state-change, pd-save, pd-error',
+    wcExample: `<pallattu-deck mode="view" theme="light" density="comfortable">
+  <script type="application/json">
+    { "version": 1, "id": "sales", "title": "Sales Overview", "layout": { "columns": 12, "rowHeight": 72, "gap": 12 }, "widgets": [], "filters": [] }
+  </script>
+</pallattu-deck>
+
+<script type="module">
+  import '@pallattu/deck/style.css';
+  import { registerPallattuDeckElement } from '@pallattu/deck';
+  registerPallattuDeckElement();
+</script>`,
+  },
+  {
+    prefix: 'table',
+    productTitle: 'Table',
+    pkg: '@pallattu/table',
+    parentTitle: 'Table API',
+    reactComponent: 'PallattuTableView',
+    reactSubpath: '@pallattu/react/table',
+    reactExample: `import { useRef } from 'react';
+import { PallattuTableView } from '@pallattu/react/table';
+import type { PallattuTable } from '@pallattu/table';
+
+export function OrdersGrid({ rows }: { rows: Record<string, unknown>[] }) {
+  const tableRef = useRef<PallattuTable | null>(null);
+  return (
+    <div style={{ height: 420 }}>
+      <PallattuTableView ref={tableRef} rows={rows} rowKey="id" searchable columnFilters pinnedTotals />
+    </div>
+  );
+}`,
+    vueComponent: 'PallattuTableView',
+    vueSubpath: '@pallattu/vue/table',
+    vueExample: `<script setup lang="ts">
+import { ref } from 'vue';
+import { PallattuTableView } from '@pallattu/vue/table';
+
+const tableView = ref<InstanceType<typeof PallattuTableView> | null>(null);
+</script>
+
+<template>
+  <div style="height: 420px;">
+    <PallattuTableView
+      ref="tableView"
+      :options="{
+        rows: [{ id: '1', account: 'Northwind', arr: 142000 }],
+        rowKey: 'id',
+        searchable: true,
+        exportable: true,
+      }"
+    />
+  </div>
+</template>`,
+    angularComponent: 'PallattuTableComponent',
+    angularSelector: '<pallattu-table-view>',
+    angularSubpath: '@pallattu/angular/table',
+    angularExample: `import { Component, ViewChild } from '@angular/core';
+import type { TableOptions } from '@pallattu/table';
+import { PallattuTableComponent } from '@pallattu/angular/table';
+
+@Component({
+  selector: 'app-orders-grid',
+  standalone: true,
+  imports: [PallattuTableComponent],
+  template: '<div style="height: 420px"><pallattu-table-view #grid [options]="tableOptions" /></div>',
+})
+export class OrdersGridComponent {
+  @ViewChild('grid') gridCmp?: PallattuTableComponent;
+  tableOptions: TableOptions = {
+    rows: [{ id: '1', account: 'Northwind', arr: 142000 }],
+    rowKey: 'id',
+    searchable: true,
+    exportable: true,
+  };
+}`,
+    wcTag: 'pallattu-table',
+    wcClass: 'PallattuTableElement',
+    wcRegister: 'registerPallattuTableElement',
+    wcEvents: 'pt-state-change, pt-sort-change, pt-selection-change, pt-cell-edit, pt-row-click',
+    wcExample: `<pallattu-table searchable="true" exportable="true" density="comfortable" style="height: 360px;">
+  <script type="application/json">
+    { "rows": [{ "id": "1", "account": "Northwind", "arr": 142000 }] }
+  </script>
+</pallattu-table>
+
+<script type="module">
+  import { registerPallattuTableElement } from '@pallattu/table';
+  registerPallattuTableElement();
+</script>`,
+  },
+  {
+    prefix: 'charts',
+    productTitle: 'Charts',
+    pkg: '@pallattu/charts',
+    parentTitle: 'Charts API',
+    reactComponent: 'PallattuChartView',
+    reactSubpath: '@pallattu/react/charts',
+    reactExample: `import { useRef } from 'react';
+import { PallattuChartView } from '@pallattu/react/charts';
+import type { PallattuChart } from '@pallattu/charts';
+
+export function RevenueChart({ data }: { data: Record<string, unknown>[] }) {
+  const chartRef = useRef<PallattuChart | null>(null);
+  return (
+    <div style={{ height: 320 }}>
+      <PallattuChartView ref={chartRef} type="bar" xField="quarter" yField="revenue" data={data} valueFormat="currency" />
+    </div>
+  );
+}`,
+    vueComponent: 'PallattuChartView',
+    vueSubpath: '@pallattu/vue/charts',
+    vueExample: `<script setup lang="ts">
+import { PallattuChartView } from '@pallattu/vue/charts';
+</script>
+
+<template>
+  <div style="height: 320px;">
+    <PallattuChartView
+      :options="{
+        type: 'bar',
+        xField: 'quarter',
+        yField: 'revenue',
+        valueFormat: 'currency',
+        data: [{ quarter: 'Q1', revenue: 42000 }, { quarter: 'Q2', revenue: 58000 }],
+      }"
+    />
+  </div>
+</template>`,
+    angularComponent: 'PallattuChartComponent',
+    angularSelector: '<pallattu-chart-view>',
+    angularSubpath: '@pallattu/angular/charts',
+    angularExample: `import { Component } from '@angular/core';
+import type { ChartOptions } from '@pallattu/charts';
+import { PallattuChartComponent } from '@pallattu/angular/charts';
+
+@Component({
+  selector: 'app-revenue-chart',
+  standalone: true,
+  imports: [PallattuChartComponent],
+  template: '<div style="height: 320px"><pallattu-chart-view [options]="chartOptions" /></div>',
+})
+export class RevenueChartComponent {
+  chartOptions: ChartOptions = {
+    type: 'bar',
+    xField: 'quarter',
+    yField: 'revenue',
+    valueFormat: 'currency',
+    data: [{ quarter: 'Q1', revenue: 42000 }, { quarter: 'Q2', revenue: 58000 }],
+  };
+}`,
+    wcTag: 'pallattu-chart',
+    wcClass: 'PallattuChartElement',
+    wcRegister: 'registerPallattuChartElement',
+    wcEvents: 'pc-select, pc-hover, pc-zoom-change',
+    wcExample: `<pallattu-chart type="bar" theme="light" style="height: 320px;">
+  <script type="application/json">
+    { "type": "bar", "xField": "quarter", "yField": "revenue", "data": [{ "quarter": "Q1", "revenue": 42000 }] }
+  </script>
+</pallattu-chart>
+
+<script type="module">
+  import { registerPallattuChartElement } from '@pallattu/charts';
+  registerPallattuChartElement();
+</script>`,
+  },
+  {
+    prefix: 'ingest',
+    productTitle: 'Ingest',
+    pkg: '@pallattu/ingest',
+    parentTitle: 'Ingest API',
+    reactComponent: 'PallattuIngestView',
+    reactSubpath: '@pallattu/react/ingest',
+    reactExample: `import { useRef } from 'react';
+import { PallattuIngestView } from '@pallattu/react/ingest';
+import type { IngestSchema, PallattuIngest } from '@pallattu/ingest';
+
+const schema: IngestSchema = {
+  fields: [
+    { key: 'orderId', label: 'Order ID', type: 'string', required: true, unique: true, aliases: ['Order #'] },
+    { key: 'amount', label: 'Amount', type: 'number', required: true, min: 0, aliases: ['Total ($)'] },
+  ],
+};
+
+export function OrdersImporter() {
+  const ingestRef = useRef<PallattuIngest | null>(null);
+  return (
+    <PallattuIngestView
+      ref={ingestRef}
+      schema={schema}
+      batchSize={200}
+      onCommit={async ({ rows, rowIndexes, signal }) => {
+        const res = await fetch('/api/orders/import', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ rows, rowIndexes }),
+          signal,
+        });
+        return res.json();
+      }}
+    />
+  );
+}`,
+    vueComponent: 'PallattuIngestView',
+    vueSubpath: '@pallattu/vue/ingest',
+    vueExample: `<script setup lang="ts">
+import { ref } from 'vue';
+import { PallattuIngestView } from '@pallattu/vue/ingest';
+
+const ingestView = ref<InstanceType<typeof PallattuIngestView> | null>(null);
+</script>
+
+<template>
+  <PallattuIngestView
+    ref="ingestView"
+    :options="{
+      schema: { fields: [{ key: 'orderId', type: 'string', required: true }, { key: 'amount', type: 'number', min: 0 }] },
+      batchSize: 200,
+    }"
+  />
+</template>`,
+    angularComponent: 'PallattuIngestComponent',
+    angularSelector: '<pallattu-ingest-view>',
+    angularSubpath: '@pallattu/angular/ingest',
+    angularExample: `import { Component, ViewChild } from '@angular/core';
+import type { PallattuIngestOptions } from '@pallattu/ingest';
+import { PallattuIngestComponent } from '@pallattu/angular/ingest';
+
+@Component({
+  selector: 'app-orders-importer',
+  standalone: true,
+  imports: [PallattuIngestComponent],
+  template: '<pallattu-ingest-view #wizard [options]="ingestOptions" />',
+})
+export class OrdersImporterComponent {
+  @ViewChild('wizard') wizardCmp?: PallattuIngestComponent;
+  ingestOptions: PallattuIngestOptions = {
+    schema: { fields: [{ key: 'orderId', type: 'string', required: true }] },
+    batchSize: 200,
+  };
+}`,
+    wcTag: 'pallattu-ingest',
+    wcClass: 'PallattuIngestElement',
+    wcRegister: 'registerPallattuIngestElement',
+    wcEvents: 'pi-step-change, pi-parse, pi-validation-change, pi-progress, pi-complete, pi-error',
+    wcExample: `<pallattu-ingest theme="light" dir="ltr" batch-size="200">
+  <script type="application/json">
+    { "schema": { "fields": [{ "key": "orderId", "type": "string", "required": true }] } }
+  </script>
+</pallattu-ingest>
+
+<script type="module">
+  import { registerPallattuIngestElement } from '@pallattu/ingest';
+  registerPallattuIngestElement();
+</script>`,
+  },
+];
+
+function buildProductFrameworkPages(m: FrameworkProductMeta): DocPage[] {
+  const reactRows: DocApiRow[] = [
+    { name: m.reactComponent, type: 'Component', description: `Thin forwarded-ref wrapper around ${m.pkg} imported from ${m.reactSubpath}.` },
+    { name: 'ref', type: 'Ref<Instance | null>', description: 'Receives the live imperative controller instance on mount and resets cleanly on Strict Mode unmount.' },
+    { name: 'className / style', type: 'string / CSSProperties', description: 'Optional styling overrides applied to the wrapper host container.' },
+  ];
+
+  const vueRows: DocApiRow[] = [
+    { name: m.vueComponent, type: 'Component', description: `Thin Vue 3 component wrapping ${m.pkg} from ${m.vueSubpath} with deep reactive updates.` },
+    { name: 'getInstance()', type: 'Method (exposed)', description: 'Call via template ref (viewRef.value?.getInstance()) to access imperative controller APIs.' },
+    { name: 'SSR Safety', type: 'Built-in', description: 'Skips DOM creation during vue/server-renderer SSR until client onMounted runs.' },
+  ];
+
+  const angularRows: DocApiRow[] = [
+    { name: m.angularComponent, type: 'Standalone Component', description: `Compiled with Angular Ivy partial compilation and exposed from ${m.angularSubpath}.` },
+    { name: m.angularSelector, type: 'Selector', description: 'Standalone selector usable directly in Angular component imports without CUSTOM_ELEMENTS_SCHEMA.' },
+    { name: 'getInstance()', type: 'Method', description: 'Access the underlying imperative instance inside NgZone-isolated callbacks.' },
+  ];
+
+  const wcRows: DocApiRow[] = [
+    { name: m.wcRegister, type: 'Function', description: `Registers <${m.wcTag}> safely via customElements.define (no-op in SSR without DOM globals).` },
+    { name: m.wcClass, type: 'CustomElement', description: `Supports theme, dir, and JSON <script type="application/json"> slots plus snapshot preservation across reconnects.` },
+    { name: 'Custom Events', type: 'DOM Events', description: `Dispatches bubbling composed events: ${m.wcEvents}.` },
+  ];
+
+  return [
+    {
+      id: `${m.prefix}-react`,
+      title: `${m.productTitle} in React`,
+      category: 'Frameworks',
+      parentTitle: m.parentTitle,
+      summary: `Embed ${m.pkg} independently in React 18+ using ${m.reactComponent} from ${m.reactSubpath}.`,
+      keywords: ['react', m.prefix, m.pkg, m.reactComponent, m.reactSubpath, 'useRef', 'ssr'],
+      sections: [
+        {
+          id: 'install',
+          heading: 'Install Independent React Subpath',
+          paragraphs: [
+            `Install ${m.pkg} alongside @pallattu/react. Other @pallattu/* product packages are optional peer dependencies and are never bundled when importing ${m.reactSubpath}.${m.cssNote ? ` ${m.cssNote}` : ''}`,
+          ],
+          code: { label: 'Shell', language: 'bash', content: `npm install ${m.pkg} @pallattu/react react react-dom` },
+        },
+        {
+          id: 'quickstart',
+          heading: `Quick Start (${m.reactComponent})`,
+          paragraphs: [`Render ${m.reactComponent} directly in JSX and pass a ref when you need imperative methods.`],
+          code: { label: 'TSX', language: 'tsx', content: m.reactExample },
+        },
+        { id: 'api', heading: 'Wrapper Contract & SSR', apiRows: reactRows },
+      ],
+    },
+    {
+      id: `${m.prefix}-vue`,
+      title: `${m.productTitle} in Vue 3`,
+      category: 'Frameworks',
+      parentTitle: m.parentTitle,
+      summary: `Embed ${m.pkg} independently in Vue 3 using ${m.vueComponent} from ${m.vueSubpath}.`,
+      keywords: ['vue', 'vue3', m.prefix, m.pkg, m.vueComponent, m.vueSubpath, 'ssr'],
+      sections: [
+        {
+          id: 'install',
+          heading: 'Install Independent Vue Subpath',
+          paragraphs: [
+            `Install ${m.pkg} with @pallattu/vue. Importing ${m.vueSubpath} keeps unused sibling products out of your bundle.${m.cssNote ? ` ${m.cssNote}` : ''}`,
+          ],
+          code: { label: 'Shell', language: 'bash', content: `npm install ${m.pkg} @pallattu/vue` },
+        },
+        {
+          id: 'quickstart',
+          heading: `Quick Start (${m.vueComponent})`,
+          paragraphs: [`Mount ${m.vueComponent} inside <template> with reactive bindings and access getInstance() via a template ref.`],
+          code: { label: 'Vue SFC', language: 'html', content: m.vueExample },
+        },
+        { id: 'api', heading: 'Wrapper Contract & SSR', apiRows: vueRows },
+      ],
+    },
+    {
+      id: `${m.prefix}-angular`,
+      title: `${m.productTitle} in Angular`,
+      category: 'Frameworks',
+      parentTitle: m.parentTitle,
+      summary: `Embed ${m.pkg} cleanly in Angular 17+ standalone apps using ${m.angularComponent} from ${m.angularSubpath}.`,
+      keywords: ['angular', m.prefix, m.pkg, m.angularComponent, m.angularSubpath, 'NgZone', 'standalone'],
+      sections: [
+        {
+          id: 'install',
+          heading: 'Install Independent Angular Subpath',
+          paragraphs: [
+            `Install ${m.pkg} with @pallattu/angular. ${m.angularComponent} runs inside NgZone.runOutsideAngular so high-frequency interactions never trigger redundant change detection.${m.cssNote ? ` ${m.cssNote}` : ''}`,
+          ],
+          code: { label: 'Shell', language: 'bash', content: `npm install ${m.pkg} @pallattu/angular` },
+        },
+        {
+          id: 'quickstart',
+          heading: `Quick Start (${m.angularComponent})`,
+          paragraphs: [`Import ${m.angularComponent} directly into your standalone component's imports array.`],
+          code: { label: 'TypeScript', language: 'ts', content: m.angularExample },
+        },
+        { id: 'api', heading: 'Adapter Contract & SSR', apiRows: angularRows },
+      ],
+    },
+    {
+      id: `${m.prefix}-web-component`,
+      title: `${m.productTitle} Web Component (<${m.wcTag}>)`,
+      category: 'Frameworks',
+      parentTitle: m.parentTitle,
+      summary: `Use <${m.wcTag}> with zero framework wrappers in vanilla HTML, Svelte, Astro, or micro-frontends.`,
+      keywords: ['web component', 'custom element', m.prefix, m.pkg, m.wcTag, m.wcClass, m.wcRegister],
+      sections: [
+        {
+          id: 'install',
+          heading: `Built Into ${m.pkg}`,
+          paragraphs: [
+            `Every UI package exports its own SSR-safe custom element without requiring @pallattu/react, @pallattu/vue, or @pallattu/angular.${m.cssNote ? ` ${m.cssNote}` : ''}`,
+          ],
+          code: { label: 'Shell', language: 'bash', content: `npm install ${m.pkg}` },
+        },
+        {
+          id: 'quickstart',
+          heading: `Declarative <${m.wcTag}> Slot`,
+          paragraphs: ['Configure declaratively via attributes or a JSON <script type="application/json"> child element.'],
+          code: { label: 'HTML', language: 'html', content: m.wcExample },
+        },
+        { id: 'api', heading: 'Custom Element Contract', apiRows: wcRows },
+      ],
+    },
+  ];
+}
+
+export const FRAMEWORK_DOC_PAGES: DocPage[] = FRAMEWORK_PRODUCTS.flatMap(buildProductFrameworkPages);

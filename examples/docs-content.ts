@@ -1,4 +1,5 @@
 import { CHARTS_API_PAGES } from './docs-charts-api.js';
+import { FRAMEWORK_DOC_PAGES } from './docs-frameworks.js';
 import { INGEST_API_PAGES } from './docs-ingest-api.js';
 import { STUDIO_API_PAGES } from './docs-studio-api.js';
 import { TABLE_API_PAGES } from './docs-table-api.js';
@@ -124,6 +125,7 @@ const chart = new PallattuChart(document.getElementById('chart')!, {
   ...STUDIO_API_PAGES,
   ...TRANSPORT_API_PAGES,
   ...INGEST_API_PAGES,
+  ...FRAMEWORK_DOC_PAGES,
   {
     id: 'theming-api',
     title: 'Theming & Brand Builder',
