@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   EXPORT_DOCUMENT_VERSION,
@@ -279,5 +282,19 @@ describe('ExportDocument schema & validation', () => {
     const badJson = parseExportDocument('{not valid json');
     expect(badJson.valid).toBe(false);
     expect(badJson.issues[0]?.code).toBe('INVALID_JSON');
+  });
+
+  it('ships valid Draft 2020-12 JSON Schema covering all ExportDocument v1 block types', () => {
+    const testDir = dirname(fileURLToPath(import.meta.url));
+    const schemaPath = resolve(testDir, '../schemas/export-document.v1.schema.json');
+    const schema = JSON.parse(readFileSync(schemaPath, 'utf8')) as {
+      $schema: string;
+      properties: { version: { const: number } };
+      $defs: { ExportBlock: { oneOf: Array<{ $ref: string }> } };
+    };
+
+    expect(schema.$schema).toContain('2020-12');
+    expect(schema.properties.version.const).toBe(1);
+    expect(schema.$defs.ExportBlock.oneOf).toHaveLength(9);
   });
 });

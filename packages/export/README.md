@@ -203,6 +203,10 @@ const editableResult = await convertPdfToPptx(pdfBytes, {
 console.log(visualResult.artifact.pageCount, editableResult.warnings);
 ```
 
+## Spring Boot, Python, Go & Docker Sidecar (`@pallattu/export/schema.json`)
+
+Backends written in Java (Spring Boot), Python, Go, or .NET can validate or generate `ExportDocument` v1 payloads using `@pallattu/export/schema.json` and call a small stateless Node.js worker running `@pallattu/export/node` from `@Scheduled` or batch jobs. See `docs/export-worker-guide.md` for complete `worker.mjs`, `Dockerfile`, and Spring Boot `RestClient` examples.
+
 ## Built-In PDF Fonts vs. Full Unicode / RTL
 
 The direct ISO 32000 client PDF writer (`exportPdf` / `exportPdfAsync`) uses standard PDF Type 1 Helvetica fonts (`/WinAnsiEncoding`) to keep `@pallattu/export/pdf` small and dependency-free. It handles English and Western European Latin text cleanly. For reports requiring CJK, Arabic, Cyrillic, or right-to-left text shaping, use `buildExportPrintHtml()` with browser Print-to-PDF or render via headless Chromium in `@pallattu/export/node`.

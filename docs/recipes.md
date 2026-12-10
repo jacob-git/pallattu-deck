@@ -707,3 +707,5 @@ export async function runScheduledReportJob(tenantId: string, recipientEmail: st
   }
 }
 ```
+
+For Spring Boot, Python, or Go backends invoking a containerized `@pallattu/export/node` sidecar from `@Scheduled` or batch jobs using `@pallattu/export/schema.json`, see [export-worker-guide.md](./export-worker-guide.md).

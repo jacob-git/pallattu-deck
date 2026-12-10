@@ -1235,6 +1235,7 @@ const {
   convertPdfToPptx,
   validateExternalPdfBytes,
 } = require('@pallattu/export/node');
+const exportedSchema = require('@pallattu/export/schema.json');
 
 registerPallattuExportElement();
 const doc = createExportDocument({
@@ -1270,6 +1271,7 @@ if (
   typeof fillPptxTemplate !== 'function' ||
   typeof inspectPptxTemplate !== 'function' ||
   validateExternalPdfBytes(pdf.bytes).pdfVersion !== '1.4' ||
+  exportedSchema.properties?.version?.const !== 1 ||
   !isPrivateOrReservedIp('127.0.0.1')
 ) {
   throw new Error('CJS @pallattu/export verification failed');

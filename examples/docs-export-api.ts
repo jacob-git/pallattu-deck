@@ -244,6 +244,11 @@ const exporter = new PallattuExport(document.getElementById('export-host')!, {
       'createPopplerConversionEngine',
       'createPyMuPdfConversionEngine',
       'validateExternalPdfBytes',
+      'Spring Boot',
+      'Java',
+      'Docker',
+      'schema.json',
+      'sidecar',
     ],
     sections: [
       {
@@ -319,6 +324,25 @@ app.post('/api/reports/export', express.json({ limit: '5mb' }), async (req, res)
   res.setHeader('Content-Disposition', \`attachment; filename="\${artifact.fileName}"\`);
   res.send(Buffer.from(artifact.bytes));
 });`,
+          },
+          {
+            label: 'Spring Boot @Scheduled',
+            language: 'ts',
+            content: `// Spring Boot backend posts ExportDocument v1 JSON (@pallattu/export/schema.json)
+// to a private stateless @pallattu/export/node worker container (see docs/export-worker-guide.md).
+@Scheduled(cron = "0 0 8 * * MON", zone = "UTC")
+public void sendWeeklyReports() {
+  for (var job : scheduleRepo.findActive()) {
+    var doc = Map.of("version", 1, "title", job.title(), "sections", job.sections());
+    byte[] pdfBytes = workerClient.post()
+        .uri("/render")
+        .header("X-Internal-Token", workerToken)
+        .body(Map.of("format", "pdf", "engine", "chromium", "document", doc))
+        .retrieve()
+        .body(byte[].class);
+    mailService.sendAttachment(job.email(), "weekly-report.pdf", pdfBytes);
+  }
+}`,
           },
         ],
       },

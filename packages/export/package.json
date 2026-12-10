@@ -26,10 +26,12 @@
       "types": "./dist/node.d.ts",
       "import": "./dist/node.es.js",
       "require": "./dist/node.cjs"
-    }
+    },
+    "./schema.json": "./schemas/export-document.v1.schema.json"
   },
   "files": [
     "dist",
+    "schemas",
     "README.md",
     "LICENSE"
   ],
