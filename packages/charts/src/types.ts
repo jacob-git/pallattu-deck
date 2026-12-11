@@ -427,7 +427,7 @@ export interface ChartSankeyOptions {
 }
 
 export type GeoMapMode = 'choropleth' | 'points';
-export type GeoMapPreset = 'world' | 'us-regions' | 'custom';
+export type GeoMapPreset = 'world' | 'world-countries' | 'us-regions' | 'us-states' | 'custom';
 export type GeoMapProjection = 'equirectangular' | 'mercator';
 
 export interface GeoMapRegionFeature {
@@ -478,6 +478,16 @@ export interface ChartGeoMapOptions {
   minPointRadius?: number;
   /** Maximum point marker radius in px for points mode (default 18). */
   maxPointRadius?: number;
+  /** Enable interactive wheel, drag-pan, button, and keyboard zoom controls on the map. */
+  interactiveZoom?: boolean;
+  /** Automatically zoom and pan to frame a selected region when clicked (default false). */
+  zoomOnSelect?: boolean;
+  /** Declarative region id, name, or alias to frame on initial render/update. */
+  zoomToRegion?: string;
+  /** Minimum map zoom factor (default 1). */
+  minZoom?: number;
+  /** Maximum map zoom factor (default 8). */
+  maxZoom?: number;
 }
 
 export interface ChartOptions {

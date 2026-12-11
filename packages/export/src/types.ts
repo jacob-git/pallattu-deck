@@ -204,6 +204,7 @@ export interface PptxExportOptions {
   slideAspect?: ExportSlideAspect;
   includeCoverSlide?: boolean;
   includeSpeakerNotes?: boolean;
+  renderSvgAs?: 'vector' | 'raster';
   author?: string;
   fileName?: string;
 }
@@ -213,6 +214,7 @@ export interface PdfExportOptions {
   orientation?: ExportOrientation;
   repeatTableHeaders?: boolean;
   showPageNumbers?: boolean;
+  renderSvgAs?: 'vector' | 'raster';
   fileName?: string;
 }
 

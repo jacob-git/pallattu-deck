@@ -34,6 +34,20 @@ export {
 } from './row-model.js';
 export { extractSparklineValues, renderCellSparkline } from './sparkline.js';
 export { computeTablePivot, type TablePivotResult } from './pivot-engine.js';
+export {
+  ALL_TABLE_SYNC_SCOPES,
+  createBroadcastChannelTableTransport,
+  createMemoryTableSyncHub,
+  createTableStateSync,
+  extractScopedTableState,
+  type TableStateSyncController,
+  type TableStateSyncEnvelope,
+  type TableStateSyncOptions,
+  type TableStateSyncScope,
+  type TableStateSyncTarget,
+  type TableStateSyncTransport,
+  type TableSyncConflictPolicy,
+} from './state-sync.js';
 export { PallattuTable } from './table.js';
 export {
   PallattuTableElement,

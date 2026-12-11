@@ -272,7 +272,7 @@ void table.applyTransactionAsync({ update: [{ id: 'W-101', mrr: 15250 }] });
 - Independent remote row-source contract (`remoteRowSource`, `RemoteRowModel`, `refreshRemote`, `retryRemote`, `getRemoteStats`) with block caching, LRU eviction, `AbortController` cancellation, retry banners, and selection across unloaded rows
 - Single and multi-column sorting (`Shift+click` or `Shift+Enter` on focused headers)
 - Pointer and menu-driven column resizing (`fitColumnToContent`), left/right column pinning, header menus (`headerMenus`), drag-and-drop column reordering (`columnDragReorder`), grouped header bands, and `wrapHeaderText` / `headerTooltip`
-- Public state API (`getState`, `setState`, `onStateChange`) and stable row-ID selection/focus (`rowKey` or `id`)
+- Public state API (`getState`, `setState`, `subscribeState`, `onStateChange`), multi-view/cross-tab state sync (`createTableStateSync`, `createMemoryTableSyncHub`, `createBroadcastChannelTableTransport`), and stable row-ID selection/focus (`rowKey` or `id`)
 - Global quick search (`searchable`), typed column filters (`text`, `number`, `date`, `set`), searchable Set Filter popovers (`filterPopovers`), and dismissible active filter chips
 - Multi-level row grouping (`groupBy`, `groupPanel`, `groupDisplayType`, `groupIncludeFooter`, `groupDefaultExpanded`) with configurable `aggFunc` (`sum`, `avg`, `min`, `max`, `count`, `countDistinct`)
 - Hierarchical tree data (`treeData` via `parentField` or `getDataPath`), expandable master/detail panels (`detailRenderer`), pinned bottom reference rows (`pinnedBottomRows`), and pinned totals footers (`pinnedTotals`)

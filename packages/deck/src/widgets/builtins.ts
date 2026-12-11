@@ -10,6 +10,7 @@ import {
 import { pivotRows } from '@pallattu/data';
 import {
   PallattuTable,
+  type TableCalculatedColumn,
   type TableColumn,
   type TableDensity,
   type TableEditMode,
@@ -22,6 +23,33 @@ import {
 } from '@pallattu/table';
 import type { DatasetRow, WidgetConfig, WidgetContext, WidgetDefinition } from '../core/types.js';
 import { AsyncWidgetLoader } from './async-loader.js';
+
+function resolveChartCrossFilterFields(
+  chartType: ChartType,
+  opts: Record<string, unknown>,
+  xField?: string
+): { primaryField?: string; secondaryField?: string } {
+  if (chartType === 'geoMap') {
+    const geo = opts.geoMap && typeof opts.geoMap === 'object' ? (opts.geoMap as Record<string, unknown>) : {};
+    const mode = geo.mode === 'points' ? 'points' : 'choropleth';
+    const field =
+      mode === 'points'
+        ? (typeof geo.labelField === 'string' && geo.labelField
+            ? geo.labelField
+            : typeof geo.regionField === 'string' && geo.regionField
+              ? geo.regionField
+              : xField ?? 'region')
+        : (typeof geo.regionField === 'string' && geo.regionField ? geo.regionField : xField ?? 'region');
+    return { primaryField: field };
+  }
+  if (chartType === 'sankey') {
+    const sk = opts.sankey && typeof opts.sankey === 'object' ? (opts.sankey as Record<string, unknown>) : {};
+    const primary = typeof sk.sourceField === 'string' && sk.sourceField ? sk.sourceField : xField ?? 'source';
+    const secondary = typeof sk.targetField === 'string' && sk.targetField ? sk.targetField : 'target';
+    return { primaryField: primary, secondaryField: secondary };
+  }
+  return { primaryField: xField };
+}
 
 function buildChartOptions(
   ctx: WidgetContext,
@@ -103,10 +131,13 @@ function buildChartOptions(
     typeof opts.formatValue === 'function' ? (opts.formatValue as (v: number) => string) : undefined;
   const hasSelectAction = ctx.hasWidgetAction?.('select') ?? false;
   const crossFilter = opts.crossFilter !== false;
+  const { primaryField, secondaryField } = resolveChartCrossFilterFields(chartType, opts, xField);
 
   const ownFilter = ctx.getFilters().find((rule) => rule.id === widget.id);
   const selectedCategory =
-    ownFilter && ownFilter.field === xField && ownFilter.operator === 'eq'
+    ownFilter &&
+    ownFilter.operator === 'eq' &&
+    (ownFilter.field === primaryField || (secondaryField !== undefined && ownFilter.field === secondaryField))
       ? ownFilter.value
       : undefined;
 
@@ -193,7 +224,7 @@ function buildChartOptions(
     kpiLabel: typeof opts.kpiLabel === 'string' ? opts.kpiLabel : undefined,
     kpiSubtext: typeof opts.kpiSubtext === 'string' ? opts.kpiSubtext : undefined,
     onSelect:
-      (crossFilter && xField) || hasSelectAction
+      (crossFilter && primaryField) || hasSelectAction
         ? (event) => {
             if (ctx.hasWidgetAction?.('select')) {
               ctx.emitSelect?.({
@@ -207,7 +238,11 @@ function buildChartOptions(
               return;
             }
             const current = ctx.getFilters().find((rule) => rule.id === widget.id);
-            if (current && current.field === event.field && current.value === event.value) {
+            if (
+              event.value === undefined ||
+              event.value === null ||
+              (current && current.field === event.field && current.value === event.value)
+            ) {
               ctx.emitFilter(null);
             } else {
               ctx.emitFilter({
@@ -431,6 +466,13 @@ export const tableWidgetDefinition: WidgetDefinition = {
             ? opts.enableCellChangeFlash
             : false,
         pivotable: typeof opts.pivotable === 'boolean' ? opts.pivotable : false,
+        calculatedColumns: Array.isArray(opts.calculatedColumns)
+          ? (opts.calculatedColumns as TableCalculatedColumn[])
+          : undefined,
+        editableCalculatedColumns:
+          typeof opts.editableCalculatedColumns === 'boolean'
+            ? opts.editableCalculatedColumns
+            : false,
         ...(ctx.onExplainSubtotal
           ? {
               onExplainSubtotal: (subCtx: {

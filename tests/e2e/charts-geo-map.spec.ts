@@ -21,6 +21,23 @@ test.describe('Charts Geographic Map, diagnostics & Studio workspace-ops templat
     await expect(mapBox.locator('[data-pc-geo-region="North America"]')).toBeVisible();
     await expect(mapBox.locator('[data-pc-geo-diagnostics="true"]')).toContainText('1 unmatched key: Antarctica');
 
+    // Interactive zoom toolbar and keyboard zoom
+    await expect(mapBox.locator('[data-pc-geo-zoom-controls="true"]')).toBeVisible();
+    await mapBox.locator('[data-pc-geo-zoom-in="true"]').click();
+    const scaleAfterZoomIn = Number(await mapBox.locator('svg[role="img"]').getAttribute('data-pc-geo-scale'));
+    expect(scaleAfterZoomIn).toBeGreaterThan(1.1);
+    await mapBox.locator('[data-pc-geo-zoom-reset="true"]').click();
+    await expect(mapBox.locator('svg[role="img"]')).toHaveAttribute('data-pc-geo-scale', '1.00');
+
+    // Switch to US States (50 states + DC) and World Countries (ISO-2) presets
+    await page.locator('#geomap-preset').selectOption('us-states');
+    await expect(mapBox.locator('[data-pc-geo-region="CA"]')).toBeVisible();
+    await expect(mapBox.locator('[data-pc-geo-region="TX"]')).toBeVisible();
+    await page.locator('#geomap-preset').selectOption('world-countries');
+    await expect(mapBox.locator('[data-pc-geo-region="US"]')).toBeVisible();
+    await expect(mapBox.locator('[data-pc-geo-region="DE"]')).toBeVisible();
+    await page.locator('#geomap-preset').selectOption('world');
+
     // Keyboard select North America
     await mapBox.locator('[data-pc-geo-region="North America"]').focus();
     await page.keyboard.press('Enter');

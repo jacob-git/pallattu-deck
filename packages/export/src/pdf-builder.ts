@@ -11,6 +11,8 @@ import {
   type PdfImageData,
   type PdfOutlineSpec,
 } from './pdf-core.js';
+import { renderSvgSceneToPdfCommands } from './pdf-svg-vector.js';
+import { parseSvgToVectorScene } from './svg-vector.js';
 import {
   defaultExportFileName,
   formatTableCellValue,
@@ -88,11 +90,14 @@ class PdfLayoutBuilder {
   private readonly locale: string;
   private readonly repeatHeaders: boolean;
   private readonly showPageNumbers: boolean;
+  private readonly renderSvgAs: 'vector' | 'raster';
   private readonly pages: PdfPageDraft[] = [];
   private readonly outlines: PdfOutlineSpec[] = [];
   private readonly resolvedMedia = new Map<ExportBlock, ResolvedPdfMedia>();
   private readonly writer = new PdfDocumentWriter();
   private readonly imageObjectIds = new Map<string, number>();
+  private readonly extGStateObjectIds = new Map<string, number>();
+  private readonly extGStateKeys = new Map<string, string>();
   private cursorY = 0;
 
   constructor(private readonly doc: ExportDocument, options: PdfExportOptions) {
@@ -112,7 +117,23 @@ class PdfLayoutBuilder {
       this.pageH - this.marginBottom - (doc.page?.footerText || this.showPageNumbers ? 22 : 0);
     this.locale = doc.locale ?? 'en-US';
     this.repeatHeaders = options.repeatTableHeaders ?? doc.page?.repeatTableHeaders !== false;
+    this.renderSvgAs = options.renderSvgAs ?? 'vector';
   }
+
+  private registerExtGState = (fillAlpha: number, strokeAlpha: number): string | null => {
+    const ca = Math.max(0, Math.min(1, fillAlpha));
+    const CA = Math.max(0, Math.min(1, strokeAlpha));
+    if (ca >= 0.995 && CA >= 0.995) return null;
+    const key = `${ca.toFixed(2)}_${CA.toFixed(2)}`;
+    const existing = this.extGStateKeys.get(key);
+    if (existing) return existing;
+    const name = `GS${this.extGStateObjectIds.size + 1}`;
+    const objId = this.writer.allocId();
+    this.writer.addTextObject(objId, `<< /Type /ExtGState /ca ${ca.toFixed(2)} /CA ${CA.toFixed(2)} >>`);
+    this.extGStateKeys.set(key, name);
+    this.extGStateObjectIds.set(name, objId);
+    return name;
+  };
 
   private py(topY: number): number {
     return this.pageH - topY;
@@ -499,8 +520,47 @@ class PdfLayoutBuilder {
   }
 
   private addImageOrSvg(block: ExportImageBlock | ExportSvgBlock): void {
-    const resolved = this.resolvedMedia.get(block);
     const captionH = block.caption ? 16 : 0;
+    if (block.type === 'svg' && this.renderSvgAs !== 'raster') {
+      const scene = parseSvgToVectorScene(block.markup, this.theme);
+      if (scene) {
+        const natW = block.widthPx ?? scene.width;
+        const natH = block.heightPx ?? scene.height;
+        const maxBoxH = 260;
+        const minNeeded = 90 + captionH;
+        const page = this.ensureSpace(minNeeded);
+        const availH = Math.min(maxBoxH, Math.max(minNeeded - captionH, this.contentBottom - this.cursorY - captionH));
+        const fitted = fitPdfImage(this.contentW, availH, natW, natH, 'contain');
+        const cmds = renderSvgSceneToPdfCommands(
+          scene,
+          { x: this.marginLeft + fitted.xOffset, topY: this.cursorY, w: fitted.w, h: fitted.h },
+          this.pageH,
+          this.registerExtGState,
+          { regular: FONT_REG, bold: FONT_BOLD }
+        );
+        page.cmds.push(...cmds);
+        this.cursorY += fitted.h;
+        if (block.caption) {
+          this.drawTextLine(
+            page,
+            block.caption,
+            this.marginLeft,
+            this.cursorY + 12,
+            FONT_ITALIC,
+            8.5,
+            this.theme.mutedText,
+            'center',
+            this.contentW
+          );
+          this.cursorY += captionH;
+        }
+        page.hasBodyContent = true;
+        this.cursorY += 10;
+        return;
+      }
+    }
+
+    const resolved = this.resolvedMedia.get(block);
 
     if (!resolved) {
       const cardH = 54 + captionH;
@@ -679,9 +739,13 @@ class PdfLayoutBuilder {
         .map((name) => `/${name} ${this.imageObjectIds.get(name)} 0 R`)
         .join(' ');
       const xObjectDict = xObjects ? ` /XObject << ${xObjects} >>` : '';
+      const extGStates = Array.from(this.extGStateObjectIds.entries())
+        .map(([name, id]) => `/${name} ${id} 0 R`)
+        .join(' ');
+      const extGStateDict = extGStates ? ` /ExtGState << ${extGStates} >>` : '';
       this.writer.addTextObject(
         pageId,
-        `<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${this.pageW.toFixed(2)} ${this.pageH.toFixed(2)}] /Resources << /Font << /${FONT_REG} ${f1Id} 0 R /${FONT_BOLD} ${f2Id} 0 R /${FONT_ITALIC} ${f3Id} 0 R >>${xObjectDict} >> /Contents ${contentId} 0 R >>`
+        `<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${this.pageW.toFixed(2)} ${this.pageH.toFixed(2)}] /Resources << /Font << /${FONT_REG} ${f1Id} 0 R /${FONT_BOLD} ${f2Id} 0 R /${FONT_ITALIC} ${f3Id} 0 R >>${xObjectDict}${extGStateDict} >> /Contents ${contentId} 0 R >>`
       );
     }
 

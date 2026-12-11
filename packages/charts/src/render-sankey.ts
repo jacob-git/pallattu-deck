@@ -48,6 +48,7 @@ export function renderSankeyChart(
 
   const sOpts = ctx.options.sankey ?? {};
   const sourceField = sOpts.sourceField ?? ctx.options.xField ?? 'source';
+  const targetField = sOpts.targetField ?? 'target';
   const baseLinkOpacity = Math.max(0.15, Math.min(0.9, sOpts.linkOpacity ?? 0.42));
   const showValues = sOpts.showValues !== false;
   const selected = ctx.getSelectedCategory();
@@ -149,19 +150,20 @@ export function renderSankeyChart(
 
     const formatted = ctx.formatVal(node.value);
     const aria = `${node.name}: ${formatted}`;
+    const nodeField = node.outValue === 0 && node.inValue > 0 ? targetField : sourceField;
     bindSelectableSvg(
       rect,
       aria,
       () =>
         ctx.emitSelect({
-          field: sourceField,
+          field: nodeField,
           value: isNodeSelected ? undefined : node.name,
           datum: node.records[0] ?? {},
           records: node.records,
         }),
       () =>
         ctx.emitDrillThrough({
-          field: sourceField,
+          field: nodeField,
           value: node.name,
           datum: node.records[0] ?? {},
           chartType: 'sankey',

@@ -2,6 +2,14 @@ export * from './types.js';
 export * from './validate.js';
 export * from './serialize.js';
 export * from './deck-adapter.js';
+export {
+  parseSvgToVectorScene,
+  type SvgPathCommand,
+  type SvgVectorPathPrimitive,
+  type SvgVectorPrimitive,
+  type SvgVectorScene,
+  type SvgVectorTextPrimitive,
+} from './svg-vector.js';
 export * from './ui-types.js';
 export { PallattuExport } from './ui.js';
 export {

@@ -1,3 +1,9 @@
+import {
+  BUILTIN_US_REGIONS,
+  BUILTIN_US_STATES,
+  BUILTIN_WORLD_COUNTRIES,
+  BUILTIN_WORLD_REGIONS,
+} from './geo-presets.js';
 import type {
   ChartDatum,
   ChartGeoMapOptions,
@@ -8,12 +14,21 @@ import type {
   GeoMapRegionFeature,
 } from './types.js';
 
+export {
+  BUILTIN_US_REGIONS,
+  BUILTIN_US_STATES,
+  BUILTIN_WORLD_COUNTRIES,
+  BUILTIN_WORLD_REGIONS,
+};
+
 export interface GeoPlacedRegion {
   id: string;
   name: string;
+  aliases?: string[];
   pathD: string;
   centroidX: number;
   centroidY: number;
+  bounds: { minX: number; minY: number; maxX: number; maxY: number };
   fill: string;
   value: number | null;
   matched: boolean;
@@ -35,6 +50,7 @@ export interface GeoPlacedPoint {
 export interface GeoMapLayoutResult {
   mode: GeoMapMode;
   projection: GeoMapProjection;
+  plotBox: { x: number; y: number; width: number; height: number };
   regions: GeoPlacedRegion[];
   points: GeoPlacedPoint[];
   unmatchedKeys: string[];
@@ -43,72 +59,6 @@ export interface GeoMapLayoutResult {
   domain: [number, number];
   legendStops: string[];
 }
-
-export const BUILTIN_WORLD_REGIONS: GeoMapRegionFeature[] = [
-  {
-    id: 'North America',
-    name: 'North America',
-    aliases: ['NA', 'US', 'USA', 'United States', 'Canada', 'Mexico', 'NAMER'],
-    polygons: [[[-165, 70], [-55, 70], [-52, 47], [-80, 25], [-98, 16], [-115, 32], [-145, 58], [-165, 70]]],
-  },
-  {
-    id: 'South America',
-    name: 'South America',
-    aliases: ['SA', 'LATAM', 'Brazil', 'Argentina', 'Chile', 'Colombia'],
-    polygons: [[[-80, 12], [-35, -5], [-40, -24], [-66, -54], [-76, -45], [-81, -4], [-80, 12]]],
-  },
-  {
-    id: 'Europe',
-    name: 'Europe',
-    aliases: ['EU', 'EMEA', 'UK', 'Germany', 'France', 'Spain', 'Italy', 'Western Europe'],
-    polygons: [[[-10, 36], [42, 36], [48, 68], [22, 71], [-8, 59], [-10, 36]]],
-  },
-  {
-    id: 'Africa',
-    name: 'Africa',
-    aliases: ['AF', 'MEA', 'South Africa', 'Nigeria', 'Egypt', 'Kenya'],
-    polygons: [[[-17, 35], [40, 31], [51, 12], [32, -34], [14, -28], [6, 4], [-17, 15], [-17, 35]]],
-  },
-  {
-    id: 'Asia',
-    name: 'Asia',
-    aliases: ['AS', 'APAC', 'China', 'India', 'Japan', 'Singapore', 'East Asia'],
-    polygons: [[[42, 70], [168, 66], [145, 22], [104, 2], [75, 8], [48, 28], [42, 70]]],
-  },
-  {
-    id: 'Oceania',
-    name: 'Oceania',
-    aliases: ['OC', 'ANZ', 'Australia', 'New Zealand'],
-    polygons: [[[112, -12], [156, -12], [176, -46], [138, -42], [112, -32], [112, -12]]],
-  },
-];
-
-export const BUILTIN_US_REGIONS: GeoMapRegionFeature[] = [
-  {
-    id: 'West',
-    name: 'West',
-    aliases: ['W', 'US-W', 'Pacific', 'Mountain'],
-    polygons: [[[-125, 49], [-104, 49], [-104, 31], [-117, 32], [-125, 41], [-125, 49]]],
-  },
-  {
-    id: 'Midwest',
-    name: 'Midwest',
-    aliases: ['MW', 'US-MW', 'Central'],
-    polygons: [[[-104, 49], [-82, 47], [-84, 37], [-95, 36], [-104, 37], [-104, 49]]],
-  },
-  {
-    id: 'South',
-    name: 'South',
-    aliases: ['S', 'US-S', 'Southeast', 'Southwest'],
-    polygons: [[[-104, 37], [-75, 39], [-80, 25], [-98, 26], [-104, 31], [-104, 37]]],
-  },
-  {
-    id: 'Northeast',
-    name: 'Northeast',
-    aliases: ['NE', 'US-NE', 'New England', 'Mid-Atlantic'],
-    polygons: [[[-82, 45], [-67, 47], [-70, 41], [-75, 39], [-82, 40], [-82, 45]]],
-  },
-];
 
 function mercatorY(lat: number): number {
   const clamped = Math.max(-85, Math.min(85, lat));
@@ -170,8 +120,27 @@ export function projectGeoCoord(
 
 export function resolveGeoFeatures(preset: GeoMapPreset, customRegions?: GeoMapRegionFeature[]): GeoMapRegionFeature[] {
   if (preset === 'custom') return customRegions ?? [];
-  const base = preset === 'us-regions' ? BUILTIN_US_REGIONS : BUILTIN_WORLD_REGIONS;
+  const base =
+    preset === 'us-regions'
+      ? BUILTIN_US_REGIONS
+      : preset === 'us-states'
+        ? BUILTIN_US_STATES
+        : preset === 'world-countries'
+          ? BUILTIN_WORLD_COUNTRIES
+          : BUILTIN_WORLD_REGIONS;
   return customRegions && customRegions.length > 0 ? [...base, ...customRegions] : base;
+}
+
+/** Matches a placed region by canonical id, name, or case-insensitive alias. */
+export function findPlacedGeoRegion(regions: GeoPlacedRegion[], key: string): GeoPlacedRegion | undefined {
+  const target = key.trim().toLowerCase();
+  if (!target) return undefined;
+  return regions.find(
+    (r) =>
+      r.id.toLowerCase() === target ||
+      r.name.toLowerCase() === target ||
+      Boolean(r.aliases?.some((a) => a.toLowerCase() === target))
+  );
 }
 
 /** Computes region paths, point markers, scales, and diagnostic counts for a geoMap chart. */
@@ -278,6 +247,11 @@ export function computeGeoMapLayout(
     let sumX = 0;
     let sumY = 0;
     let ptCount = 0;
+    let regMinX = Infinity;
+    let regMinY = Infinity;
+    let regMaxX = -Infinity;
+    let regMaxY = -Infinity;
+
     for (const poly of feat.polygons) {
       if (poly.length === 0) continue;
       const coords = poly.map(([lon, lat]) => projectGeoCoord(lon, lat, bounds, box, projection));
@@ -285,6 +259,10 @@ export function computeGeoMapLayout(
         sumX += px;
         sumY += py;
         ptCount += 1;
+        if (px < regMinX) regMinX = px;
+        if (px > regMaxX) regMaxX = px;
+        if (py < regMinY) regMinY = py;
+        if (py > regMaxY) regMaxY = py;
       });
       pathParts.push(
         `M ${coords[0]![0].toFixed(2)} ${coords[0]![1].toFixed(2)} ` +
@@ -306,9 +284,13 @@ export function computeGeoMapLayout(
     return {
       id: feat.id,
       name: feat.name,
+      ...(feat.aliases ? { aliases: feat.aliases } : {}),
       pathD: pathParts.join(' '),
       centroidX: ptCount > 0 ? sumX / ptCount : box.x + box.width / 2,
       centroidY: ptCount > 0 ? sumY / ptCount : box.y + box.height / 2,
+      bounds: Number.isFinite(regMinX)
+        ? { minX: regMinX, minY: regMinY, maxX: regMaxX, maxY: regMaxY }
+        : { minX: box.x, minY: box.y, maxX: box.x + 16, maxY: box.y + 16 },
       fill,
       value: val,
       matched: Boolean(match),
@@ -385,6 +367,7 @@ export function computeGeoMapLayout(
   return {
     mode,
     projection,
+    plotBox: box,
     regions,
     points,
     unmatchedKeys: Array.from(unmatchedKeysSet),

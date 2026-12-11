@@ -254,4 +254,24 @@ export function validateTableWidgetOptions(
       });
     }
   }
+
+  if (options.calculatedColumns !== undefined) {
+    if (!Array.isArray(options.calculatedColumns)) {
+      errors.push(`${path}.calculatedColumns: must be an array.`);
+    } else {
+      options.calculatedColumns.forEach((calc, idx) => {
+        const cPath = `${path}.calculatedColumns[${idx}]`;
+        if (!isPlainObj(calc)) {
+          errors.push(`${cPath}: must be an object.`);
+          return;
+        }
+        if (typeof calc.key !== 'string' || calc.key.trim() === '') {
+          errors.push(`${cPath}.key: must be a non-empty string.`);
+        }
+        if (typeof calc.formula !== 'string' || calc.formula.trim() === '') {
+          errors.push(`${cPath}.formula: must be a non-empty string.`);
+        }
+      });
+    }
+  }
 }

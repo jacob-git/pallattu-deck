@@ -777,3 +777,65 @@ const table = new PallattuTable(document.getElementById('workspace-crud-grid')!,
 // Coalesce high-frequency streaming ticks and flash changed cells
 void table.applyTransactionAsync({ update: [{ id: 'W-101', mrr: 15250 }] });
 ```
+
+---
+
+## 12. US States / ISO-2 Maps, Native Vector PDF/PPTX, Server Pivot Transport & Live Multi-View Sync
+
+Combine built-in US state (`us-states`) and country (`world-countries`) maps with pan/zoom, native vector SVG rendering inside `.pdf`/`.pptx` reports, HTTP server-side pivot & aggregation adapters, and multi-view state synchronization across split tables and dashboards:
+
+```ts
+import { PallattuChart } from '@pallattu/charts';
+import { createTableStateSync, createMemoryTableSyncHub } from '@pallattu/table';
+import { createDeckStateSync, createMemoryDeckSyncHub } from '@pallattu/deck';
+import { createHttpRemotePivotSource, createHttpAggregationAdapter, createTransport } from '@pallattu/transport';
+import { createExportDocument } from '@pallattu/export';
+import { exportPdf } from '@pallattu/export/pdf';
+import { exportPptx } from '@pallattu/export/pptx';
+
+// 1. Standalone US States map with pan/zoom and click-to-zoom
+const map = new PallattuChart(document.getElementById('us-map')!, {
+  type: 'geoMap',
+  valueFormat: 'currency',
+  geoMap: {
+    map: 'us-states', // or 'world-countries'
+    regionField: 'state',
+    valueField: 'revenue',
+    interactiveZoom: true,
+    zoomOnSelect: true,
+  },
+  data: [{ state: 'CA', revenue: 940000 }, { state: 'TX', revenue: 760000 }, { state: 'NY', revenue: 820000 }],
+});
+
+// 2. Native vector chart export inside PDF and PPTX (no raster fallback required)
+const reportDoc = createExportDocument({
+  title: 'Regional Flow & State Pack',
+  sections: [
+    {
+      title: 'US Revenue Map',
+      blocks: [{ type: 'svg', markup: map.exportSvg() ?? '', alt: 'US Revenue Choropleth' }],
+    },
+  ],
+});
+const pdfArtifact = exportPdf(reportDoc);   // native PDF vector paths + /ExtGState opacity
+const pptxArtifact = exportPptx(reportDoc); // native DrawingML <p:grpSp> + <a:custGeom>
+
+// 3. Server-side pivot & aggregation HTTP adapters
+const apiFetch = createTransport({ cache: { ttlMs: 30_000 }, dedupe: true });
+const remotePivot = createHttpRemotePivotSource({
+  url: '/api/table/pivot',
+  fetch: apiFetch,
+  defaultMeasures: [{ field: 'revenue', aggFunc: 'sum' }],
+});
+const aggAdapter = createHttpAggregationAdapter({ url: '/api/deck/aggregate', fetch: apiFetch });
+
+// 4. Synchronize two views of a Table or Studio Dashboard without echo loops
+const tableHub = createMemoryTableSyncHub();
+createTableStateSync(primaryTable, { transport: tableHub, scopes: ['sorts', 'filters', 'search'] });
+createTableStateSync(detailTable, { transport: tableHub, scopes: ['sorts', 'filters', 'search'] });
+
+const deckHub = createMemoryDeckSyncHub();
+createDeckStateSync(leftDeck, { transport: deckHub, scopes: ['filters', 'parameters', 'activePage'] });
+createDeckStateSync(rightDeck, { transport: deckHub, scopes: ['filters', 'parameters', 'activePage'] });
+```
+

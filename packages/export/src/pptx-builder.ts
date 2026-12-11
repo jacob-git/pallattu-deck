@@ -10,6 +10,8 @@ import {
   fitImageBox,
   type TextParagraphSpec,
 } from './pptx-shapes.js';
+import { buildSvgVectorGroupXml } from './pptx-svg-vector.js';
+import { parseSvgToVectorScene } from './svg-vector.js';
 import {
   assemblePptxArchive,
   resolvePptxTheme,
@@ -62,6 +64,7 @@ class PptxDeckBuilder {
   private readonly locale: string;
   private readonly repeatHeaders: boolean;
   private readonly includeNotes: boolean;
+  private readonly renderSvgAs: 'vector' | 'raster';
   private readonly mediaEntries: MediaEntry[] = [];
   private readonly mediaByKey = new Map<string, MediaEntry>();
   private readonly slides: SlideDraft[] = [];
@@ -77,6 +80,7 @@ class PptxDeckBuilder {
     this.locale = doc.locale ?? 'en-US';
     this.repeatHeaders = doc.page?.repeatTableHeaders !== false;
     this.includeNotes = options.includeSpeakerNotes !== false;
+    this.renderSvgAs = options.renderSvgAs ?? 'vector';
   }
 
   private allocId = (): number => this.nextShapeId++;
@@ -473,6 +477,48 @@ class PptxDeckBuilder {
         this.cursorY += h + BLOCK_GAP;
       }
       return;
+    }
+
+    if (this.renderSvgAs !== 'raster') {
+      const scene = parseSvgToVectorScene(block.markup, this.theme);
+      if (scene) {
+        const captionH = block.caption ? Math.round(0.3 * EMU_PER_INCH) : 0;
+        const minImageH = Math.round(2.1 * EMU_PER_INCH);
+        const slide = this.ensureSpace(minImageH + captionH, sectionTitle);
+        const availH = Math.min(Math.round(3.8 * EMU_PER_INCH), Math.max(minImageH, CONTENT_BOTTOM - this.cursorY - captionH));
+        const fitted = fitImageBox(
+          { x: MARGIN_X, y: this.cursorY, w: this.contentWidth, h: availH },
+          block.widthPx ?? scene.width,
+          block.heightPx ?? scene.height,
+          'contain'
+        );
+        slide.shapes.push(
+          buildSvgVectorGroupXml({
+            scene,
+            rect: fitted,
+            name: block.alt,
+            fontFamily: this.theme.fontFamily,
+            nextId: this.allocId,
+          })
+        );
+        this.cursorY = fitted.y + fitted.h;
+        if (block.caption) {
+          slide.shapes.push(
+            buildTextBoxXml({
+              id: this.allocId(),
+              name: 'Media Caption',
+              rect: { x: MARGIN_X, y: this.cursorY + 30000, w: this.contentWidth, h: captionH },
+              fontFamily: this.theme.fontFamily,
+              paragraphs: [{ text: block.caption, fontSizePt: 10, italic: true, colorHex: this.theme.mutedText, align: 'center' }],
+              paddingEmu: { l: 0, t: 10000, r: 0, b: 10000 },
+            })
+          );
+          this.cursorY += captionH + 30000;
+        }
+        slide.hasBodyContent = true;
+        this.cursorY += BLOCK_GAP;
+        return;
+      }
     }
 
     if (block.pngFallbackDataUrl) {

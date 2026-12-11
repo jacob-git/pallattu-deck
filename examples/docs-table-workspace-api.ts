@@ -139,5 +139,17 @@ table.flashCells([{ rowKey: 'W-101', columnKey: 'mrr', direction: 'up' }], 900);
         { name: 'flashCells(cells, durationMs?)', type: 'void', description: 'Temporarily flashes the specified { rowKey, columnKey, direction? } cells for durationMs (default 900 ms).' },
       ],
     },
+    {
+      id: 'workspace-state-sync',
+      heading: 'Multi-View & Cross-Tab State Sync',
+      paragraphs: [
+        'Connect multiple PallattuTable instances across split panes or browser tabs using createTableStateSync(). Sync scoped sorts, filters, search, column layout, selection, grouping, pivot, or calculatedColumns via createMemoryTableSyncHub() or createBroadcastChannelTableTransport().',
+      ],
+      apiRows: [
+        { name: 'createTableStateSync(table, options)', type: 'TableStateSyncController', description: 'Bidirectionally synchronizes scoped TableState changes with loop prevention, optional debounceMs, and conflictPolicy ("last-write-wins" | "ignore-remote-when-dirty").' },
+        { name: 'createMemoryTableSyncHub() / createBroadcastChannelTableTransport(channel)', type: 'TableStateSyncTransport', description: 'Built-in transports for intra-page multi-view linking or cross-tab BroadcastChannel synchronization.' },
+        { name: 'table.subscribeState(listener)', type: '() => void', description: 'Subscribes external controllers to committed TableState snapshots without overwriting options.onStateChange.' },
+      ],
+    },
   ],
 };

@@ -39,6 +39,15 @@ function buildCanvasChartDataUrl(): string {
   return canvas.toDataURL('image/png');
 }
 
+const SAMPLE_VECTOR_SVG = `<svg width="520" height="170" viewBox="0 0 520 170">
+  <rect x="0" y="0" width="520" height="170" rx="8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1" />
+  <path d="M 40 30 C 190 30, 290 70, 440 70 L 440 120 C 290 120, 190 80, 40 80 Z" fill="#2563eb" fill-opacity="0.38" />
+  <rect x="24" y="26" width="16" height="92" rx="3" fill="#2563eb" />
+  <rect x="440" y="64" width="16" height="62" rx="3" fill="#10b981" />
+  <text x="50" y="58" font-size="11" font-weight="600" fill="#0f172a">Enterprise Pipeline ($2.4M)</text>
+  <text x="432" y="99" text-anchor="end" font-size="11" font-weight="600" fill="#0f172a">Closed Won ($1.9M)</text>
+</svg>`;
+
 function createSampleExportDocument(): ExportDocument {
   const chartDataUrl = buildCanvasChartDataUrl();
   return createExportDocument({
@@ -65,6 +74,14 @@ function createSampleExportDocument(): ExportDocument {
             variant: 'callout',
             tone: 'positive',
             text: 'Enterprise expansion drove Q4 performance ahead of plan across all regions.',
+          },
+          {
+            type: 'svg',
+            markup: SAMPLE_VECTOR_SVG,
+            widthPx: 520,
+            heightPx: 170,
+            alt: 'Enterprise pipeline conversion flow',
+            caption: 'Native SVG vector flow rendered directly as PDF paths & DrawingML shapes',
           },
           ...(chartDataUrl
             ? [

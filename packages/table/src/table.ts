@@ -228,6 +228,7 @@ export class PallattuTable {
   private rowLayout: RowHeightLayout | null = null;
   private appliedThemeProps: string[] = [];
   private cellCommitTracks = new Map<string, CellCommitTrack>();
+  private stateListeners = new Set<(state: TableState) => void>();
 
   constructor(container: HTMLElement, options: TableOptions) {
     this.container = container;
@@ -1157,6 +1158,13 @@ export class PallattuTable {
     this.emitStateChange();
   }
 
+  subscribeState(listener: (state: TableState) => void): () => void {
+    this.stateListeners.add(listener);
+    return () => {
+      this.stateListeners.delete(listener);
+    };
+  }
+
   getFocusedRowKey(): string | null {
     return this.focusedRowKey;
   }
@@ -1246,6 +1254,7 @@ export class PallattuTable {
       this.flashTimer = null;
     }
     this.asyncBatcher.destroy();
+    this.stateListeners.clear();
     this.destroyed = true;
     this.dataEpoch += 1;
     this.cellCommitTracks.clear();
@@ -2045,7 +2054,11 @@ export class PallattuTable {
   }
 
   private emitStateChange(): void {
-    this.options.onStateChange?.(this.getState());
+    const snapshot = this.getState();
+    this.options.onStateChange?.(snapshot);
+    for (const listener of this.stateListeners) {
+      listener(snapshot);
+    }
   }
 
   private emitFilterChange(): void {

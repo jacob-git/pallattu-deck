@@ -109,10 +109,11 @@ registerPallattuExportElement();
 | `createExportDocument(input)` | Applies `version: 1`, validates, and returns a cloned `ExportDocument`. |
 | `validateExportDocument(input, options?)` | Validates structure, types, media rules, and credentials with field-level paths. |
 | `assertValidExportDocument(input, options?)` | Returns a validated `ExportDocument` or throws `ExportValidationError`. |
-| `exportPptx(doc, options?)` / `downloadPptx(doc, options?)` | Builds or downloads an ECMA-376 `.pptx` `ExportArtifact` in Browser or Node.js. |
+| `exportPptx(doc, options?)` / `downloadPptx(doc, options?)` | Builds or downloads an ECMA-376 `.pptx` `ExportArtifact` in Browser or Node.js with native DrawingML vector shape groups (`<p:grpSp>` / `<a:custGeom>`) for SVG charts. |
 | `renderExportTemplate(template, data, opts?)` | Evaluates structured `ExportDocument` brand templates (`{{placeholders}}`, `when`, `repeatFor`, bindings) for `.pptx` and `.pdf`. |
 | `inspectPptxTemplate(bytes)` / `fillPptxTemplate(bytes, opts?)` | Reads an existing `.pptx` ZIP archive, fills split-run `{{tokens}}`, tables, and images, clones/removes slides, and appends branded slides. |
-| `exportPdf(doc, options?)` / `exportPdfAsync(doc, options?)` | Builds an ISO 32000 `.pdf` `ExportArtifact` synchronously or with RGBA PNG `/SMask` decoding. |
+| `exportPdf(doc, options?)` / `exportPdfAsync(doc, options?)` | Builds an ISO 32000 `.pdf` `ExportArtifact` synchronously or with RGBA PNG `/SMask` decoding, rendering SVG charts as native vector paths and `/ExtGState` opacity streams (`renderSvgAs?: 'vector' \| 'raster'`). |
+| `parseSvgToVectorScene(markup, theme?)` | Zero-dependency parser converting SVG charts and diagrams into vector path/text primitives shared by the PDF and PPTX vector writers. |
 | `downloadPdf(doc, options?)` / `downloadPdfAsync(doc, options?)` | Triggers an instant browser `.pdf` file download and returns the `ExportArtifact`. |
 | `buildExportPrintHtml(doc, options?)` | Builds a self-contained HTML5 document with `@page` CSS, `print-color-adjust: exact`, and sanitized inline SVGs. |
 | `buildExportDocumentFromDeckSnapshot(snapshot, options?)` | Structural adapter converting a dashboard snapshot (reading order, KPIs, charts, tables, active filters) into `ExportDocument`. |

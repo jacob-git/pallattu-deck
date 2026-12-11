@@ -1,5 +1,8 @@
 import {
+  buildPivotQueryPayload,
   connectStreamToSink,
+  createHttpAggregationAdapter,
+  createHttpRemotePivotSource,
   createTransport,
   createTransportCache,
   fetchJson,
@@ -149,8 +152,11 @@ function initDedupeCard(): void {
   const panel = mountSimPanel(
     'standalone-transport-dedupe',
     'transport-dedupe-summary',
-    'Fire 6 overlapping requests to observe in-flight deduplication and concurrency capping.',
-    '<button id="btn-transport-dedupe" class="demo-btn demo-btn-primary" type="button">Run Dedupe + Concurrency Burst (6 calls)</button>'
+    'Fire 6 overlapping requests or run a cached server-side pivot + aggregation query.',
+    `
+      <button id="btn-transport-dedupe" class="demo-btn demo-btn-primary" type="button">Run Dedupe + Concurrency Burst (6 calls)</button>
+      <button id="btn-transport-pivot" class="demo-btn" type="button">Run Server Pivot &amp; Aggregation</button>
+    `
   );
   if (!panel) return;
 
@@ -193,6 +199,49 @@ function initDedupeCard(): void {
     const summary = `6 caller requests -> ${upstreamCount} upstream fetches (max ${maxConcurrentSeen} concurrent)`;
     panel.summaryEl.textContent = summary;
     panel.appendLog(`Done: ${summary}. Shared /metrics upstreamId=${results[0].upstreamId}.`);
+  });
+
+  document.getElementById('btn-transport-pivot')?.addEventListener('click', async () => {
+    panel.clearLog();
+    let pivotHits = 0;
+    const mockFetch: FetchLike = async (_input, init) => {
+      pivotHits += 1;
+      const body = typeof init?.body === 'string' ? JSON.parse(init.body) : {};
+      panel.appendLog(`Server pivot query #${pivotHits}: measures=${JSON.stringify(body.measures ?? body.spec?.aggregations ?? [])}`);
+      return new Response(
+        JSON.stringify({
+          rows: [{ region: 'North America', revenue: 1420000 }],
+          totalRows: 1,
+          aggregates: { revenue: 1420000 },
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } }
+      );
+    };
+
+    const cachedFetch = createTransport({ fetch: mockFetch, cache: { ttlMs: 5000 } });
+    const pivotSource = createHttpRemotePivotSource({
+      url: '/api/table/pivot',
+      fetch: cachedFetch,
+      defaultMeasures: [{ field: 'revenue', aggFunc: 'sum' }],
+      defaultPivot: { pivotMode: true, pivotCols: ['quarter'], pivotValues: ['revenue'] },
+    });
+    const aggAdapter = createHttpAggregationAdapter({
+      url: '/api/deck/aggregate',
+      fetch: cachedFetch,
+    });
+    const payload = buildPivotQueryPayload(
+      { startRow: 0, endRow: 50, sorts: [], searchQuery: '', columnFilters: {}, groupKeys: ['region'] },
+      { defaultMeasures: [{ field: 'revenue', aggFunc: 'sum' }] }
+    );
+    const pivotRes = await pivotSource.getRows(payload);
+    const aggRes = await aggAdapter.execute({
+      datasetId: 'orders',
+      groupBy: ['region'],
+      aggregations: [{ field: 'revenue', op: 'sum', as: 'revenue' }],
+    });
+    const summary = `Server pivot (${pivotRes.totalRows} group) & aggregation (${aggRes.rows[0]?.revenue ?? 0}) completed across ${pivotHits} HTTP requests.`;
+    panel.summaryEl.textContent = summary;
+    panel.appendLog(summary);
   });
 }
 

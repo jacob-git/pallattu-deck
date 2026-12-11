@@ -117,6 +117,7 @@ import {
   saveStatusText,
 } from '../ui/deck-chrome.js';
 import { renderFilterBar } from '../ui/filter-bar.js';
+import { renderDeckFormulaBar } from '../ui/formula-bar.js';
 import { renderDeckGrid, type ResolvedWidgetRenderEntry } from '../ui/grid-renderer.js';
 import { renderInspector } from '../ui/inspector.js';
 import { renderParameterBar } from '../ui/parameter-bar.js';
@@ -147,6 +148,7 @@ export class PallattuDeck {
   private drillBarEl: HTMLElement | null = null;
   private paramBarEl: HTMLElement | null = null;
   private filterBarEl: HTMLElement | null = null;
+  private formulaBarEl: HTMLElement | null = null;
   private workspaceEl: HTMLElement | null = null;
   private gridEl: HTMLElement | null = null;
   private inspectorEl: HTMLElement | null = null;
@@ -168,6 +170,7 @@ export class PallattuDeck {
   private explainController: ExplainController;
 
   private showToolbar: boolean;
+  private showFormulaBar: boolean;
   private enableExplain: boolean;
   private capabilities: DeckCapabilities;
   private dir?: DeckDirection;
@@ -197,6 +200,7 @@ export class PallattuDeck {
     this.store = new DeckStore(initialConfig, initialMode, options.maxHistory ?? 50);
     this.seedWidgetStatesFromConfig(initialConfig);
     this.showToolbar = options.showToolbar ?? true;
+    this.showFormulaBar = options.showFormulaBar ?? true;
     this.enableExplain = options.enableExplain ?? false;
     this.capabilities = options.capabilities ?? {};
     this.dir = options.dir;
@@ -349,6 +353,14 @@ export class PallattuDeck {
     this.filterBarEl.className = 'pd-filter-bar';
     this.rootEl.appendChild(this.filterBarEl);
 
+    this.formulaBarEl = document.createElement('div');
+    this.formulaBarEl.className = 'pd-formula-bar';
+    this.formulaBarEl.setAttribute('role', 'region');
+    this.formulaBarEl.setAttribute('aria-label', 'Formula bar');
+    this.formulaBarEl.setAttribute('data-pd-formula-bar', 'true');
+    this.formulaBarEl.style.display = 'none';
+    this.rootEl.appendChild(this.formulaBarEl);
+
     this.workspaceEl = document.createElement('div');
     this.workspaceEl.className = 'pd-workspace';
 
@@ -483,6 +495,7 @@ export class PallattuDeck {
     this.bookmarkBarEl = null;
     this.pageTabsEl = null;
     this.compositionBarEl = null;
+    this.formulaBarEl = null;
     this.drillBarEl = null;
     this.paramBarEl = null;
     this.filterBarEl = null;
@@ -531,6 +544,16 @@ export class PallattuDeck {
     if (this.store.getMode() === mode) return;
     this.store.setMode(mode);
     this.events.emit('modeChange', { mode });
+  }
+
+  getSelectedWidgetId(): string | null {
+    return this.store.getState().selectedWidgetId;
+  }
+
+  selectWidget(widgetId: string | null): void {
+    if (this.store.getState().selectedWidgetId === widgetId) return;
+    this.store.selectWidget(widgetId);
+    this.events.emit('widgetSelect', { widgetId });
   }
 
   setTheme(theme: DeckTheme): void {
@@ -1993,6 +2016,27 @@ export class PallattuDeck {
       );
     }
 
+    const selectedWidget =
+      mode === 'edit' && selectedWidgetId
+        ? config.widgets.find((w) => w.id === selectedWidgetId) ?? null
+        : null;
+
+    if (this.formulaBarEl && !options?.skipInspector) {
+      renderDeckFormulaBar(
+        this.formulaBarEl,
+        {
+          enabled: this.showFormulaBar,
+          mode,
+          widget: selectedWidget,
+          datasets: this.listAllDatasets(),
+          relationships: this.getRelationships(),
+        },
+        {
+          onUpdateWidget: (widgetId, patch) => this.updateWidget(widgetId, patch),
+        }
+      );
+    }
+
     this.renderWidgets(
       resolvedWidgets,
       mode,
@@ -2003,10 +2047,6 @@ export class PallattuDeck {
     );
 
     if (this.inspectorEl && !options?.skipInspector) {
-      const selectedWidget =
-        mode === 'edit' && selectedWidgetId
-          ? config.widgets.find((w) => w.id === selectedWidgetId) ?? null
-          : null;
       renderInspector(this.inspectorEl, selectedWidget, {
         datasets: this.listAllDatasets(),
         relationships: this.getRelationships(),

@@ -93,14 +93,25 @@ export {
 } from './sankey.js';
 export {
   BUILTIN_US_REGIONS,
+  BUILTIN_US_STATES,
+  BUILTIN_WORLD_COUNTRIES,
   BUILTIN_WORLD_REGIONS,
   computeGeoMapLayout,
+  findPlacedGeoRegion,
   projectGeoCoord,
   resolveGeoFeatures,
   type GeoMapLayoutResult,
   type GeoPlacedPoint,
   type GeoPlacedRegion,
 } from './geo-map.js';
+export {
+  DEFAULT_GEO_ZOOM,
+  clampGeoZoomState,
+  computeGeoZoomForRegion,
+  panGeoZoomState,
+  zoomGeoAroundPoint,
+  type GeoMapZoomState,
+} from './geo-zoom.js';
 export {
   buildTreemapHierarchy,
   computeTreemapLayout,

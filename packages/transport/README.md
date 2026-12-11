@@ -140,12 +140,14 @@ const table = new PallattuTable(document.getElementById('grid')!, {
   }),
 });
 
-// 2. Async DataEngine / Deck source
+// 2. Async DataEngine / Deck source & server-side pivot/aggregation adapters
 const engine = new DataEngine();
 engine.registerAsyncSource(
   'orders',
   createHttpAsyncQueryAdapter({ url: '/analytics/query', fetch: apiFetch })
 );
+// Or use createHttpRemotePivotSource({ url: '/table/pivot', fetch: apiFetch })
+// and createHttpAggregationAdapter({ url: '/analytics/aggregate', fetch: apiFetch })
 
 // 3. Stream live telemetry into a Chart or Table with micro-batching
 const subscription = connectStreamToSink(

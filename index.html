@@ -3186,6 +3186,12 @@
               <p class="demo-card-subtitle">Zero-dependency SVG geographic projections supporting regional choropleth fills, coordinate point bubbles, and unmatched-key / missing-coordinate diagnostics.</p>
             </div>
             <div class="demo-controls-bar" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <select id="geomap-preset" class="demo-btn" aria-label="Geography preset">
+                <option value="world">Preset: World Regions</option>
+                <option value="world-countries">Preset: World Countries (ISO-2)</option>
+                <option value="us-states">Preset: US States (50 + DC)</option>
+                <option value="us-regions">Preset: US Regions</option>
+              </select>
               <select id="geomap-mode" class="demo-btn" aria-label="Geographic map mode">
                 <option value="choropleth">Mode: Choropleth Regions</option>
                 <option value="points">Mode: Coordinate Points</option>

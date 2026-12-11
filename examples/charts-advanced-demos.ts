@@ -1,4 +1,4 @@
-import { PallattuChart, type ChartOptions } from '@pallattu/charts';
+import { PallattuChart, type ChartOptions, type GeoMapPreset } from '@pallattu/charts';
 
 export function mountAdvancedChartDemos(): void {
   const sankeyHost = document.getElementById('standalone-sankey');
@@ -62,12 +62,13 @@ export function mountAdvancedChartDemos(): void {
 
   const geoHost = document.getElementById('standalone-geo-map');
   if (geoHost) {
+    const presetSel = document.getElementById('geomap-preset') as HTMLSelectElement | null;
     const modeSel = document.getElementById('geomap-mode') as HTMLSelectElement | null;
     const labelsChk = document.getElementById('geomap-labels') as HTMLInputElement | null;
     const statusEl = document.getElementById('geomap-status');
     const summaryEl = document.getElementById('geomap-summary');
 
-    const choroplethData = [
+    const worldData = [
       { region: 'North America', revenue: 1420000 },
       { region: 'Europe', revenue: 980000 },
       { region: 'Asia', revenue: 1140000 },
@@ -75,6 +76,39 @@ export function mountAdvancedChartDemos(): void {
       { region: 'Africa', revenue: 290000 },
       { region: 'Oceania', revenue: 510000 },
       { region: 'Antarctica', revenue: 12000 },
+    ];
+
+    const worldCountriesData = [
+      { region: 'US', revenue: 1420000 },
+      { region: 'CA', revenue: 410000 },
+      { region: 'GB', revenue: 590000 },
+      { region: 'DE', revenue: 640000 },
+      { region: 'FR', revenue: 480000 },
+      { region: 'JP', revenue: 720000 },
+      { region: 'IN', revenue: 560000 },
+      { region: 'BR', revenue: 390000 },
+      { region: 'AU', revenue: 440000 },
+      { region: 'SG', revenue: 310000 },
+    ];
+
+    const usStatesData = [
+      { region: 'CA', revenue: 940000 },
+      { region: 'TX', revenue: 760000 },
+      { region: 'NY', revenue: 820000 },
+      { region: 'FL', revenue: 540000 },
+      { region: 'WA', revenue: 490000 },
+      { region: 'IL', revenue: 450000 },
+      { region: 'MA', revenue: 410000 },
+      { region: 'CO', revenue: 350000 },
+      { region: 'GA', revenue: 380000 },
+      { region: 'VA', revenue: 330000 },
+    ];
+
+    const usRegionsData = [
+      { region: 'West', revenue: 1480000 },
+      { region: 'Northeast', revenue: 1240000 },
+      { region: 'South', revenue: 1190000 },
+      { region: 'Midwest', revenue: 890000 },
     ];
 
     const pointData = [
@@ -88,22 +122,48 @@ export function mountAdvancedChartDemos(): void {
 
     let selectedGeo: string | undefined;
 
+    const resolveDatasetForPreset = (preset: GeoMapPreset) => {
+      if (preset === 'us-states') return usStatesData;
+      if (preset === 'world-countries') return worldCountriesData;
+      if (preset === 'us-regions') return usRegionsData;
+      return worldData;
+    };
+
+    const defaultSummary = (mode: 'choropleth' | 'points', preset: GeoMapPreset) => {
+      if (mode === 'points') {
+        return '5 plotted hubs (1 row missing valid lat/lon flagged in diagnostics). Use +/-/Reset or wheel/arrows to pan and zoom.';
+      }
+      if (preset === 'us-states') {
+        return '10 matched US states across 51 built-in state polygons (50 states + DC). Click any state to zoom and select.';
+      }
+      if (preset === 'world-countries') {
+        return '10 matched ISO-2 countries across built-in world country outlines. Click any country to zoom and select.';
+      }
+      if (preset === 'us-regions') {
+        return '4 matched US regions. Use zoom controls or click a region to zoom.';
+      }
+      return '6 matched world regions (1 unmatched key "Antarctica" flagged in diagnostics).';
+    };
+
     const buildGeoOpts = (): ChartOptions => {
+      const preset = (presetSel?.value || 'world') as GeoMapPreset;
       const mode = modeSel?.value === 'points' ? 'points' : 'choropleth';
       const showLabels = labelsChk ? labelsChk.checked : mode === 'choropleth';
       return {
         type: 'geoMap',
-        data: mode === 'points' ? pointData : choroplethData,
+        data: mode === 'points' ? pointData : resolveDatasetForPreset(preset),
         valueFormat: 'currency',
         selectedCategory: selectedGeo,
         geoMap: {
           mode,
-          map: 'world',
+          map: preset,
           projection: 'equirectangular',
           regionField: 'region',
           labelField: mode === 'points' ? 'city' : 'region',
           valueField: 'revenue',
           colorScale: 'sequential',
+          interactiveZoom: true,
+          zoomOnSelect: mode === 'choropleth',
           showLegend: true,
           showLabels,
           showDiagnostics: true,
@@ -114,30 +174,37 @@ export function mountAdvancedChartDemos(): void {
           if (summaryEl) {
             summaryEl.textContent = selectedGeo
               ? `Selected ${mode === 'points' ? 'hub' : 'region'}: ${selectedGeo}.`
-              : mode === 'points'
-                ? '5 plotted hubs (1 row missing valid lat/lon flagged in diagnostics).'
-                : '6 matched world regions (1 unmatched key "Antarctica" flagged in diagnostics).';
+              : defaultSummary(mode, preset);
           }
         },
       };
     };
 
     const geoChart = new PallattuChart(geoHost, buildGeoOpts());
-    const syncGeoUi = () => {
+    const syncGeoUi = (resetZoom = false) => {
       selectedGeo = undefined;
+      if (resetZoom) geoChart.resetGeoZoom();
+      const preset = (presetSel?.value || 'world') as GeoMapPreset;
       const mode = modeSel?.value === 'points' ? 'points' : 'choropleth';
       if (statusEl) {
-        statusEl.textContent = mode === 'points' ? '5 hubs · 1 missing coords' : '6 regions · 1 unmatched';
+        statusEl.textContent =
+          mode === 'points'
+            ? '5 hubs · 1 missing coords'
+            : preset === 'us-states'
+              ? '51 US states · zoom enabled'
+              : preset === 'world-countries'
+                ? '54 ISO-2 countries · zoom enabled'
+                : preset === 'us-regions'
+                  ? '4 US regions'
+                  : '6 regions · 1 unmatched';
       }
       if (summaryEl) {
-        summaryEl.textContent =
-          mode === 'points'
-            ? '5 plotted hubs (1 row missing valid lat/lon flagged in diagnostics).'
-            : '6 matched world regions (1 unmatched key "Antarctica" flagged in diagnostics).';
+        summaryEl.textContent = defaultSummary(mode, preset);
       }
       geoChart.update(buildGeoOpts());
     };
-    modeSel?.addEventListener('change', syncGeoUi);
+    presetSel?.addEventListener('change', () => syncGeoUi(true));
+    modeSel?.addEventListener('change', () => syncGeoUi(false));
     labelsChk?.addEventListener('change', () => geoChart.update(buildGeoOpts()));
     document.getElementById('btn-export-geomap-svg')?.addEventListener('click', () => {
       geoChart.downloadSvg('geographic-revenue-map.svg');

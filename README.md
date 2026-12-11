@@ -15,7 +15,7 @@ The standalone Table includes pinned records, manual row ordering, column fittin
 ## Why Pallattu?
 
 - **Adopt one piece or the full studio:** Install `@pallattu/table`, `@pallattu/charts`, or `@pallattu/deck` independently. Foundation packages keep `"dependencies": {}` and never force a framework or studio bundle.
-- **Measured `v1.2.0` bundle sizes (ESM gzip):** `@pallattu/data` `11.02 kB`, `@pallattu/layout` `2.92 kB`, `@pallattu/transport` `9.27 kB`, `@pallattu/ingest` `22.29 kB`, `@pallattu/export/pdf` `11.12 kB` (`/pptx` `10.50 kB`), `@pallattu/table` `80.90 kB`, `@pallattu/charts` `73.18 kB`, `@pallattu/deck` `73.30 kB` (+ `4.44 kB` CSS), and thin React/Vue subpaths under `0.85 kB`.
+- **Measured bundle sizes (ESM gzip):** `@pallattu/data` `11.02 kB`, `@pallattu/layout` `2.92 kB`, `@pallattu/transport` `9.76 kB`, `@pallattu/ingest` `22.29 kB`, `@pallattu/export/pdf` `12.19 kB` (`pptx` `21.76 kB` shared chunk), `@pallattu/table` `82.30 kB`, `@pallattu/charts` `79.59 kB`, `@pallattu/deck` `77.96 kB` (+ `4.69 kB` CSS), and thin React/Vue subpaths under `0.85 kB`.
 - **Measured browser performance (Playwright CI):** 50,000-row x 6-col Table initializes in ~140 ms (bounded to ~28 rendered DOM rows), 120-column wide Table initializes in 4-5 ms, 10,000-point dense line charts downsample in 2-3 ms, and 7-widget Studio cross-filters propagate in ~100 ms with 0 DOM leaks across mount/destroy cycles.
 - **Host-owned data and strict CSP safety:** Runs 100% client-side with zero telemetry or `eval`/`new Function()`. JSON config serialization validates schema and separates layout from tenant data and credentials.
 - **Keyboard and accessibility baseline:** Verified ARIA grid semantics, keyboard focus restoration, accessible SVG summaries, and light/dark theme contrast across Chromium, Firefox, and WebKit.
@@ -61,6 +61,7 @@ Copy-pasteable examples verified against `v1.2.0` TypeScript APIs in [docs/recip
 - [Instant PPTX, PDF, and Print HTML export (plus Dashboard adapter) using `@pallattu/export`](docs/recipes.md#7-instant-pptx-pdf-and-print-html-export-using-pallattuexport)
 - [Filter Popovers, Header Menus & Rich Cell Editors with Value Parsers](docs/recipes.md#10-filter-popovers-header-menus--rich-cell-editors-with-value-parsers)
 - [Full-Row Edit, Inline CRUD, Workspace Panels, Sparklines & Streaming](docs/recipes.md#11-full-row-edit-inline-crud-workspace-panels-sparklines--streaming)
+- [US States / ISO-2 Maps, Native Vector PDF/PPTX, Server Pivot Transport & Live Multi-View Sync](docs/recipes.md#12-us-states--iso-2-maps-native-vector-pdfpptx-server-pivot-transport--live-multi-view-sync)
 
 ## React Quick Start
 

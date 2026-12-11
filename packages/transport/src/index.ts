@@ -17,6 +17,25 @@ export {
   createHttpAsyncQueryAdapter,
   createHttpRemoteRowSource,
 } from './adapters.js';
+export {
+  buildPivotQueryPayload,
+  createHttpAggregationAdapter,
+  createHttpRemotePivotSource,
+  type HttpAggregationAdapter,
+  type HttpAggregationAdapterOptions,
+  type HttpAggregationFilterRule,
+  type HttpAggregationResult,
+  type HttpAggregationSortSpec,
+  type HttpAggregationSpec,
+  type HttpPivotAggFunc,
+  type HttpPivotMeasureSpec,
+  type HttpRemotePivotGroupRow,
+  type HttpRemotePivotMetadata,
+  type HttpRemotePivotRequest,
+  type HttpRemotePivotResult,
+  type HttpRemotePivotSource,
+  type HttpRemotePivotSourceOptions,
+} from './pivot-adapter.js';
 export type {
   CacheInvalidationMatcher,
   CacheKeyContext,

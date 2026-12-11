@@ -83,7 +83,9 @@ export function appendFlowGeoInspectorControls(
     const mapSel = createSelect(
       [
         { value: 'world', label: 'World Regions' },
+        { value: 'world-countries', label: 'World Countries (ISO-2)' },
         { value: 'us-regions', label: 'US Regions' },
+        { value: 'us-states', label: 'US States (50 + DC)' },
       ],
       typeof existing.map === 'string' ? String(existing.map) : 'world',
       (next) => onUpdate(widget.id, { options: { geoMap: { ...existing, map: next } } })
@@ -113,6 +115,20 @@ export function appendFlowGeoInspectorControls(
       Boolean(existing.showLabels),
       'data-pd-geomap-labels',
       (v) => onUpdate(widget.id, { options: { geoMap: { ...existing, showLabels: v } } })
+    );
+    appendFlag(
+      form,
+      'Interactive Pan & Zoom',
+      Boolean(existing.interactiveZoom),
+      'data-pd-geomap-zoom',
+      (v) => onUpdate(widget.id, { options: { geoMap: { ...existing, interactiveZoom: v } } })
+    );
+    appendFlag(
+      form,
+      'Zoom to Selected Region',
+      Boolean(existing.zoomOnSelect),
+      'data-pd-geomap-zoom-select',
+      (v) => onUpdate(widget.id, { options: { geoMap: { ...existing, zoomOnSelect: v } } })
     );
     appendFlag(
       form,

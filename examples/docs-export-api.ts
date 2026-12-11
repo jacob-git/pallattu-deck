@@ -112,7 +112,7 @@ if (check.valid) {
         id: 'pptx-writer',
         heading: 'OpenXML Presentation Writer & Templates (@pallattu/export/pptx)',
         paragraphs: [
-          'Builds native editable slides with headings, paragraphs, bullets, callouts, KPI cards, native <a:tbl> tables with continuation-slide splitting and repeated headers, embedded PNG/JPEG media with alt text, and speaker notes. Uses cross-platform font stacks and generous cell padding for PowerPoint, Keynote, LibreOffice Impress, and Google Slides.',
+          'Builds native editable slides with headings, paragraphs, bullets, callouts, KPI cards, native <a:tbl> tables with continuation-slide splitting and repeated headers, embedded PNG/JPEG media with alt text, native DrawingML vector shape groups (<p:grpSp> / <a:custGeom>) for svg blocks (toggleable with renderSvgAs: "raster"), and speaker notes. Uses cross-platform font stacks and generous cell padding for PowerPoint, Keynote, LibreOffice Impress, and Google Slides.',
           'Also includes zero-dependency template authoring: renderExportTemplate() evaluates structured JSON templates for both .pptx and .pdf output, while inspectPptxTemplate() and fillPptxTemplate() fill uploaded corporate .pptx decks (split XML runs, tables, images, slide cloning/removal, and appending branded slides).',
         ],
         table: {
@@ -146,13 +146,14 @@ console.log(doc.sections.length, info.slideCount, filled.pageCount);`,
         id: 'pdf-writer',
         heading: 'ISO 32000 PDF & Print HTML (@pallattu/export/pdf)',
         paragraphs: [
-          'exportPdf() writes a binary PDF 1.4 document with exact byte-offset xref tables, /Outlines bookmarks, Letter/A4 sizing, multi-page tables, and JPEG/RGB/Indexed PNG images. exportPdfAsync() / downloadPdfAsync() also decode RGBA PNG alpha channels via DecompressionStream into PDF /SMask streams for transparent <canvas> charts.',
+          'exportPdf() writes a binary PDF 1.4 document with exact byte-offset xref tables, /Outlines bookmarks, Letter/A4 sizing, multi-page tables, native vector SVG paths and /ExtGState opacity streams (when block.type === "svg"), and JPEG/RGB/Indexed PNG images. exportPdfAsync() / downloadPdfAsync() also decode RGBA PNG alpha channels via DecompressionStream into PDF /SMask streams for transparent <canvas> charts.',
           'The direct PDF writer uses standard Helvetica (/WinAnsiEncoding) fonts for minimal bundle size. For CJK, Arabic, or RTL scripts using system or web fonts, use buildExportPrintHtml() with browser Print-to-PDF.',
         ],
         table: {
           headers: ['Export', 'Signature', 'Behavior'],
           rows: [
-            ['exportPdf', '(doc, options?) => ExportArtifact', 'Synchronous ISO 32000 PDF byte generator'],
+            ['exportPdf', '(doc, options?) => ExportArtifact', 'Synchronous ISO 32000 PDF byte generator with native vector SVG rendering (or renderSvgAs: "raster" fallback)'],
+            ['parseSvgToVectorScene', '(markup, theme?) => SvgVectorScene | null', 'Zero-dependency SVG parser turning paths, shapes, gradients, transforms, and labels into PDF/DrawingML vector primitives'],
             ['exportPdfAsync', '(doc, options?) => Promise<ExportArtifact>', 'Async PDF generator supporting RGBA PNG /SMask transparency'],
             ['downloadPdf / downloadPdfAsync', '(doc, options?) => ExportArtifact | Promise<ExportArtifact>', 'Triggers instant browser .pdf download'],
             ['buildExportPrintHtml', '(doc, options?) => string', 'Emits accessible HTML5 with @page rules, print-color-adjust: exact, and sanitized SVGs'],

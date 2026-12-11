@@ -474,6 +474,7 @@ export interface DeckOptions {
   capabilities?: DeckCapabilities;
   autosaveDelayMs?: number;
   showToolbar?: boolean;
+  showFormulaBar?: boolean;
   maxHistory?: number;
   enableExplain?: boolean;
   onExplainDetail?: DeckExplainDetailProvider;

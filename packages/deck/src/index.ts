@@ -79,6 +79,19 @@ export {
 } from './core/parameters.js';
 export { DeckStore } from './core/store.js';
 export {
+  DEFAULT_DECK_SYNC_SCOPES,
+  createBroadcastChannelDeckTransport,
+  createDeckStateSync,
+  createMemoryDeckSyncHub,
+  type DeckStateSyncController,
+  type DeckStateSyncEnvelope,
+  type DeckStateSyncOptions,
+  type DeckStateSyncScope,
+  type DeckStateSyncTarget,
+  type DeckStateSyncTransport,
+  type DeckSyncedState,
+} from './core/state-sync.js';
+export {
   DASHBOARD_TEMPLATES,
   createConfigFromTemplate,
   type DashboardTemplateId,

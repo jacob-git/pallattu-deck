@@ -452,10 +452,16 @@ const subscription = connectStreamToSink(
               'Creates a TableRemoteRowSource-compatible object that strips AbortSignal from the JSON body and forwards request.signal to fetchJson().',
           },
           {
-            name: 'createHttpAsyncQueryAdapter(options)',
-            type: '(options: HttpAsyncQueryAdapterOptions) => HttpAsyncQueryAdapter',
+            name: 'createHttpRemotePivotSource(options) / buildPivotQueryPayload(req, defaults?)',
+            type: '(options: HttpRemotePivotSourceOptions) => HttpRemotePivotSource',
             description:
-              'Creates a DataEngine AsyncQueryAdapter-compatible function forwarding QuerySpec, globalFilters, and context.signal over HTTP.',
+              'Creates a server-side grouping and pivot row source forwarding groupKeys, groupPath, measures, and pivot metadata over GET/POST.',
+          },
+          {
+            name: 'createHttpAsyncQueryAdapter(options) / createHttpAggregationAdapter(options)',
+            type: '(options: HttpAsyncQueryAdapterOptions | HttpAggregationAdapterOptions) => HttpAsyncQueryAdapter | HttpAggregationAdapter',
+            description:
+              'Creates DataEngine AsyncQueryAdapter-compatible HTTP query and aggregation adapters forwarding QuerySpec, globalFilters, and context.signal.',
           },
           {
             name: 'connectStreamToSink(source, options)',

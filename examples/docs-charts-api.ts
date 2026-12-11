@@ -315,7 +315,7 @@ export function RevenueChart({ data }: { data: Record<string, unknown>[] }) {
           { name: 'treemap', type: 'ChartTreemapOptions', description: 'Hierarchy levels (hierarchyFields), tile sizeField, optional colorField + colorFormat + colorScale, group headers, and gradient legend.' },
           { name: 'bullet', type: 'ChartBulletOptions', description: 'Target field (targetField), subtitleField, shared or per-row labeled performance bands, shared scale bounds, and variance labels for bullet charts.' },
           { name: 'sankey', type: 'ChartSankeyOptions', description: 'Source, target, and flow weight fields (sourceField, targetField, valueField), nodeWidth, nodePadding, linkOpacity, showValues, and cycle-breaking Sankey layout.' },
-          { name: 'geoMap', type: 'ChartGeoMapOptions', description: 'Choropleth region polygons (world, us-regions, custom) or coordinate point markers (latField, lonField, projection, colorScale, showDiagnostics).' },
+          { name: 'geoMap', type: 'ChartGeoMapOptions', description: 'Choropleth region polygons (world, world-countries, us-regions, us-states, custom) or coordinate point markers (latField, lonField, projection, colorScale, interactiveZoom, zoomOnSelect, zoomToRegion, showDiagnostics).' },
         ],
       },
       {
@@ -330,7 +330,7 @@ export function RevenueChart({ data }: { data: Record<string, unknown>[] }) {
           { name: 'computeStackedAreaSeries(data, series, normalized)', type: 'StackedAreaResult', description: 'Stacks series bands against monthly totals or normalizes nonzero months to 100% while keeping zero-total months at baseline 0% without division by zero.' },
           { name: 'computeBulletLayout(data, xField, yField, options?, xAxis?)', type: 'BulletScaleSummary', description: 'Computes a comparable shared linear scale, contiguous labeled performance bands, above/below target status, and variance metrics across bullet chart rows.' },
           { name: 'computeSankeyLayout(data, options, width, height)', type: 'SankeyLayoutResult', description: 'Aggregates weighted flows, breaks cycles safely, assigns topological stages, minimizes crossings, and computes proportional Bezier ribbon paths.' },
-          { name: 'computeGeoMapLayout(data, options, width, height) / projectGeoCoord', type: 'GeoMapLayoutResult / [number, number]', description: 'Projects world/us-regions/custom polygons and lat/lon points with equirectangular or mercator projection and unmatched-key / missing-coordinate counts.' },
+          { name: 'computeGeoMapLayout(data, options, width, height) / projectGeoCoord / BUILTIN_US_STATES / BUILTIN_WORLD_COUNTRIES', type: 'GeoMapLayoutResult / [number, number] / GeoMapRegionFeature[]', description: 'Projects world/world-countries/us-regions/us-states/custom polygons and lat/lon points with equirectangular or mercator projection, pan/zoom helpers (computeGeoZoomForRegion, zoomGeoAroundPoint, panGeoZoomState), and unmatched-key / missing-coordinate counts.' },
         ],
       },
     ],
@@ -539,6 +539,7 @@ const patchResult = telemetry.patchLatestPoint({ latencyMs: 59 }, { matchX: ts }
         apiRows: [
           { name: 'getState() / setState(next)', type: 'ChartState / void', description: 'Reads or restores normalized viewport, selection, and hidden series.' },
           { name: 'setViewport(vp) / zoomIn(factor?, anchor?) / zoomOut(factor?, anchor?) / pan(delta) / resetZoom()', type: 'void', description: 'Programmatic viewport zoom and pan controls.' },
+          { name: 'getGeoZoomState() / zoomToGeoRegion(key) / resetGeoZoom()', type: 'GeoMapZoomState / boolean / void', description: 'Inspects or updates geographic map pan/zoom transforms, or frames a state, country, or region by id/name/alias.' },
           { name: 'setSelectedCategory(value) / clearSelection()', type: 'void', description: 'Highlights a category or clears active point/range selection.' },
           { name: 'getSelectedPoints() / setSelectedPointKeys(keys) / toggleSelectedPoint(keyOrIndex)', type: 'ChartPointSelectionEvent / void', description: 'Reads or programmatically updates noncontiguous selected points.' },
           { name: 'getData() / appendPoints(points, opts?) / patchLatestPoint(patch, opts?)', type: 'ChartDatum[] / ChartIncrementalUpdateResult', description: 'Appends samples to a bounded series or patches the latest point in place without full chart teardown when geometry and scales stay within current bounds.' },

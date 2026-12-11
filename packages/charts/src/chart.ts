@@ -39,7 +39,13 @@ import { renderFunnelChart } from './render-funnel.js';
 import { renderTreemapChart } from './render-treemap.js';
 import { renderBulletChart } from './render-bullet.js';
 import { renderSankeyChart } from './render-sankey.js';
-import { renderGeoMapChart } from './render-geo-map.js';
+import {
+  getGeoZoomForCanvas,
+  renderGeoMapChart,
+  setGeoZoomForCanvas,
+  zoomCanvasToGeoRegion,
+} from './render-geo-map.js';
+import { DEFAULT_GEO_ZOOM, type GeoMapZoomState } from './geo-zoom.js';
 import { reconcileHiddenSeries } from './series-state.js';
 import type { ChartRenderContext } from './svg-helpers.js';
 import type {
@@ -392,6 +398,27 @@ export class PallattuChart {
 
   resetZoom(): void {
     this.setViewport({ ...DEFAULT_VIEWPORT });
+    if (this.options.type === 'geoMap') {
+      this.resetGeoZoom();
+    }
+  }
+
+  getGeoZoomState(): GeoMapZoomState {
+    return getGeoZoomForCanvas(this.canvasEl);
+  }
+
+  zoomToGeoRegion(regionKey: string | null): boolean {
+    if (this.options.type !== 'geoMap') return false;
+    const ok = zoomCanvasToGeoRegion(this.canvasEl, regionKey);
+    if (ok) this.render();
+    return ok;
+  }
+
+  resetGeoZoom(): void {
+    setGeoZoomForCanvas(this.canvasEl, { ...DEFAULT_GEO_ZOOM });
+    if (this.options.type === 'geoMap') {
+      this.render();
+    }
   }
 
   setSelectedCategory(value: unknown): void {

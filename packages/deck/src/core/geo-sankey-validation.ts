@@ -1,7 +1,7 @@
 import { isFiniteNumber, isNonEmptyString, isPlainObject } from './query-validation.js';
 
 const GEO_MODES = new Set(['choropleth', 'points']);
-const GEO_MAPS = new Set(['world', 'us-regions', 'custom']);
+const GEO_MAPS = new Set(['world', 'world-countries', 'us-regions', 'us-states', 'custom']);
 const GEO_PROJECTIONS = new Set(['equirectangular', 'mercator']);
 const GEO_COLOR_SCALES = new Set(['diverging', 'sequential']);
 
@@ -48,7 +48,7 @@ export function validateGeoMapOption(raw: unknown, path: string, errors: string[
     errors.push(`${path}.mode: must be "choropleth" or "points".`);
   }
   if (raw.map !== undefined && (typeof raw.map !== 'string' || !GEO_MAPS.has(raw.map))) {
-    errors.push(`${path}.map: must be "world", "us-regions", or "custom".`);
+    errors.push(`${path}.map: must be "world", "world-countries", "us-regions", "us-states", or "custom".`);
   }
   if (
     raw.projection !== undefined &&
@@ -56,7 +56,7 @@ export function validateGeoMapOption(raw: unknown, path: string, errors: string[
   ) {
     errors.push(`${path}.projection: must be "equirectangular" or "mercator".`);
   }
-  for (const key of ['regionField', 'latField', 'lonField', 'valueField', 'sizeField', 'labelField', 'emptyColor']) {
+  for (const key of ['regionField', 'latField', 'lonField', 'valueField', 'sizeField', 'labelField', 'emptyColor', 'zoomToRegion']) {
     if (raw[key] !== undefined && !isNonEmptyString(raw[key])) {
       errors.push(`${path}.${key}: must be a non-empty string if provided.`);
     }
@@ -74,10 +74,23 @@ export function validateGeoMapOption(raw: unknown, path: string, errors: string[
       errors.push(`${path}.colorScale: must be "sequential", "diverging", or a 2-3 color tuple.`);
     }
   }
-  for (const key of ['showLegend', 'showLabels', 'showDiagnostics']) {
+  for (const key of ['showLegend', 'showLabels', 'showDiagnostics', 'interactiveZoom', 'zoomOnSelect']) {
     if (raw[key] !== undefined && typeof raw[key] !== 'boolean') {
       errors.push(`${path}.${key}: must be a boolean.`);
     }
+  }
+  if (raw.minZoom !== undefined && (!isFiniteNumber(raw.minZoom) || raw.minZoom < 1)) {
+    errors.push(`${path}.minZoom: must be a finite number >= 1.`);
+  }
+  if (raw.maxZoom !== undefined && (!isFiniteNumber(raw.maxZoom) || raw.maxZoom < 1)) {
+    errors.push(`${path}.maxZoom: must be a finite number >= 1.`);
+  }
+  if (
+    isFiniteNumber(raw.minZoom) &&
+    isFiniteNumber(raw.maxZoom) &&
+    raw.maxZoom < raw.minZoom
+  ) {
+    errors.push(`${path}.maxZoom: must be >= minZoom.`);
   }
   if (raw.minPointRadius !== undefined && (!isFiniteNumber(raw.minPointRadius) || raw.minPointRadius <= 0)) {
     errors.push(`${path}.minPointRadius: must be a positive finite number.`);
