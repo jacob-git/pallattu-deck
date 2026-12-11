@@ -253,6 +253,10 @@ const table = new PallattuTable(document.getElementById('workspace-table')!, {
   sideBar: { panels: ['columns', 'filters', 'pivot'], defaultPanel: 'columns' },
   statusBar: true,
   enableCellChangeFlash: true,
+  conditionalFormats: [
+    { id: 'cf-mrr-scale', kind: 'colorScale', columnKey: 'mrr', colors: ['#eff6ff', '#1d4ed8'] },
+    { id: 'cf-mrr-icons', kind: 'iconSet', columnKey: 'mrr', iconSet: 'arrows' },
+  ],
   columns: [
     { key: 'account', label: 'Account', width: 160, pinned: 'left' },
     { key: 'region', label: 'Region', width: 110 },
@@ -277,7 +281,7 @@ void table.applyTransactionAsync({ update: [{ id: 'W-101', mrr: 15250 }] });
 - Multi-level row grouping (`groupBy`, `groupPanel`, `groupDisplayType`, `groupIncludeFooter`, `groupDefaultExpanded`) with configurable `aggFunc` (`sum`, `avg`, `min`, `max`, `count`, `countDistinct`)
 - Hierarchical tree data (`treeData` via `parentField` or `getDataPath`), expandable master/detail panels (`detailRenderer`), pinned bottom reference rows (`pinnedBottomRows`), and pinned totals footers (`pinnedTotals`)
 - Dockable Side Bar (`sideBar`: Columns, Filters, Pivot panels) and bottom Status Bar (`statusBar`) with row/filtered/selected counts and live range aggregations
-- Inline SVG sparklines (`sparkline`: line, bar, area), inline data bars, conditional `getRowClass`/`getRowStyle`, `cellClass`/`cellStyle`, and custom empty/loading overlays (`emptyOverlayRenderer`, `loadingOverlayRenderer`)
+- Inline SVG sparklines (`sparkline`: line, bar, area), inline data bars, declarative conditional formatting rules (`conditionalFormats`: highlight operators including `topN`/`bottomN` and `applyToRow`/`stopIfTrue`, 2- and 3-stop `colorScale` gradients with automatic WCAG contrast text, and `iconSet` indicators persisted in `TableState` and exported to `.xlsx`), conditional `getRowClass`/`getRowStyle`, `cellClass`/`cellStyle`, and custom empty/loading overlays (`emptyOverlayRenderer`, `loadingOverlayRenderer`)
 - Spreadsheet editing (`immediate`, `batch`, and full-row `editMode: 'row'`) with `singleClickEdit`, `typeToEdit`, `enterNavigatesVertically`, inline row add/delete (`allowRowAdd`, `allowRowDelete`), and row drag reorder (`rowDragReorder`)
 - Built-in editors (`text`, `number`, `date`, `boolean`, `select`, `textarea`, `autocomplete`, `multiselect`), `valueParser`/`valueSetter`, copy-on-write row updates (`mutateRows: false`), async `onBeforeEditCommit`/`onRowEditCommit` rollback, retry, and undo/redo
 - Disjoint and rectangular cell range selection (`onCellSelectionChange`, `getSelectionSummary`), TSV clipboard copy/paste (`copySelectionToTsv(includeHeaders?)`, `pasteTsv`, `Ctrl/Cmd+Shift+C`), `Delete`/`Backspace` clear, and `fillDown`/`fillRight`

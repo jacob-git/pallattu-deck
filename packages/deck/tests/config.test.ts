@@ -995,6 +995,22 @@ describe('DeckConfig persistence contract', () => {
           { key: 'revenue', label: 'Revenue', enableCellChangeFlash: true },
           { key: 'trend', label: 'Trend', sparkline: { type: 'area', fillOpacity: 0.25, height: 22 } },
         ],
+        conditionalFormats: [
+          {
+            id: 'cf-high-rev',
+            kind: 'highlight',
+            columnKey: 'revenue',
+            operator: 'gte',
+            value: 50000,
+            style: { backgroundColor: '#dcfce7', textColor: '#14532d', bold: true },
+          },
+          {
+            id: 'cf-rev-icons',
+            kind: 'iconSet',
+            columnKey: 'revenue',
+            iconSet: 'arrows',
+          },
+        ],
       },
     };
     expect(validateDeckConfig(valid)).toEqual({ valid: true, errors: [] });
@@ -1002,6 +1018,7 @@ describe('DeckConfig persistence contract', () => {
     const reopened = parseDeckConfig(serializeDeckConfig(valid));
     expect(reopened.widgets[0]?.options?.editMode).toBe('row');
     expect(reopened.widgets[0]?.options?.groupBy).toEqual(['region', 'category']);
+    expect(reopened.widgets[0]?.options?.conditionalFormats).toHaveLength(2);
 
     const invalid = makeRichSupportedConfig();
     invalid.widgets[0] = {
@@ -1022,6 +1039,10 @@ describe('DeckConfig persistence contract', () => {
         columns: [
           { key: 'revenue', filterType: 'fuzzy' as never, editor: 'richtext' as never, sparkline: { type: 'pie' as never, fillOpacity: 2 } },
         ],
+        conditionalFormats: [
+          { id: '', kind: 'bogus', columnKey: '' },
+          { id: 'c2', kind: 'colorScale', columnKey: 'revenue', colors: ['#fff'] },
+        ],
       },
     };
     const res = validateDeckConfig(invalid);
@@ -1041,6 +1062,9 @@ describe('DeckConfig persistence contract', () => {
         expect.stringContaining('widgets[0].options.columns[0].editor'),
         expect.stringContaining('widgets[0].options.columns[0].sparkline.type'),
         expect.stringContaining('widgets[0].options.columns[0].sparkline.fillOpacity'),
+        expect.stringContaining('widgets[0].options.conditionalFormats[0].id'),
+        expect.stringContaining('widgets[0].options.conditionalFormats[0].kind'),
+        expect.stringContaining('widgets[0].options.conditionalFormats[1].colors'),
       ])
     );
   });

@@ -24,6 +24,10 @@ export const TABLE_WORKSPACE_API_PAGE: DocPage = {
     'enableCellChangeFlash',
     'asyncTransactionWaitMs',
     'flashCells',
+    'conditionalFormats',
+    'setConditionalFormats',
+    'colorScale',
+    'iconSet',
   ],
   sections: [
     {
@@ -137,6 +141,17 @@ table.flashCells([{ rowKey: 'W-101', columnKey: 'mrr', direction: 'up' }], 900);
         { name: 'enableCellChangeFlash', type: 'boolean (table or column)', description: 'Enables automatic directional flash highlights on updated cells during async transaction batches.' },
         { name: 'asyncTransactionWaitMs', type: 'number', description: 'Coalescing window in milliseconds for applyTransactionAsync (default 50).' },
         { name: 'flashCells(cells, durationMs?)', type: 'void', description: 'Temporarily flashes the specified { rowKey, columnKey, direction? } cells for durationMs (default 900 ms).' },
+      ],
+    },
+    {
+      id: 'workspace-conditional-formatting',
+      heading: 'Declarative Conditional Formatting & XLSX Rules',
+      paragraphs: [
+        'Configure conditionalFormats (or call setConditionalFormats(rules)) with highlight rules (gt, gte, lt, lte, eq, neq, between, contains, notContains, topN, bottomN with applyToRow and stopIfTrue), 2- or 3-stop colorScale gradients with automatic WCAG contrast text colors, and 4 iconSet families (arrows, traffic, flags, check). Rules persist inside TableState and export as native OpenXML <conditionalFormatting> + <dxfs> definitions in .xlsx workbooks.',
+      ],
+      apiRows: [
+        { name: 'conditionalFormats', type: 'TableConditionalFormatRule[]', description: 'Declarative highlight, colorScale, and iconSet rules evaluated across filtered rows and persisted in TableState.' },
+        { name: 'getConditionalFormats() / setConditionalFormats(rules)', type: 'TableConditionalFormatRule[] / void', description: 'Reads or updates active conditional formatting rules and notifies TableState listeners.' },
       ],
     },
     {

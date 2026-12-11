@@ -1,3 +1,4 @@
+import type { ConditionalFormatContext } from './conditional-format.js';
 import { isColumnEditable } from './edit-engine.js';
 import type { ResolvedTableMessages } from './messages.js';
 import type { ColumnWindow } from './remote-row-model.js';
@@ -13,6 +14,7 @@ import type {
   TableCellRange,
   TableColumn,
   TableColumnFilter,
+  TableConditionalFormatRule,
   TableDraftCellChange,
   TableOptions,
   TableRow,
@@ -89,6 +91,8 @@ export interface TableBodyRenderDeps {
   findIndex: number;
   draftChanges: Map<string, TableDraftCellChange>;
   flashedCells: Map<string, 'up' | 'down' | 'neutral'>;
+  conditionalFormats: TableConditionalFormatRule[];
+  conditionalFormatCtx: ConditionalFormatContext | null;
   rowHeight: number;
   rowLayout: RowHeightLayout | undefined;
   overscan: number;
@@ -350,6 +354,8 @@ export function renderTableBodySection(deps: TableBodyRenderDeps): void {
     activeFindKey,
     draftChanges: deps.draftChanges.size > 0 ? deps.draftChanges : undefined,
     flashedCells: deps.flashedCells.size > 0 ? deps.flashedCells : undefined,
+    conditionalFormats: deps.conditionalFormats,
+    conditionalFormatCtx: deps.conditionalFormatCtx,
     rowHeight: deps.rowHeight,
     rowLayout: deps.rowLayout,
     overscan: deps.overscan,

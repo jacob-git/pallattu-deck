@@ -15,6 +15,80 @@ const VALID_EDITOR_TYPES = new Set([
   'multiselect',
 ]);
 const VALID_SPARKLINE_TYPES = new Set(['line', 'bar', 'area']);
+const VALID_CF_HIGHLIGHT_OPS = new Set([
+  'gt',
+  'gte',
+  'lt',
+  'lte',
+  'eq',
+  'neq',
+  'between',
+  'contains',
+  'notContains',
+  'topN',
+  'bottomN',
+]);
+const VALID_CF_ICON_SETS = new Set(['arrows', 'traffic', 'flags', 'check']);
+
+function validateConditionalFormatsOption(
+  rules: unknown,
+  path: string,
+  errors: string[]
+): void {
+  if (rules === undefined) return;
+  if (!Array.isArray(rules)) {
+    errors.push(`${path}.conditionalFormats: must be an array.`);
+    return;
+  }
+  rules.forEach((raw, idx) => {
+    const rPath = `${path}.conditionalFormats[${idx}]`;
+    if (!isPlainObj(raw)) {
+      errors.push(`${rPath}: must be an object.`);
+      return;
+    }
+    if (typeof raw.id !== 'string' || raw.id.trim() === '') {
+      errors.push(`${rPath}.id: must be a non-empty string.`);
+    }
+    if (typeof raw.columnKey !== 'string' || raw.columnKey.trim() === '') {
+      errors.push(`${rPath}.columnKey: must be a non-empty string.`);
+    }
+    if (raw.kind === 'highlight') {
+      if (typeof raw.operator !== 'string' || !VALID_CF_HIGHLIGHT_OPS.has(raw.operator)) {
+        errors.push(`${rPath}.operator: unsupported conditional highlight operator.`);
+      }
+      if (!isPlainObj(raw.style)) {
+        errors.push(`${rPath}.style: must be an object.`);
+      }
+      return;
+    }
+    if (raw.kind === 'colorScale') {
+      if (
+        !Array.isArray(raw.colors) ||
+        (raw.colors.length !== 2 && raw.colors.length !== 3) ||
+        raw.colors.some((c) => typeof c !== 'string' || c.trim() === '')
+      ) {
+        errors.push(`${rPath}.colors: must be a 2- or 3-color string tuple.`);
+      }
+      return;
+    }
+    if (raw.kind === 'iconSet') {
+      if (typeof raw.iconSet !== 'string' || !VALID_CF_ICON_SETS.has(raw.iconSet)) {
+        errors.push(`${rPath}.iconSet: must be arrows, traffic, flags, or check.`);
+      }
+      if (
+        raw.thresholds !== undefined &&
+        (!Array.isArray(raw.thresholds) ||
+          raw.thresholds.length !== 2 ||
+          !isFiniteNum(raw.thresholds[0]) ||
+          !isFiniteNum(raw.thresholds[1]))
+      ) {
+        errors.push(`${rPath}.thresholds: must be a 2-number tuple.`);
+      }
+      return;
+    }
+    errors.push(`${rPath}.kind: must be highlight, colorScale, or iconSet.`);
+  });
+}
 
 const TABLE_BOOLEAN_OPTIONS = [
   'searchable',
@@ -274,4 +348,6 @@ export function validateTableWidgetOptions(
       });
     }
   }
+
+  validateConditionalFormatsOption(options.conditionalFormats, path, errors);
 }

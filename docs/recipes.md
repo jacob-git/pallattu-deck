@@ -765,6 +765,10 @@ const table = new PallattuTable(document.getElementById('workspace-crud-grid')!,
   sideBar: { panels: ['columns', 'filters', 'pivot'], defaultPanel: 'columns' },
   statusBar: true,
   enableCellChangeFlash: true,
+  conditionalFormats: [
+    { id: 'mrr-scale', kind: 'colorScale', columnKey: 'mrr', colors: ['#eff6ff', '#1d4ed8'] },
+    { id: 'mrr-icons', kind: 'iconSet', columnKey: 'mrr', iconSet: 'arrows' },
+  ],
   onRowEditCommit: async (rowKey, _changes, nextRow) => {
     await saveWorkspaceRow(rowKey, nextRow);
   },

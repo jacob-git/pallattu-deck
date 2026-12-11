@@ -3,6 +3,7 @@ import type { ResolvedTableMessages } from './messages.js';
 import { PIVOT_SUBTOTAL_FIELD } from './pivot-engine.js';
 import type {
   TableColumn,
+  TableConditionalFormatRule,
   TableCsvExportOptions,
   TableOptions,
   TableRow,
@@ -17,6 +18,7 @@ export interface TableExportContext {
   getSelectedRows: () => TableRow[];
   getProcessedRows: () => TableRow[];
   isPivotActive: () => boolean;
+  getConditionalFormats?: () => TableConditionalFormatRule[];
 }
 
 function resolveScopedRows(
@@ -72,6 +74,7 @@ export function exportTableXlsx(
     freezeHeader: options?.freezeHeader,
     autoFilter: options?.autoFilter,
     columnWidths: options?.columnWidths,
+    conditionalFormats: options?.conditionalFormats ?? ctx.getConditionalFormats?.(),
   });
 }
 

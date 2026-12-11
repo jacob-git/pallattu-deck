@@ -56,6 +56,7 @@ export interface TableXlsxExportOptions {
   freezeHeader?: boolean;
   autoFilter?: boolean;
   columnWidths?: boolean;
+  conditionalFormats?: TableConditionalFormatRule[];
 }
 
 export interface TableSparklineOptions {
@@ -135,6 +136,64 @@ export interface TableThresholdRule {
   lte?: number;
   color: string;
 }
+
+export type TableConditionalHighlightOperator =
+  | 'gt'
+  | 'gte'
+  | 'lt'
+  | 'lte'
+  | 'eq'
+  | 'neq'
+  | 'between'
+  | 'contains'
+  | 'notContains'
+  | 'topN'
+  | 'bottomN';
+
+export type TableConditionalIconSet = 'arrows' | 'traffic' | 'flags' | 'check';
+
+export interface TableConditionalFormatStyle {
+  backgroundColor?: string;
+  textColor?: string;
+  bold?: boolean;
+  italic?: boolean;
+}
+
+export interface TableConditionalHighlightRule {
+  id: string;
+  kind: 'highlight';
+  columnKey: string;
+  operator: TableConditionalHighlightOperator;
+  value?: number | string | [number, number];
+  valueEnd?: number;
+  style: TableConditionalFormatStyle;
+  applyToRow?: boolean;
+  stopIfTrue?: boolean;
+}
+
+export interface TableConditionalColorScaleRule {
+  id: string;
+  kind: 'colorScale';
+  columnKey: string;
+  colors: [string, string] | [string, string, string];
+  min?: number;
+  mid?: number;
+  max?: number;
+}
+
+export interface TableConditionalIconSetRule {
+  id: string;
+  kind: 'iconSet';
+  columnKey: string;
+  iconSet: TableConditionalIconSet;
+  thresholds?: [number, number];
+  reverse?: boolean;
+}
+
+export type TableConditionalFormatRule =
+  | TableConditionalHighlightRule
+  | TableConditionalColorScaleRule
+  | TableConditionalIconSetRule;
 
 export interface TableCellRenderContext {
   value: unknown;
@@ -373,6 +432,7 @@ export interface TableState {
   collapsedGroups: string[];
   groupBy?: string | string[];
   pivot?: TablePivotConfig | null;
+  conditionalFormats?: TableConditionalFormatRule[];
 }
 
 export interface TableRowTransaction {
@@ -513,7 +573,8 @@ export interface TableOptions {
   calculatedColumns?: TableCalculatedColumn[];
   /** Show a formula editor in the toolbar of a local table. */
   editableCalculatedColumns?: boolean;
-  /** Initial or controlled interactive pivot configuration for local rows. */
+  /** Interactive pivot mode configuration, formula-driven calculated columns, or declarative conditional formatting. */
+  conditionalFormats?: TableConditionalFormatRule[];
   pivot?: TablePivotConfig;
   /** Show the interactive Pivot field panel button in the toolbar for local rows. */
   pivotable?: boolean;

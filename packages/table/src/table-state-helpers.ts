@@ -6,6 +6,7 @@ import type {
   TableCellRange,
   TableColumn,
   TableColumnFilter,
+  TableConditionalFormatRule,
   TableFilterExpression,
   TableOptions,
   TablePivotConfig,
@@ -34,6 +35,7 @@ export interface TableSnapshotInput {
   collapsedGroups: Set<string>;
   groupBy: string | string[] | undefined;
   pivotConfig: TablePivotConfig | null;
+  conditionalFormats?: TableConditionalFormatRule[];
 }
 
 /** Builds a serializable TableState snapshot from the controller's live maps and sets. */
@@ -76,6 +78,9 @@ export function buildTableStateSnapshot(input: TableSnapshotInput): TableState {
     collapsedGroups: [...input.collapsedGroups],
     ...(input.groupBy !== undefined ? { groupBy: input.groupBy } : {}),
     ...(input.pivotConfig ? { pivot: normalizePivotConfig(input.pivotConfig) } : {}),
+    ...(input.conditionalFormats && (input.conditionalFormats.length > 0 || input.options.conditionalFormats)
+      ? { conditionalFormats: structuredClone(input.conditionalFormats) }
+      : {}),
   };
 }
 

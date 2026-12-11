@@ -12,6 +12,7 @@ import {
   PallattuTable,
   type TableCalculatedColumn,
   type TableColumn,
+  type TableConditionalFormatRule,
   type TableDensity,
   type TableEditMode,
   type TableGroupDisplayType,
@@ -470,6 +471,9 @@ export const tableWidgetDefinition: WidgetDefinition = {
         pivotable: typeof opts.pivotable === 'boolean' ? opts.pivotable : false,
         calculatedColumns: Array.isArray(opts.calculatedColumns)
           ? (opts.calculatedColumns as TableCalculatedColumn[])
+          : undefined,
+        conditionalFormats: Array.isArray(opts.conditionalFormats)
+          ? (opts.conditionalFormats as TableConditionalFormatRule[])
           : undefined,
         editableCalculatedColumns:
           typeof opts.editableCalculatedColumns === 'boolean'

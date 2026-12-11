@@ -11,6 +11,10 @@ import {
 import { buildCalculatedColumns } from './calc-columns.js';
 import { openCalculatedColumnEditor } from './calc-column-editor.js';
 import { fitViewportWidths, measureColumnWidths } from './column-sizing.js';
+import {
+  prepareConditionalFormatContext,
+  type ConditionalFormatContext,
+} from './conditional-format.js';
 import { withTableLocale } from './format.js';
 import { resolveTableMessages, type ResolvedTableMessages } from './messages.js';
 import {
@@ -115,6 +119,7 @@ import type {
   TableCellRange,
   TableColumn,
   TableColumnFilter,
+  TableConditionalFormatRule,
   TableFilterExpression,
   TableCsvExportOptions,
   TableDraftCellChange,
@@ -142,6 +147,8 @@ export class PallattuTable {
   private baseColumns: TableColumn[] = [];
   private calculatedColumns: TableCalculatedColumn[] = [];
   private calculatedColumnErrors = new Map<string, string>();
+  private conditionalFormats: TableConditionalFormatRule[] = [];
+  private conditionalFormatCtx: ConditionalFormatContext | null = null;
   private columnOrder: string[] = [];
   private columnWidths = new Map<string, number>();
   private columnMaxValues = new Map<string, number>();
@@ -248,6 +255,7 @@ export class PallattuTable {
     this.messages = resolveTableMessages(options.messages);
     this.groupBy = options.groupBy;
     this.calculatedColumns = structuredClone(options.calculatedColumns ?? []);
+    this.conditionalFormats = structuredClone(options.conditionalFormats ?? []);
     if (options.pivot) {
       this.pivotConfig = normalizePivotConfig(options.pivot);
     }
@@ -356,6 +364,9 @@ export class PallattuTable {
     if (nextOptions.groupBy !== this.options.groupBy) this.groupBy = nextOptions.groupBy;
     if (nextOptions.calculatedColumns !== this.options.calculatedColumns) {
       this.calculatedColumns = structuredClone(nextOptions.calculatedColumns ?? []);
+    }
+    if (nextOptions.conditionalFormats !== this.options.conditionalFormats) {
+      this.conditionalFormats = structuredClone(nextOptions.conditionalFormats ?? []);
     }
     if (nextOptions.pivot !== this.options.pivot) {
       this.pivotConfig = nextOptions.pivot ? normalizePivotConfig(nextOptions.pivot) : null;
@@ -579,6 +590,7 @@ export class PallattuTable {
       collapsedGroups: this.collapsedGroups,
       groupBy: this.groupBy,
       pivotConfig: this.pivotConfig,
+      conditionalFormats: this.conditionalFormats,
     });
   }
 
@@ -618,6 +630,19 @@ export class PallattuTable {
 
   getCalculatedColumns(): TableCalculatedColumn[] {
     return structuredClone(this.calculatedColumns);
+  }
+
+  getConditionalFormats(): TableConditionalFormatRule[] {
+    return structuredClone(this.conditionalFormats);
+  }
+
+  setConditionalFormats(rules: TableConditionalFormatRule[]): void {
+    this.conditionalFormats = structuredClone(rules);
+    this.conditionalFormatCtx = this.conditionalFormats.length
+      ? prepareConditionalFormatContext(this.processedRows, this.columns, this.conditionalFormats)
+      : null;
+    this.renderVisibleRows();
+    this.emitStateChange();
   }
 
   getMessages(): Readonly<ResolvedTableMessages> {
@@ -1015,6 +1040,7 @@ export class PallattuTable {
       getSelectedRows: () => this.getSelectedRows(),
       getProcessedRows: () => this.processedRows,
       isPivotActive: () => this.isPivotActive(),
+      getConditionalFormats: () => this.getConditionalFormats(),
     };
   }
 
@@ -1585,6 +1611,9 @@ export class PallattuTable {
       this.resolveColumns();
       this.syncColumnOrderWithColumns();
     }
+    if (Array.isArray(patch.conditionalFormats)) {
+      this.conditionalFormats = structuredClone(patch.conditionalFormats);
+    }
     if (patch.pinnedRowKeys) this.pinnedRowKeys = new Set(patch.pinnedRowKeys);
     if (patch.rowOrder) this.rowOrder = [...new Set(patch.rowOrder)];
     if ('filterExpression' in patch) this.filterExpression = structuredClone(patch.filterExpression ?? null);
@@ -2027,6 +2056,9 @@ export class PallattuTable {
     this.remoteExpandedGroupSpans = projected.expandedGroupSpans;
     this.displayRows = projected.displayRows;
     this.processedRows = projected.loadedRows;
+    this.conditionalFormatCtx = this.conditionalFormats.length
+      ? prepareConditionalFormatContext(this.processedRows, this.columns, this.conditionalFormats)
+      : null;
     this.rebuildRowLayout();
     const totalWidth = Math.max(this.getTotalWidth(), this.scrollerEl.clientWidth);
     this.headerWrapEl.style.minWidth = `${totalWidth}px`;
@@ -2119,6 +2151,9 @@ export class PallattuTable {
       this.processedRows = processedRows;
       this.columnMaxValues = columnMaxValues;
     }
+    this.conditionalFormatCtx = this.conditionalFormats.length
+      ? prepareConditionalFormatContext(this.processedRows, this.columns, this.conditionalFormats)
+      : null;
     this.rebuildDisplayRows();
     this.syncFocusedIndexFromKey();
     this.updateCountText();
@@ -2764,6 +2799,8 @@ export class PallattuTable {
       findIndex: this.findIndex,
       draftChanges: this.draftChanges,
       flashedCells: this.flashedCells,
+      conditionalFormats: this.conditionalFormats,
+      conditionalFormatCtx: this.conditionalFormatCtx,
       rowHeight: this.rowHeight,
       rowLayout: this.rowLayout ?? undefined,
       overscan: this.overscan,

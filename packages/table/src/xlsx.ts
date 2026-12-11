@@ -1,5 +1,6 @@
 import { computeColumnTotals, getTableCellValue } from './row-model.js';
 import type { TableColumn, TableRow, TableXlsxExportOptions } from './types.js';
+import { buildXlsxConditionalFormatting } from './xlsx-conditional-format.js';
 
 const FORMULA_TRIGGER_RE = /^[=+\-@\t\r]/;
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/;
@@ -105,7 +106,7 @@ interface XlsxStyleRegistry {
   dateStyleId: number;
   headerStyleId: number;
   boldTextStyleId: number;
-  buildStylesXml: () => string;
+  buildStylesXml: (dxfsXml?: string) => string;
 }
 
 function createStyleRegistry(): XlsxStyleRegistry {
@@ -162,7 +163,7 @@ function createStyleRegistry(): XlsxStyleRegistry {
     return xfIndex;
   };
 
-  const buildStylesXml = (): string => `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+  const buildStylesXml = (dxfsXml = ''): string => `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
   <numFmts count="${numFmts.length}">
     ${numFmts.map((f) => `<numFmt numFmtId="${f.id}" formatCode="${escapeXml(f.code)}"/>`).join('\n    ')}
@@ -185,6 +186,7 @@ function createStyleRegistry(): XlsxStyleRegistry {
   <cellXfs count="${cellXfs.length}">
     ${cellXfs.join('\n    ')}
   </cellXfs>
+  ${dxfsXml}
 </styleSheet>`;
 
   return {
@@ -392,6 +394,7 @@ export function toXlsx(
   rowXmls.push(`<row r="${rowNum}">${headerCells.join('')}</row>`);
   rowNum += 1;
 
+  const firstDataRowNum = headerRowNum + 1;
   for (const row of rows) {
     const cells: string[] = [];
     for (let idx = 0; idx < columns.length; idx++) {
@@ -451,6 +454,13 @@ export function toXlsx(
           .join('')}</mergeCells>`
       : '';
 
+  const cf = buildXlsxConditionalFormatting({
+    rules: options.conditionalFormats,
+    columns,
+    firstDataRow: firstDataRowNum,
+    lastDataRow: lastDataRowNum,
+  });
+
   const sheetXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
   ${sheetViewsXml}
@@ -458,6 +468,7 @@ export function toXlsx(
   <sheetData>${rowXmls.join('')}</sheetData>
   ${autoFilterXml}
   ${mergeXml}
+  ${cf.worksheetXml}
 </worksheet>`;
 
   const contentTypesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -492,7 +503,7 @@ export function toXlsx(
     { name: '_rels/.rels', data: utf8Bytes(rootRelsXml) },
     { name: 'xl/workbook.xml', data: utf8Bytes(workbookXml) },
     { name: 'xl/_rels/workbook.xml.rels', data: utf8Bytes(workbookRelsXml) },
-    { name: 'xl/styles.xml', data: utf8Bytes(styles.buildStylesXml()) },
+    { name: 'xl/styles.xml', data: utf8Bytes(styles.buildStylesXml(cf.dxfsXml)) },
     { name: 'xl/worksheets/sheet1.xml', data: utf8Bytes(sheetXml) },
   ]);
 }

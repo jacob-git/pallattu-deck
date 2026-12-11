@@ -1,4 +1,5 @@
 import type { RegisteredDataset, WidgetConfig } from '../core/types.js';
+import { appendTableConditionalFormatControls } from './inspector-table-cf.js';
 
 export interface TableInspectorCallbacks {
   onUpdate: (widgetId: string, patch: Partial<Omit<WidgetConfig, 'id'>>) => void;
@@ -185,4 +186,6 @@ export function appendTableInspectorControls(
     colsWrap.appendChild(item);
   }
   form.appendChild(createFieldGroup('Visible Columns', colsWrap));
+
+  appendTableConditionalFormatControls(form, widget, allFields, callbacks, helpers);
 }

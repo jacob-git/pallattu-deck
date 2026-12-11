@@ -1,3 +1,4 @@
+import { evaluateCellConditionalFormat, type ConditionalFormatContext } from './conditional-format.js';
 import { trailingColumnFlex } from './column-sizing.js';
 import { createBuiltinCellEditor } from './cell-editors.js';
 import { isColumnEditable } from './edit-engine.js';
@@ -18,6 +19,7 @@ import type {
   TableCellCoords,
   TableCellRenderContext,
   TableColumn,
+  TableConditionalFormatRule,
   TableDraftCellChange,
   TableOptions,
   TableRow,
@@ -48,6 +50,8 @@ export interface TableViewportContext {
   activeFindKey?: string | null;
   draftChanges?: Map<string, TableDraftCellChange>;
   flashedCells?: Map<string, 'up' | 'down' | 'neutral'>;
+  conditionalFormats?: TableConditionalFormatRule[];
+  conditionalFormatCtx?: ConditionalFormatContext | null;
   rowHeight: number;
   rowLayout?: RowHeightLayout;
   overscan: number;
@@ -554,6 +558,24 @@ export function renderTableViewport(ctx: TableViewportContext): void {
       }
 
       const raw = draft ? draft.draftValue : getTableCellValue(actionRow, col);
+      const cfEval = evaluateCellConditionalFormat(
+        actionRow,
+        col,
+        raw,
+        ctx.conditionalFormats,
+        ctx.conditionalFormatCtx
+      );
+      if (cfEval && !isEditing && !isRowEditing) {
+        cell.dataset.ptCfMatched = 'true';
+        if (cfEval.backgroundColor && !isInRange && !flashDir && !isFindMatch && !draft) {
+          cell.style.background = cfEval.backgroundColor;
+        }
+        if (cfEval.textColor && !draft) {
+          cell.style.color = cfEval.textColor;
+        }
+        if (cfEval.bold) cell.style.fontWeight = '600';
+        if (cfEval.italic) cell.style.fontStyle = 'italic';
+      }
       const renderCtx: TableCellRenderContext = {
         value: raw,
         row: actionRow,
@@ -738,6 +760,27 @@ export function renderTableViewport(ctx: TableViewportContext): void {
                   : 'color-mix(in srgb, var(--pd-accent, #2563eb) 18%, transparent)';
               cell.style.backgroundImage = `linear-gradient(to right, ${barColor} ${pct.toFixed(1)}%, transparent ${pct.toFixed(1)}%)`;
             }
+          }
+
+          if (cfEval?.icon) {
+            const iconBadge = document.createElement('span');
+            iconBadge.setAttribute('data-pt-cf-icon', `${cfEval.icon.set}-${cfEval.icon.tier}`);
+            iconBadge.setAttribute('aria-label', cfEval.icon.label);
+            iconBadge.textContent = cfEval.icon.symbol;
+            iconBadge.style.cssText = [
+              'display:inline-flex',
+              'align-items:center',
+              'justify-content:center',
+              'padding:1px 5px',
+              'border-radius:999px',
+              'font-size:10px',
+              'font-weight:700',
+              'line-height:1.2',
+              'margin-inline-end:6px',
+              `background:${cfEval.icon.backgroundColor}`,
+              `color:${cfEval.icon.textColor}`,
+            ].join(';');
+            cell.appendChild(iconBadge);
           }
 
           if (cell.childNodes.length > 0) {

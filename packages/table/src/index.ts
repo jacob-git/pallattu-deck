@@ -1,4 +1,13 @@
 export { mountTableAnalysisControls, type TableNamedView, type TableViewStore } from './analysis-controls.js';
+export {
+  contrastTextForHex,
+  evaluateCellConditionalFormat,
+  prepareConditionalFormatContext,
+  type ConditionalFormatColumnStats,
+  type ConditionalFormatContext,
+  type EvaluatedCellFormat,
+  type EvaluatedIconBadge,
+} from './conditional-format.js';
 export { buildTablePrintHtml, toCsv, type ToCsvOptions } from './csv.js';
 export { toXlsx } from './xlsx.js';
 export {
@@ -70,6 +79,13 @@ export type {
   TableCellValidator,
   TableColumn,
   TableColumnFilter,
+  TableConditionalColorScaleRule,
+  TableConditionalFormatRule,
+  TableConditionalFormatStyle,
+  TableConditionalHighlightOperator,
+  TableConditionalHighlightRule,
+  TableConditionalIconSet,
+  TableConditionalIconSetRule,
   TableContextMenuContext,
   TableContextMenuItem,
   TableCsvExportOptions,

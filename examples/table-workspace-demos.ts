@@ -193,6 +193,28 @@ export function mountTableWorkspaceDemos(): void {
       groupIncludeFooter: true,
       pinnedTotals: true,
       enableCellChangeFlash: true,
+      conditionalFormats: [
+        {
+          id: 'cf-demo-scale',
+          kind: 'colorScale',
+          columnKey: 'mrr',
+          colors: ['#eff6ff', '#1d4ed8'],
+        },
+        {
+          id: 'cf-demo-icons',
+          kind: 'iconSet',
+          columnKey: 'mrr',
+          iconSet: 'arrows',
+        },
+        {
+          id: 'cf-demo-stage',
+          kind: 'highlight',
+          columnKey: 'stage',
+          operator: 'eq',
+          value: 'Expansion',
+          style: { backgroundColor: '#dcfce7', textColor: '#14532d', bold: true },
+        },
+      ],
       sideBar: { panels: ['columns', 'filters', 'pivot'] as Array<'columns' | 'filters' | 'pivot'>, defaultPanel: 'columns' as const },
       statusBar: true,
       columns: [
