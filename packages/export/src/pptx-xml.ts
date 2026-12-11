@@ -16,15 +16,22 @@ export function resolvePptxTheme(theme?: ExportTheme): ResolvedPptxTheme {
 export function buildContentTypesXml(opts: {
   slideCount: number;
   notesSlideNumbers: number[];
+  chartFileNames?: string[];
   hasPng: boolean;
   hasJpeg: boolean;
 }): string {
+  const chartFiles = opts.chartFileNames ?? [];
   const defaults = [
     '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>',
     '<Default Extension="xml" ContentType="application/xml"/>',
   ];
   if (opts.hasPng) defaults.push('<Default Extension="png" ContentType="image/png"/>');
   if (opts.hasJpeg) defaults.push('<Default Extension="jpeg" ContentType="image/jpeg"/>');
+  if (chartFiles.length > 0) {
+    defaults.push(
+      '<Default Extension="xlsx" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"/>'
+    );
+  }
 
   const overrides = [
     '<Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/>',
@@ -50,6 +57,12 @@ export function buildContentTypesXml(opts: {
         `<Override PartName="/ppt/notesSlides/notesSlide${num}.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.notesSlide+xml"/>`
       );
     }
+  }
+
+  for (const chartFile of chartFiles) {
+    overrides.push(
+      `<Override PartName="/ppt/charts/${escapeXml(chartFile)}" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/>`
+    );
   }
 
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -290,7 +303,8 @@ export function buildSlideXml(bgHex: string, shapesXml: string[]): string {
 
 export function buildSlideRelsXml(
   imageRels: Array<{ rId: string; mediaFileName: string }>,
-  notesSlideNumber?: number
+  notesSlideNumber?: number,
+  chartRels: Array<{ rId: string; chartFileName: string }> = []
 ): string {
   const rels = [
     '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/>',
@@ -300,9 +314,14 @@ export function buildSlideRelsXml(
       `<Relationship Id="${img.rId}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/${img.mediaFileName}"/>`
     );
   }
+  for (const chart of chartRels) {
+    rels.push(
+      `<Relationship Id="${chart.rId}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="../charts/${chart.chartFileName}"/>`
+    );
+  }
   if (notesSlideNumber !== undefined) {
     rels.push(
-      `<Relationship Id="rId${imageRels.length + 2}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/notesSlide" Target="../notesSlides/notesSlide${notesSlideNumber}.xml"/>`
+      `<Relationship Id="rId${imageRels.length + chartRels.length + 2}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/notesSlide" Target="../notesSlides/notesSlide${notesSlideNumber}.xml"/>`
     );
   }
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -314,6 +333,7 @@ export function buildSlideRelsXml(
 export interface PptxArchiveSlide {
   shapes: string[];
   imageRels: Array<{ rId: string; mediaFileName: string }>;
+  chartRels?: Array<{ rId: string; chartFileName: string }>;
   notesParts: string[];
 }
 
@@ -321,6 +341,14 @@ export interface PptxArchiveMedia {
   fileName: string;
   mimeType: 'image/png' | 'image/jpeg';
   bytes: Uint8Array;
+}
+
+export interface PptxArchiveChart {
+  fileName: string;
+  xml: string;
+  relsXml: string;
+  workbookFileName: string;
+  workbookBytes: Uint8Array;
 }
 
 export function assemblePptxArchive(opts: {
@@ -333,7 +361,9 @@ export function assemblePptxArchive(opts: {
   slideSizeType?: string;
   slides: PptxArchiveSlide[];
   media: PptxArchiveMedia[];
+  charts?: PptxArchiveChart[];
 }): Uint8Array {
+  const charts = opts.charts ?? [];
   const slideCount = opts.slides.length;
   const notesSlideNumbers: number[] = [];
   opts.slides.forEach((slide, idx) => {
@@ -350,6 +380,7 @@ export function assemblePptxArchive(opts: {
         buildContentTypesXml({
           slideCount,
           notesSlideNumbers,
+          chartFileNames: charts.map((c) => c.fileName),
           hasPng: opts.media.some((m) => m.mimeType === 'image/png'),
           hasJpeg: opts.media.some((m) => m.mimeType === 'image/jpeg'),
         })
@@ -393,7 +424,10 @@ export function assemblePptxArchive(opts: {
     const notesNum = slide.notesParts.length > 0 ? num : undefined;
     entries.push(
       { name: `ppt/slides/slide${num}.xml`, data: utf8Bytes(buildSlideXml(opts.theme.background, slide.shapes)) },
-      { name: `ppt/slides/_rels/slide${num}.xml.rels`, data: utf8Bytes(buildSlideRelsXml(slide.imageRels, notesNum)) }
+      {
+        name: `ppt/slides/_rels/slide${num}.xml.rels`,
+        data: utf8Bytes(buildSlideRelsXml(slide.imageRels, notesNum, slide.chartRels ?? [])),
+      }
     );
     if (notesNum !== undefined) {
       entries.push(
@@ -408,6 +442,14 @@ export function assemblePptxArchive(opts: {
 
   for (const media of opts.media) {
     entries.push({ name: `ppt/media/${media.fileName}`, data: media.bytes });
+  }
+
+  for (const chart of charts) {
+    entries.push(
+      { name: `ppt/charts/${chart.fileName}`, data: utf8Bytes(chart.xml) },
+      { name: `ppt/charts/_rels/${chart.fileName}.rels`, data: utf8Bytes(chart.relsXml) },
+      { name: `ppt/embeddings/${chart.workbookFileName}`, data: chart.workbookBytes }
+    );
   }
 
   return buildStoreZip(entries);

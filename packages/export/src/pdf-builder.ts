@@ -1,10 +1,10 @@
+import { renderExportChartToSvg } from './chart-svg-fallback.js';
 import { parseImageDataUrl } from './media.js';
 import {
   PdfDocumentWriter,
   asciiBytes,
-  escapePdfString,
+  encodePdfMetadataString,
   hexToPdfRgb,
-  measureTextWidthPt,
   preparePdfImageAsync,
   preparePdfImageSync,
   wrapPdfText,
@@ -12,6 +12,7 @@ import {
   type PdfOutlineSpec,
 } from './pdf-core.js';
 import { renderSvgSceneToPdfCommands } from './pdf-svg-vector.js';
+import { PdfFontSession, type PdfFontKey } from './pdf-ttf-subset.js';
 import { parseSvgToVectorScene } from './svg-vector.js';
 import {
   defaultExportFileName,
@@ -37,9 +38,9 @@ import type {
 import { assertValidExportDocument } from './validate.js';
 
 const PDF_MIME = 'application/pdf';
-const FONT_REG = 'F1';
-const FONT_BOLD = 'F2';
-const FONT_ITALIC = 'F3';
+const FONT_REG: PdfFontKey = 'F1';
+const FONT_BOLD: PdfFontKey = 'F2';
+const FONT_ITALIC: PdfFontKey = 'F3';
 
 interface ResolvedPdfMedia {
   xObjectName: string;
@@ -95,6 +96,7 @@ class PdfLayoutBuilder {
   private readonly outlines: PdfOutlineSpec[] = [];
   private readonly resolvedMedia = new Map<ExportBlock, ResolvedPdfMedia>();
   private readonly writer = new PdfDocumentWriter();
+  private readonly fontSession: PdfFontSession;
   private readonly imageObjectIds = new Map<string, number>();
   private readonly extGStateObjectIds = new Map<string, number>();
   private readonly extGStateKeys = new Map<string, string>();
@@ -102,6 +104,7 @@ class PdfLayoutBuilder {
 
   constructor(private readonly doc: ExportDocument, options: PdfExportOptions) {
     this.theme = resolveExportTheme(doc.theme);
+    this.fontSession = new PdfFontSession(options.fonts);
     const box = resolvePageBox(doc, options);
     this.pageW = box.w;
     this.pageH = box.h;
@@ -159,12 +162,18 @@ class PdfLayoutBuilder {
     page.cmds.push(parts.join(' '));
   }
 
+  private wrapText(text: string, maxWidthPt: number, fontKey: PdfFontKey, sizePt: number): string[] {
+    return wrapPdfText(text, maxWidthPt, sizePt, fontKey === FONT_BOLD, (chunk) =>
+      this.fontSession.measureWidth(chunk, sizePt, fontKey)
+    );
+  }
+
   private drawTextLine(
     page: PdfPageDraft,
     text: string,
     x: number,
     baselineTopY: number,
-    font: string,
+    font: PdfFontKey,
     sizePt: number,
     colorHex: string,
     align: ExportTableAlign = 'left',
@@ -172,13 +181,13 @@ class PdfLayoutBuilder {
   ): void {
     let drawX = x;
     if (align !== 'left' && boxWidth > 0) {
-      const textW = measureTextWidthPt(text, sizePt, font === FONT_BOLD);
+      const textW = this.fontSession.measureWidth(text, sizePt, font);
       if (align === 'center') drawX = x + Math.max(0, (boxWidth - textW) / 2);
       else if (align === 'right') drawX = x + Math.max(0, boxWidth - textW);
     }
     const y = this.py(baselineTopY);
     page.cmds.push(
-      `BT /${font} ${sizePt.toFixed(1)} Tf ${hexToPdfRgb(colorHex)} rg 1 0 0 1 ${drawX.toFixed(2)} ${y.toFixed(2)} Tm (${escapePdfString(text)}) Tj ET`
+      `BT /${font} ${sizePt.toFixed(1)} Tf ${hexToPdfRgb(colorHex)} rg 1 0 0 1 ${drawX.toFixed(2)} ${y.toFixed(2)} Tm ${this.fontSession.encodeTj(text, font)} ET`
     );
   }
 
@@ -278,14 +287,14 @@ class PdfLayoutBuilder {
     this.drawRect(page, 0, 0, this.pageW, 6, this.theme.accent);
     this.outlines.push({ title: this.doc.title, pageIndex: 0, pageHeightPt: this.pageH });
 
-    const titleLines = wrapPdfText(this.doc.title, this.contentW, 22, true);
+    const titleLines = this.wrapText(this.doc.title, this.contentW, FONT_BOLD, 22);
     let y = this.cursorY + 18;
     for (const line of titleLines) {
       this.drawTextLine(page, line, this.marginLeft, y, FONT_BOLD, 22, this.theme.text);
       y += 26;
     }
     if (this.doc.subtitle) {
-      for (const line of wrapPdfText(this.doc.subtitle, this.contentW, 12)) {
+      for (const line of this.wrapText(this.doc.subtitle, this.contentW, FONT_REG, 12)) {
         this.drawTextLine(page, line, this.marginLeft, y, FONT_REG, 12, this.theme.mutedText);
         y += 16;
       }
@@ -302,7 +311,7 @@ class PdfLayoutBuilder {
   private addHeading(block: ExportHeadingBlock): void {
     const size = block.level === 1 ? 16 : block.level === 2 ? 13.5 : 11.5;
     const lineH = size * 1.35;
-    const lines = wrapPdfText(block.text, this.contentW, size, true);
+    const lines = this.wrapText(block.text, this.contentW, FONT_BOLD, size);
     const totalH = lines.length * lineH + 6;
     const page = this.ensureSpace(totalH);
     let y = this.cursorY + size;
@@ -321,7 +330,7 @@ class PdfLayoutBuilder {
     const items = variant === 'bullets' ? (block.items ?? []) : [block.text ?? ''];
     const indent = variant === 'bullets' ? 16 : variant === 'callout' ? 14 : 0;
     const maxW = this.contentW - indent - (variant === 'callout' ? 12 : 0);
-    const wrappedGroups = items.map((item) => wrapPdfText(item, maxW, size));
+    const wrappedGroups = items.map((item) => this.wrapText(item, maxW, FONT_REG, size));
     const totalLines = wrappedGroups.reduce((sum, g) => sum + g.length, 0);
     const padY = variant === 'callout' ? 16 : 4;
     const boxH = totalLines * lineH + padY;
@@ -395,7 +404,7 @@ class PdfLayoutBuilder {
     const fontSize = bold ? 9 : 8.5;
     const cellLines = block.columns.map((col, idx) => {
       const rawText = isHeader ? col.label : formatTableCellValue(row[col.key], col.format, this.locale);
-      return wrapPdfText(rawText, Math.max(24, colWidths[idx]! - 12), fontSize, bold);
+      return this.wrapText(rawText, Math.max(24, colWidths[idx]! - 12), bold ? FONT_BOLD : FONT_REG, fontSize);
     });
     const maxLines = Math.max(1, ...cellLines.map((l) => l.length));
     const rowH = maxLines * 11.5 + 10;
@@ -459,7 +468,12 @@ class PdfLayoutBuilder {
       const estLines = Math.max(
         1,
         ...block.columns.map((col, cIdx) =>
-          wrapPdfText(formatTableCellValue(row[col.key], col.format, this.locale), Math.max(24, colWidths[cIdx]! - 12), 8.5).length
+          this.wrapText(
+            formatTableCellValue(row[col.key], col.format, this.locale),
+            Math.max(24, colWidths[cIdx]! - 12),
+            FONT_REG,
+            8.5
+          ).length
         )
       );
       const estH = estLines * 11.5 + 10;
@@ -536,7 +550,12 @@ class PdfLayoutBuilder {
           { x: this.marginLeft + fitted.xOffset, topY: this.cursorY, w: fitted.w, h: fitted.h },
           this.pageH,
           this.registerExtGState,
-          { regular: FONT_REG, bold: FONT_BOLD }
+          { regular: FONT_REG, bold: FONT_BOLD },
+          {
+            measure: (txt, sz, isBold) =>
+              this.fontSession.measureWidth(txt, sz, isBold ? FONT_BOLD : FONT_REG),
+            encodeTj: (txt, isBold) => this.fontSession.encodeTj(txt, isBold ? FONT_BOLD : FONT_REG),
+          }
         );
         page.cmds.push(...cmds);
         this.cursorY += fitted.h;
@@ -634,6 +653,18 @@ class PdfLayoutBuilder {
       case 'svg':
         this.addImageOrSvg(block);
         return;
+      case 'chart': {
+        const svgBlock: ExportSvgBlock = {
+          type: 'svg',
+          markup: renderExportChartToSvg(block, this.theme),
+          widthPx: block.widthPx ?? 560,
+          heightPx: block.heightPx ?? 280,
+          alt: block.alt,
+          ...(block.caption ? { caption: block.caption } : {}),
+        };
+        this.addImageOrSvg(svgBlock);
+        return;
+      }
       case 'pageBreak':
       case 'slideBreak':
         if (this.currentPage().hasBodyContent) {
@@ -680,9 +711,6 @@ class PdfLayoutBuilder {
     const catalogId = this.writer.allocId(); // 1
     const infoId = this.writer.allocId(); // 2
     const pagesId = this.writer.allocId(); // 3
-    const f1Id = this.writer.allocId();
-    const f2Id = this.writer.allocId();
-    const f3Id = this.writer.allocId();
 
     this.addDocumentHeader();
 
@@ -698,14 +726,14 @@ class PdfLayoutBuilder {
       });
 
       if (section.title) {
-        for (const line of wrapPdfText(section.title, this.contentW, 14, true)) {
+        for (const line of this.wrapText(section.title, this.contentW, FONT_BOLD, 14)) {
           page = this.ensureSpace(20);
           this.drawTextLine(page, line, this.marginLeft, this.cursorY + 14, FONT_BOLD, 14, this.theme.text);
           this.cursorY += 18;
         }
       }
       if (section.subtitle) {
-        for (const line of wrapPdfText(section.subtitle, this.contentW, 10)) {
+        for (const line of this.wrapText(section.subtitle, this.contentW, FONT_REG, 10)) {
           page = this.ensureSpace(15);
           this.drawTextLine(page, line, this.marginLeft, this.cursorY + 10, FONT_REG, 10, this.theme.mutedText);
           this.cursorY += 14;
@@ -724,9 +752,7 @@ class PdfLayoutBuilder {
 
     this.stampRunningHeadersAndFooters();
 
-    this.writer.addTextObject(f1Id, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
-    this.writer.addTextObject(f2Id, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
-    this.writer.addTextObject(f3Id, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Oblique /Encoding /WinAnsiEncoding >>');
+    const { F1: f1Id, F2: f2Id, F3: f3Id } = this.fontSession.resolveFontObjectIds(this.writer);
 
     const pageIds: number[] = [];
     for (const page of this.pages) {
@@ -768,19 +794,19 @@ class PdfLayoutBuilder {
         const next = idx < itemIds.length - 1 ? ` /Next ${itemIds[idx + 1]} 0 R` : '';
         this.writer.addTextObject(
           itemIds[idx]!,
-          `<< /Title (${escapePdfString(item.title)}) /Parent ${outlineRootId} 0 R${prev}${next} /Dest [${targetPageId} 0 R /FitH ${item.pageHeightPt.toFixed(2)}] >>`
+          `<< /Title ${encodePdfMetadataString(item.title)} /Parent ${outlineRootId} 0 R${prev}${next} /Dest [${targetPageId} 0 R /FitH ${item.pageHeightPt.toFixed(2)}] >>`
         );
       });
       outlinesEntry = ` /Outlines ${outlineRootId} 0 R`;
     }
 
-    const langEntry = this.doc.locale ? ` /Lang (${escapePdfString(this.doc.locale)})` : '';
+    const langEntry = this.doc.locale ? ` /Lang ${encodePdfMetadataString(this.doc.locale)}` : '';
     this.writer.addTextObject(catalogId, `<< /Type /Catalog /Pages ${pagesId} 0 R${outlinesEntry}${langEntry} >>`);
 
     const author = this.doc.author ?? 'Pallattu Export';
     this.writer.addTextObject(
       infoId,
-      `<< /Title (${escapePdfString(this.doc.title)}) /Author (${escapePdfString(author)}) /Creator (Pallattu Export) /Producer (Pallattu Export ISO 32000) >>`
+      `<< /Title ${encodePdfMetadataString(this.doc.title)} /Author ${encodePdfMetadataString(author)} /Creator (Pallattu Export) /Producer (Pallattu Export ISO 32000) >>`
     );
 
     return { bytes: this.writer.finish(catalogId, infoId), pageCount: pageIds.length };

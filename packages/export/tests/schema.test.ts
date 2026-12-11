@@ -295,6 +295,7 @@ describe('ExportDocument schema & validation', () => {
 
     expect(schema.$schema).toContain('2020-12');
     expect(schema.properties.version.const).toBe(1);
-    expect(schema.$defs.ExportBlock.oneOf).toHaveLength(9);
+    expect(schema.$defs.ExportBlock.oneOf).toHaveLength(10);
+    expect(schema.$defs.ExportBlock.oneOf.some((entry) => entry.$ref.endsWith('ExportChartBlock'))).toBe(true);
   });
 });

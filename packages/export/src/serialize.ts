@@ -59,6 +59,16 @@ function cloneBlock(block: ExportBlock): ExportBlock {
         ...block,
         ...(block.bytes ? { bytes: new Uint8Array(block.bytes) } : {}),
       };
+    case 'chart':
+      return {
+        ...block,
+        ...(block.categories ? { categories: [...block.categories] } : {}),
+        series: block.series.map((s) => ({
+          ...s,
+          values: [...s.values],
+          ...(s.xValues ? { xValues: [...s.xValues] } : {}),
+        })),
+      };
     default:
       return { ...block };
   }

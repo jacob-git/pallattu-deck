@@ -1,3 +1,4 @@
+import { buildChartGraphicFrameXml, buildNativeChartPart } from './pptx-chart.js';
 import {
   EMU_PER_INCH,
   EMU_PER_PT,
@@ -15,11 +16,13 @@ import { parseSvgToVectorScene } from './svg-vector.js';
 import {
   assemblePptxArchive,
   resolvePptxTheme,
+  type PptxArchiveChart,
   type ResolvedPptxTheme,
 } from './pptx-xml.js';
 import type {
   ExportArtifact,
   ExportBlock,
+  ExportChartBlock,
   ExportDocument,
   ExportHeadingBlock,
   ExportImageBlock,
@@ -52,6 +55,7 @@ interface SlideDraft {
   isCover: boolean;
   shapes: string[];
   imageRels: Array<{ rId: string; mediaFileName: string }>;
+  chartRels: Array<{ rId: string; chartFileName: string }>;
   notesParts: string[];
   hasBodyContent: boolean;
 }
@@ -67,6 +71,7 @@ class PptxDeckBuilder {
   private readonly renderSvgAs: 'vector' | 'raster';
   private readonly mediaEntries: MediaEntry[] = [];
   private readonly mediaByKey = new Map<string, MediaEntry>();
+  private readonly chartEntries: PptxArchiveChart[] = [];
   private readonly slides: SlideDraft[] = [];
   private nextShapeId = 2;
   private cursorY = MARGIN_TOP;
@@ -124,6 +129,7 @@ class PptxDeckBuilder {
       isCover,
       shapes: [],
       imageRels: [],
+      chartRels: [],
       notesParts: [],
       hasBodyContent: false,
     };
@@ -404,7 +410,7 @@ class PptxDeckBuilder {
       opts.fit ?? 'contain'
     );
 
-    const rId = `rId${slide.imageRels.length + 2}`;
+    const rId = `rId${slide.imageRels.length + slide.chartRels.length + 2}`;
     slide.imageRels.push({ rId, mediaFileName: entry.fileName });
     slide.shapes.push(
       buildPictureXml({
@@ -544,6 +550,62 @@ class PptxDeckBuilder {
     this.cursorY += h + BLOCK_GAP;
   }
 
+  private addChartBlock(block: ExportChartBlock, sectionTitle?: string): void {
+    const captionH = block.caption ? Math.round(0.3 * EMU_PER_INCH) : 0;
+    const minChartH = Math.round(2.4 * EMU_PER_INCH);
+    const slide = this.ensureSpace(minChartH + captionH, sectionTitle);
+    const availH = Math.min(
+      Math.round(4.1 * EMU_PER_INCH),
+      Math.max(minChartH, CONTENT_BOTTOM - this.cursorY - captionH)
+    );
+    const rect =
+      block.widthPx && block.heightPx
+        ? fitImageBox(
+            { x: MARGIN_X, y: this.cursorY, w: this.contentWidth, h: availH },
+            block.widthPx,
+            block.heightPx,
+            'contain'
+          )
+        : { x: MARGIN_X, y: this.cursorY, w: this.contentWidth, h: availH };
+
+    const chartIndex = this.chartEntries.length + 1;
+    const entry = buildNativeChartPart({
+      block,
+      chartIndex,
+      theme: this.theme,
+      locale: this.locale,
+    });
+    this.chartEntries.push(entry);
+
+    const rId = `rId${slide.imageRels.length + slide.chartRels.length + 2}`;
+    slide.chartRels.push({ rId, chartFileName: entry.fileName });
+    slide.shapes.push(
+      buildChartGraphicFrameXml({
+        id: this.allocId(),
+        name: block.title ?? block.alt,
+        alt: block.alt,
+        rId,
+        rect,
+      })
+    );
+    this.cursorY = rect.y + rect.h;
+    if (block.caption) {
+      slide.shapes.push(
+        buildTextBoxXml({
+          id: this.allocId(),
+          name: 'Chart Caption',
+          rect: { x: MARGIN_X, y: this.cursorY + 30000, w: this.contentWidth, h: captionH },
+          fontFamily: this.theme.fontFamily,
+          paragraphs: [{ text: block.caption, fontSizePt: 10, italic: true, colorHex: this.theme.mutedText, align: 'center' }],
+          paddingEmu: { l: 0, t: 10000, r: 0, b: 10000 },
+        })
+      );
+      this.cursorY += captionH + 30000;
+    }
+    slide.hasBodyContent = true;
+    this.cursorY += BLOCK_GAP;
+  }
+
   private processBlock(block: ExportBlock, sectionTitle?: string, fullSlideImage?: boolean): void {
     switch (block.type) {
       case 'heading':
@@ -568,6 +630,9 @@ class PptxDeckBuilder {
       case 'image':
       case 'svg':
         this.addImageOrSvgBlock(block, sectionTitle, fullSlideImage && block.type === 'image');
+        return;
+      case 'chart':
+        this.addChartBlock(block, sectionTitle);
         return;
       case 'pageBreak':
       case 'slideBreak':
@@ -648,6 +713,7 @@ class PptxDeckBuilder {
       slideSizeType: this.slideSizeType,
       slides: this.slides,
       media: this.mediaEntries,
+      charts: this.chartEntries,
     });
 
     return { bytes, pageCount: slideCount };

@@ -54,6 +54,25 @@ export function escapePdfString(text: string): string {
   return out;
 }
 
+export function encodePdfMetadataString(text: string): string {
+  let needsUtf16 = false;
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i);
+    if (code > 0xff && WINANSI_MAP[code] === undefined) {
+      needsUtf16 = true;
+      break;
+    }
+  }
+  if (!needsUtf16) {
+    return `(${escapePdfString(text)})`;
+  }
+  let hex = 'FEFF';
+  for (let i = 0; i < text.length; i++) {
+    hex += text.charCodeAt(i).toString(16).toUpperCase().padStart(4, '0');
+  }
+  return `<${hex}>`;
+}
+
 export function measureTextWidthPt(text: string, fontSizePt: number, bold = false): number {
   let units = 0;
   for (let i = 0; i < text.length; i++) {
@@ -69,9 +88,31 @@ export function measureTextWidthPt(text: string, fontSizePt: number, bold = fals
   return units * fontSizePt * (bold ? 1.06 : 1);
 }
 
-export function wrapPdfText(text: string, maxWidthPt: number, fontSizePt: number, bold = false): string[] {
+export function wrapPdfText(
+  text: string,
+  maxWidthPt: number,
+  fontSizePt: number,
+  bold = false,
+  measureFn?: (chunk: string) => number
+): string[] {
+  const measure = measureFn ?? ((chunk: string) => measureTextWidthPt(chunk, fontSizePt, bold));
   const result: string[] = [];
   const paragraphs = text.split(/\r?\n/);
+
+  const pushWrappedWord = (word: string): string => {
+    let chunk = '';
+    for (const ch of word) {
+      const next = chunk + ch;
+      if (measure(next) <= maxWidthPt || !chunk) {
+        chunk = next;
+      } else {
+        result.push(chunk);
+        chunk = ch;
+      }
+    }
+    return chunk;
+  };
+
   for (const para of paragraphs) {
     const trimmed = para.trim();
     if (!trimmed) {
@@ -82,11 +123,14 @@ export function wrapPdfText(text: string, maxWidthPt: number, fontSizePt: number
     let current = '';
     for (const word of words) {
       const candidate = current ? `${current} ${word}` : word;
-      if (measureTextWidthPt(candidate, fontSizePt, bold) <= maxWidthPt || !current) {
+      if (measure(candidate) <= maxWidthPt) {
         current = candidate;
       } else {
-        result.push(current);
-        current = word;
+        if (current) {
+          result.push(current);
+          current = '';
+        }
+        current = measure(word) <= maxWidthPt ? word : pushWrappedWord(word);
       }
     }
     if (current) result.push(current);

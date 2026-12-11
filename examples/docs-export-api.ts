@@ -13,6 +13,9 @@ export const EXPORT_API_PAGES: DocPage[] = [
       'pdf',
       'print',
       'ExportDocument',
+      'ExportChartBlock',
+      'PdfFontOptions',
+      'parseTrueTypeFont',
       'createExportDocument',
       'validateExportDocument',
       'PallattuExport',
@@ -112,8 +115,8 @@ if (check.valid) {
         id: 'pptx-writer',
         heading: 'OpenXML Presentation Writer & Templates (@pallattu/export/pptx)',
         paragraphs: [
-          'Builds native editable slides with headings, paragraphs, bullets, callouts, KPI cards, native <a:tbl> tables with continuation-slide splitting and repeated headers, embedded PNG/JPEG media with alt text, native DrawingML vector shape groups (<p:grpSp> / <a:custGeom>) for svg blocks (toggleable with renderSvgAs: "raster"), and speaker notes. Uses cross-platform font stacks and generous cell padding for PowerPoint, Keynote, LibreOffice Impress, and Google Slides.',
-          'Also includes zero-dependency template authoring: renderExportTemplate() evaluates structured JSON templates for both .pptx and .pdf output, while inspectPptxTemplate() and fillPptxTemplate() fill uploaded corporate .pptx decks (split XML runs, tables, images, slide cloning/removal, and appending branded slides).',
+          'Builds native editable slides with headings, paragraphs, bullets, callouts, KPI cards, native <a:tbl> tables with continuation-slide splitting and repeated headers, native editable <c:chart> charts (column, bar, line, area, pie, doughnut, scatter) backed by embedded .xlsx worksheets, embedded PNG/JPEG media with alt text, native DrawingML vector shape groups (<p:grpSp> / <a:custGeom>) for svg blocks (toggleable with renderSvgAs: "raster"), and speaker notes. Uses cross-platform font stacks and generous cell padding for PowerPoint, Keynote, LibreOffice Impress, and Google Slides.',
+          'Also includes zero-dependency template authoring: renderExportTemplate() evaluates structured JSON templates (including categoriesBinding / seriesBinding for native charts) for both .pptx and .pdf output, while inspectPptxTemplate() and fillPptxTemplate() fill uploaded corporate .pptx decks, clone slides, and append slides with tables or native charts.',
         ],
         table: {
           headers: ['Export', 'Signature', 'Behavior'],
@@ -146,18 +149,47 @@ console.log(doc.sections.length, info.slideCount, filled.pageCount);`,
         id: 'pdf-writer',
         heading: 'ISO 32000 PDF & Print HTML (@pallattu/export/pdf)',
         paragraphs: [
-          'exportPdf() writes a binary PDF 1.4 document with exact byte-offset xref tables, /Outlines bookmarks, Letter/A4 sizing, multi-page tables, native vector SVG paths and /ExtGState opacity streams (when block.type === "svg"), and JPEG/RGB/Indexed PNG images. exportPdfAsync() / downloadPdfAsync() also decode RGBA PNG alpha channels via DecompressionStream into PDF /SMask streams for transparent <canvas> charts.',
-          'The direct PDF writer uses standard Helvetica (/WinAnsiEncoding) fonts for minimal bundle size. For CJK, Arabic, or RTL scripts using system or web fonts, use buildExportPrintHtml() with browser Print-to-PDF.',
+          'exportPdf() writes a binary PDF 1.4 document with exact byte-offset xref tables, /Outlines bookmarks, Letter/A4 sizing, multi-page tables, native vector SVG paths (for both svg blocks and chart blocks) and /ExtGState opacity streams, and JPEG/RGB/Indexed PNG images. exportPdfAsync() / downloadPdfAsync() also decode RGBA PNG alpha channels via DecompressionStream into PDF /SMask streams for transparent <canvas> charts.',
+          'By default, the direct PDF writer uses standard Helvetica (/WinAnsiEncoding) for minimal bundle size. Supply optional TrueType (.ttf) buffers via options.fonts ({ regular, bold?, italic?, subset?: true }) to embed Type0 CIDFontType2 Unicode fonts with /ToUnicode CMap and composite-aware glyph subsetting (supporting Cyrillic, Greek, CJK, and supplementary Unicode). For RTL/BiDi glyph shaping (Arabic/Hebrew/Indic), use buildExportPrintHtml() with browser Print-to-PDF.',
         ],
         table: {
           headers: ['Export', 'Signature', 'Behavior'],
           rows: [
-            ['exportPdf', '(doc, options?) => ExportArtifact', 'Synchronous ISO 32000 PDF byte generator with native vector SVG rendering (or renderSvgAs: "raster" fallback)'],
+            ['exportPdf', '(doc, options?) => ExportArtifact', 'Synchronous ISO 32000 PDF byte generator with native vector SVG/chart rendering and optional TrueType Unicode font subsetting'],
+            ['parseTrueTypeFont', '(bytes, nameOverride?) => ParsedTrueTypeFont', 'Zero-dependency .ttf table parser (cmap format 4/12, hmtx, loca, glyf) for custom Unicode fonts'],
             ['parseSvgToVectorScene', '(markup, theme?) => SvgVectorScene | null', 'Zero-dependency SVG parser turning paths, shapes, gradients, transforms, and labels into PDF/DrawingML vector primitives'],
-            ['exportPdfAsync', '(doc, options?) => Promise<ExportArtifact>', 'Async PDF generator supporting RGBA PNG /SMask transparency'],
+            ['exportPdfAsync', '(doc, options?) => Promise<ExportArtifact>', 'Async PDF generator supporting RGBA PNG /SMask transparency and custom TrueType Unicode fonts'],
             ['downloadPdf / downloadPdfAsync', '(doc, options?) => ExportArtifact | Promise<ExportArtifact>', 'Triggers instant browser .pdf download'],
             ['buildExportPrintHtml', '(doc, options?) => string', 'Emits accessible HTML5 with @page rules, print-color-adjust: exact, and sanitized SVGs'],
           ],
+        },
+        code: {
+          label: 'TrueType Unicode PDF & Native PPTX Chart',
+          language: 'ts',
+          content: `import { createExportDocument } from '@pallattu/export';
+import { exportPptx } from '@pallattu/export/pptx';
+import { exportPdfAsync } from '@pallattu/export/pdf';
+
+const doc = createExportDocument({
+  title: '売上報告 Q4 Summary',
+  sections: [
+    {
+      title: 'Regional Mix',
+      blocks: [
+        {
+          type: 'chart',
+          chartType: 'column',
+          categories: ['Q1', 'Q2', 'Q3', 'Q4'],
+          series: [{ name: 'Revenue', values: [120, 150, 180, 220], color: '#2563eb' }],
+          alt: 'Quarterly revenue column chart',
+        },
+      ],
+    },
+  ],
+});
+
+const pptx = exportPptx(doc); // Emits editable <c:chart> + embedded .xlsx
+const pdf = await exportPdfAsync(doc, { fonts: { regular: notoSansTtfBytes, subset: true } });`,
         },
       },
     ],

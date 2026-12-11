@@ -42,6 +42,7 @@ export {
   type PptxTemplateSlideInfo,
   type PptxTemplateTablePatch,
 } from './pptx.js';
+export { parseTrueTypeFont, type ParsedTrueTypeFont } from './pdf-ttf-parse.js';
 export {
   PDF_CAPABILITIES,
   buildExportPrintHtml,

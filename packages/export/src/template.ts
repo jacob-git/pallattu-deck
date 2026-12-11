@@ -1,6 +1,8 @@
 import { createExportDocument } from './serialize.js';
 import type {
   ExportBlock,
+  ExportChartBlock,
+  ExportChartSeries,
   ExportDocument,
   ExportImageBlock,
   ExportKpiItem,
@@ -20,6 +22,8 @@ export type ExportTemplateBlock = ExportBlock & {
   totalsBinding?: string;
   itemsBinding?: string;
   sourceBinding?: string;
+  categoriesBinding?: string;
+  seriesBinding?: string;
 };
 
 export interface ExportTemplateSection extends Omit<ExportSlideOrSection, 'blocks'> {
@@ -265,6 +269,56 @@ function renderTemplateBlock(
         alt: interpolateTemplateString(block.alt, scope, options),
         ...(block.caption !== undefined ? { caption: interpolateTemplateString(block.caption, scope, options) } : {}),
       };
+    case 'chart': {
+      let categories = block.categories?.map((c) => interpolateTemplateString(c, scope, options));
+      if (block.categoriesBinding) {
+        const boundCats = resolveTemplatePath(scope, block.categoriesBinding);
+        if (Array.isArray(boundCats)) {
+          categories = boundCats.map((v) => String(v ?? ''));
+        }
+      }
+      let series: ExportChartSeries[] = block.series.map((s) => ({
+        ...s,
+        name: interpolateTemplateString(s.name, scope, options),
+        values: [...s.values],
+        ...(s.xValues ? { xValues: [...s.xValues] } : {}),
+      }));
+      if (block.seriesBinding) {
+        const boundSeries = resolveTemplatePath(scope, block.seriesBinding);
+        if (Array.isArray(boundSeries)) {
+          series = boundSeries
+            .filter(
+              (item): item is ExportChartSeries =>
+                typeof item === 'object' &&
+                item !== null &&
+                'name' in item &&
+                'values' in item &&
+                Array.isArray((item as ExportChartSeries).values)
+            )
+            .map((item) => ({
+              ...item,
+              values: [...item.values],
+              ...(item.xValues ? { xValues: [...item.xValues] } : {}),
+            }));
+        }
+      }
+      const chartOut: ExportChartBlock = {
+        ...block,
+        type: 'chart',
+        alt: interpolateTemplateString(block.alt, scope, options),
+        ...(block.title !== undefined ? { title: interpolateTemplateString(block.title, scope, options) } : {}),
+        ...(block.caption !== undefined ? { caption: interpolateTemplateString(block.caption, scope, options) } : {}),
+        ...(block.xAxisTitle !== undefined
+          ? { xAxisTitle: interpolateTemplateString(block.xAxisTitle, scope, options) }
+          : {}),
+        ...(block.yAxisTitle !== undefined
+          ? { yAxisTitle: interpolateTemplateString(block.yAxisTitle, scope, options) }
+          : {}),
+        ...(categories ? { categories } : {}),
+        series,
+      };
+      return chartOut;
+    }
     case 'speakerNotes':
       return {
         type: 'speakerNotes',

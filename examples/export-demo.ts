@@ -76,6 +76,20 @@ function createSampleExportDocument(): ExportDocument {
             text: 'Enterprise expansion drove Q4 performance ahead of plan across all regions.',
           },
           {
+            type: 'chart',
+            chartType: 'column',
+            title: 'Quarterly Revenue vs Target ($K)',
+            categories: ['Q1', 'Q2', 'Q3', 'Q4'],
+            series: [
+              { name: 'Actual', values: [920, 1080, 1180, 1420], color: '#2563eb' },
+              { name: 'Target', values: [880, 1000, 1120, 1300], color: '#10b981' },
+            ],
+            showDataLabels: true,
+            valueFormat: '$#,##0',
+            alt: 'Quarterly actual versus target revenue bar chart',
+            caption: 'Native editable PowerPoint <c:chart> with embedded worksheet & vector PDF fallback',
+          },
+          {
             type: 'svg',
             markup: SAMPLE_VECTOR_SVG,
             widthPx: 520,

@@ -1,6 +1,7 @@
 import { EXPORT_DOCUMENT_VERSION, type ExportFormatCapabilities } from './types.js';
 import { ExportValidationError, assertValidExportDocument, validateExportDocument } from './validate.js';
 import { downloadPdf, downloadPdfAsync, exportPdf, exportPdfAsync } from './pdf-builder.js';
+import { parseTrueTypeFont, type ParsedTrueTypeFont } from './pdf-ttf-parse.js';
 import { buildExportPrintHtml } from './print-html.js';
 
 export const PDF_CAPABILITIES: ExportFormatCapabilities = {
@@ -18,12 +19,20 @@ export {
   downloadPdfAsync,
   exportPdf,
   exportPdfAsync,
+  parseTrueTypeFont,
   validateExportDocument,
 };
+
+export type { ParsedTrueTypeFont };
 
 export type {
   ExportArtifact,
   ExportBlock,
+  ExportChartBlock,
+  ExportChartGrouping,
+  ExportChartLegendPosition,
+  ExportChartSeries,
+  ExportChartType,
   ExportDocument,
   ExportDocumentValidationOptions,
   ExportFormatCapabilities,
@@ -52,4 +61,6 @@ export type {
   ExportValidationIssue,
   ExportValidationResult,
   PdfExportOptions,
+  PdfFontOptions,
+  PdfTrueTypeFontInput,
 } from './types.js';

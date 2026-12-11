@@ -1,3 +1,4 @@
+import { buildChartGraphicFrameXml, buildNativeChartPart } from './pptx-chart.js';
 import {
   EMU_PER_INCH,
   buildKpiRowXml,
@@ -7,6 +8,7 @@ import {
   fitImageBox,
 } from './pptx-shapes.js';
 import {
+  CHART_REL_TYPE,
   IMAGE_REL_TYPE,
   LAYOUT_REL_TYPE,
   NOTES_REL_TYPE,
@@ -32,7 +34,7 @@ import type {
   ExportSlideOrSection,
   ExportTheme,
 } from './types.js';
-import { buildStoreZip, escapeXml, parseImageDataUrl, readImageDimensions } from './zip.js';
+import { buildStoreZip, escapeXml, parseImageDataUrl, readImageDimensions, utf8Bytes } from './zip.js';
 import { readZipArchive } from './zip-read.js';
 
 const PPTX_MIME = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
@@ -239,6 +241,8 @@ function buildBrandedAppendedSlide(opts: {
   layoutTargetRelPath: string;
   theme?: ExportTheme;
   allocMediaName: (mime: 'image/png' | 'image/jpeg') => string;
+  allocChartIndex: () => number;
+  addedChartFiles: string[];
   entries: Map<string, Uint8Array>;
   flags: { hasPng: boolean; hasJpeg: boolean };
 }): { xml: string; rels: ParsedRelationship[] } {
@@ -391,6 +395,38 @@ function buildBrandedAppendedSlide(opts: {
         cursorY = rect.y + rect.h + Math.round(0.15 * EMU_PER_INCH);
         return;
       }
+      case 'chart': {
+        const boxH = Math.max(Math.round(2.1 * EMU_PER_INCH), maxBottom - cursorY);
+        const rect =
+          block.widthPx && block.heightPx
+            ? fitImageBox({ x: marginX, y: cursorY, w: contentW, h: boxH }, block.widthPx, block.heightPx, 'contain')
+            : { x: marginX, y: cursorY, w: contentW, h: boxH };
+        const chartIdx = opts.allocChartIndex();
+        const chartEntry = buildNativeChartPart({
+          block,
+          chartIndex: chartIdx,
+          theme,
+          locale: 'en-US',
+        });
+        opts.entries.set(`ppt/charts/${chartEntry.fileName}`, utf8Bytes(chartEntry.xml));
+        opts.entries.set(`ppt/charts/_rels/${chartEntry.fileName}.rels`, utf8Bytes(chartEntry.relsXml));
+        opts.entries.set(`ppt/embeddings/${chartEntry.workbookFileName}`, chartEntry.workbookBytes);
+        opts.addedChartFiles.push(chartEntry.fileName);
+
+        const rId = `rId${rels.length + 1}`;
+        rels.push({ id: rId, type: CHART_REL_TYPE, target: `../charts/${chartEntry.fileName}` });
+        shapes.push(
+          buildChartGraphicFrameXml({
+            id: nextId(),
+            name: block.title ?? block.alt,
+            alt: block.alt,
+            rId,
+            rect,
+          })
+        );
+        cursorY = rect.y + rect.h + Math.round(0.15 * EMU_PER_INCH);
+        return;
+      }
     }
   };
 
@@ -444,9 +480,16 @@ export async function fillPptxTemplate(
       })
     ) + 1;
   let nextMediaNum = maxNumberInPattern(entries.keys(), /^ppt\/media\/\D*(\d+)\./i) + 1;
+  let nextChartNum =
+    Math.max(
+      maxNumberInPattern(entries.keys(), /^ppt\/charts\/chart(\d+)\.xml$/i),
+      maxNumberInPattern(entries.keys(), /^ppt\/embeddings\/Microsoft_Excel_Worksheet(\d+)\.xlsx$/i)
+    ) + 1;
 
   const allocMediaName = (mime: 'image/png' | 'image/jpeg'): string =>
     `tpl_img_${nextMediaNum++}.${mime === 'image/png' ? 'png' : 'jpeg'}`;
+  const allocChartIndex = (): number => nextChartNum++;
+  const addedChartFiles: string[] = [];
 
   const flags = {
     hasPng: Array.from(entries.keys()).some((k) => /\.png$/i.test(k)),
@@ -579,6 +622,8 @@ export async function fillPptxTemplate(
       layoutTargetRelPath: layoutTarget,
       theme: options.theme,
       allocMediaName,
+      allocChartIndex,
+      addedChartFiles,
       entries,
       flags,
     });
@@ -604,6 +649,7 @@ export async function fillPptxTemplate(
     const updatedCt = updateContentTypesXml(decoder.decode(contentTypesBytes), {
       slidePartNames: finalSlides.map((s) => s.partName),
       removedSlideParts,
+      chartFileNames: addedChartFiles,
       hasPng: flags.hasPng,
       hasJpeg: flags.hasJpeg,
     });

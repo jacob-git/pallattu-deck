@@ -647,8 +647,11 @@ const doc = createExportDocument({
   ],
 });
 
-const pdfArtifact = await exportPdfAsync(doc);
-const pptxArtifact = exportPptx(doc);
+const pdfArtifact = await exportPdfAsync(doc, {
+  // Optional: embed & subset a TrueType (.ttf) font for Cyrillic, Greek, or CJK text in direct PDFs
+  // fonts: { regular: notoSansTtfBytes, bold: notoSansBoldBytes, subset: true },
+});
+const pptxArtifact = exportPptx(doc); // Native <c:chart> blocks emit editable charts + embedded .xlsx
 console.log(pdfArtifact.pageCount, pptxArtifact.pageCount);
 ```
 

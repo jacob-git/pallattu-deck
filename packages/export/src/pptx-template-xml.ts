@@ -23,9 +23,10 @@ export interface PptxTemplateTablePatchInput {
 const SLIDE_REL_TYPE = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide';
 const LAYOUT_REL_TYPE = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout';
 const IMAGE_REL_TYPE = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/image';
+const CHART_REL_TYPE = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart';
 const NOTES_REL_TYPE = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/notesSlide';
 
-export { IMAGE_REL_TYPE, LAYOUT_REL_TYPE, NOTES_REL_TYPE, SLIDE_REL_TYPE };
+export { CHART_REL_TYPE, IMAGE_REL_TYPE, LAYOUT_REL_TYPE, NOTES_REL_TYPE, SLIDE_REL_TYPE };
 
 export function decodeXmlEntities(text: string): string {
   return text
@@ -336,17 +337,25 @@ export function updateContentTypesXml(
   opts: {
     slidePartNames: string[];
     removedSlideParts: string[];
+    chartFileNames?: string[];
     hasPng: boolean;
     hasJpeg: boolean;
   }
 ): string {
   let out = xml;
+  const chartFiles = opts.chartFileNames ?? [];
 
   if (opts.hasPng && !/Extension="png"/i.test(out)) {
     out = out.replace('</Types>', '  <Default Extension="png" ContentType="image/png"/>\n</Types>');
   }
   if (opts.hasJpeg && !/Extension="jpe?g"/i.test(out)) {
     out = out.replace('</Types>', '  <Default Extension="jpeg" ContentType="image/jpeg"/>\n</Types>');
+  }
+  if (chartFiles.length > 0 && !/Extension="xlsx"/i.test(out)) {
+    out = out.replace(
+      '</Types>',
+      '  <Default Extension="xlsx" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"/>\n</Types>'
+    );
   }
 
   for (const removed of opts.removedSlideParts) {
@@ -361,6 +370,16 @@ export function updateContentTypesXml(
       out = out.replace(
         '</Types>',
         `  <Override PartName="${partPath}" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/>\n</Types>`
+      );
+    }
+  }
+
+  for (const chartFile of chartFiles) {
+    const partPath = `/ppt/charts/${chartFile}`;
+    if (!out.includes(`PartName="${partPath}"`)) {
+      out = out.replace(
+        '</Types>',
+        `  <Override PartName="${partPath}" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/>\n</Types>`
       );
     }
   }

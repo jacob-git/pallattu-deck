@@ -1,12 +1,18 @@
 import { escapePdfString, hexToPdfRgb, measureTextWidthPt } from './pdf-core.js';
 import type { SvgVectorScene } from './svg-vector.js';
 
+export interface PdfSvgTextCodec {
+  measure: (text: string, sizePt: number, bold: boolean) => number;
+  encodeTj: (text: string, bold: boolean) => string;
+}
+
 export function renderSvgSceneToPdfCommands(
   scene: SvgVectorScene,
   box: { x: number; topY: number; w: number; h: number },
   pageH: number,
   registerExtGState: (fillAlpha: number, strokeAlpha: number) => string | null,
-  fontNames: { regular: string; bold: string }
+  fontNames: { regular: string; bold: string },
+  textCodec?: PdfSvgTextCodec
 ): string[] {
   const scale = Math.min(box.w / Math.max(1, scene.width), box.h / Math.max(1, scene.height));
   const drawnW = scene.width * scale;
@@ -70,14 +76,17 @@ export function renderSvgSceneToPdfCommands(
     let drawX = mapX(prim.x);
     const drawY = mapY(prim.y);
     if (prim.anchor !== 'start') {
-      const tw = measureTextWidthPt(prim.text, fontSize, prim.bold);
+      const tw = textCodec
+        ? textCodec.measure(prim.text, fontSize, prim.bold)
+        : measureTextWidthPt(prim.text, fontSize, prim.bold);
       drawX -= prim.anchor === 'end' ? tw : tw / 2;
     }
     const gs = registerExtGState(prim.opacity, 1);
+    const tjCmd = textCodec ? textCodec.encodeTj(prim.text, prim.bold) : `(${escapePdfString(prim.text)}) Tj`;
     cmds.push('q');
     if (gs) cmds.push(`/${gs} gs`);
     cmds.push(
-      `BT /${fontName} ${fontSize.toFixed(1)} Tf ${hexToPdfRgb(prim.colorHex)} rg 1 0 0 1 ${drawX.toFixed(2)} ${drawY.toFixed(2)} Tm (${escapePdfString(prim.text)}) Tj ET`
+      `BT /${fontName} ${fontSize.toFixed(1)} Tf ${hexToPdfRgb(prim.colorHex)} rg 1 0 0 1 ${drawX.toFixed(2)} ${drawY.toFixed(2)} Tm ${tjCmd} ET`
     );
     cmds.push('Q');
   }

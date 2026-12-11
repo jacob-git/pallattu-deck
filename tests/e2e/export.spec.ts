@@ -32,6 +32,9 @@ test.describe('Embeddable Export UI, Deck Adapter & <pallattu-export> (@pallattu
     const pptxBytes = readFileSync((await pptxDownload.path())!);
     expect(pptxBytes[0]).toBe(0x50);
     expect(pptxBytes[1]).toBe(0x4b);
+    const pptxAscii = pptxBytes.toString('latin1');
+    expect(pptxAscii).toContain('ppt/charts/chart1.xml');
+    expect(pptxAscii).toContain('Microsoft_Excel_Worksheet1.xlsx');
     await expect(panel.locator('[role="status"]')).toContainText('.pptx');
 
     // 2. Switch to PDF via keyboard/select and trigger real PDF download

@@ -1,4 +1,5 @@
-import { formatTableCellValue, resolveExportTheme } from './theme-format.js';
+import { renderExportChartToSvg } from './chart-svg-fallback.js';
+import { formatTableCellValue, resolveExportTheme, type ResolvedExportTheme } from './theme-format.js';
 import type {
   ExportBlock,
   ExportDocument,
@@ -24,7 +25,7 @@ function sanitizeSvgMarkup(markup: string): string {
     .replace(/javascript\s*:/gi, '');
 }
 
-function renderBlockHtml(block: ExportBlock, locale: string, repeatHeaders: boolean): string {
+function renderBlockHtml(block: ExportBlock, locale: string, repeatHeaders: boolean, theme: ResolvedExportTheme): string {
   switch (block.type) {
     case 'heading':
       return `<h${block.level} class="pe-heading pe-h${block.level}">${escapeHtml(block.text)}</h${block.level}>`;
@@ -95,6 +96,11 @@ function renderBlockHtml(block: ExportBlock, locale: string, repeatHeaders: bool
       const cap = block.caption ? `<figcaption>${escapeHtml(block.caption)}</figcaption>` : '';
       return `<figure class="pe-figure pe-svg-figure" role="img" aria-label="${escapeHtml(block.alt)}">${sanitizeSvgMarkup(block.markup)}${cap}</figure>`;
     }
+    case 'chart': {
+      const cap = block.caption ? `<figcaption>${escapeHtml(block.caption)}</figcaption>` : '';
+      const svg = renderExportChartToSvg(block, theme);
+      return `<figure class="pe-figure pe-svg-figure" role="img" aria-label="${escapeHtml(block.alt)}">${svg}${cap}</figure>`;
+    }
     case 'pageBreak':
     case 'slideBreak':
       return '<div class="pe-page-break" aria-hidden="true"></div>';
@@ -103,11 +109,11 @@ function renderBlockHtml(block: ExportBlock, locale: string, repeatHeaders: bool
   }
 }
 
-function renderSectionHtml(section: ExportSlideOrSection, locale: string, repeatHeaders: boolean): string {
+function renderSectionHtml(section: ExportSlideOrSection, locale: string, repeatHeaders: boolean, theme: ResolvedExportTheme): string {
   const breakClass = section.pageBreakBefore ? ' pe-break-before' : '';
   const heading = section.title ? `<h2 class="pe-section-title">${escapeHtml(section.title)}</h2>` : '';
   const subtitle = section.subtitle ? `<p class="pe-section-subtitle">${escapeHtml(section.subtitle)}</p>` : '';
-  const blocks = section.blocks.map((b) => renderBlockHtml(b, locale, repeatHeaders)).join('\n');
+  const blocks = section.blocks.map((b) => renderBlockHtml(b, locale, repeatHeaders, theme)).join('\n');
   return `<section class="pe-section${breakClass}">${heading}${subtitle}${blocks}</section>`;
 }
 
@@ -121,7 +127,7 @@ export function buildExportPrintHtml(doc: ExportDocument, options: PdfExportOpti
   const locale = valid.locale ?? 'en-US';
   const metaParts = [valid.author, valid.createdAt ? valid.createdAt.slice(0, 10) : ''].filter(Boolean);
 
-  const sectionsHtml = valid.sections.map((s) => renderSectionHtml(s, locale, repeatHeaders)).join('\n');
+  const sectionsHtml = valid.sections.map((s) => renderSectionHtml(s, locale, repeatHeaders, theme)).join('\n');
   const headerBar = valid.page?.headerText ? `<div class="pe-running-header">${escapeHtml(valid.page.headerText)}</div>` : '';
   const footerBar = valid.page?.footerText ? `<footer class="pe-running-footer">${escapeHtml(valid.page.footerText)}</footer>` : '';
 

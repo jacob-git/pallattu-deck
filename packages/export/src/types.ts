@@ -110,6 +110,36 @@ export interface ExportSvgBlock {
   caption?: string;
 }
 
+export type ExportChartType = 'column' | 'bar' | 'line' | 'area' | 'pie' | 'doughnut' | 'scatter';
+export type ExportChartGrouping = 'clustered' | 'stacked' | 'percentStacked';
+export type ExportChartLegendPosition = 'top' | 'bottom' | 'left' | 'right' | 'none';
+
+export interface ExportChartSeries {
+  name: string;
+  values: number[];
+  xValues?: number[];
+  color?: string;
+}
+
+export interface ExportChartBlock {
+  type: 'chart';
+  chartType: ExportChartType;
+  title?: string;
+  categories?: string[];
+  series: ExportChartSeries[];
+  grouping?: ExportChartGrouping;
+  showLegend?: boolean;
+  legendPosition?: ExportChartLegendPosition;
+  showDataLabels?: boolean;
+  valueFormat?: string;
+  xAxisTitle?: string;
+  yAxisTitle?: string;
+  widthPx?: number;
+  heightPx?: number;
+  alt: string;
+  caption?: string;
+}
+
 export interface ExportPageBreakBlock {
   type: 'pageBreak';
 }
@@ -130,6 +160,7 @@ export type ExportBlock =
   | ExportTableBlock
   | ExportImageBlock
   | ExportSvgBlock
+  | ExportChartBlock
   | ExportPageBreakBlock
   | ExportSlideBreakBlock
   | ExportSpeakerNotesBlock;
@@ -209,12 +240,25 @@ export interface PptxExportOptions {
   fileName?: string;
 }
 
+export interface PdfTrueTypeFontInput {
+  name?: string;
+  bytes: Uint8Array;
+}
+
+export interface PdfFontOptions {
+  regular: PdfTrueTypeFontInput | Uint8Array;
+  bold?: PdfTrueTypeFontInput | Uint8Array;
+  italic?: PdfTrueTypeFontInput | Uint8Array;
+  subset?: boolean;
+}
+
 export interface PdfExportOptions {
   pdfSize?: ExportPdfSize;
   orientation?: ExportOrientation;
   repeatTableHeaders?: boolean;
   showPageNumbers?: boolean;
   renderSvgAs?: 'vector' | 'raster';
+  fonts?: PdfFontOptions;
   fileName?: string;
 }
 

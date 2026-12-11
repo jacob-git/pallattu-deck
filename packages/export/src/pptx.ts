@@ -35,6 +35,11 @@ export type { TemplateMissingPlaceholderPolicy } from './template.js';
 export type {
   ExportArtifact,
   ExportBlock,
+  ExportChartBlock,
+  ExportChartGrouping,
+  ExportChartLegendPosition,
+  ExportChartSeries,
+  ExportChartType,
   ExportDocument,
   ExportDocumentValidationOptions,
   ExportFormatCapabilities,

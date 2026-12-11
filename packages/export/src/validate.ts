@@ -38,6 +38,9 @@ const TABLE_ALIGNS = new Set(['left', 'center', 'right']);
 const TABLE_FORMATS = new Set(['text', 'number', 'currency', 'percent', 'date']);
 const IMAGE_MIME_TYPES = new Set(['image/png', 'image/jpeg']);
 const IMAGE_FITS = new Set(['contain', 'cover', 'scaleDown']);
+const CHART_TYPES = new Set(['column', 'bar', 'line', 'area', 'pie', 'doughnut', 'scatter']);
+const CHART_GROUPINGS = new Set(['clustered', 'stacked', 'percentStacked']);
+const CHART_LEGEND_POSITIONS = new Set(['top', 'bottom', 'left', 'right', 'none']);
 
 const SAFE_IMAGE_URL_PREFIXES = [
   'data:image/png;base64,',
@@ -312,6 +315,93 @@ function validateImageBlock(
   }
 }
 
+function validateChartBlock(
+  block: Record<string, unknown>,
+  path: string,
+  issues: ExportValidationIssue[]
+): void {
+  if (typeof block.chartType !== 'string' || !CHART_TYPES.has(block.chartType)) {
+    addIssue(
+      issues,
+      `${path}.chartType`,
+      'INVALID_VALUE',
+      'Chart chartType must be one of column, bar, line, area, pie, doughnut, or scatter.'
+    );
+  }
+  if (typeof block.alt !== 'string' || block.alt.trim().length === 0) {
+    addIssue(issues, `${path}.alt`, 'MISSING_FIELD', 'Chart block requires non-empty alt text.');
+  }
+  for (const key of ['title', 'caption', 'valueFormat', 'xAxisTitle', 'yAxisTitle']) {
+    validateOptionalString(block, key, `${path}.${key}`, issues);
+  }
+  validateOptionalBoolean(block, 'showLegend', `${path}.showLegend`, issues);
+  validateOptionalBoolean(block, 'showDataLabels', `${path}.showDataLabels`, issues);
+  if (block.grouping !== undefined && (typeof block.grouping !== 'string' || !CHART_GROUPINGS.has(block.grouping))) {
+    addIssue(issues, `${path}.grouping`, 'INVALID_VALUE', 'Chart grouping must be clustered, stacked, or percentStacked.');
+  }
+  if (
+    block.legendPosition !== undefined &&
+    (typeof block.legendPosition !== 'string' || !CHART_LEGEND_POSITIONS.has(block.legendPosition))
+  ) {
+    addIssue(issues, `${path}.legendPosition`, 'INVALID_VALUE', 'Chart legendPosition must be top, bottom, left, right, or none.');
+  }
+  if (block.widthPx !== undefined) {
+    validatePositiveFiniteNumber(block.widthPx, `${path}.widthPx`, 'Chart widthPx', issues);
+  }
+  if (block.heightPx !== undefined) {
+    validatePositiveFiniteNumber(block.heightPx, `${path}.heightPx`, 'Chart heightPx', issues);
+  }
+  if (block.categories !== undefined) {
+    if (!Array.isArray(block.categories)) {
+      addIssue(issues, `${path}.categories`, 'INVALID_TYPE', 'Chart categories must be an array of strings.');
+    } else {
+      block.categories.forEach((cat, idx) => {
+        if (typeof cat !== 'string') {
+          addIssue(issues, `${path}.categories[${idx}]`, 'INVALID_TYPE', 'Chart category must be a string.');
+        }
+      });
+    }
+  }
+  if (!Array.isArray(block.series) || block.series.length === 0) {
+    addIssue(issues, `${path}.series`, 'MISSING_FIELD', 'Chart block requires a non-empty series array.');
+    return;
+  }
+  block.series.forEach((rawSeries, idx) => {
+    const sPath = `${path}.series[${idx}]`;
+    if (!isPlainObject(rawSeries)) {
+      addIssue(issues, sPath, 'INVALID_TYPE', 'Chart series must be an object.');
+      return;
+    }
+    if (typeof rawSeries.name !== 'string' || rawSeries.name.trim().length === 0) {
+      addIssue(issues, `${sPath}.name`, 'MISSING_FIELD', 'Chart series name must be a non-empty string.');
+    }
+    validateOptionalString(rawSeries, 'color', `${sPath}.color`, issues);
+    if (!Array.isArray(rawSeries.values) || rawSeries.values.length === 0) {
+      addIssue(issues, `${sPath}.values`, 'MISSING_FIELD', 'Chart series values must be a non-empty array of finite numbers.');
+    } else {
+      rawSeries.values.forEach((val, vIdx) => {
+        if (typeof val !== 'number' || !Number.isFinite(val)) {
+          addIssue(issues, `${sPath}.values[${vIdx}]`, 'INVALID_VALUE', 'Chart series value must be a finite number.');
+        }
+      });
+    }
+    if (rawSeries.xValues !== undefined) {
+      if (!Array.isArray(rawSeries.xValues)) {
+        addIssue(issues, `${sPath}.xValues`, 'INVALID_TYPE', 'Chart series xValues must be an array of finite numbers.');
+      } else {
+        rawSeries.xValues.forEach((val, vIdx) => {
+          if (typeof val !== 'number' || !Number.isFinite(val)) {
+            addIssue(issues, `${sPath}.xValues[${vIdx}]`, 'INVALID_VALUE', 'Chart series xValue must be a finite number.');
+          }
+        });
+        if (Array.isArray(rawSeries.values) && rawSeries.xValues.length !== rawSeries.values.length) {
+          addIssue(issues, `${sPath}.xValues`, 'INVALID_VALUE', 'Chart series xValues length must match values length.');
+        }
+      }
+    }
+  });
+}
+
 function validateBlock(
   rawBlock: unknown,
   path: string,
@@ -420,6 +510,9 @@ function validateBlock(
       }
       return;
     }
+    case 'chart':
+      validateChartBlock(rawBlock, path, issues);
+      return;
     case 'pageBreak':
     case 'slideBreak':
       return;

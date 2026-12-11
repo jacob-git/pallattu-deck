@@ -193,6 +193,57 @@
         "caption": { "type": "string" }
       }
     },
+    "ExportChartSeries": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "values"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "values": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "number" }
+        },
+        "xValues": {
+          "type": "array",
+          "items": { "type": "number" }
+        },
+        "color": { "type": "string" }
+      }
+    },
+    "ExportChartBlock": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "chartType", "series", "alt"],
+      "properties": {
+        "type": { "const": "chart" },
+        "chartType": {
+          "type": "string",
+          "enum": ["column", "bar", "line", "area", "pie", "doughnut", "scatter"]
+        },
+        "title": { "type": "string" },
+        "categories": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "series": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/ExportChartSeries" }
+        },
+        "grouping": { "type": "string", "enum": ["clustered", "stacked", "percentStacked"] },
+        "showLegend": { "type": "boolean" },
+        "legendPosition": { "type": "string", "enum": ["top", "bottom", "left", "right", "none"] },
+        "showDataLabels": { "type": "boolean" },
+        "valueFormat": { "type": "string" },
+        "xAxisTitle": { "type": "string" },
+        "yAxisTitle": { "type": "string" },
+        "widthPx": { "type": "number", "exclusiveMinimum": 0 },
+        "heightPx": { "type": "number", "exclusiveMinimum": 0 },
+        "alt": { "type": "string", "minLength": 1 },
+        "caption": { "type": "string" }
+      }
+    },
     "ExportPageBreakBlock": {
       "type": "object",
       "additionalProperties": false,
@@ -222,6 +273,7 @@
         { "$ref": "#/$defs/ExportTableBlock" },
         { "$ref": "#/$defs/ExportImageBlock" },
         { "$ref": "#/$defs/ExportSvgBlock" },
+        { "$ref": "#/$defs/ExportChartBlock" },
         { "$ref": "#/$defs/ExportPageBreakBlock" },
         { "$ref": "#/$defs/ExportSlideBreakBlock" },
         { "$ref": "#/$defs/ExportSpeakerNotesBlock" }

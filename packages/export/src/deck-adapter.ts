@@ -1,6 +1,7 @@
 import { createExportDocument } from './serialize.js';
 import type {
   ExportBlock,
+  ExportChartBlock,
   ExportDocument,
   ExportKpiItem,
   ExportOrientation,
@@ -38,6 +39,7 @@ export interface DeckWidgetSnapshot {
     tone?: 'neutral' | 'positive' | 'negative';
   };
   chart?: {
+    nativeChart?: Omit<ExportChartBlock, 'type' | 'alt'> & { alt?: string };
     pngDataUrl?: string;
     svgMarkup?: string;
     widthPx?: number;
@@ -137,7 +139,15 @@ function mapWidgetsToBlocks(widgets: DeckWidgetSnapshot[]): ExportBlock[] {
 
     if (widget.type === 'chart' && widget.chart) {
       const alt = widget.chart.alt ?? widget.title;
-      if (widget.chart.svgMarkup) {
+      if (widget.chart.nativeChart) {
+        const nativeSpec = widget.chart.nativeChart;
+        blocks.push({
+          ...nativeSpec,
+          type: 'chart',
+          alt: nativeSpec.alt ?? alt,
+          caption: nativeSpec.caption ?? widget.chart.caption ?? widget.title,
+        });
+      } else if (widget.chart.svgMarkup) {
         blocks.push({
           type: 'svg',
           markup: widget.chart.svgMarkup,
