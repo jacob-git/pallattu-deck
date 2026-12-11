@@ -1046,6 +1046,133 @@ function buildBrowserHarness(consumersDir) {
 </html>`
   );
 
+  // 7. Diff-only consumer (NO studio imports, CSS, or globals)
+  writeFileSync(
+    join(harnessDir, 'diff-only.html'),
+    `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Packed Consumer: Diff Only</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 16px; background: #fff; color: #0f172a; }
+    body[data-theme="dark"] { background: #0f172a; color: #f8fafc; --pd-surface: #0f172a; --pd-surface-subtle: #1e293b; --pd-border: #334155; --pd-text: #f8fafc; --pd-text-muted: #cbd5e1; }
+    .controls { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+    #mount { width: 920px; margin-top: 8px; }
+  </style>
+  <script type="importmap">
+    { "imports": { "@pallattu/diff": "/diff-only/node_modules/@pallattu/diff/dist/index.es.js" } }
+  </script>
+</head>
+<body>
+  <h1>Diff-Only Packed Consumer</h1>
+  <div class="controls">
+    <button id="btn-kind-table" type="button">Table Diff</button>
+    <button id="btn-kind-json" type="button">JSON Diff</button>
+    <button id="btn-kind-text" type="button">Text Diff</button>
+    <button id="btn-theme" type="button">Toggle Theme</button>
+    <button id="btn-rtl" type="button">Toggle RTL</button>
+    <button id="btn-remount" type="button">Remount Cycle (3x)</button>
+  </div>
+  <pre id="metrics"></pre>
+  <div id="mount"></div>
+  <script type="module">
+    import { PallattuDiff, applyTableDiffDecisions, diffJson, diffTable, diffText } from '@pallattu/diff';
+
+    const oldRows = [
+      { id: 1, sku: 'A-1', price: 25, stock: 10 },
+      { id: 2, sku: 'B-2', price: 40, stock: 5 },
+      { id: 3, sku: 'C-3', price: 15, stock: 20 },
+    ];
+    const newRows = [
+      { id: 1, sku: 'A-1', price: 32, stock: 10 },
+      { id: 3, sku: 'C-3', price: 15, stock: 20 },
+      { id: 4, sku: 'D-4', price: 50, stock: 12 },
+    ];
+    const tableDiff = diffTable(oldRows, newRows, { keyField: 'id' });
+    const jsonDiff = diffJson({ theme: 'light', density: 'comfortable' }, { theme: 'dark', density: 'comfortable', audit: true });
+    const textDiff = diffText('alpha\\nbeta\\ngamma', 'alpha\\nbeta-edited\\ngamma\\ndelta');
+
+    const mountEl = document.getElementById('mount');
+    const metricsEl = document.getElementById('metrics');
+    let decisionEvents = 0;
+    let remountCycles = 0;
+
+    function createViewer(initialDiff = tableDiff) {
+      const t0 = performance.now();
+      const instance = new PallattuDiff(mountEl, {
+        diff: initialDiff,
+        layout: 'side-by-side',
+        showApprovals: true,
+        onDecisionChange: () => {
+          decisionEvents += 1;
+          report();
+        },
+        onLayoutChange: () => report(),
+        onFilterChange: () => report(),
+      });
+      const initMs = +(performance.now() - t0).toFixed(2);
+      return { instance, initMs };
+    }
+
+    let { instance: viewer, initMs } = createViewer();
+    window.__pallattuDiff = viewer;
+
+    function report() {
+      const s = viewer.getState();
+      const mergedRows = s.diff.kind === 'table' ? applyTableDiffDecisions(oldRows, s.diff, s.decisions) : [];
+      metricsEl.textContent = JSON.stringify({
+        product: 'diff-only',
+        initMs,
+        kind: s.diff.kind,
+        layout: s.layout,
+        filter: s.filter,
+        decisionEvents,
+        remountCycles,
+        hasStudioCss: Boolean(document.querySelector('.pd-root')),
+        focusedChangeId: s.focusedChangeId,
+        acceptedCount: s.acceptedCount,
+        rejectedCount: s.rejectedCount,
+        pendingCount: s.pendingCount,
+        canUndo: s.canUndo,
+        canRedo: s.canRedo,
+        mergedRowIds: mergedRows.map((r) => r.id),
+      });
+    }
+    report();
+
+    document.getElementById('btn-kind-table').addEventListener('click', () => { viewer.setDiff(tableDiff); report(); });
+    document.getElementById('btn-kind-json').addEventListener('click', () => { viewer.setDiff(jsonDiff); report(); });
+    document.getElementById('btn-kind-text').addEventListener('click', () => { viewer.setDiff(textDiff); report(); });
+
+    document.getElementById('btn-theme').addEventListener('click', () => {
+      const next = document.body.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      document.body.setAttribute('data-theme', next);
+      viewer.setTheme(next);
+    });
+
+    document.getElementById('btn-rtl').addEventListener('click', () => {
+      const next = document.documentElement.getAttribute('dir') === 'rtl' ? 'ltr' : 'rtl';
+      document.documentElement.setAttribute('dir', next);
+      viewer.setDirection(next);
+    });
+
+    document.getElementById('btn-remount').addEventListener('click', () => {
+      for (let i = 0; i < 3; i++) {
+        viewer.destroy();
+        const next = createViewer();
+        viewer = next.instance;
+        window.__pallattuDiff = viewer;
+        initMs = next.initMs;
+        remountCycles += 1;
+      }
+      report();
+    });
+  </script>
+</body>
+</html>`
+  );
+
   return harnessDir;
 }
 
@@ -2185,15 +2312,21 @@ if (rows.length !== 1 || sql.params[0] !== 'open') {
     join(diffDir, 'consumer.ts'),
     `import {
   DIFF_SCHEMA_VERSION,
+  DiffHistoryStack,
+  PallattuDiff,
   applyJsonDiffDecisions,
   applyTableDiffDecisions,
   applyTextDiffDecisions,
+  defaultDiffMessages,
   diffJson,
   diffTable,
   diffText,
+  getDiffChangeIds,
+  getVisibleDiffChangeIds,
   parseDiffResult,
   serializeDiffResult,
   type JsonDiffResult,
+  type PallattuDiffOptions,
   type TableDiffResult,
   type TextDiffResult,
 } from '@pallattu/diff';
@@ -2205,7 +2338,11 @@ const jm = applyJsonDiffDecisions({ a: 1 }, jd, { [jd.entries[0]!.id]: 'accepted
 const tabd: TableDiffResult = diffTable([{ id: 1, v: 'x' }], [{ id: 1, v: 'y' }], { keyField: 'id' });
 const tabm = applyTableDiffDecisions([{ id: 1, v: 'x' }], tabd, { [tabd.rows[0]!.id]: 'accepted' });
 const restored = parseDiffResult(serializeDiffResult(jd));
-void [DIFF_SCHEMA_VERSION, tm, jm, tabm, restored];
+const _DiffCtor: typeof PallattuDiff = PallattuDiff;
+const _hist = new DiffHistoryStack(10);
+const _opts: PallattuDiffOptions = { diff: jd };
+const _vis = getVisibleDiffChangeIds(tabd, 'all');
+void [DIFF_SCHEMA_VERSION, tm, jm, tabm, restored, _DiffCtor, _hist, _opts, _vis, defaultDiffMessages, getDiffChangeIds(jd)];
 `
   );
   run(TSC_BIN, ['-p', join(diffDir, 'tsconfig.json')], diffDir);
@@ -3467,7 +3604,8 @@ if (!hook || typeof hook !== 'object') {
         urlPath === '/studio.html' ||
         urlPath === '/schedule-only.html' ||
         urlPath === '/flow-only.html' ||
-        urlPath === '/query-only.html'
+        urlPath === '/query-only.html' ||
+        urlPath === '/diff-only.html'
           ? join(harnessDir, urlPath.slice(1))
           : join(consumersDir, urlPath.slice(1));
       if (!target.startsWith(consumersDir) || !existsSync(target) || statSync(target).isDirectory()) {
@@ -3487,6 +3625,7 @@ if (!hook || typeof hook !== 'object') {
       console.log(`  - http://127.0.0.1:${port}/schedule-only.html`);
       console.log(`  - http://127.0.0.1:${port}/flow-only.html`);
       console.log(`  - http://127.0.0.1:${port}/query-only.html`);
+      console.log(`  - http://127.0.0.1:${port}/diff-only.html`);
     });
 
     const cleanup = () => {
