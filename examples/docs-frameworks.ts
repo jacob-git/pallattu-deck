@@ -1,7 +1,7 @@
 import type { DocApiRow, DocPage } from './docs-types.js';
 
 interface FrameworkProductMeta {
-  prefix: 'studio' | 'table' | 'charts' | 'ingest' | 'schedule' | 'flow';
+  prefix: 'studio' | 'table' | 'charts' | 'ingest' | 'schedule' | 'flow' | 'query';
   productTitle: string;
   pkg: string;
   parentTitle: string;
@@ -631,6 +631,94 @@ export class PipelineEditorComponent {
 <script type="module">
   import { registerPallattuFlowElement } from '@pallattu/flow';
   registerPallattuFlowElement();
+</script>`,
+  },
+  {
+    prefix: 'query',
+    productTitle: 'Query',
+    pkg: '@pallattu/query',
+    parentTitle: 'Query API',
+    reactComponent: 'PallattuQueryView',
+    reactSubpath: '@pallattu/react/query',
+    reactExample: `import { useRef } from 'react';
+import { PallattuQueryView } from '@pallattu/react/query';
+import type { PallattuQuery } from '@pallattu/query';
+
+export function FilterToolbar() {
+  const queryRef = useRef<PallattuQuery | null>(null);
+  return (
+    <PallattuQueryView
+      ref={queryRef}
+      schema={[
+        { name: 'status', label: 'Status', type: 'enum', options: [{ value: 'open', label: 'Open' }] },
+        { name: 'amount', label: 'Amount', type: 'number' },
+      ]}
+      onChange={(ev) => console.log(ev.summary)}
+    />
+  );
+}`,
+    vueComponent: 'PallattuQueryView',
+    vueSubpath: '@pallattu/vue/query',
+    vueExample: `<script setup lang="ts">
+import { ref } from 'vue';
+import { PallattuQueryView } from '@pallattu/vue/query';
+
+const queryView = ref<InstanceType<typeof PallattuQueryView> | null>(null);
+</script>
+
+<template>
+  <PallattuQueryView
+    ref="queryView"
+    :options="{
+      schema: [{ name: 'amount', label: 'Amount', type: 'number' }],
+    }"
+  />
+</template>`,
+    angularComponent: 'PallattuQueryComponent',
+    angularSelector: '<pallattu-query-view>',
+    angularSubpath: '@pallattu/angular/query',
+    angularExample: `import { Component, ViewChild } from '@angular/core';
+import type { PallattuQueryOptions } from '@pallattu/query';
+import { PallattuQueryComponent } from '@pallattu/angular/query';
+
+@Component({
+  selector: 'app-filter-toolbar',
+  standalone: true,
+  imports: [PallattuQueryComponent],
+  template: '<pallattu-query-view #queryCmp [options]="queryOptions" />',
+})
+export class FilterToolbarComponent {
+  @ViewChild('queryCmp') queryCmp?: PallattuQueryComponent;
+  queryOptions: PallattuQueryOptions = {
+    schema: [{ name: 'amount', label: 'Amount', type: 'number' }],
+  };
+}`,
+    svelteAction: 'pallattuQuery',
+    svelteSubpath: '@pallattu/svelte/query',
+    svelteExample: `<script lang="ts">
+  import { pallattuQuery } from '@pallattu/svelte/query';
+</script>
+
+<div
+  use:pallattuQuery={{
+    schema: [{ name: 'amount', label: 'Amount', type: 'number' }],
+  }}
+></div>`,
+    wcTag: 'pallattu-query',
+    wcClass: 'PallattuQueryElement',
+    wcRegister: 'registerPallattuQueryElement',
+    wcEvents: 'pq-change, pq-error',
+    wcExample: `<pallattu-query theme="light" view-mode="builder">
+  <script type="application/json">
+    {
+      "schema": [{ "name": "amount", "label": "Amount", "type": "number" }]
+    }
+  </script>
+</pallattu-query>
+
+<script type="module">
+  import { registerPallattuQueryElement } from '@pallattu/query';
+  registerPallattuQueryElement();
 </script>`,
   },
 ];

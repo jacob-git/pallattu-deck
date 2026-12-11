@@ -337,6 +337,7 @@
       body[data-product="ingest"] .sidebar-product-panel[data-sidebar-product="ingest"],
       body[data-product="schedule"] .sidebar-product-panel[data-sidebar-product="schedule"],
       body[data-product="flow"] .sidebar-product-panel[data-sidebar-product="flow"],
+      body[data-product="query"] .sidebar-product-panel[data-sidebar-product="query"],
       body[data-product="export"] .sidebar-product-panel[data-sidebar-product="export"],
       body[data-product="layout"] .sidebar-product-panel[data-sidebar-product="layout"] {
         display: flex;
@@ -515,6 +516,7 @@
       body[data-product="ingest"] .hero-product-panel[data-hero-product="ingest"],
       body[data-product="schedule"] .hero-product-panel[data-hero-product="schedule"],
       body[data-product="flow"] .hero-product-panel[data-hero-product="flow"],
+      body[data-product="query"] .hero-product-panel[data-hero-product="query"],
       body[data-product="export"] .hero-product-panel[data-hero-product="export"],
       body[data-product="layout"] .hero-product-panel[data-hero-product="layout"] {
         display: block;
@@ -1732,6 +1734,13 @@
                   </span>
                   <span class="nav-dropdown-item-desc">Visual node canvas, auto-layout &amp; port routing</span>
                 </button>
+                <button type="button" role="menuitem" class="nav-dropdown-item" data-product-nav="query" data-tab="query">
+                  <span class="nav-dropdown-item-row">
+                    <span class="nav-dropdown-item-title">Query</span>
+                    <span class="nav-dropdown-item-pkg">@pallattu/query</span>
+                  </span>
+                  <span class="nav-dropdown-item-desc">Visual rule builder, parameterized SQL &amp; filters</span>
+                </button>
                 <button type="button" role="menuitem" class="nav-dropdown-item" data-product-nav="export" data-tab="export">
                   <span class="nav-dropdown-item-row">
                     <span class="nav-dropdown-item-title">Export</span>
@@ -1812,6 +1821,12 @@
                   <span class="nav-dropdown-item-row">
                     <span class="nav-dropdown-item-title">Flow &amp; Graph API</span>
                     <span class="nav-dropdown-item-pkg">@pallattu/flow</span>
+                  </span>
+                </button>
+                <button type="button" role="menuitem" class="nav-dropdown-item" data-top-doc="query-api">
+                  <span class="nav-dropdown-item-row">
+                    <span class="nav-dropdown-item-title">Query &amp; Filter API</span>
+                    <span class="nav-dropdown-item-pkg">@pallattu/query</span>
                   </span>
                 </button>
                 <button type="button" role="menuitem" class="nav-dropdown-item" data-top-doc="export-api">
@@ -2071,6 +2086,27 @@
             <button type="button" class="sidebar-item" data-doc="flow-angular">Angular</button>
             <button type="button" class="sidebar-item" data-doc="flow-svelte">Svelte</button>
             <button type="button" class="sidebar-item" data-doc="flow-web-component">Web Component</button>
+          </div>
+
+          <!-- Query Scoped Sidebar -->
+          <div class="sidebar-product-panel" data-sidebar-product="query">
+            <div class="sidebar-heading"><span>Pallattu Query</span><code>@pallattu/query</code></div>
+            <button type="button" class="sidebar-item" data-product-home="query">Query Overview</button>
+
+            <div class="sidebar-heading" style="margin-top:10px;"><span>Interactive Examples</span><code>Zero Deps</code></div>
+            <button type="button" class="sidebar-item" data-tab-jump="query" data-scroll-target="standalone-query-builder">Visual Rule Builder</button>
+            <button type="button" class="sidebar-item" data-tab-jump="query" data-scroll-target="standalone-query-wc">&lt;pallattu-query&gt; Element</button>
+
+            <div class="sidebar-heading" style="margin-top:12px;"><span>Documentation</span><code>Query API</code></div>
+            <button type="button" class="sidebar-item" data-doc="query-api">Query API Overview</button>
+            <button type="button" class="sidebar-item" data-doc="query-compilers-adapters-api">Compilers &amp; Adapters</button>
+
+            <div class="sidebar-heading" style="margin-top:12px;"><span>Frameworks</span><code>Adapters</code></div>
+            <button type="button" class="sidebar-item" data-doc="query-react">React</button>
+            <button type="button" class="sidebar-item" data-doc="query-vue">Vue</button>
+            <button type="button" class="sidebar-item" data-doc="query-angular">Angular</button>
+            <button type="button" class="sidebar-item" data-doc="query-svelte">Svelte</button>
+            <button type="button" class="sidebar-item" data-doc="query-web-component">Web Component</button>
           </div>
 
           <!-- Export Scoped Sidebar -->
@@ -2689,6 +2725,44 @@
               <div class="hero-metrics">
                 <div class="metric-chip">
                   <div class="metric-val">19.2 kB</div>
+                  <div class="metric-lbl">ESM gzipped</div>
+                </div>
+                <div class="metric-chip">
+                  <div class="metric-val">0 deps</div>
+                  <div class="metric-lbl">Zero dependencies</div>
+                </div>
+                <div class="metric-chip">
+                  <div class="metric-val">WCAG AA</div>
+                  <div class="metric-lbl">Keyboard &amp; RTL</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Query Dedicated Homepage Hero -->
+          <div class="hero-product-panel" data-hero-product="query">
+            <div class="home-hero-top">
+              <div class="hero-copy">
+                <span class="hero-eyebrow">Zero Runtime Dependencies · @pallattu/query</span>
+                <h1>Visual Query, Filter &amp; Rule Builder</h1>
+                <p>
+                  Author nested AND/OR/NOT rule trees with typed field validation, UTC relative-date presets, async value pickers, compact chip view, and safe parameterized SQL/REST/URL compilers plus zero-import Table/Data adapters.
+                </p>
+                <div class="hero-frameworks">
+                  <span class="hero-fw-badge">@pallattu/query (~13.8 kB gzip)</span>
+                  <span class="hero-fw-badge">Parameterized SQL</span>
+                  <span class="hero-fw-badge">PallattuQuery</span>
+                  <span class="hero-fw-badge">&lt;pallattu-query&gt;</span>
+                </div>
+                <div class="hero-ctas">
+                  <button type="button" class="cta-primary" data-hero-scroll="standalone-query-builder">Try Rule Builder ↓</button>
+                  <button type="button" class="cta-secondary" data-hero-doc="query-api">Query API Docs</button>
+                  <button type="button" class="cta-secondary" data-hero-doc="query-compilers-adapters-api">Compilers &amp; Adapters</button>
+                </div>
+              </div>
+              <div class="hero-metrics">
+                <div class="metric-chip">
+                  <div class="metric-val">13.8 kB</div>
                   <div class="metric-lbl">ESM gzipped</div>
                 </div>
                 <div class="metric-chip">
@@ -4031,6 +4105,37 @@ const table = new PallattuTable(document.querySelector('#table')!, {
             </div>
           </div>
           <div id="standalone-flow-wc"></div>
+        </div>
+      </section>
+
+      <!-- TAB 5A3: STANDALONE QUERY -->
+      <section id="tab-query" class="tab-panel">
+        <div class="demo-card" style="margin-bottom:16px;">
+          <div class="demo-card-header">
+            <div>
+              <h2>Visual Query &amp; Rule Builder (PallattuQuery)</h2>
+              <p class="demo-card-subtitle">Build nested AND/OR/NOT conditions, switch to compact chips, reorder rules, compile allowlisted parameterized SQL, or convert to @pallattu/table column filters.</p>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="demo-btn" data-doc="query-api">Query API →</button>
+              <span class="badge">PallattuQuery</span>
+            </div>
+          </div>
+          <div id="standalone-query-builder"></div>
+        </div>
+
+        <div class="demo-card">
+          <div class="demo-card-header">
+            <div>
+              <h2>&lt;pallattu-query&gt; Web Component</h2>
+              <p class="demo-card-subtitle">SSR-safe custom element preserving query AST and view-mode state across DOM reconnection, with pq-change custom events.</p>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="demo-btn" data-doc="query-compilers-adapters-api">Adapters Docs →</button>
+              <span class="badge">&lt;pallattu-query&gt;</span>
+            </div>
+          </div>
+          <div id="standalone-query-wc"></div>
         </div>
       </section>
 

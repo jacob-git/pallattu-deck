@@ -66,6 +66,14 @@ function loadFlowDemo(): Promise<void> {
   return flowDemoPromise;
 }
 
+let queryDemoPromise: Promise<void> | null = null;
+function loadQueryDemo(): Promise<void> {
+  if (!queryDemoPromise) {
+    queryDemoPromise = import('./query-demo.js').then((m) => m.initStandaloneQuery());
+  }
+  return queryDemoPromise;
+}
+
 let exportDemoPromise: Promise<void> | null = null;
 function loadExportDemo(): Promise<void> {
   if (!exportDemoPromise) {
@@ -118,7 +126,7 @@ function showToast(message: string): void {
   }, 2400);
 }
 
-type SiteProduct = 'studio' | 'table' | 'charts' | 'transport' | 'ingest' | 'schedule' | 'flow' | 'export' | 'layout';
+type SiteProduct = 'studio' | 'table' | 'charts' | 'transport' | 'ingest' | 'schedule' | 'flow' | 'query' | 'export' | 'layout';
 
 const PRODUCT_INSTALL_COMMANDS: Record<SiteProduct, string> = {
   studio: 'npm i @pallattu/deck',
@@ -128,6 +136,7 @@ const PRODUCT_INSTALL_COMMANDS: Record<SiteProduct, string> = {
   ingest: 'npm i @pallattu/ingest',
   schedule: 'npm i @pallattu/schedule',
   flow: 'npm i @pallattu/flow',
+  query: 'npm i @pallattu/query',
   export: 'npm i @pallattu/export',
   layout: 'npm i @pallattu/layout',
 };
@@ -140,6 +149,7 @@ const PRODUCT_LABELS: Record<SiteProduct, string> = {
   ingest: 'Ingest',
   schedule: 'Schedule',
   flow: 'Flow',
+  query: 'Query',
   export: 'Export',
   layout: 'Foundations',
 };
@@ -155,6 +165,7 @@ function getProductForDoc(docId: string): SiteProduct | null {
   if (docId.startsWith('ingest-')) return 'ingest';
   if (docId.startsWith('schedule-')) return 'schedule';
   if (docId.startsWith('flow-')) return 'flow';
+  if (docId.startsWith('query-')) return 'query';
   if (docId.startsWith('export-')) return 'export';
   return null;
 }
@@ -4066,6 +4077,7 @@ function activateTab(target: string, updateHash = true): void {
   if (product === 'ingest') void loadIngestDemo();
   if (product === 'schedule') void loadScheduleDemo();
   if (product === 'flow') void loadFlowDemo();
+  if (product === 'query') void loadQueryDemo();
   if (product === 'export') void loadExportDemo();
   if (product === 'layout') initStandaloneLayout();
   if (updateHash && !window.location.hash.startsWith('#deck=')) {
@@ -4101,6 +4113,7 @@ function activateExamplePage(tab: string, targetId: string, label?: string): voi
   if (product === 'ingest') void loadIngestDemo();
   if (product === 'schedule') void loadScheduleDemo();
   if (product === 'flow') void loadFlowDemo();
+  if (product === 'query') void loadQueryDemo();
   if (product === 'export') void loadExportDemo();
   if (product === 'layout') initStandaloneLayout();
 
@@ -4125,9 +4138,11 @@ function activateExamplePage(tab: string, targetId: string, label?: string): voi
                 ? 'Schedule'
                 : product === 'flow'
                   ? 'Flow'
-                  : product === 'export'
-                    ? 'Export'
-                    : 'Layout';
+                  : product === 'query'
+                    ? 'Query'
+                    : product === 'export'
+                      ? 'Export'
+                      : 'Layout';
     if (backToGalleryBtn) {
       backToGalleryBtn.textContent = `← All ${sectionName} Examples`;
     }
@@ -4227,6 +4242,7 @@ function syncDocFromHash(): void {
     hash === '#ingest' ||
     hash === '#schedule' ||
     hash === '#flow' ||
+    hash === '#query' ||
     hash === '#export' ||
     hash === '#layout' ||
     hash === '#foundations'
@@ -4545,6 +4561,22 @@ if (qsDialog && qsInput && qsList) {
       kind: 'Demo',
       keywords: 'pallattu-flow PallattuFlowElement registerPallattuFlowElement web component',
       onSelect: () => activateExamplePage('flow', 'standalone-flow-wc', '<pallattu-flow> Element'),
+    },
+    {
+      id: 'demo-query-builder',
+      title: 'Visual Query & Rule Builder (@pallattu/query)',
+      subtitle: 'Nested AND/OR/NOT rules, async pickers, compact chips, parameterized SQL & Table/Data adapters',
+      kind: 'Demo',
+      keywords: 'query filter rule builder PallattuQuery compileToSql toTableColumnFilters toDataFilterRules',
+      onSelect: () => activateExamplePage('query', 'standalone-query-builder', 'Visual Rule Builder'),
+    },
+    {
+      id: 'demo-query-wc',
+      title: '<pallattu-query> Web Component (@pallattu/query)',
+      subtitle: 'Declarative query builder attributes, reconnect state restoration, and pq-* custom DOM events',
+      kind: 'Demo',
+      keywords: 'pallattu-query PallattuQueryElement registerPallattuQueryElement web component',
+      onSelect: () => activateExamplePage('query', 'standalone-query-wc', '<pallattu-query> Element'),
     },
     {
       id: 'demo-export-panel',

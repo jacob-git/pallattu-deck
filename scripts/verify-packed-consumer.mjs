@@ -878,11 +878,32 @@ function buildBrowserHarness(consumersDir) {
     <button id="btn-theme" type="button">Toggle Theme</button>
     <button id="btn-rtl" type="button">Toggle RTL</button>
     <button id="btn-remount" type="button">Remount Cycle (3x)</button>
+    <button id="btn-wc-reconnect" type="button">Reconnect &lt;pallattu-query&gt;</button>
   </div>
   <pre id="metrics"></pre>
   <div id="mount"></div>
+  <div id="wc-slot" style="margin-top: 16px;">
+    <pallattu-query id="query-wc" theme="light">
+      <script type="application/json">
+        {
+          "schema": [{ "name": "amount", "label": "Amount", "type": "number" }],
+          "ast": {
+            "schemaVersion": 1,
+            "root": {
+              "id": "wc-root",
+              "kind": "group",
+              "combinator": "and",
+              "children": [{ "id": "wr1", "kind": "rule", "field": "amount", "operator": "gte", "value": 100 }]
+            }
+          }
+        }
+      </script>
+    </pallattu-query>
+  </div>
+  <pre id="wc-metrics"></pre>
   <script type="module">
-    import { PallattuQuery, QUERY_SCHEMA_VERSION } from '@pallattu/query';
+    import { PallattuQuery, QUERY_SCHEMA_VERSION, registerPallattuQueryElement } from '@pallattu/query';
+    registerPallattuQueryElement();
 
     const schema = [
       { name: 'status', label: 'Status', type: 'enum', column: 'orders.status' },
@@ -996,6 +1017,28 @@ function buildBrowserHarness(consumersDir) {
         remountCycles += 1;
       }
       report();
+    });
+
+    const wcEl = document.getElementById('query-wc');
+    const wcMetricsEl = document.getElementById('wc-metrics');
+    let wcEvents = 0;
+    let wcReconnectCount = null;
+    function reportWc() {
+      wcMetricsEl.textContent = JSON.stringify({
+        wcMounted: Boolean(wcEl.query),
+        wcEvents,
+        wcReconnectCount,
+      });
+    }
+    wcEl.addEventListener('pq-change', () => { wcEvents += 1; reportWc(); });
+    reportWc();
+
+    document.getElementById('btn-wc-reconnect').addEventListener('click', () => {
+      const parent = wcEl.parentElement;
+      wcEl.remove();
+      parent.appendChild(wcEl);
+      wcReconnectCount = wcEl.query?.getAst().root.children.length ?? null;
+      reportWc();
     });
   </script>
 </body>
@@ -2036,17 +2079,22 @@ if (laidOut.nodes.length !== 2 || routed.length !== 1 || !json.includes('e1')) {
     join(queryDir, 'consumer.ts'),
     `import {
   PallattuQuery,
+  PallattuQueryElement,
   QUERY_SCHEMA_VERSION,
   QueryHistoryStack,
   compileToRestFilter,
   compileToSql,
   compileToUrlParams,
+  createRowFilterPredicate,
   defaultQueryMessages,
   evaluateQueryAst,
   formatQuerySummary,
   parseQueryAst,
   parseUrlParamsToQuery,
+  registerPallattuQueryElement,
   serializeQueryAst,
+  toDataFilterRules,
+  toTableColumnFilters,
   validateQueryAst,
   type PallattuQueryOptions,
   type QueryAst,
@@ -2077,10 +2125,15 @@ const parsedQs = parseUrlParamsToQuery(qs);
 const rest = compileToRestFilter(ast);
 const summary = formatQuerySummary(ast, schema);
 const restored = parseQueryAst(serializeQueryAst(ast, schema), schema);
+const dataRules = toDataFilterRules(ast);
+const tableFilters = toTableColumnFilters(ast, schema);
+const pred = createRowFilterPredicate(ast, schema);
 const _QueryCtor: typeof PallattuQuery = PallattuQuery;
+const _QueryElCtor: typeof PallattuQueryElement = PallattuQueryElement;
+registerPallattuQueryElement();
 const _hist = new QueryHistoryStack(10);
 const _optsCheck: PallattuQueryOptions = { schema, ast };
-void [validation, matched, sql, parsedQs, rest, summary, restored, _QueryCtor, _hist, _optsCheck, defaultQueryMessages];
+void [validation, matched, sql, parsedQs, rest, summary, restored, dataRules, tableFilters, pred, _QueryCtor, _QueryElCtor, _hist, _optsCheck, defaultQueryMessages];
 `
   );
   run(TSC_BIN, ['-p', join(queryDir, 'tsconfig.json')], queryDir);
@@ -2577,6 +2630,36 @@ if (!html.includes('isolated-react-flow')) throw new Error('Isolated @pallattu/r
   );
   run(process.execPath, ['consumer.mjs'], reactFlowDir);
 
+  // 5b-5. Query-only React consumer: ONLY @pallattu/query + @pallattu/react
+  const reactQueryDir = join(consumersDir, 'react-query-only');
+  mkdirSync(reactQueryDir, { recursive: true });
+  writeFileSync(
+    join(reactQueryDir, 'package.json'),
+    JSON.stringify({ name: 'react-query-only', private: true, type: 'module' }, null, 2)
+  );
+  run(
+    'npm',
+    ['install', '--no-audit', '--no-fund', '--legacy-peer-deps', packed['@pallattu/query'], packed['@pallattu/react']],
+    reactQueryDir
+  );
+  for (const forbidden of ['deck', 'table', 'charts', 'data', 'layout', 'transport', 'ingest', 'schedule', 'flow']) {
+    assert(
+      !existsSync(join(reactQueryDir, 'node_modules', '@pallattu', forbidden)),
+      `Query-only React consumer must not install @pallattu/${forbidden}`
+    );
+  }
+  linkReactPeers(reactQueryDir);
+  writeFileSync(
+    join(reactQueryDir, 'consumer.mjs'),
+    `import { createElement } from 'react';
+import { renderToString } from 'react-dom/server';
+import { PallattuQueryView } from '@pallattu/react/query';
+const html = renderToString(createElement(PallattuQueryView, { schema: [{ name: 'amount', label: 'Amount', type: 'number' }], className: 'isolated-react-query' }));
+if (!html.includes('isolated-react-query')) throw new Error('Isolated @pallattu/react/query SSR failed');
+`
+  );
+  run(process.execPath, ['consumer.mjs'], reactQueryDir);
+
   // 5c. Full Studio React consumer: verifies @pallattu/react/deck and root @pallattu/react imports
   const reactDir = join(consumersDir, 'react-consumer');
   mkdirSync(reactDir, { recursive: true });
@@ -2598,6 +2681,7 @@ if (!html.includes('isolated-react-flow')) throw new Error('Isolated @pallattu/r
       packed['@pallattu/ingest'],
       packed['@pallattu/schedule'],
       packed['@pallattu/flow'],
+      packed['@pallattu/query'],
       packed['@pallattu/deck'],
       packed['@pallattu/react'],
     ],
@@ -2609,10 +2693,10 @@ if (!html.includes('isolated-react-flow')) throw new Error('Isolated @pallattu/r
     `import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { PallattuDeckView } from '@pallattu/react/deck';
-import { PallattuTableView, PallattuChartView, PallattuIngestView, PallattuScheduleView, PallattuFlowView } from '@pallattu/react';
+import { PallattuTableView, PallattuChartView, PallattuIngestView, PallattuScheduleView, PallattuFlowView, PallattuQueryView } from '@pallattu/react';
 const html = renderToString(createElement(PallattuDeckView, { mode: 'view', theme: 'light', className: 'packed-react-deck' }));
 if (!html.includes('packed-react-deck')) throw new Error('Packed @pallattu/react/deck SSR failed');
-if (typeof PallattuTableView !== 'object' || typeof PallattuChartView !== 'object' || typeof PallattuIngestView !== 'object' || typeof PallattuScheduleView !== 'object' || typeof PallattuFlowView !== 'object') {
+if (typeof PallattuTableView !== 'object' || typeof PallattuChartView !== 'object' || typeof PallattuIngestView !== 'object' || typeof PallattuScheduleView !== 'object' || typeof PallattuFlowView !== 'object' || typeof PallattuQueryView !== 'object') {
   throw new Error('Root @pallattu/react exports missing');
 }
 `
@@ -2777,6 +2861,35 @@ if (!html.includes('isolated-vue-flow')) throw new Error('Isolated @pallattu/vue
   );
   run(process.execPath, ['consumer.mjs'], vueFlowDir);
 
+  const vueQueryDir = join(consumersDir, 'vue-query-only');
+  mkdirSync(vueQueryDir, { recursive: true });
+  writeFileSync(
+    join(vueQueryDir, 'package.json'),
+    JSON.stringify({ name: 'vue-query-only', private: true, type: 'module' }, null, 2)
+  );
+  run(
+    'npm',
+    ['install', '--no-audit', '--no-fund', '--legacy-peer-deps', packed['@pallattu/query'], packed['@pallattu/vue']],
+    vueQueryDir
+  );
+  for (const forbidden of ['deck', 'table', 'charts', 'data', 'layout', 'transport', 'ingest', 'schedule', 'flow']) {
+    assert(
+      !existsSync(join(vueQueryDir, 'node_modules', '@pallattu', forbidden)),
+      `Query-only Vue consumer must not install @pallattu/${forbidden}`
+    );
+  }
+  linkVuePeers(vueQueryDir);
+  writeFileSync(
+    join(vueQueryDir, 'consumer.mjs'),
+    `import { createSSRApp, h } from 'vue';
+import { renderToString } from 'vue/server-renderer';
+import { PallattuQueryView } from '@pallattu/vue/query';
+const html = await renderToString(createSSRApp({ render: () => h(PallattuQueryView, { options: { schema: [{ name: 'amount', label: 'Amount', type: 'number' }] }, className: 'isolated-vue-query' }) }));
+if (!html.includes('isolated-vue-query')) throw new Error('Isolated @pallattu/vue/query SSR failed');
+`
+  );
+  run(process.execPath, ['consumer.mjs'], vueQueryDir);
+
   const vueStudioDir = join(consumersDir, 'vue-consumer');
   mkdirSync(vueStudioDir, { recursive: true });
   writeFileSync(
@@ -2797,6 +2910,7 @@ if (!html.includes('isolated-vue-flow')) throw new Error('Isolated @pallattu/vue
       packed['@pallattu/ingest'],
       packed['@pallattu/schedule'],
       packed['@pallattu/flow'],
+      packed['@pallattu/query'],
       packed['@pallattu/deck'],
       packed['@pallattu/vue'],
     ],
@@ -2808,10 +2922,10 @@ if (!html.includes('isolated-vue-flow')) throw new Error('Isolated @pallattu/vue
     `import { createSSRApp, h } from 'vue';
 import { renderToString } from 'vue/server-renderer';
 import { PallattuDeckView } from '@pallattu/vue/deck';
-import { PallattuTableView, PallattuChartView, PallattuIngestView, PallattuScheduleView, PallattuFlowView } from '@pallattu/vue';
+import { PallattuTableView, PallattuChartView, PallattuIngestView, PallattuScheduleView, PallattuFlowView, PallattuQueryView } from '@pallattu/vue';
 const html = await renderToString(createSSRApp({ render: () => h(PallattuDeckView, { mode: 'view', theme: 'light', className: 'packed-vue-deck' }) }));
 if (!html.includes('packed-vue-deck')) throw new Error('Packed @pallattu/vue/deck SSR failed');
-if (!PallattuTableView || !PallattuChartView || !PallattuIngestView || !PallattuScheduleView || !PallattuFlowView) throw new Error('Root @pallattu/vue exports missing');
+if (!PallattuTableView || !PallattuChartView || !PallattuIngestView || !PallattuScheduleView || !PallattuFlowView || !PallattuQueryView) throw new Error('Root @pallattu/vue exports missing');
 `
   );
   run(process.execPath, ['consumer.mjs'], vueStudioDir);
@@ -3018,6 +3132,44 @@ if (!PallattuFlowComponent || !('ɵcmp' in PallattuFlowComponent)) {
   );
   run(process.execPath, ['consumer.mjs'], ngFlowDir);
 
+  const ngQueryDir = join(consumersDir, 'angular-query-only');
+  mkdirSync(ngQueryDir, { recursive: true });
+  writeFileSync(
+    join(ngQueryDir, 'package.json'),
+    JSON.stringify({ name: 'angular-query-only', private: true, type: 'module' }, null, 2)
+  );
+  run(
+    'npm',
+    ['install', '--no-audit', '--no-fund', '--legacy-peer-deps', packed['@pallattu/query'], packed['@pallattu/angular']],
+    ngQueryDir
+  );
+  for (const forbidden of ['deck', 'table', 'charts', 'data', 'layout', 'transport', 'ingest', 'schedule', 'flow']) {
+    assert(
+      !existsSync(join(ngQueryDir, 'node_modules', '@pallattu', forbidden)),
+      `Query-only Angular consumer must not install @pallattu/${forbidden}`
+    );
+  }
+  linkAngularPeers(ngQueryDir);
+  writeConsumerTsConfig(ngQueryDir);
+  writeFileSync(
+    join(ngQueryDir, 'consumer.ts'),
+    `import { PallattuQueryComponent } from '@pallattu/angular/query';
+const check = PallattuQueryComponent;
+void check;
+`
+  );
+  run(TSC_BIN, ['-p', join(ngQueryDir, 'tsconfig.json')], ngQueryDir);
+  writeFileSync(
+    join(ngQueryDir, 'consumer.mjs'),
+    `import '@angular/compiler';
+import { PallattuQueryComponent } from '@pallattu/angular/query';
+if (!PallattuQueryComponent || !('ɵcmp' in PallattuQueryComponent)) {
+  throw new Error('Isolated @pallattu/angular/query missing Ivy ɵcmp definition');
+}
+`
+  );
+  run(process.execPath, ['consumer.mjs'], ngQueryDir);
+
   const ngStudioDir = join(consumersDir, 'angular-consumer');
   mkdirSync(ngStudioDir, { recursive: true });
   writeFileSync(
@@ -3038,6 +3190,7 @@ if (!PallattuFlowComponent || !('ɵcmp' in PallattuFlowComponent)) {
       packed['@pallattu/ingest'],
       packed['@pallattu/schedule'],
       packed['@pallattu/flow'],
+      packed['@pallattu/query'],
       packed['@pallattu/deck'],
       packed['@pallattu/angular'],
     ],
@@ -3048,8 +3201,8 @@ if (!PallattuFlowComponent || !('ɵcmp' in PallattuFlowComponent)) {
   writeFileSync(
     join(ngStudioDir, 'consumer.ts'),
     `import { PallattuDeckComponent } from '@pallattu/angular/deck';
-import { PallattuTableComponent, PallattuChartComponent, PallattuIngestComponent, PallattuScheduleComponent, PallattuFlowComponent } from '@pallattu/angular';
-void [PallattuDeckComponent, PallattuTableComponent, PallattuChartComponent, PallattuIngestComponent, PallattuScheduleComponent, PallattuFlowComponent];
+import { PallattuTableComponent, PallattuChartComponent, PallattuIngestComponent, PallattuScheduleComponent, PallattuFlowComponent, PallattuQueryComponent } from '@pallattu/angular';
+void [PallattuDeckComponent, PallattuTableComponent, PallattuChartComponent, PallattuIngestComponent, PallattuScheduleComponent, PallattuFlowComponent, PallattuQueryComponent];
 `
   );
   run(TSC_BIN, ['-p', join(ngStudioDir, 'tsconfig.json')], ngStudioDir);
@@ -3057,8 +3210,8 @@ void [PallattuDeckComponent, PallattuTableComponent, PallattuChartComponent, Pal
     join(ngStudioDir, 'consumer.mjs'),
     `import '@angular/compiler';
 import { PallattuDeckComponent } from '@pallattu/angular/deck';
-import { PallattuTableComponent, PallattuChartComponent, PallattuIngestComponent, PallattuScheduleComponent, PallattuFlowComponent } from '@pallattu/angular';
-for (const cmp of [PallattuDeckComponent, PallattuTableComponent, PallattuChartComponent, PallattuIngestComponent, PallattuScheduleComponent, PallattuFlowComponent]) {
+import { PallattuTableComponent, PallattuChartComponent, PallattuIngestComponent, PallattuScheduleComponent, PallattuFlowComponent, PallattuQueryComponent } from '@pallattu/angular';
+for (const cmp of [PallattuDeckComponent, PallattuTableComponent, PallattuChartComponent, PallattuIngestComponent, PallattuScheduleComponent, PallattuFlowComponent, PallattuQueryComponent]) {
   if (!cmp || !('ɵcmp' in cmp) || !('ɵfac' in cmp)) {
     throw new Error('Packed @pallattu/angular component missing Ivy metadata');
   }
@@ -3120,9 +3273,18 @@ for (const cmp of [PallattuDeckComponent, PallattuTableComponent, PallattuChartC
       pkg: '@pallattu/flow',
       subpath: '@pallattu/svelte/flow',
       fn: 'pallattuFlow',
-      forbidden: ['deck', 'table', 'charts', 'data', 'layout', 'transport', 'ingest', 'export', 'schedule'],
+      forbidden: ['deck', 'table', 'charts', 'data', 'layout', 'transport', 'ingest', 'export', 'schedule', 'query'],
       typeSample: `const res = pallattuFlow(null as unknown as HTMLElement, { nodes: [], edges: [] });`,
       runtimeCall: `pallattuFlow({}, { nodes: [], edges: [] })`,
+    },
+    {
+      name: 'svelte-query-only',
+      pkg: '@pallattu/query',
+      subpath: '@pallattu/svelte/query',
+      fn: 'pallattuQuery',
+      forbidden: ['deck', 'table', 'charts', 'data', 'layout', 'transport', 'ingest', 'export', 'schedule', 'flow'],
+      typeSample: `const res = pallattuQuery(null as unknown as HTMLElement, { schema: [] });`,
+      runtimeCall: `pallattuQuery({}, { schema: [] })`,
     },
   ];
 
@@ -3186,6 +3348,7 @@ if (!hook || typeof hook !== 'object') {
       packed['@pallattu/export'],
       packed['@pallattu/schedule'],
       packed['@pallattu/flow'],
+      packed['@pallattu/query'],
       packed['@pallattu/deck'],
       packed['@pallattu/svelte'],
     ],
@@ -3195,16 +3358,16 @@ if (!hook || typeof hook !== 'object') {
   writeFileSync(
     join(svelteStudioDir, 'consumer.ts'),
     `import { pallattuDeck } from '@pallattu/svelte/deck';
-import { pallattuTable, pallattuChart, pallattuIngest, pallattuExport, pallattuSchedule, pallattuFlow } from '@pallattu/svelte';
-void [pallattuDeck, pallattuTable, pallattuChart, pallattuIngest, pallattuExport, pallattuSchedule, pallattuFlow];
+import { pallattuTable, pallattuChart, pallattuIngest, pallattuExport, pallattuSchedule, pallattuFlow, pallattuQuery } from '@pallattu/svelte';
+void [pallattuDeck, pallattuTable, pallattuChart, pallattuIngest, pallattuExport, pallattuSchedule, pallattuFlow, pallattuQuery];
 `
   );
   run(TSC_BIN, ['-p', join(svelteStudioDir, 'tsconfig.json')], svelteStudioDir);
   writeFileSync(
     join(svelteStudioDir, 'consumer.mjs'),
     `import { pallattuDeck } from '@pallattu/svelte/deck';
-import { pallattuTable, pallattuChart, pallattuIngest, pallattuExport, pallattuSchedule, pallattuFlow } from '@pallattu/svelte';
-for (const fn of [pallattuDeck, pallattuTable, pallattuChart, pallattuIngest, pallattuExport, pallattuSchedule, pallattuFlow]) {
+import { pallattuTable, pallattuChart, pallattuIngest, pallattuExport, pallattuSchedule, pallattuFlow, pallattuQuery } from '@pallattu/svelte';
+for (const fn of [pallattuDeck, pallattuTable, pallattuChart, pallattuIngest, pallattuExport, pallattuSchedule, pallattuFlow, pallattuQuery]) {
   if (typeof fn !== 'function') {
     throw new Error('Packed @pallattu/svelte export missing action function');
   }

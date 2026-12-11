@@ -15,6 +15,7 @@ Copy-pasteable recipes for common production workflows across `@pallattu/table`,
 - [11. Full-Row Edit, Inline CRUD, Workspace Panels, Sparklines & Streaming](#11-full-row-edit-inline-crud-workspace-panels-sparklines--streaming)
 - [14. Interactive Gantt & Resource Timeline (`@pallattu/schedule`)](#14-interactive-gantt--resource-timeline-pallattuschedule)
 - [15. Visual Pipeline & Node Flow Canvas (`@pallattu/flow`)](#15-visual-pipeline--node-flow-canvas-pallattuflow)
+- [16. Visual Query Builder, Parameterized SQL & Table Sync (`@pallattu/query`)](#16-visual-query-builder-parameterized-sql--table-sync-pallattuquery)
 
 ---
 
@@ -1024,6 +1025,45 @@ const svgMarkup = flow.exportSvg();
 
 // Or use <pallattu-flow> declaratively:
 registerPallattuFlowElement();
+```
+
+---
+
+## 16. Visual Query Builder, Parameterized SQL & Table Sync (`@pallattu/query`)
+
+Build nested filter trees, compile allowlisted parameterized SQL (`$1`/`?`), or sync rules directly to `@pallattu/table` and `@pallattu/data` with zero cross-package dependencies:
+
+```ts
+import {
+  PallattuQuery,
+  compileToSql,
+  createRowFilterPredicate,
+  registerPallattuQueryElement,
+  toTableColumnFilters,
+  type QueryFieldSchema,
+} from '@pallattu/query';
+
+const schema: QueryFieldSchema[] = [
+  { name: 'status', label: 'Status', type: 'enum', column: 'orders.status', options: [{ value: 'open', label: 'Open' }] },
+  { name: 'amount', label: 'Amount', type: 'number', column: 'orders.amount' },
+];
+
+const query = new PallattuQuery('#query-host', {
+  schema,
+  onChange: (ev) => {
+    const { sql, params } = compileToSql(ev.ast, schema, { dialect: 'postgres' });
+    const tableFilters = toTableColumnFilters(ev.ast, schema);
+    if (!tableFilters.lossy) {
+      // Pass tableFilters.columnFilters directly to PallattuTable.setColumnFilters(...)
+      console.log('SQL:', sql, params, tableFilters.columnFilters);
+    } else {
+      const predicate = createRowFilterPredicate(ev.ast, schema);
+      console.log('Fallback row predicate:', predicate);
+    }
+  },
+});
+
+registerPallattuQueryElement();
 ```
 
 

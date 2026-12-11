@@ -34,6 +34,10 @@
       "types": "./dist/flow.d.ts",
       "default": "./dist/flow.js"
     },
+    "./query": {
+      "types": "./dist/query.d.ts",
+      "default": "./dist/query.js"
+    },
     "./deck": {
       "types": "./dist/deck.d.ts",
       "default": "./dist/deck.js"
@@ -66,6 +70,7 @@
     "@pallattu/ingest": ">=1.0.0",
     "@pallattu/schedule": ">=1.0.0",
     "@pallattu/flow": ">=1.0.0",
+    "@pallattu/query": ">=1.0.0",
     "@pallattu/deck": ">=1.0.0"
   },
   "peerDependenciesMeta": {
@@ -82,6 +87,9 @@
       "optional": true
     },
     "@pallattu/flow": {
+      "optional": true
+    },
+    "@pallattu/query": {
       "optional": true
     },
     "@pallattu/deck": {

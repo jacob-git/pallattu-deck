@@ -75,3 +75,18 @@ export {
 export { QueryHistoryStack } from './history.js';
 export { QUERY_STYLE_ID, ensureQueryStyles } from './ui-styles.js';
 export { PallattuQuery } from './query.js';
+export {
+  createRowFilterPredicate,
+  toDataFilterRules,
+  toTableColumnFilters,
+  type DataFilterConversionResult,
+  type DataFilterOperator,
+  type DataFilterRuleShape,
+  type TableColumnFilterShape,
+  type TableFilterConversionResult,
+} from './adapters.js';
+export {
+  PallattuQueryElement,
+  registerPallattuQueryElement,
+  type PallattuQueryElementAttributes,
+} from './web-component.js';

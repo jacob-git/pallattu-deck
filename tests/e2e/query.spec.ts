@@ -172,6 +172,19 @@ test.describe('Standalone PallattuQuery E2E & WCAG 2.2 AA (@pallattu/query)', ()
     const mRemount = JSON.parse((await page.locator('#metrics').textContent()) || '{}');
     expect(mRemount.remountCycles).toBe(3);
 
+    // <pallattu-query> Web Component mounts, emits pq-change, and preserves rules across DOM reconnect
+    const wcHost = page.locator('#query-wc');
+    await expect(wcHost.locator('.pq-root')).toHaveCount(1);
+    await wcHost.locator('button[data-action="add-rule"]').first().click();
+    const wcBefore = JSON.parse((await page.locator('#wc-metrics').textContent()) || '{}');
+    expect(wcBefore.wcMounted).toBe(true);
+    expect(wcBefore.wcEvents).toBe(1);
+
+    await page.locator('#btn-wc-reconnect').click();
+    const wcAfter = JSON.parse((await page.locator('#wc-metrics').textContent()) || '{}');
+    expect(wcAfter.wcMounted).toBe(true);
+    expect(wcAfter.wcReconnectCount).toBe(2);
+
     expect(consoleErrors).toEqual([]);
   });
 });

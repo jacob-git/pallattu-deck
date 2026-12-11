@@ -4,7 +4,7 @@ const DEV_BASE = 'http://127.0.0.1:4173';
 
 async function selectProduct(
   page: Page,
-  product: 'studio' | 'table' | 'charts' | 'transport' | 'ingest' | 'schedule' | 'flow' | 'export' | 'layout'
+  product: 'studio' | 'table' | 'charts' | 'transport' | 'ingest' | 'schedule' | 'flow' | 'query' | 'export' | 'layout'
 ): Promise<void> {
   await page.locator('#btn-products-menu').click();
   await page.locator(`#products-dropdown-menu [data-product-nav="${product}"]`).click();
@@ -441,6 +441,19 @@ test.describe('Docs Portal, Interactive Theme Builder, and Quick Search', () => 
     await page.locator('#quick-search-input').fill('autoLayoutFlowGraph');
     await page.locator('#quick-search-input').press('Enter');
     await expect(page.locator('#docs-content-root h2')).toHaveText('Flow API (@pallattu/flow)');
+
+    // 10. Query product showcase & <pallattu-query> render cleanly
+    await selectProduct(page, 'query');
+    await expect(page.locator('[data-hero-product="query"]')).toBeVisible();
+    await expect(page.locator('#install-pill-cmd')).toHaveText('npm i @pallattu/query');
+    await expect(page.locator('#standalone-query-builder .pq-root')).toBeVisible();
+    await expect(page.locator('#standalone-query-wc .pq-root')).toBeVisible();
+
+    // 11. Quick Search jumps to Query API docs
+    await page.locator('#btn-quick-search').click();
+    await page.locator('#quick-search-input').fill('compileToSql');
+    await page.locator('#quick-search-input').press('Enter');
+    await expect(page.locator('#docs-content-root h2')).toHaveText('Query API (@pallattu/query)');
 
     expect(errors).toEqual([]);
   });

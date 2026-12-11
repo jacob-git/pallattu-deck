@@ -88,6 +88,25 @@ const summary = formatQuerySummary(ast, schema);
 const restored = parseQueryAst(serializeQueryAst(ast));
 ```
 
+## Zero-Import Table & Data Adapters + Web Component
+
+```ts
+import {
+  createRowFilterPredicate,
+  registerPallattuQueryElement,
+  toDataFilterRules,
+  toTableColumnFilters,
+} from '@pallattu/query';
+
+const dataRules = toDataFilterRules(ast);
+const tableFilters = toTableColumnFilters(ast, schema);
+const predicate = createRowFilterPredicate(ast, schema);
+
+registerPallattuQueryElement();
+```
+
+Optional thin adapters are also available from `@pallattu/react/query`, `@pallattu/vue/query`, `@pallattu/angular/query`, and `@pallattu/svelte/query`.
+
 ## Key Exports
 
 - **Interactive Builder (`query.ts`, `tree-ops.ts`, `history.ts`)**: `PallattuQuery`, `QueryHistoryStack`, `ensureQueryStyles`, `defaultQueryMessages`, `addNodeToGroup`, `removeNodeFromAst`, `reorderNodeInAst`, `moveNodeRelativeToTarget`.
