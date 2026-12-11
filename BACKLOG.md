@@ -390,7 +390,7 @@ Start with the returns report. A visitor should be able to click an 8% return ra
 
 ### Track 2: Core Controller & Renderer Modularization
 
-- [ ] **Modularize `packages/table/src/table.ts` (3,395 lines).** Extract focused internal modules for panel/popover coordination, clipboard/export/find orchestration, and editing/selection handlers while keeping public APIs unchanged.
+- [x] **Modularize `packages/table/src/table.ts` (3,395 lines).** Reduced `table.ts` to 2,811 lines by extracting six acyclic internal modules (`table-dom-scaffold.ts`, `table-export-helpers.ts`, `table-find.ts`, `table-edit-commits.ts`, `table-panel-popups.ts`, and `table-viewport-wiring.ts`) with getter callbacks and unit coverage in `packages/table/tests/table-helpers.test.ts` (82/82 test files, 10/10 packed consumer checks, 51/51 table/a11y/workflow E2E tests).
 - [ ] **Modularize `packages/deck/src/core/deck.ts` (2,415 lines) and `packages/deck/src/core/config-validation.ts` (916 lines).** Extract widget/query execution helpers, parameter/bookmark/navigation helpers, and nested schema validators into cohesive sub-modules while keeping public APIs unchanged.
 - [ ] **Modularize `packages/charts/src/render-cartesian.ts` (1,809 lines), `packages/charts/src/chart.ts` (1,294 lines), and `packages/charts/src/facet-panel-renderer.ts` (1,070 lines).** Separate axis/grid layout, series/interval/data-label drawing, and zoom/selection event binding into focused internal modules while keeping public APIs unchanged.
 
