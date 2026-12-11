@@ -517,8 +517,20 @@ async function main() {
       }
     }
     if (pkg.name === '@pallattu/charts') {
-      for (const sub of ['geo-presets.es.js', 'geo-presets.cjs', 'geo-presets.d.ts']) {
+      for (const sub of [
+        'geo-presets.es.js',
+        'geo-presets.cjs',
+        'geo-presets.d.ts',
+        'canvas.es.js',
+        'canvas.cjs',
+        'canvas.d.ts',
+      ]) {
         assert(existsSync(join(pkgDir, 'dist', sub)), `@pallattu/charts missing subpath build artifact dist/${sub}`);
+      }
+    }
+    if (pkg.name === '@pallattu/table') {
+      for (const sub of ['xlsx.es.js', 'xlsx.cjs', 'xlsx.d.ts']) {
+        assert(existsSync(join(pkgDir, 'dist', sub)), `@pallattu/table missing subpath build artifact dist/${sub}`);
       }
     }
     if (pkg.name === '@pallattu/export') {
@@ -1219,22 +1231,35 @@ if (
   type PallattuTableElementAttributes,
   type TableOptions,
 } from '@pallattu/table';
+import {
+  toXlsx,
+  buildXlsxConditionalFormatting,
+  type TableXlsxExportOptions,
+} from '@pallattu/table/xlsx';
 const csv: string = toCsv([{ a: 1 }], [{ key: 'a', label: 'A' }]);
+const xlsxBytes: Uint8Array = toXlsx([{ a: 1 }], [{ key: 'a', label: 'A' }]);
 const formatted: string = formatTableCellValue(42, 'currency');
 const checkTag = (doc: Document): PallattuTableElement => {
   const el = doc.createElement('pallattu-table');
   el.rows = [{ a: 1 }];
   return el;
 };
-const checkType = (opts: TableOptions, attrs: PallattuTableElementAttributes) => [
+const checkType = (
+  opts: TableOptions,
+  attrs: PallattuTableElementAttributes,
+  xlsxOpts: TableXlsxExportOptions
+) => [
   PallattuTable,
   PallattuTableElement,
   registerPallattuTableElement,
+  buildXlsxConditionalFormatting,
   checkTag,
   csv,
+  xlsxBytes,
   formatted,
   opts,
   attrs,
+  xlsxOpts,
 ];
 void checkType;
 `
@@ -1243,8 +1268,11 @@ void checkType;
   writeFileSync(
     join(tableDir, 'consumer-esm.mjs'),
     `import { PallattuTable, toCsv } from '@pallattu/table';
+import { toXlsx } from '@pallattu/table/xlsx';
 if (typeof PallattuTable !== 'function') throw new Error('ESM missing PallattuTable');
 if (!toCsv([{ a: 1 }], [{ key: 'a', label: 'A' }]).includes('A')) throw new Error('ESM toCsv failed');
+const xlsx = toXlsx([{ a: 1 }], [{ key: 'a', label: 'A' }]);
+if (xlsx[0] !== 0x50 || xlsx[1] !== 0x4b) throw new Error('Subpath table/xlsx invalid zip');
 `
   );
   writeFileSync(
@@ -1283,8 +1311,14 @@ if (typeof PallattuTable !== 'function') throw new Error('CJS/UMD missing Pallat
   type PallattuChartElementAttributes,
 } from '@pallattu/charts';
 import { BUILTIN_US_STATES, BUILTIN_WORLD_COUNTRIES } from '@pallattu/charts/geo-presets';
+import {
+  buildSpatialIndex,
+  selectCanvasPointsInLasso,
+  shouldUseCanvasRenderer,
+} from '@pallattu/charts/canvas';
 const scale = computeLinearScale(0, 100, 4);
 const val: string = formatChartValue(1500, 'currency');
+const canvasEnabled: boolean = shouldUseCanvasRenderer('scatter', 10000, 'auto');
 const checkTag = (doc: Document): PallattuChartElement => {
   const el = doc.createElement('pallattu-chart');
   el.data = [{ x: 'Q1', y: 10 }];
@@ -1296,6 +1330,9 @@ const checkType = (opts: ChartOptions, attrs: PallattuChartElementAttributes) =>
   registerPallattuChartElement,
   BUILTIN_US_STATES,
   BUILTIN_WORLD_COUNTRIES,
+  buildSpatialIndex,
+  selectCanvasPointsInLasso,
+  canvasEnabled,
   checkTag,
   CHART_PALETTES.ocean,
   scale,
@@ -1311,9 +1348,11 @@ void checkType;
     join(chartsDir, 'consumer-esm.mjs'),
     `import { PallattuChart, computeLinearScale } from '@pallattu/charts';
 import { BUILTIN_US_STATES, BUILTIN_WORLD_COUNTRIES } from '@pallattu/charts/geo-presets';
+import { shouldUseCanvasRenderer, buildSpatialIndex } from '@pallattu/charts/canvas';
 if (typeof PallattuChart !== 'function') throw new Error('ESM missing PallattuChart');
 if (computeLinearScale(0, 100, 4).ticks.length === 0) throw new Error('ESM scale helper failed');
 if (BUILTIN_US_STATES.length < 50 || BUILTIN_WORLD_COUNTRIES.length < 50) throw new Error('Subpath geo-presets missing features');
+if (typeof shouldUseCanvasRenderer !== 'function' || typeof buildSpatialIndex !== 'function') throw new Error('Subpath canvas missing helpers');
 `
   );
   writeFileSync(

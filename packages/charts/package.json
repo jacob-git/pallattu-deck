@@ -17,6 +17,11 @@
       "types": "./dist/geo-presets.d.ts",
       "import": "./dist/geo-presets.es.js",
       "require": "./dist/geo-presets.cjs"
+    },
+    "./canvas": {
+      "types": "./dist/canvas.d.ts",
+      "import": "./dist/canvas.es.js",
+      "require": "./dist/canvas.cjs"
     }
   },
   "files": [

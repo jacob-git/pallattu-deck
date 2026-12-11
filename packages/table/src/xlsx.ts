@@ -507,3 +507,6 @@ export function toXlsx(
     { name: 'xl/worksheets/sheet1.xml', data: utf8Bytes(sheetXml) },
   ]);
 }
+
+export { buildXlsxConditionalFormatting } from './xlsx-conditional-format.js';
+export type { TableXlsxExportOptions } from './types.js';

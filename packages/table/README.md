@@ -105,6 +105,21 @@ const csv = table.exportCsv({ scope: 'filtered' });
 
 Call `table.destroy()` when the host removes the grid.
 
+### Export Subpath (`@pallattu/table/xlsx`)
+
+Import the zero-dependency OpenXML workbook writer directly without bundling the full grid controller:
+
+```ts
+import { toXlsx } from '@pallattu/table/xlsx';
+
+const bytes = toXlsx(rows, columns, {
+  sheetName: 'Orders',
+  freezeHeader: true,
+  autoFilter: true,
+  conditionalFormats: rules,
+});
+```
+
 ## Editing and failed saves
 
 Set `editable: true` to enable cell editing, or set `editable: true` on individual columns. Set a stable `rowKey` or provide an `id` on each row. Select an editable cell and press F2 or Enter to edit it. Press Enter to save or Escape to cancel.

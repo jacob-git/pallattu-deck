@@ -6,6 +6,7 @@ export default defineConfig({
     lib: {
       entry: {
         'geo-presets': resolve(__dirname, 'src/geo-presets.ts'),
+        canvas: resolve(__dirname, 'src/canvas.ts'),
       },
       formats: ['es', 'cjs'],
       fileName: (format, entryName) =>

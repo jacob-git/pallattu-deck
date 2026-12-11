@@ -33,11 +33,46 @@ import { DOC_PAGES } from './docs-content.js';
 import { DocsController, initQuickSearch, type SearchEntry } from './docs-ui.js';
 import { attachDemoCodeDrawers } from './demo-code.js';
 import { initNavDropdowns } from './nav-menus.js';
-import { initStandaloneTransport } from './transport-demo.js';
-import { initStandaloneIngest } from './ingest-demo.js';
-import { initStandaloneExport } from './export-demo.js';
-import { mountTableWorkspaceDemos } from './table-workspace-demos.js';
-import { mountAdvancedChartDemos } from './charts-advanced-demos.js';
+
+let transportDemoPromise: Promise<void> | null = null;
+function loadTransportDemo(): Promise<void> {
+  if (!transportDemoPromise) {
+    transportDemoPromise = import('./transport-demo.js').then((m) => m.initStandaloneTransport());
+  }
+  return transportDemoPromise;
+}
+
+let ingestDemoPromise: Promise<void> | null = null;
+function loadIngestDemo(): Promise<void> {
+  if (!ingestDemoPromise) {
+    ingestDemoPromise = import('./ingest-demo.js').then((m) => m.initStandaloneIngest());
+  }
+  return ingestDemoPromise;
+}
+
+let exportDemoPromise: Promise<void> | null = null;
+function loadExportDemo(): Promise<void> {
+  if (!exportDemoPromise) {
+    exportDemoPromise = import('./export-demo.js').then((m) => m.initStandaloneExport());
+  }
+  return exportDemoPromise;
+}
+
+let tableWorkspacePromise: Promise<void> | null = null;
+function loadTableWorkspaceDemos(): Promise<void> {
+  if (!tableWorkspacePromise) {
+    tableWorkspacePromise = import('./table-workspace-demos.js').then((m) => m.mountTableWorkspaceDemos());
+  }
+  return tableWorkspacePromise;
+}
+
+let advancedChartPromise: Promise<void> | null = null;
+function loadAdvancedChartDemos(): Promise<void> {
+  if (!advancedChartPromise) {
+    advancedChartPromise = import('./charts-advanced-demos.js').then((m) => m.mountAdvancedChartDemos());
+  }
+  return advancedChartPromise;
+}
 import {
   EXPLAIN_ORDERS,
   EXPLAIN_RETURNS,
@@ -1358,6 +1393,7 @@ fileInput?.addEventListener('change', async () => {
 // 2. Standalone Charts Gallery (lazy-initialized on tab click)
 let chartsInitialized = false;
 function initStandaloneCharts(): void {
+  void loadAdvancedChartDemos();
   if (chartsInitialized) return;
   chartsInitialized = true;
 
@@ -3526,7 +3562,7 @@ function initStandaloneTable(): void {
     }
   }
 
-  mountTableWorkspaceDemos();
+  void loadTableWorkspaceDemos();
 
   // Automatic Row Height, Wrapped Text, Detail Panel & Cell Spanning showcase
   const spanningHost = document.getElementById('standalone-spanning-table');
@@ -3969,9 +4005,9 @@ function activateTab(target: string, updateHash = true): void {
   tabPanels.forEach((p) => p.classList.toggle('active', p.id === `tab-${product}`));
   if (product === 'charts') initStandaloneCharts();
   if (product === 'table') initStandaloneTable();
-  if (product === 'transport') initStandaloneTransport();
-  if (product === 'ingest') initStandaloneIngest();
-  if (product === 'export') initStandaloneExport();
+  if (product === 'transport') void loadTransportDemo();
+  if (product === 'ingest') void loadIngestDemo();
+  if (product === 'export') void loadExportDemo();
   if (product === 'layout') initStandaloneLayout();
   if (updateHash && !window.location.hash.startsWith('#deck=')) {
     if (product === 'studio') {
@@ -4002,9 +4038,9 @@ function activateExamplePage(tab: string, targetId: string, label?: string): voi
   tabPanels.forEach((p) => p.classList.toggle('active', p.id === `tab-${product}`));
   if (product === 'charts') initStandaloneCharts();
   if (product === 'table') initStandaloneTable();
-  if (product === 'transport') initStandaloneTransport();
-  if (product === 'ingest') initStandaloneIngest();
-  if (product === 'export') initStandaloneExport();
+  if (product === 'transport') void loadTransportDemo();
+  if (product === 'ingest') void loadIngestDemo();
+  if (product === 'export') void loadExportDemo();
   if (product === 'layout') initStandaloneLayout();
 
   const targetEl = document.getElementById(targetId);
@@ -4607,5 +4643,4 @@ document.querySelector<HTMLAnchorElement>('.brand')?.addEventListener('click', (
   window.scrollTo({ top: 0, behavior: 'smooth' });
 });
 
-mountAdvancedChartDemos();
 attachDemoCodeDrawers();

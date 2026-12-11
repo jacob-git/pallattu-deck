@@ -11,7 +11,10 @@ export default defineConfig({
       '@pallattu/export/pptx': resolve(__dirname, 'packages/export/src/pptx.ts'),
       '@pallattu/export/pdf': resolve(__dirname, 'packages/export/src/pdf.ts'),
       '@pallattu/export': resolve(__dirname, 'packages/export/src/index.ts'),
+      '@pallattu/charts/geo-presets': resolve(__dirname, 'packages/charts/src/geo-presets.ts'),
+      '@pallattu/charts/canvas': resolve(__dirname, 'packages/charts/src/canvas.ts'),
       '@pallattu/charts': resolve(__dirname, 'packages/charts/src/index.ts'),
+      '@pallattu/table/xlsx': resolve(__dirname, 'packages/table/src/xlsx.ts'),
       '@pallattu/table': resolve(__dirname, 'packages/table/src/index.ts'),
       '@pallattu/deck': resolve(__dirname, 'packages/deck/src/index.ts'),
       '@pallattu/react/table': resolve(__dirname, 'packages/react/src/table.ts'),
@@ -26,6 +29,28 @@ export default defineConfig({
       '@pallattu/angular/charts': resolve(__dirname, 'packages/angular/dist/charts.js'),
       '@pallattu/angular/deck': resolve(__dirname, 'packages/angular/dist/deck.js'),
       '@pallattu/angular': resolve(__dirname, 'packages/angular/dist/index.js'),
+    },
+  },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('/packages/table/')) return 'pallattu-table';
+          if (id.includes('/packages/charts/')) return 'pallattu-charts';
+          if (id.includes('/packages/deck/')) return 'pallattu-deck';
+          if (id.includes('/packages/export/')) return 'pallattu-export';
+          if (id.includes('/packages/ingest/')) return 'pallattu-ingest';
+          if (
+            id.includes('/packages/data/') ||
+            id.includes('/packages/layout/') ||
+            id.includes('/packages/transport/')
+          ) {
+            return 'pallattu-foundations';
+          }
+          if (id.includes('/examples/docs-')) return 'docs-content';
+          return undefined;
+        },
+      },
     },
   },
 });
