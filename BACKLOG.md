@@ -420,6 +420,42 @@ Start with the returns report. A visitor should be able to click an 8% return ra
 
 ---
 
+## New Product Family Expansion (Priority Order)
+
+Each new product keeps `"dependencies": {}`, zero imports from sibling `@pallattu/*` packages, strict TypeScript declarations, WCAG 2.2 AA accessibility, `--pd-*` light/dark theming, and isolated packed-consumer verification.
+
+### Priority 1: Schedule & Gantt Timeline (`@pallattu/schedule`)
+
+- [ ] **SC1: Package foundation & pure scheduling engine.** Zero-dependency package scaffold (`"dependencies": {}`, zero sibling imports, ESM + UMD + `.d.ts`), UTC-safe time scale & zoom presets (`hour`, `day`, `week`, `month`, `quarter`), non-working hours/holidays ranges, overlap-aware resource lane packing & conflict detection, virtualized row prefix-sum layout, dependency graph validation & cycle detection, CPM critical-path calculation (`FS`, `SS`, `FF`, `SF` with lag), cascade move/resize propagation, orthogonal connector geometry, JSON serialization, unit tests, and isolated packed-consumer verification.
+- [ ] **SC2: Interactive DOM/SVG timeline view (`PallattuSchedule`).** Virtualized resource sidebar & timeline grid, sticky multi-tier time axis, pointer drag/resize task bars, milestone diamonds, dependency arrows, conflict highlights, keyboard navigation & editing (`Arrow*`, `Enter`, `Escape`, `+`/`-` zoom), undo/redo history, i18n/RTL, light/dark `--pd-*` theming, and Playwright E2E + WCAG 2.2 AA tests.
+- [ ] **SC3: `<pallattu-schedule>` Web Component, framework adapters & Docs Portal.** SSR-safe Custom Element, optional thin subpath adapters (`@pallattu/react/schedule`, `@pallattu/vue/schedule`, `@pallattu/angular/schedule`, `@pallattu/svelte/schedule`), Docs Portal showcase & API reference, `README.md` / `docs/recipes.md` updates, and packed-consumer + E2E verification.
+
+### Priority 2: Visual Node & Flow Canvas (`@pallattu/flow`)
+
+- [ ] **FL1: Package foundation & pure graph/layout engine.** Zero-dependency typed graph model (nodes, typed ports, edges, groups), cycle-safe DAG/hierarchical auto-layout, orthogonal & Bezier edge routing, graph validation, and JSON serialization with unit tests and packed-consumer verification.
+- [ ] **FL2: Interactive SVG/DOM canvas (`PallattuFlow`).** Pan/zoom viewport, minimap, drag/snap port connection creation, box/multi-select, alignment guides, undo/redo, keyboard navigation, SVG/PNG export, and Playwright E2E + WCAG 2.2 AA tests.
+- [ ] **FL3: `<pallattu-flow>` Web Component, framework adapters & Docs Portal.** SSR-safe Custom Element, framework subpath adapters, Docs Portal showcase & API reference, and packed-consumer verification.
+
+### Priority 3: Visual Query, Filter & Rule Builder (`@pallattu/query`)
+
+- [ ] **Q1: Package foundation, typed AST, evaluator & safe compilers.** Zero-dependency typed field/operator schema, recursive AND/OR rule tree validation, local JS record evaluator, safe parameterized SQL/REST/URL query compilers, human-readable summaries, and JSON serialization.
+- [ ] **Q2: Accessible rule builder UI (`PallattuQuery`).** Nested group/condition editor, drag & keyboard reordering, async value pickers, relative date presets, compact chip view, undo/redo, i18n/RTL, and Playwright E2E + WCAG 2.2 AA tests.
+- [ ] **Q3: `<pallattu-query>` Web Component, structural adapters, framework adapters & Docs Portal.** SSR-safe Custom Element, zero-import structural adapters for `@pallattu/table` and `@pallattu/data`, framework adapters, and Docs Portal integration.
+
+### Priority 4: Structured Diff & Approval Viewer (`@pallattu/diff`)
+
+- [ ] **DF1: Package foundation & structured diff engines.** Zero-dependency Myers text diff, nested JSON/object diff with field paths, and keyed tabular dataset diff (`added`, `removed`, `modified`, `unchanged`, cell deltas, summary counts, patch application).
+- [ ] **DF2: Interactive diff & approval viewer (`PallattuDiff`).** Side-by-side and unified modes, change-type filters, keyboard hunk jumping, per-change accept/reject approval callbacks, and Playwright E2E + WCAG 2.2 AA tests.
+- [ ] **DF3: `<pallattu-diff>` Web Component, framework adapters & Docs Portal.** SSR-safe Custom Element, framework adapters, Docs Portal showcase (including import/table change preview), and packed-consumer verification.
+
+### Priority 5: Schema-Driven Enterprise Forms & Wizards (`@pallattu/forms`)
+
+- [ ] **FM1: Package foundation, schema state & validation engine.** Zero-dependency declarative JSON form schema, conditional visibility/disabled expressions, repeatable field arrays, locale-aware parsers/formatters, sync/async & cross-field validation, dirty tracking, and draft serialization.
+- [ ] **FM2: Accessible form & multi-step wizard renderer (`PallattuForm`).** Accessible field controls, focus-managed error summary, step navigation, autosave draft hooks, i18n/RTL, light/dark `--pd-*` theming, and Playwright E2E + WCAG 2.2 AA tests.
+- [ ] **FM3: `<pallattu-form>` Web Component, framework adapters & Docs Portal.** SSR-safe Custom Element, framework adapters, Docs Portal showcase & API reference, and packed-consumer verification.
+
+---
+
 ## Known Fixes & Maintenance
 
 GitHub Issues hold detailed reproductions, discussion, and acceptance criteria. Keep this list concise and close entries when the linked fix and regression tests are verified. Priorities in the review list indicate bug severity, separate from the roadmap milestone priorities above.
