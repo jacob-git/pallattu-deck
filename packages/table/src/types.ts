@@ -25,7 +25,8 @@ export type TableAggFunc =
 
 export interface TableTreeDataOptions {
   idField?: string;
-  parentField: string;
+  parentField?: string;
+  getDataPath?: (row: TableRow) => string[];
 }
 
 export interface TableContextMenuContext {
@@ -52,6 +53,55 @@ export interface TableXlsxExportOptions {
   sheetName?: string;
   includeTotals?: boolean;
   escapeFormulas?: boolean;
+  freezeHeader?: boolean;
+  autoFilter?: boolean;
+  columnWidths?: boolean;
+}
+
+export interface TableSparklineOptions {
+  type?: 'line' | 'bar' | 'area';
+  color?: string;
+  negativeColor?: string;
+  fillOpacity?: number;
+  height?: number;
+}
+
+export type TableGroupDisplayType = 'singleColumn' | 'multipleColumns' | 'groupRows';
+
+export interface TableStatusBarContext {
+  totalRows: number;
+  filteredRows: number;
+  selectedRows: number;
+  selectionSummary: TableSelectionSummary;
+}
+
+export type TableStatusBarOptions =
+  | boolean
+  | {
+      showRowCount?: boolean;
+      showFilteredCount?: boolean;
+      showSelectedCount?: boolean;
+      showAggregations?: boolean;
+      customPanels?: Array<(ctx: TableStatusBarContext) => HTMLElement | string>;
+    };
+
+export type TableSideBarPanelId = 'columns' | 'filters' | 'pivot';
+
+export type TableSideBarOptions =
+  | boolean
+  | {
+      panels?: TableSideBarPanelId[];
+      defaultPanel?: TableSideBarPanelId | null;
+      position?: 'left' | 'right';
+    };
+
+export type TableOverlayRenderer = () => HTMLElement | { element: HTMLElement; destroy?: () => void };
+
+export interface TableAsyncTransactionResult {
+  add: TableRow[];
+  update: TableRow[];
+  remove: Array<string | TableRow>;
+  changedCells: Array<{ rowKey: string; columnKey: string; direction: 'up' | 'down' | 'neutral' }>;
 }
 
 export type TableDetailRenderer = (
@@ -59,7 +109,15 @@ export type TableDetailRenderer = (
   rowKey: string
 ) => HTMLElement | { element: HTMLElement; destroy?: () => void };
 
-export type TableEditorType = 'text' | 'number' | 'date' | 'boolean' | 'select';
+export type TableEditorType =
+  | 'text'
+  | 'number'
+  | 'date'
+  | 'boolean'
+  | 'select'
+  | 'textarea'
+  | 'autocomplete'
+  | 'multiselect';
 
 export type TableValueFormat =
   | 'number'
@@ -95,6 +153,10 @@ export interface TableCellEditorContext extends TableCellRenderContext {
   cancel: () => void;
   /** When true (batch draft mode), editors forward invalid values to commit() so drafts can be reviewed together. */
   allowInvalidCommit?: boolean;
+  /** Initial printable character when editing started via type-to-edit. */
+  initialChar?: string;
+  /** Commits the current editor value and moves focus to an adjacent editable cell. */
+  commitAndMove?: (nextValue: unknown, move: 'nextCol' | 'prevCol' | 'nextRow' | 'prevRow') => void;
 }
 
 export interface TableCellEditorInstance {
@@ -111,7 +173,7 @@ export type TableCellValidator = (
   ctx: TableCellRenderContext
 ) => string | null | undefined;
 
-export type TableEditMode = 'immediate' | 'batch';
+export type TableEditMode = 'immediate' | 'batch' | 'row';
 
 export interface TableDraftCellChange {
   rowKey: string;
@@ -166,22 +228,23 @@ export type TableColumnFilter =
   | string
   | {
       type: 'text';
-      operator: 'contains' | 'eq' | 'startsWith' | 'endsWith';
-      value: string;
+      operator: 'contains' | 'notContains' | 'eq' | 'notEquals' | 'startsWith' | 'endsWith' | 'blank' | 'notBlank';
+      value?: string;
     }
   | {
       type: 'number';
-      operator: 'eq' | 'gt' | 'gte' | 'lt' | 'lte' | 'between';
-      value: number | [number | null, number | null];
+      operator: 'eq' | 'neq' | 'gt' | 'gte' | 'lt' | 'lte' | 'between' | 'blank' | 'notBlank';
+      value?: number | [number | null, number | null];
     }
   | {
       type: 'date';
-      operator: 'eq' | 'after' | 'before' | 'between';
-      value: string | [string | null, string | null];
+      operator: 'eq' | 'neq' | 'after' | 'before' | 'between' | 'blank' | 'notBlank';
+      value?: string | [string | null, string | null];
     }
   | {
       type: 'set';
       values: Array<string | number | boolean>;
+      includeBlank?: boolean;
     }
   | {
       type: 'and' | 'or';
@@ -194,6 +257,10 @@ export interface TableColumn {
   group?: string;
   /** Optional derived cell value getter used consistently for rendering, sorting, filtering, aggregation, and export. */
   valueGetter?: TableValueGetter;
+  /** Optional parser invoked when editing or pasting string input for this column. */
+  valueParser?: (rawValue: string, row: TableRow, column: TableColumn) => unknown;
+  /** Optional setter invoked when writing an edited value back onto a row object. */
+  valueSetter?: (row: TableRow, nextValue: unknown, column: TableColumn) => TableRow | void;
   aggFunc?: TableAggFunc;
   width?: number;
   minWidth?: number;
@@ -210,6 +277,14 @@ export interface TableColumn {
   editorOptions?: Array<string | { value: string; label: string }>;
   validate?: TableCellValidator;
   cellRenderer?: TableCellRenderer;
+  headerTooltip?: string;
+  wrapHeaderText?: boolean;
+  headerRenderer?: (column: TableColumn) => HTMLElement | { element: HTMLElement; destroy?: () => void };
+  headerMenu?: boolean;
+  cellClass?: string | ((ctx: TableCellRenderContext) => string | undefined);
+  cellStyle?: Partial<CSSStyleDeclaration> | ((ctx: TableCellRenderContext) => Partial<CSSStyleDeclaration> | undefined);
+  sparkline?: boolean | TableSparklineOptions;
+  enableCellChangeFlash?: boolean;
   dataBar?: boolean | { color?: string; max?: number };
   thresholds?: TableThresholdRule[];
   valueFormat?: TableValueFormat;
@@ -448,10 +523,56 @@ export interface TableOptions {
    */
   findable?: boolean;
   columnFilters?: boolean;
+  /** Enable per-column filter popovers (defaults to true when columnFilters is enabled). */
+  filterPopovers?: boolean;
+  /** Enable per-column header menus (true shows a visible menu button; right-click works unless false). */
+  headerMenus?: boolean;
+  /** Enable pointer drag-and-drop column header reordering (default true on non-pivot headers). */
+  columnDragReorder?: boolean;
+  /** Show a leading drag handle column to reorder local rows by pointer. */
+  rowDragReorder?: boolean;
   selectable?: boolean;
   editable?: boolean;
-  /** 'immediate' (default) commits each cell edit immediately; 'batch' stages edits across rows for review and atomic/partial save. */
+  /** 'immediate' (default), 'batch' for multi-row draft review, or 'row' for full-row inline editing. */
   editMode?: TableEditMode;
+  /** Enter cell editing on single click instead of double-click. */
+  singleClickEdit?: boolean;
+  /** Start editing when typing a printable character on a focused editable cell (default true). */
+  typeToEdit?: boolean;
+  /** Pressing Enter while editing commits and moves to the row below. */
+  enterNavigatesVertically?: boolean;
+  /** Show an Add Row toolbar button and enable table.addRow(). */
+  allowRowAdd?: boolean;
+  /** Show a Delete Selected toolbar button and enable table.deleteRows(). */
+  allowRowDelete?: boolean;
+  /** Factory for new rows created via the Add Row control. */
+  createEmptyRow?: () => TableRow;
+  onRowAdd?: (row: TableRow) => boolean | void | Promise<boolean | void>;
+  onRowDelete?: (rows: TableRow[], rowKeys: string[]) => boolean | void | Promise<boolean | void>;
+  onRowEditCommit?: (
+    rowKey: string,
+    changes: TableCellChange[],
+    nextRow: TableRow
+  ) => boolean | void | Promise<boolean | void>;
+  getRowClass?: (row: TableRow, rowIndex: number) => string | undefined;
+  getRowStyle?: (row: TableRow, rowIndex: number) => Partial<CSSStyleDeclaration> | undefined;
+  /** Optional reference rows pinned at the bottom of the scrolling grid above the totals footer. */
+  pinnedBottomRows?: TableRow[];
+  emptyOverlayRenderer?: TableOverlayRenderer;
+  loadingOverlayRenderer?: TableOverlayRenderer;
+  /** Show a drag-to-group drop bar above the grid. */
+  groupPanel?: boolean;
+  groupDisplayType?: TableGroupDisplayType;
+  /** Append a subtotal footer row at the end of each expanded group. */
+  groupIncludeFooter?: boolean;
+  /** Default expanded depth for groups (-1 = all expanded, 0 = all collapsed, N = expand levels < N). */
+  groupDefaultExpanded?: number;
+  sideBar?: TableSideBarOptions;
+  statusBar?: TableStatusBarOptions;
+  /** Flash updated numeric/value cells after applyTransactionAsync or flashCells(). */
+  enableCellChangeFlash?: boolean;
+  /** Coalescing window in milliseconds for applyTransactionAsync (default 50). */
+  asyncTransactionWaitMs?: number;
   /**
    * Controls row mutation ownership during edits.
    * Default `false`: copy-on-write replaces edited row objects without mutating caller objects in place.

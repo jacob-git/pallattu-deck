@@ -8,7 +8,18 @@ import {
   type ValueFormatSpec,
 } from '@pallattu/charts';
 import { pivotRows } from '@pallattu/data';
-import { PallattuTable, type TableColumn, type TableState } from '@pallattu/table';
+import {
+  PallattuTable,
+  type TableColumn,
+  type TableDensity,
+  type TableEditMode,
+  type TableGroupDisplayType,
+  type TablePaginationOptions,
+  type TableRow,
+  type TableSideBarOptions,
+  type TableState,
+  type TableStatusBarOptions,
+} from '@pallattu/table';
 import type { DatasetRow, WidgetConfig, WidgetContext, WidgetDefinition } from '../core/types.js';
 import { AsyncWidgetLoader } from './async-loader.js';
 
@@ -345,15 +356,73 @@ export const tableWidgetDefinition: WidgetDefinition = {
             : undefined,
         pinnedTotals: typeof opts.pinnedTotals === 'boolean' ? opts.pinnedTotals : false,
         editable: typeof opts.editable === 'boolean' ? opts.editable : false,
+        editMode:
+          typeof opts.editMode === 'string'
+            ? (opts.editMode as TableEditMode)
+            : undefined,
+        singleClickEdit:
+          typeof opts.singleClickEdit === 'boolean' ? opts.singleClickEdit : false,
+        typeToEdit: typeof opts.typeToEdit === 'boolean' ? opts.typeToEdit : false,
+        enterNavigatesVertically:
+          typeof opts.enterNavigatesVertically === 'boolean'
+            ? opts.enterNavigatesVertically
+            : false,
+        allowRowAdd: typeof opts.allowRowAdd === 'boolean' ? opts.allowRowAdd : false,
+        allowRowDelete:
+          typeof opts.allowRowDelete === 'boolean' ? opts.allowRowDelete : false,
         rowHeight: typeof opts.rowHeight === 'number' ? opts.rowHeight : undefined,
+        density:
+          typeof opts.density === 'string' ? (opts.density as TableDensity) : undefined,
         searchable: typeof opts.searchable === 'boolean' ? opts.searchable : true,
         columnFilters: typeof opts.columnFilters === 'boolean' ? opts.columnFilters : false,
+        filterPopovers:
+          typeof opts.filterPopovers === 'boolean' ? opts.filterPopovers : false,
+        headerMenus: typeof opts.headerMenus === 'boolean' ? opts.headerMenus : false,
+        columnDragReorder:
+          typeof opts.columnDragReorder === 'boolean' ? opts.columnDragReorder : false,
+        rowDragReorder:
+          typeof opts.rowDragReorder === 'boolean' ? opts.rowDragReorder : false,
         selectable: typeof opts.selectable === 'boolean' ? opts.selectable : false,
         exportable: typeof opts.exportable === 'boolean' ? opts.exportable : true,
         exportFilename:
           typeof opts.exportFilename === 'string'
             ? opts.exportFilename
             : `${widget.id}.csv`,
+        pagination:
+          typeof opts.pagination === 'boolean' ||
+          (opts.pagination && typeof opts.pagination === 'object')
+            ? (opts.pagination as boolean | TablePaginationOptions)
+            : undefined,
+        groupPanel: typeof opts.groupPanel === 'boolean' ? opts.groupPanel : false,
+        groupDisplayType:
+          typeof opts.groupDisplayType === 'string'
+            ? (opts.groupDisplayType as TableGroupDisplayType)
+            : undefined,
+        groupIncludeFooter:
+          typeof opts.groupIncludeFooter === 'boolean' ? opts.groupIncludeFooter : false,
+        groupDefaultExpanded:
+          typeof opts.groupDefaultExpanded === 'number' &&
+          Number.isFinite(opts.groupDefaultExpanded)
+            ? opts.groupDefaultExpanded
+            : undefined,
+        sideBar:
+          typeof opts.sideBar === 'boolean' ||
+          (opts.sideBar && typeof opts.sideBar === 'object')
+            ? (opts.sideBar as boolean | TableSideBarOptions)
+            : false,
+        statusBar:
+          typeof opts.statusBar === 'boolean' ||
+          (opts.statusBar && typeof opts.statusBar === 'object')
+            ? (opts.statusBar as boolean | TableStatusBarOptions)
+            : false,
+        pinnedBottomRows: Array.isArray(opts.pinnedBottomRows)
+          ? (opts.pinnedBottomRows as TableRow[])
+          : undefined,
+        enableCellChangeFlash:
+          typeof opts.enableCellChangeFlash === 'boolean'
+            ? opts.enableCellChangeFlash
+            : false,
+        pivotable: typeof opts.pivotable === 'boolean' ? opts.pivotable : false,
         ...(ctx.onExplainSubtotal
           ? {
               onExplainSubtotal: (subCtx: {

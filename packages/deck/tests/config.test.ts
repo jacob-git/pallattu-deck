@@ -955,4 +955,93 @@ describe('DeckConfig persistence contract', () => {
       ])
     );
   });
+
+  it('validates Studio table widget workspace, editing, filter popover, and sparkline options', () => {
+    const valid = makeRichSupportedConfig();
+    valid.widgets[0] = {
+      id: 'tbl-ops',
+      type: 'table',
+      title: 'Operational Workspace Grid',
+      position: { x: 0, y: 0, w: 12, h: 5 },
+      query: { datasetId: 'sales' },
+      options: {
+        groupBy: ['region', 'category'],
+        searchable: true,
+        columnFilters: true,
+        filterPopovers: true,
+        headerMenus: true,
+        columnDragReorder: true,
+        rowDragReorder: true,
+        selectable: true,
+        editable: true,
+        editMode: 'row',
+        allowRowAdd: true,
+        allowRowDelete: true,
+        groupPanel: true,
+        groupDisplayType: 'groupRows',
+        groupIncludeFooter: true,
+        groupDefaultExpanded: 1,
+        sideBar: { panels: ['columns', 'filters', 'pivot'], defaultPanel: 'columns', position: 'right' },
+        statusBar: { showRowCount: true, showFilteredCount: true, showSelectedCount: true, showAggregations: true },
+        pinnedTotals: true,
+        pinnedBottomRows: [{ region: 'Target', revenue: 50000 }],
+        enableCellChangeFlash: true,
+        pivotable: true,
+        density: 'compact',
+        pagination: { pageSize: 25, pageSizeOptions: [10, 25, 50] },
+        columns: [
+          { key: 'region', label: 'Region', filterType: 'set', headerTooltip: 'Sales territory', wrapHeaderText: true, headerMenu: true },
+          { key: 'category', label: 'Category', editor: 'autocomplete' },
+          { key: 'revenue', label: 'Revenue', enableCellChangeFlash: true },
+          { key: 'trend', label: 'Trend', sparkline: { type: 'area', fillOpacity: 0.25, height: 22 } },
+        ],
+      },
+    };
+    expect(validateDeckConfig(valid)).toEqual({ valid: true, errors: [] });
+
+    const reopened = parseDeckConfig(serializeDeckConfig(valid));
+    expect(reopened.widgets[0]?.options?.editMode).toBe('row');
+    expect(reopened.widgets[0]?.options?.groupBy).toEqual(['region', 'category']);
+
+    const invalid = makeRichSupportedConfig();
+    invalid.widgets[0] = {
+      id: 'tbl-bad',
+      type: 'table',
+      title: 'Invalid Grid',
+      position: { x: 0, y: 0, w: 12, h: 5 },
+      query: { datasetId: 'sales' },
+      options: {
+        groupBy: ['region', ''] as unknown as string[],
+        filterPopovers: 'yes' as unknown as boolean,
+        editMode: 'inline' as unknown as string,
+        groupDisplayType: 'split' as unknown as string,
+        groupDefaultExpanded: 1.5,
+        sideBar: { panels: ['bogus' as never], position: 'top' as never },
+        statusBar: { showRowCount: 'true' as never },
+        pinnedBottomRows: ['not-an-object' as never],
+        columns: [
+          { key: 'revenue', filterType: 'fuzzy' as never, editor: 'richtext' as never, sparkline: { type: 'pie' as never, fillOpacity: 2 } },
+        ],
+      },
+    };
+    const res = validateDeckConfig(invalid);
+    expect(res.valid).toBe(false);
+    expect(res.errors).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('widgets[0].options.groupBy[1]'),
+        expect.stringContaining('widgets[0].options.filterPopovers'),
+        expect.stringContaining('widgets[0].options.editMode'),
+        expect.stringContaining('widgets[0].options.groupDisplayType'),
+        expect.stringContaining('widgets[0].options.groupDefaultExpanded'),
+        expect.stringContaining('widgets[0].options.sideBar.panels[0]'),
+        expect.stringContaining('widgets[0].options.sideBar.position'),
+        expect.stringContaining('widgets[0].options.statusBar.showRowCount'),
+        expect.stringContaining('widgets[0].options.pinnedBottomRows[0]'),
+        expect.stringContaining('widgets[0].options.columns[0].filterType'),
+        expect.stringContaining('widgets[0].options.columns[0].editor'),
+        expect.stringContaining('widgets[0].options.columns[0].sparkline.type'),
+        expect.stringContaining('widgets[0].options.columns[0].sparkline.fillOpacity'),
+      ])
+    );
+  });
 });

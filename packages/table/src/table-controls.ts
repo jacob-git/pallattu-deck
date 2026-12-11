@@ -27,6 +27,7 @@ export interface TableControlsState {
   countEl: HTMLElement;
   summaryEl: HTMLElement;
   rowActionStatus: HTMLElement;
+  selectedCount?: number;
 }
 
 export interface TableControlsCallbacks {
@@ -46,6 +47,8 @@ export interface TableControlsCallbacks {
   onSetColumnPin: (key: string, pin: TablePinPosition) => void;
   onTogglePivotPanel: () => boolean;
   onOpenCalculatedColumns: () => void;
+  onAddRow?: () => void;
+  onDeleteSelectedRows?: () => void;
   onDownloadCsv: () => void;
 }
 
@@ -53,6 +56,7 @@ export interface TableControlsElements {
   searchInputEl: HTMLInputElement | null;
   findStatusEl: HTMLElement | null;
   rowActionButtons: HTMLButtonElement[];
+  deleteSelectedBtn: HTMLButtonElement | null;
 }
 
 export function renderTableControls(
@@ -308,6 +312,28 @@ export function renderTableControls(
     right.append(button);
   }
 
+  if (options.allowRowAdd && !state.hasRemoteModel && callbacks.onAddRow) {
+    const addBtn = document.createElement('button');
+    addBtn.type = 'button';
+    addBtn.className = 'pd-btn';
+    addBtn.dataset.ptAddRow = 'true';
+    addBtn.textContent = `+ ${messages.addRow}`;
+    addBtn.addEventListener('click', callbacks.onAddRow);
+    right.append(addBtn);
+  }
+
+  let deleteSelectedBtn: HTMLButtonElement | null = null;
+  if (options.allowRowDelete && !state.hasRemoteModel && callbacks.onDeleteSelectedRows) {
+    deleteSelectedBtn = document.createElement('button');
+    deleteSelectedBtn.type = 'button';
+    deleteSelectedBtn.className = 'pd-btn';
+    deleteSelectedBtn.dataset.ptDeleteRows = 'true';
+    deleteSelectedBtn.textContent = messages.deleteSelectedRows;
+    deleteSelectedBtn.disabled = (state.selectedCount ?? 0) === 0;
+    deleteSelectedBtn.addEventListener('click', callbacks.onDeleteSelectedRows);
+    right.append(deleteSelectedBtn);
+  }
+
   if (showExport) {
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -320,7 +346,7 @@ export function renderTableControls(
   }
 
   controlsEl.appendChild(right);
-  return { searchInputEl, findStatusEl, rowActionButtons };
+  return { searchInputEl, findStatusEl, rowActionButtons, deleteSelectedBtn };
 }
 
 export function renderTablePagination(
@@ -427,6 +453,7 @@ export function renderTableTotalsRow(
     activePins: ReadonlyMap<string, 'left' | 'right'>;
     selectable: boolean;
     selectColWidth: number;
+    dragColWidth?: number;
     totalWidth: number;
     scrollerClientWidth: number;
     getColumnWidth: (col: TableColumn) => number;
@@ -458,6 +485,14 @@ export function renderTableTotalsRow(
 
   totalsEl.style.display = 'flex';
   totalsEl.style.minWidth = `${Math.max(params.totalWidth, params.scrollerClientWidth)}px`;
+
+  if ((params.dragColWidth ?? 0) > 0) {
+    const dsp = document.createElement('div');
+    dsp.style.width = `${params.dragColWidth}px`;
+    dsp.style.minWidth = `${params.dragColWidth}px`;
+    dsp.style.flex = '0 0 auto';
+    totalsEl.appendChild(dsp);
+  }
 
   if (params.selectable) {
     const sp = document.createElement('div');

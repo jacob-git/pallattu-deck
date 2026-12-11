@@ -24,7 +24,7 @@ The standalone Table includes pinned records, manual row ordering, column fittin
 
 | Package | Purpose | Runtime Dependencies |
 | --- | --- | --- |
-| `@pallattu/table` | Standalone virtualized interactive data table (row & wide-column virtualization, inline editing with undo/rollback, interactive pivot mode, multi-level grouping, tree & detail rows, pinned totals, streaming transactions, remote row model, CSV, XLSX & print export) | None (`{}`) |
+| `@pallattu/table` | Standalone virtualized interactive data table (row/column virtualization, Set & operator filter popovers, header menus, cell/batch/full-row editing & CRUD, pivot mode, drag-to-group panel, dockable side bar, status bar, inline sparklines, streaming transactions & flash, remote row model, CSV/XLSX/Print export) | None (`{}`) |
 | `@pallattu/charts` | Standalone native SVG charts (21 chart families including combo, stacked area, funnel, treemap, bullet, waterfall, heatmap, box plot, histogram, bubble, scatter, KPI cards; zoom/pan, range navigator, downsampling, annotations, SVG/PNG export) | None (`{}`) |
 | `@pallattu/deck` | Embeddable dashboard studio composing tables, charts, multi-page reports, templates, semantic joins, scoped cross-filters, custom themes, diagnostics, comments, NL authoring adapter, async sources, and `<pallattu-deck>` Web Component | `@pallattu/*` workspace packages only |
 | `@pallattu/react` | Optional thin React wrappers (`PallattuTableView`, `PallattuChartView`, `PallattuIngestView`, `PallattuDeckView`) with forwarded instance refs, Strict Mode cleanup, and SSR support | `@pallattu/*` + `react >= 18` peer |
@@ -59,6 +59,8 @@ Copy-pasteable examples verified against `v1.0.0` TypeScript APIs in [docs/recip
 - [Resilient remote Table, async Deck queries, and live SSE telemetry with `@pallattu/transport`](docs/recipes.md#5-resilient-remote-table-async-deck-queries-and-live-sse-telemetry-with-pallattutransport)
 - [Client-side CSV/XLSX import wizard with schema validation, failed-row export, and chunked upload using `@pallattu/ingest`](docs/recipes.md#6-client-side-csvxlsx-import-wizard-with-schema-validation-failed-row-export-and-chunked-upload-using-pallattuingest)
 - [Instant PPTX, PDF, and Print HTML export (plus Dashboard adapter) using `@pallattu/export`](docs/recipes.md#7-instant-pptx-pdf-and-print-html-export-using-pallattuexport)
+- [Filter Popovers, Header Menus & Rich Cell Editors with Value Parsers](docs/recipes.md#10-filter-popovers-header-menus--rich-cell-editors-with-value-parsers)
+- [Full-Row Edit, Inline CRUD, Workspace Panels, Sparklines & Streaming](docs/recipes.md#11-full-row-edit-inline-crud-workspace-panels-sparklines--streaming)
 
 ## React Quick Start
 

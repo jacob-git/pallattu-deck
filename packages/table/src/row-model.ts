@@ -33,6 +33,16 @@ export type DisplayRow =
       treeExpanded?: boolean;
     }
   | {
+      kind: 'groupFooter';
+      groupKey: string;
+      groupField?: string;
+      groupValue?: unknown;
+      label: string;
+      depth: number;
+      count: number;
+      subtotals: Record<string, number>;
+    }
+  | {
       kind: 'detail';
       row: TableRow;
       rowKey: string;
@@ -154,6 +164,36 @@ function toTimestamp(val: unknown): number | null {
   return null;
 }
 
+function isBlankCellValue(val: unknown): boolean {
+  return val === null || val === undefined || (typeof val === 'string' && val.trim() === '');
+}
+
+export function collectDistinctColumnValues(
+  rows: TableRow[],
+  column: TableColumn
+): { values: Array<{ value: string | number | boolean; label: string; count: number }>; blankCount: number } {
+  const counts = new Map<string, { value: string | number | boolean; label: string; count: number }>();
+  let blankCount = 0;
+  for (const row of rows) {
+    const raw = getTableCellValue(row, column);
+    if (isBlankCellValue(raw)) {
+      blankCount += 1;
+      continue;
+    }
+    const val: string | number | boolean =
+      typeof raw === 'number' || typeof raw === 'boolean' || typeof raw === 'string' ? raw : String(raw);
+    const token = `${typeof val}:${String(val)}`;
+    const existing = counts.get(token);
+    if (existing) {
+      existing.count += 1;
+    } else {
+      counts.set(token, { value: val, label: String(val), count: 1 });
+    }
+  }
+  const values = Array.from(counts.values()).sort((a, b) => compareCells(a.value, b.value));
+  return { values, blankCount };
+}
+
 export function matchesColumnFilter(cellValue: unknown, filter: TableColumnFilter): boolean {
   if (typeof filter === 'string') {
     const q = filter.trim().toLowerCase();
@@ -169,18 +209,34 @@ export function matchesColumnFilter(cellValue: unknown, filter: TableColumnFilte
   }
 
   if (filter.type === 'set') {
-    if (filter.values.length === 0) return true;
+    const blank = isBlankCellValue(cellValue);
+    if (blank) {
+      if (filter.includeBlank === true) return true;
+      if (filter.includeBlank === false) return false;
+      return filter.values.length === 0;
+    }
+    if (filter.values.length === 0) {
+      return filter.includeBlank === undefined;
+    }
     return filter.values.some((v) => v === cellValue || String(v) === String(cellValue));
   }
 
   if (filter.type === 'text') {
-    const q = filter.value.trim().toLowerCase();
+    if (filter.operator === 'blank') return isBlankCellValue(cellValue);
+    if (filter.operator === 'notBlank') return !isBlankCellValue(cellValue);
+    const q = (filter.value ?? '').trim().toLowerCase();
     if (!q) return true;
-    if (cellValue === null || cellValue === undefined) return false;
+    if (cellValue === null || cellValue === undefined) {
+      return filter.operator === 'notContains' || filter.operator === 'notEquals';
+    }
     const text = String(cellValue).toLowerCase();
     switch (filter.operator) {
       case 'eq':
         return text === q;
+      case 'notEquals':
+        return text !== q;
+      case 'notContains':
+        return !text.includes(q);
       case 'startsWith':
         return text.startsWith(q);
       case 'endsWith':
@@ -192,8 +248,10 @@ export function matchesColumnFilter(cellValue: unknown, filter: TableColumnFilte
   }
 
   if (filter.type === 'number') {
+    if (filter.operator === 'blank') return isBlankCellValue(cellValue);
+    if (filter.operator === 'notBlank') return !isBlankCellValue(cellValue);
     const num = toFiniteNumber(cellValue);
-    if (num === null) return false;
+    if (num === null) return filter.operator === 'neq';
     if (filter.operator === 'between') {
       if (!Array.isArray(filter.value)) return true;
       const [min, max] = filter.value;
@@ -205,6 +263,8 @@ export function matchesColumnFilter(cellValue: unknown, filter: TableColumnFilte
     switch (filter.operator) {
       case 'eq':
         return num === filter.value;
+      case 'neq':
+        return num !== filter.value;
       case 'gt':
         return num > filter.value;
       case 'gte':
@@ -219,8 +279,10 @@ export function matchesColumnFilter(cellValue: unknown, filter: TableColumnFilte
   }
 
   if (filter.type === 'date') {
+    if (filter.operator === 'blank') return isBlankCellValue(cellValue);
+    if (filter.operator === 'notBlank') return !isBlankCellValue(cellValue);
     const ts = toTimestamp(cellValue);
-    if (ts === null) return false;
+    if (ts === null) return filter.operator === 'neq';
     if (filter.operator === 'between') {
       if (!Array.isArray(filter.value)) return true;
       const [from, to] = filter.value;
@@ -236,6 +298,8 @@ export function matchesColumnFilter(cellValue: unknown, filter: TableColumnFilte
     switch (filter.operator) {
       case 'eq':
         return ts === targetTs;
+      case 'neq':
+        return ts !== targetTs;
       case 'after':
         return ts >= targetTs;
       case 'before':
@@ -418,6 +482,9 @@ export interface BuildDisplayRowsExtra {
   treeData?: TableTreeDataOptions;
   expandedDetailKeys?: ReadonlySet<string>;
   getRowKey?: (row: TableRow, fallbackIndex: number) => string;
+  groupIncludeFooter?: boolean;
+  groupDefaultExpanded?: number;
+  expandedGroups?: ReadonlySet<string>;
 }
 
 export function buildDisplayRows(
@@ -448,18 +515,70 @@ export function buildDisplayRows(
     }
   };
 
-  // Tree data mode (parent-child hierarchy)
+  // Tree data mode (parent-child hierarchy or path-based hierarchy)
   if (extra?.treeData) {
     const idField = extra.treeData.idField ?? 'id';
-    const parentField = extra.treeData.parentField;
     const byParent = new Map<string, TableRow[]>();
+    const roots: TableRow[] = [];
+
+    if (typeof extra.treeData.getDataPath === 'function') {
+      const getPath = extra.treeData.getDataPath;
+      const byPath = new Map<string, TableRow>();
+      const pathsByRow = new Map<TableRow, string[]>();
+      for (const r of processedRows) {
+        const path = getPath(r);
+        pathsByRow.set(r, path);
+        if (path.length > 0) byPath.set(path.join('\0'), r);
+      }
+      for (const r of processedRows) {
+        const path = pathsByRow.get(r) ?? [];
+        let attached = false;
+        for (let len = path.length - 1; len >= 1; len--) {
+          const parentPath = path.slice(0, len).join('\0');
+          const parentRow = byPath.get(parentPath);
+          if (parentRow && parentRow !== r) {
+            const pId = String(parentRow[idField] ?? parentPath);
+            const list = byParent.get(pId) ?? [];
+            list.push(r);
+            byParent.set(pId, list);
+            attached = true;
+            break;
+          }
+        }
+        if (!attached) roots.push(r);
+      }
+
+      const out: DisplayRow[] = [];
+      const walkPath = (nodes: TableRow[], depth: number, visited: Set<string>) => {
+        nodes.forEach((node, idx) => {
+          const path = pathsByRow.get(node) ?? [];
+          const nodeId = String(node[idField] ?? (path.length > 0 ? path.join('\0') : idx));
+          if (visited.has(nodeId)) return;
+          visited.add(nodeId);
+          const children = byParent.get(nodeId) ?? [];
+          const hasChildren = children.length > 0;
+          const collapsed = collapsedGroups.has(`tree::${nodeId}`);
+          appendRowWithDetail(out, node, sourceIndexMap?.get(node) ?? idx, {
+            treeDepth: depth,
+            hasChildren,
+            treeExpanded: !collapsed,
+          });
+          if (hasChildren && !collapsed) {
+            walkPath(children, depth + 1, visited);
+          }
+        });
+      };
+      walkPath(roots, 0, new Set());
+      return out;
+    }
+
+    const parentField = extra.treeData.parentField ?? 'parentId';
     const allIds = new Set<string>();
     for (const r of processedRows) {
       if (r[idField] !== null && r[idField] !== undefined) {
         allIds.add(String(r[idField]));
       }
     }
-    const roots: TableRow[] = [];
     for (const r of processedRows) {
       const p = r[parentField];
       const pKey = p === null || p === undefined || p === '' ? null : String(p);
@@ -511,6 +630,17 @@ export function buildDisplayRows(
 
   const skipKeys = new Set(groupFields);
   const result: DisplayRow[] = [];
+  const defaultExpanded = extra?.groupDefaultExpanded;
+
+  const isGroupCollapsed = (groupKey: string, level: number): boolean => {
+    if (defaultExpanded === undefined || defaultExpanded === -1) {
+      return collapsedGroups.has(groupKey);
+    }
+    if (level < defaultExpanded) {
+      return collapsedGroups.has(groupKey);
+    }
+    return !extra?.expandedGroups?.has(groupKey);
+  };
 
   const groupRecursive = (rows: TableRow[], level: number, parentKey: string) => {
     const field = groupFields[level]!;
@@ -531,7 +661,7 @@ export function buildDisplayRows(
     for (const [label, bucket] of buckets.entries()) {
       const groupKey = parentKey ? `${parentKey}::${label}` : label;
       const subtotals = computeColumnTotals(bucket.rows, columns, skipKeys);
-      const collapsed = collapsedGroups.has(groupKey);
+      const collapsed = isGroupCollapsed(groupKey, level);
       result.push({
         kind: 'group',
         groupKey,
@@ -551,6 +681,18 @@ export function buildDisplayRows(
         } else {
           bucket.rows.forEach((row, idx) => {
             appendRowWithDetail(result, row, sourceIndexMap?.get(row) ?? idx);
+          });
+        }
+        if (extra?.groupIncludeFooter) {
+          result.push({
+            kind: 'groupFooter',
+            groupKey,
+            groupField: field,
+            groupValue: bucket.rawValue,
+            label: bucket.label,
+            depth: level,
+            count: bucket.rows.length,
+            subtotals,
           });
         }
       }

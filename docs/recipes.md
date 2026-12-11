@@ -7,6 +7,12 @@ Copy-pasteable recipes for common production workflows across `@pallattu/table`,
 - [3. 100K-Row Server-Side Filtered, Sorted, and Grouped Remote Table](#3-100k-row-server-side-filtered-sorted-and-grouped-remote-table)
 - [4. Interactive Pivot Table with Saved Views and Linked Range Chart](#4-interactive-pivot-table-with-saved-views-and-linked-range-chart)
 - [5. Resilient Remote Table, Async Deck Queries, and Live SSE Telemetry with `@pallattu/transport`](#5-resilient-remote-table-async-deck-queries-and-live-sse-telemetry-with-pallattutransport)
+- [6. Client-side CSV/XLSX import wizard with schema validation, failed-row export, and chunked upload using `@pallattu/ingest`](#6-client-side-csvxlsx-import-wizard-with-schema-validation-failed-row-export-and-chunked-upload-using-pallattuingest)
+- [7. Instant PPTX, PDF, and Print HTML export using `@pallattu/export`](#7-instant-pptx-pdf-and-print-html-export-using-pallattuexport)
+- [8. Zero-Dependency Node.js Server-Side PPTX & PDF Generation (`@pallattu/export`)](#8-zero-dependency-nodejs-server-side-pptx--pdf-generation-pallattuexport)
+- [9. Reusable Templates, Existing `.pptx` Filling & Scheduled Host Workers](#9-reusable-templates-existing-pptx-filling--scheduled-host-workers)
+- [10. Filter Popovers, Header Menus & Rich Cell Editors with Value Parsers](#10-filter-popovers-header-menus--rich-cell-editors-with-value-parsers)
+- [11. Full-Row Edit, Inline CRUD, Workspace Panels, Sparklines & Streaming](#11-full-row-edit-inline-crud-workspace-panels-sparklines--streaming)
 
 ---
 
@@ -687,3 +693,87 @@ export async function runScheduledReportJob(tenantId: string, recipientEmail: st
 ```
 
 For Spring Boot, Python, or Go backends running scheduled or batch exports (either in-process with `pallattu-export-java` or via a lightweight Node.js sidecar using `@pallattu/export/schema.json`), see [export-worker-guide.md](./export-worker-guide.md).
+
+---
+
+## 10. Filter Popovers, Header Menus & Rich Cell Editors with Value Parsers
+
+Configure `@pallattu/table` with Set Filter popovers, per-column header menus, pointer drag column reordering, spreadsheet keyboard entry (`singleClickEdit`, `typeToEdit`, `enterNavigatesVertically`), and `autocomplete`/`multiselect`/`textarea` editors paired with `valueParser`/`valueSetter`:
+
+```ts
+import { PallattuTable } from '@pallattu/table';
+
+const table = new PallattuTable(document.getElementById('filters-editors-grid')!, {
+  rows,
+  rowKey: 'id',
+  columnFilters: true,
+  filterPopovers: true,
+  headerMenus: true,
+  columnDragReorder: true,
+  editable: true,
+  singleClickEdit: true,
+  typeToEdit: true,
+  enterNavigatesVertically: true,
+  columns: [
+    { key: 'account', label: 'Account', width: 170, filterType: 'text', headerTooltip: 'Primary contracting entity' },
+    { key: 'region', label: 'Region', width: 120, filterType: 'set', editor: 'autocomplete', editorOptions: ['North', 'South', 'East', 'West'] },
+    { key: 'tags', label: 'Tags', width: 170, editor: 'multiselect', editorOptions: ['SaaS', 'Renewal', 'EMEA', 'VIP'] },
+    {
+      key: 'arr',
+      label: 'ARR',
+      width: 120,
+      align: 'right',
+      filterType: 'number',
+      valueFormat: 'currency',
+      valueParser: (rawValue) => Number(String(rawValue).replace(/[^0-9.-]/g, '')),
+      valueSetter: (row, nextValue) => ({ ...row, arr: Number(nextValue) }),
+    },
+    { key: 'notes', label: 'Notes', width: 180, editor: 'textarea', wrapHeaderText: true },
+  ],
+});
+
+// Download filtered rows as an OpenXML workbook with frozen header and auto-filter
+table.downloadXlsx('accounts-filtered.xlsx', { scope: 'filtered', freezeHeader: true, autoFilter: true });
+```
+
+---
+
+## 11. Full-Row Edit, Inline CRUD, Workspace Panels, Sparklines & Streaming
+
+Combine full-row editing (`editMode: 'row'`), inline Add Row / Delete Selected actions, row drag reordering, the drag-to-group bar (`groupPanel`, `groupDisplayType`, `groupIncludeFooter`), dockable `sideBar`, `statusBar`, inline SVG `sparkline` columns, and coalesced streaming updates via `applyTransactionAsync`:
+
+```ts
+import { PallattuTable } from '@pallattu/table';
+
+const table = new PallattuTable(document.getElementById('workspace-crud-grid')!, {
+  rows,
+  rowKey: 'id',
+  selectable: true,
+  editable: true,
+  editMode: 'row',
+  allowRowAdd: true,
+  allowRowDelete: true,
+  rowDragReorder: true,
+  createEmptyRow: () => ({ id: `W-${Date.now()}`, account: 'New Account', region: 'North', mrr: 4500, trend: [40, 44, 48] }),
+  groupPanel: true,
+  groupDisplayType: 'singleColumn',
+  groupIncludeFooter: true,
+  groupDefaultExpanded: 1,
+  sideBar: { panels: ['columns', 'filters', 'pivot'], defaultPanel: 'columns' },
+  statusBar: true,
+  enableCellChangeFlash: true,
+  onRowEditCommit: async (rowKey, _changes, nextRow) => {
+    await saveWorkspaceRow(rowKey, nextRow);
+  },
+  columns: [
+    { key: 'id', label: 'ID', width: 84, editable: false, pinned: 'left' },
+    { key: 'account', label: 'Account', width: 160 },
+    { key: 'region', label: 'Region', width: 110 },
+    { key: 'mrr', label: 'MRR', width: 110, align: 'right', valueFormat: 'currency', editor: 'number', aggFunc: 'sum' },
+    { key: 'trend', label: 'Trend', width: 110, sparkline: { type: 'area' }, editable: false },
+  ],
+});
+
+// Coalesce high-frequency streaming ticks and flash changed cells
+void table.applyTransactionAsync({ update: [{ id: 'W-101', mrr: 15250 }] });
+```

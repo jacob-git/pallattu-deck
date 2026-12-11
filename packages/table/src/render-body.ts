@@ -4,8 +4,16 @@ import { isColumnEditable } from './edit-engine.js';
 import { formatTableCellValue } from './format.js';
 import type { ResolvedTableMessages } from './messages.js';
 import type { ColumnWindow } from './remote-row-model.js';
+import {
+  applyPinnedBodyCellStyle,
+  renderEmptyOrLoadingOverlay,
+  renderGroupOrFooterRow,
+} from './render-body-extras.js';
+import { attachRowDragHandle } from './row-drag.js';
+import { renderRowEditInput, type RowEditSession } from './row-editing.js';
 import type { RowHeightLayout } from './row-heights.js';
 import { getTableCellValue, type DisplayRow } from './row-model.js';
+import { renderCellSparkline } from './sparkline.js';
 import type {
   TableCellCoords,
   TableCellRenderContext,
@@ -33,14 +41,20 @@ export interface TableViewportContext {
   focusedDisplayIndex: number;
   activeCell: TableCellCoords | null;
   editingCell: TableCellCoords | null;
+  editingInitialChar?: string;
+  rowEditSession?: RowEditSession | null;
   selectedCellKeys: Set<string>;
   findMatchKeys?: Set<string>;
   activeFindKey?: string | null;
   draftChanges?: Map<string, TableDraftCellChange>;
+  flashedCells?: Map<string, 'up' | 'down' | 'neutral'>;
   rowHeight: number;
   rowLayout?: RowHeightLayout;
   overscan: number;
   selectColWidth: number;
+  dragColWidth?: number;
+  showRowDragHandle?: boolean;
+  canMoveRows?: boolean;
   getColumnWidth: (col: TableColumn) => number;
   getRowKey: (row: TableRow, fallbackIndex: number) => string;
   registerCleanup: (fn: () => void) => void;
@@ -52,9 +66,14 @@ export interface TableViewportContext {
     columnKey: string,
     displayIndex: number,
     shiftKey: boolean,
-    addRange?: boolean
+    addRange?: boolean,
+    canEdit?: boolean
   ) => void;
   onCellDoubleClick: (rowKey: string, columnKey: string) => void;
+  onMoveRowTo?: (sourceRowKey: string, targetRowKey: string) => void;
+  onRowEditFieldChange?: (columnKey: string, nextValue: unknown) => void;
+  onSaveRowEdit?: () => void;
+  onCancelRowEdit?: () => void;
   onFillHandleDrop?: (
     sourceRowKey: string,
     sourceColKey: string,
@@ -62,33 +81,13 @@ export interface TableViewportContext {
     targetColKey: string
   ) => void;
   onCellContextMenu?: (ev: MouseEvent, row: TableRow, rowKey: string, col: TableColumn) => void;
-  onEditorCommit: (rowKey: string, columnKey: string, nextValue: unknown) => void;
+  onEditorCommit: (
+    rowKey: string,
+    columnKey: string,
+    nextValue: unknown,
+    move?: 'nextCol' | 'prevCol' | 'nextRow' | 'prevRow'
+  ) => void;
   onEditorCancel: () => void;
-}
-
-function applyPinnedCellStyle(
-  cell: HTMLElement,
-  colKey: string,
-  leftOffsets: Map<string, number>,
-  rightOffsets: Map<string, number>,
-  bg: string,
-  borderColor: string
-): void {
-  const pinnedLeft = leftOffsets.get(colKey);
-  const pinnedRight = rightOffsets.get(colKey);
-  if (pinnedLeft !== undefined) {
-    cell.style.position = 'sticky';
-    cell.style.insetInlineStart = `${pinnedLeft}px`;
-    cell.style.zIndex = '1';
-    cell.style.background = bg;
-    cell.style.borderInlineEnd = `1px solid ${borderColor}`;
-  } else if (pinnedRight !== undefined) {
-    cell.style.position = 'sticky';
-    cell.style.insetInlineEnd = `${pinnedRight}px`;
-    cell.style.zIndex = '1';
-    cell.style.background = bg;
-    cell.style.borderInlineStart = `1px solid ${borderColor}`;
-  }
 }
 
 export function renderTableViewport(ctx: TableViewportContext): void {
@@ -117,13 +116,12 @@ export function renderTableViewport(ctx: TableViewportContext): void {
 
   if (total === 0) {
     if (ctx.loadFailed) return;
-    const empty = document.createElement('div');
-    empty.style.padding = '24px';
-    empty.style.textAlign = 'center';
-    empty.style.color = 'var(--pd-text-muted, #64748b)';
-    empty.textContent = ctx.loading ? ctx.messages.loadingRows : ctx.messages.noMatchingRows;
-    empty.setAttribute('role', 'status');
-    ctx.viewportEl.appendChild(empty);
+    renderEmptyOrLoadingOverlay(ctx.viewportEl, {
+      loading: ctx.loading,
+      options: ctx.options,
+      messages: ctx.messages,
+      registerCleanup: ctx.registerCleanup,
+    });
     return;
   }
 
@@ -189,144 +187,23 @@ export function renderTableViewport(ctx: TableViewportContext): void {
     rowEl.style.alignItems = entry.kind === 'detail' ? 'stretch' : 'center';
     rowEl.style.borderBottom = '1px solid var(--pd-border, #e2e8f0)';
 
-    if (entry.kind === 'group') {
-      rowEl.setAttribute('aria-expanded', String(!entry.collapsed));
-      if (i === ctx.focusedDisplayIndex) {
-        rowEl.id = ctx.viewportEl.id + '-group-' + i;
-        ctx.scrollerEl.setAttribute('aria-activedescendant', rowEl.id);
-        rowEl.style.outline = '2px solid var(--pd-accent, #2563eb)';
-        rowEl.style.outlineOffset = '-2px';
-      }
-      rowEl.style.background = 'var(--pd-surface-subtle, #f1f5f9)';
-      rowEl.style.fontWeight = '600';
-      rowEl.style.cursor = 'pointer';
-      rowEl.addEventListener('click', () => ctx.onToggleGroup(entry.groupKey));
-
-      if (ctx.options.selectable) {
-        const spacer = document.createElement('div');
-        spacer.style.position = 'sticky';
-        spacer.style.insetInlineStart = '0px';
-        spacer.style.zIndex = '1';
-        spacer.style.width = `${ctx.selectColWidth}px`;
-        spacer.style.minWidth = `${ctx.selectColWidth}px`;
-        spacer.style.flex = '0 0 auto';
-        spacer.style.background = 'var(--pd-surface-subtle, #f1f5f9)';
-        rowEl.appendChild(spacer);
-      }
-
-      for (let colIdx = 0; colIdx < ctx.visibleCols.length; colIdx++) {
-        const col = ctx.visibleCols[colIdx]!;
-        const isLast = colIdx === ctx.visibleCols.length - 1;
-        const cell = document.createElement('div');
-        cell.setAttribute('role', 'gridcell');
-        cell.setAttribute('aria-colindex', String(colIdx + 1 + (ctx.options.selectable ? 1 : 0)));
-        const width = ctx.getColumnWidth(col);
-        applyPinnedCellStyle(
-          cell,
-          col.key,
-          ctx.leftOffsets,
-          ctx.rightOffsets,
-          'var(--pd-surface-subtle, #f1f5f9)',
-          'var(--pd-border, #cbd5e1)'
-        );
-        cell.style.width = `${width}px`;
-        cell.style.minWidth = `${width}px`;
-        cell.style.boxSizing = 'border-box';
-        cell.style.flex = isLast ? trailingFlex : '0 0 auto';
-        cell.style.padding = '0 10px';
-        cell.style.overflow = 'hidden';
-        cell.style.textOverflow = 'ellipsis';
-        cell.style.whiteSpace = 'nowrap';
-        cell.style.textAlign = col.align ?? 'start';
-
-        if (colIdx === 0) {
-          const arrow = entry.collapsed ? '▸' : '▾';
-          cell.style.paddingInlineStart = `${10 + entry.depth * 16}px`;
-          const textSpan = document.createElement('span');
-          textSpan.textContent = `${arrow} ${ctx.messages.groupSummary(entry.label, entry.count.toLocaleString(ctx.options.locale))}`;
-          if (ctx.options.onExplainSubtotal) {
-            cell.style.display = 'flex';
-            cell.style.alignItems = 'center';
-            cell.style.gap = '6px';
-            textSpan.style.flex = '1 1 auto';
-            textSpan.style.minWidth = '0';
-            textSpan.style.overflow = 'hidden';
-            textSpan.style.textOverflow = 'ellipsis';
-          }
-          cell.appendChild(textSpan);
-          if (ctx.options.onExplainSubtotal) {
-            const firstKey = Object.keys(entry.subtotals)[0] ?? '';
-            const btn = document.createElement('button');
-            btn.type = 'button';
-            btn.setAttribute('data-pt-explain-subtotal', 'true');
-            btn.setAttribute('aria-label', `Explain ${entry.label} subtotal`);
-            btn.textContent = '?';
-            btn.style.flexShrink = '0';
-            btn.style.scrollMarginTop = '48px';
-            btn.style.padding = '1px 6px';
-            btn.style.fontSize = '11px';
-            btn.style.borderRadius = '999px';
-            btn.style.border = '1px solid var(--pd-border, #cbd5e1)';
-            btn.style.background = 'var(--pd-surface, #ffffff)';
-            btn.style.color = 'var(--pd-text, #0f172a)';
-            btn.style.cursor = 'pointer';
-            btn.addEventListener('click', (ev) => {
-              ev.stopPropagation();
-              ctx.options.onExplainSubtotal?.({
-                groupField: entry.groupField ?? '',
-                groupValue: entry.groupValue ?? entry.label,
-                columnKey: firstKey,
-                value: firstKey ? entry.subtotals[firstKey] : entry.count,
-                rows: entry.rows ?? [],
-              });
-            });
-            cell.appendChild(btn);
-          }
-        } else if (col.key in entry.subtotals) {
-          const subtotal = entry.subtotals[col.key]!;
-          const isCountAgg = col.aggFunc === 'count' || col.aggFunc === 'countDistinct';
-          const formatted = isCountAgg
-            ? subtotal.toLocaleString(ctx.options.locale)
-            : col.format
-              ? col.format(subtotal, {})
-              : col.valueFormat
-                ? formatTableCellValue(subtotal, col.valueFormat)
-                : subtotal.toLocaleString(ctx.options.locale);
-          if (ctx.options.onExplainSubtotal) {
-            const valSpan = document.createElement('span');
-            valSpan.textContent = formatted;
-            const btn = document.createElement('button');
-            btn.type = 'button';
-            btn.setAttribute('data-pt-explain-subtotal', 'true');
-            btn.setAttribute('data-pt-explain-column', col.key);
-            btn.setAttribute('aria-label', `Explain ${entry.label} ${col.label}`);
-            btn.textContent = '?';
-            btn.style.marginInlineStart = '6px';
-            btn.style.padding = '0 5px';
-            btn.style.fontSize = '10px';
-            btn.style.borderRadius = '999px';
-            btn.style.border = '1px solid var(--pd-border, #cbd5e1)';
-            btn.style.background = 'var(--pd-surface, #ffffff)';
-            btn.style.color = 'var(--pd-text, #0f172a)';
-            btn.style.cursor = 'pointer';
-            btn.addEventListener('click', (ev) => {
-              ev.stopPropagation();
-              ctx.options.onExplainSubtotal?.({
-                groupField: entry.groupField ?? '',
-                groupValue: entry.groupValue ?? entry.label,
-                columnKey: col.key,
-                value: subtotal,
-                rows: entry.rows ?? [],
-              });
-            });
-            cell.append(valSpan, btn);
-          } else {
-            cell.textContent = formatted;
-          }
-        }
-        rowEl.appendChild(cell);
-      }
-
+    if (entry.kind === 'group' || entry.kind === 'groupFooter') {
+      renderGroupOrFooterRow(entry, rowEl, i, {
+        options: ctx.options,
+        messages: ctx.messages,
+        viewportElId: ctx.viewportEl.id,
+        scrollerEl: ctx.scrollerEl,
+        visibleCols: ctx.visibleCols,
+        leftOffsets: ctx.leftOffsets,
+        rightOffsets: ctx.rightOffsets,
+        selectColWidth: ctx.selectColWidth,
+        dragColWidth: ctx.dragColWidth ?? 0,
+        showRowDragHandle: Boolean(ctx.showRowDragHandle),
+        focusedDisplayIndex: ctx.focusedDisplayIndex,
+        hasVirtualizedCols: Boolean(ctx.columnWindow?.virtualized),
+        getColumnWidth: ctx.getColumnWidth,
+        onToggleGroup: ctx.onToggleGroup,
+      });
       fragment.appendChild(rowEl);
       continue;
     }
@@ -388,13 +265,60 @@ export function renderTableViewport(ctx: TableViewportContext): void {
       rowEl.style.outline = '1px solid var(--pd-accent, #2563eb)';
       rowEl.style.outlineOffset = '-1px';
     }
+    if (ctx.options.getRowClass) {
+      const cls = ctx.options.getRowClass(row, entry.dataIndex);
+      if (cls) rowEl.classList.add(...cls.split(/\s+/).filter(Boolean));
+    }
+    if (ctx.options.getRowStyle) {
+      const st = ctx.options.getRowStyle(row, entry.dataIndex);
+      if (st) Object.assign(rowEl.style, st);
+    }
+
+    const dragW = ctx.showRowDragHandle ? (ctx.dragColWidth ?? 28) : 0;
+    const colIndexOffset = (ctx.showRowDragHandle ? 1 : 0) + (ctx.options.selectable ? 1 : 0);
+
+    if (ctx.showRowDragHandle) {
+      const dragCell = document.createElement('div');
+      dragCell.setAttribute('role', 'gridcell');
+      dragCell.setAttribute('aria-colindex', '1');
+      dragCell.dataset.ptRowDragHandle = rowKey;
+      dragCell.title = ctx.messages.dragRowHandle;
+      dragCell.setAttribute('aria-label', ctx.messages.dragRowHandle);
+      dragCell.textContent = '⋮⋮';
+      dragCell.style.cssText = [
+        'position:sticky',
+        'inset-inline-start:0px',
+        'z-index:1',
+        `width:${dragW}px`,
+        `min-width:${dragW}px`,
+        'height:100%',
+        'flex:0 0 auto',
+        'display:flex',
+        'align-items:center',
+        'justify-content:center',
+        `background:${rowBg}`,
+        'color:var(--pd-text-muted, #64748b)',
+        `cursor:${ctx.canMoveRows ? 'grab' : 'not-allowed'}`,
+        `opacity:${ctx.canMoveRows ? '1' : '0.4'}`,
+        'user-select:none',
+      ].join(';');
+      if (ctx.canMoveRows && ctx.onMoveRowTo) {
+        attachRowDragHandle(dragCell, {
+          rowKey,
+          rowLabel: rowKey,
+          viewportEl: ctx.viewportEl,
+          onMoveRowTo: ctx.onMoveRowTo,
+        });
+      }
+      rowEl.appendChild(dragCell);
+    }
 
     if (ctx.options.selectable) {
       const selCell = document.createElement('div');
       selCell.setAttribute('role', 'gridcell');
-      selCell.setAttribute('aria-colindex', '1');
+      selCell.setAttribute('aria-colindex', String(ctx.showRowDragHandle ? 2 : 1));
       selCell.style.position = 'sticky';
-      selCell.style.insetInlineStart = '0px';
+      selCell.style.insetInlineStart = `${dragW}px`;
       selCell.style.zIndex = '1';
       selCell.style.width = `${ctx.selectColWidth}px`;
       selCell.style.minWidth = `${ctx.selectColWidth}px`;
@@ -476,7 +400,7 @@ export function renderTableViewport(ctx: TableViewportContext): void {
         !ctx.columnWindow?.virtualized && colIdx + colSpanCount - 1 === ctx.visibleCols.length - 1;
       const cell = document.createElement('div');
       cell.setAttribute('role', 'gridcell');
-      cell.setAttribute('aria-colindex', String(colIdx + 1 + (ctx.options.selectable ? 1 : 0)));
+      cell.setAttribute('aria-colindex', String(colIdx + 1 + colIndexOffset));
       if (colSpanCount > 1) {
         cell.setAttribute('aria-colspan', String(colSpanCount));
       }
@@ -533,12 +457,15 @@ export function renderTableViewport(ctx: TableViewportContext): void {
       const isFindActive = ctx.activeFindKey === cellId;
       const isEditing =
         ctx.editingCell?.rowKey === actionRowKey && ctx.editingCell?.columnKey === col.key;
+      const isRowEditing =
+        ctx.options.editMode === 'row' && ctx.rowEditSession?.rowKey === actionRowKey;
       const canEdit = isColumnEditable(ctx.options, col, actionRow);
+      const flashDir = ctx.flashedCells?.get(cellId);
 
       const cellBg = isInRange
         ? 'color-mix(in srgb, var(--pd-accent, #2563eb) 14%, var(--pd-surface, #ffffff))'
         : rowBg;
-      applyPinnedCellStyle(
+      applyPinnedBodyCellStyle(
         cell,
         col.key,
         ctx.leftOffsets,
@@ -549,6 +476,15 @@ export function renderTableViewport(ctx: TableViewportContext): void {
       if (isInRange) {
         cell.dataset.ptCellInRange = 'true';
         cell.style.background = cellBg;
+      }
+      if (flashDir) {
+        cell.dataset.ptCellFlash = flashDir;
+        cell.style.background =
+          flashDir === 'up'
+            ? 'color-mix(in srgb, #16a34a 22%, var(--pd-surface, #ffffff))'
+            : flashDir === 'down'
+              ? 'color-mix(in srgb, #dc2626 20%, var(--pd-surface, #ffffff))'
+              : 'color-mix(in srgb, var(--pd-accent, #2563eb) 20%, var(--pd-surface, #ffffff))';
       }
       if (isFindMatch) {
         cell.dataset.ptFindMatch = 'true';
@@ -626,13 +562,34 @@ export function renderTableViewport(ctx: TableViewportContext): void {
         rowIndex: actionDataIndex,
       };
 
-      if (isEditing && canEdit) {
-        const editorInstance = createBuiltinCellEditor({
-          ...renderCtx,
-          commit: (nextValue) => ctx.onEditorCommit(actionRowKey, col.key, nextValue),
-          cancel: () => ctx.onEditorCancel(),
-          allowInvalidCommit: ctx.options.editMode === 'batch',
-        }, ctx.messages);
+      if (isRowEditing && canEdit && ctx.rowEditSession && ctx.onRowEditFieldChange && ctx.onSaveRowEdit && ctx.onCancelRowEdit) {
+        cell.style.padding = '2px 4px';
+        const rowInput = renderRowEditInput({
+          column: col,
+          session: ctx.rowEditSession,
+          messages: ctx.messages,
+          onFieldChange: ctx.onRowEditFieldChange,
+          onSave: ctx.onSaveRowEdit,
+          onCancel: ctx.onCancelRowEdit,
+        });
+        cell.appendChild(rowInput);
+        if (col.key === ctx.activeCell?.columnKey) {
+          focusEditorFn = () => rowInput.focus();
+        }
+      } else if (isEditing && canEdit) {
+        const editorInstance = createBuiltinCellEditor(
+          {
+            ...renderCtx,
+            initialChar: ctx.editingInitialChar,
+            commit: (nextValue) => ctx.onEditorCommit(actionRowKey, col.key, nextValue),
+            commitAndMove: (nextValue, move) =>
+              ctx.onEditorCommit(actionRowKey, col.key, nextValue, move),
+            cancel: () => ctx.onEditorCancel(),
+            allowInvalidCommit: ctx.options.editMode === 'batch',
+          },
+          ctx.messages,
+          { enterNavigatesVertically: ctx.options.enterNavigatesVertically }
+        );
         cell.appendChild(editorInstance.element);
         if (editorInstance.destroy) {
           ctx.registerCleanup(editorInstance.destroy);
@@ -641,6 +598,14 @@ export function renderTableViewport(ctx: TableViewportContext): void {
           focusEditorFn = editorInstance.focus;
         }
       } else {
+        if (col.cellClass) {
+          const cls = typeof col.cellClass === 'function' ? col.cellClass(renderCtx) : col.cellClass;
+          if (cls) cell.classList.add(...cls.split(/\s+/).filter(Boolean));
+        }
+        if (col.cellStyle) {
+          const st = typeof col.cellStyle === 'function' ? col.cellStyle(renderCtx) : col.cellStyle;
+          if (st) Object.assign(cell.style, st);
+        }
         cell.addEventListener('click', (ev) => {
           if (continuedAnchor) {
             ev.stopPropagation();
@@ -650,7 +615,8 @@ export function renderTableViewport(ctx: TableViewportContext): void {
             col.key,
             actionDisplayIndex,
             ev.shiftKey,
-            ev.ctrlKey || ev.metaKey
+            ev.ctrlKey || ev.metaKey,
+            canEdit
           );
         });
         if (canEdit) {
@@ -735,14 +701,20 @@ export function renderTableViewport(ctx: TableViewportContext): void {
               ctx.registerCleanup(rendered.destroy);
             }
           }
+        } else if (col.sparkline) {
+          cell.style.display = 'flex';
+          cell.style.alignItems = 'center';
+          cell.appendChild(renderCellSparkline(raw, col.sparkline));
         } else {
           const formatted = col.format
             ? col.format(raw, row)
             : col.valueFormat
               ? formatTableCellValue(raw, col.valueFormat)
-              : raw === null || raw === undefined
-                ? ''
-                : String(raw);
+              : Array.isArray(raw)
+                ? raw.join(', ')
+                : raw === null || raw === undefined
+                  ? ''
+                  : String(raw);
 
           if (col.thresholds && typeof raw === 'number' && Number.isFinite(raw)) {
             for (const rule of col.thresholds) {

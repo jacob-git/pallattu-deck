@@ -28,6 +28,20 @@ export function resolveEditorType(column: TableColumn, currentValue: unknown): T
   return 'text';
 }
 
+export function parseValueForColumn(
+  raw: string,
+  column: TableColumn,
+  row: TableRow,
+  currentValue: unknown,
+  messages: TableMessages = defaultTableMessages
+): { ok: true; value: unknown } | { ok: false; error: string } {
+  if (typeof column.valueParser === 'function') {
+    return { ok: true, value: column.valueParser(raw, row, column) };
+  }
+  const editorType = resolveEditorType(column, currentValue);
+  return parseValueForEditor(raw, editorType, column.editorOptions, messages);
+}
+
 export function parseValueForEditor(
   raw: string,
   editorType: TableEditorType,
@@ -63,7 +77,7 @@ export function parseValueForEditor(
     return { ok: true, value: trimmed };
   }
 
-  if (editorType === 'select' && editorOptions && editorOptions.length > 0) {
+  if ((editorType === 'select' || editorType === 'autocomplete') && editorOptions && editorOptions.length > 0) {
     const allowed = editorOptions.map((opt) => (typeof opt === 'string' ? opt : opt.value));
     if (!allowed.includes(trimmed)) {
       return { ok: false, error: (messages.invalidOption ?? defaultTableMessages.invalidOption)(raw) };
@@ -71,14 +85,41 @@ export function parseValueForEditor(
     return { ok: true, value: trimmed };
   }
 
+  if (editorType === 'multiselect') {
+    const parts = trimmed === '' ? [] : trimmed.split(',').map((s) => s.trim()).filter(Boolean);
+    if (editorOptions && editorOptions.length > 0) {
+      const allowed = new Set(editorOptions.map((opt) => (typeof opt === 'string' ? opt : opt.value)));
+      const invalid = parts.find((p) => !allowed.has(p));
+      if (invalid !== undefined) {
+        return { ok: false, error: (messages.invalidOption ?? defaultTableMessages.invalidOption)(invalid) };
+      }
+    }
+    return { ok: true, value: parts };
+  }
+
   return { ok: true, value: raw };
+}
+
+function applySingleChange(
+  target: TableRow,
+  ch: TableCellChange,
+  col: TableColumn | undefined
+): TableRow {
+  if (col && typeof col.valueSetter === 'function') {
+    const res = col.valueSetter(target, ch.nextValue, col);
+    if (res && typeof res === 'object') return res;
+    return target;
+  }
+  target[ch.columnKey] = ch.nextValue;
+  return target;
 }
 
 export function applyChangesToRows(
   rows: TableRow[],
   options: TableOptions,
   changes: TableCellChange[],
-  mutateRows = false
+  mutateRows = false,
+  columnsByKey?: ReadonlyMap<string, TableColumn>
 ): TableRow[] {
   if (changes.length === 0) return rows;
   const byRowKey = new Map<string, TableCellChange[]>();
@@ -94,7 +135,7 @@ export function applyChangesToRows(
       const rowChanges = byRowKey.get(key);
       if (!rowChanges) return;
       for (const ch of rowChanges) {
-        row[ch.columnKey] = ch.nextValue;
+        applySingleChange(row, ch, columnsByKey?.get(ch.columnKey));
       }
     });
     return rows;
@@ -104,9 +145,9 @@ export function applyChangesToRows(
     const key = getTableRowKey(options, row, idx);
     const rowChanges = byRowKey.get(key);
     if (!rowChanges) return row;
-    const copy: TableRow = { ...row };
+    let copy: TableRow = { ...row };
     for (const ch of rowChanges) {
-      copy[ch.columnKey] = ch.nextValue;
+      copy = applySingleChange(copy, ch, columnsByKey?.get(ch.columnKey));
     }
     return copy;
   });

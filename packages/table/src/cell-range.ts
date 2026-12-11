@@ -2,8 +2,7 @@ import {
   computeSelectionSummary,
   isColumnEditable,
   parseTsvClipboard,
-  parseValueForEditor,
-  resolveEditorType,
+  parseValueForColumn,
   serializeGridToTsv,
 } from './edit-engine.js';
 import type { ResolvedTableMessages } from './messages.js';
@@ -189,7 +188,8 @@ export function extractSelectedRangeData(params: {
 export function buildSelectionTsv(
   coords: TableCellCoords[],
   columns: TableColumn[],
-  findDataRowByKey: FindDataRowByKey
+  findDataRowByKey: FindDataRowByKey,
+  includeHeaders = false
 ): string {
   if (coords.length === 0) return '';
   const colByKey = new Map(columns.map((c) => [c.key, c]));
@@ -211,7 +211,14 @@ export function buildSelectionTsv(
       : undefined;
     byRow.get(c.rowKey)!.set(c.columnKey, val);
   }
-  const grid = rowOrder.map((rk) => colOrder.map((ck) => byRow.get(rk)!.get(ck)));
+  const grid: unknown[][] = rowOrder.map((rk) => colOrder.map((ck) => byRow.get(rk)!.get(ck)));
+  if (includeHeaders) {
+    const headerRow = colOrder.map((ck) => {
+      const col = colByKey.get(ck);
+      return col?.label ?? ck;
+    });
+    grid.unshift(headerRow);
+  }
   return serializeGridToTsv(grid);
 }
 
@@ -262,14 +269,14 @@ export function buildPasteChanges(params: {
         continue;
       }
       const raw = line[cOffset]!;
-      const editorType = resolveEditorType(col, entry.row[col.key]);
-      const parsed = parseValueForEditor(raw, editorType, col.editorOptions, messages);
+      const curVal = getTableCellValue(entry.row, col);
+      const parsed = parseValueForColumn(raw, col, entry.row, curVal, messages);
       if (!parsed.ok) {
         rejected.push(`Row ${rk} (${col.key}): ${parsed.error}`);
         continue;
       }
       const validationErr = col.validate?.(parsed.value, {
-        value: entry.row[col.key],
+        value: curVal,
         row: entry.row,
         rowKey: rk,
         column: col,
@@ -279,11 +286,11 @@ export function buildPasteChanges(params: {
         rejected.push(`Row ${rk} (${col.key}): ${validationErr}`);
         continue;
       }
-      if (entry.row[col.key] !== parsed.value) {
+      if (curVal !== parsed.value) {
         changes.push({
           rowKey: rk,
           columnKey: col.key,
-          previousValue: entry.row[col.key],
+          previousValue: curVal,
           nextValue: parsed.value,
           row: entry.row,
         });

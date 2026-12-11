@@ -1,3 +1,4 @@
+import { AsyncTransactionBatcher, diffUpdatedRows } from './async-transactions.js';
 import {
   buildFillDownChanges,
   buildFillRightChanges,
@@ -12,8 +13,11 @@ import { openCalculatedColumnEditor } from './calc-column-editor.js';
 import { fitViewportWidths, measureColumnWidths } from './column-sizing.js';
 import { buildTablePrintHtml, toCsv } from './csv.js';
 import { toXlsx } from './xlsx.js';
+import { openColumnFilterPopover, renderActiveFilterChips } from './filter-popover.js';
 import { formatTableCellValue, withTableLocale } from './format.js';
+import { openColumnHeaderMenu } from './header-interactions.js';
 import { resolveTableMessages, type ResolvedTableMessages } from './messages.js';
+import { renderGroupPanel, renderSideBar, renderStatusBar } from './panels.js';
 import {
   PIVOT_KEY_FIELD,
   PIVOT_SUBTOTAL_FIELD,
@@ -25,6 +29,7 @@ import {
   EditHistoryStack,
   applyChangesToRows,
   isColumnEditable,
+  resolveEditorType,
 } from './edit-engine.js';
 import {
   RemoteRowModel,
@@ -41,6 +46,15 @@ import {
 } from './remote-view.js';
 import { renderTableViewport } from './render-body.js';
 import { renderTableHeader } from './render-header.js';
+import {
+  buildRowEditChanges,
+  createDefaultNewRow,
+  createRowEditSession,
+  renderRowEditBar,
+  updateRowEditField,
+  validateRowEditSession,
+  type RowEditSession,
+} from './row-editing.js';
 import { buildRowHeightLayout, type RowHeightLayout } from './row-heights.js';
 import {
   buildDisplayRows,
@@ -63,9 +77,11 @@ import {
   openTableContextMenu,
   renderTableDraftBar,
   renderTableEditBanner,
+  renderTablePinnedBottomRows,
   renderTablePinnedRecords,
 } from './table-overlays.js';
 import type {
+  TableAsyncTransactionResult,
   TableCalculatedColumn,
   TableCellChange,
   TableCellCoords,
@@ -85,6 +101,7 @@ import type {
   TableSelectionDescriptor,
   TableSelectionMode,
   TableSelectionSummary,
+  TableSideBarPanelId,
   TableSort,
   TableState,
   TableXlsxExportOptions,
@@ -121,6 +138,8 @@ export class PallattuTable {
   private rangeAnchor: TableCellCoords | null = null;
   private cellRanges: TableCellRange[] = [];
   private editingCell: TableCellCoords | null = null;
+  private editingInitialChar: string | undefined;
+  private rowEditSession: RowEditSession | null = null;
   private editHistory = new EditHistoryStack();
   private draftChanges = new Map<string, TableDraftCellChange>();
   private lastDraftStatusText: string | null = null;
@@ -135,13 +154,28 @@ export class PallattuTable {
   private processedRows: TableRow[] = [];
   private displayRows: DisplayRow[] = [];
   private collapsedGroups = new Set<string>();
+  private expandedGroups = new Set<string>();
   private expandedDetailKeys = new Set<string>();
   private totalsEl: HTMLElement;
+  private pinnedBottomEl: HTMLElement;
   private contextMenuClose: (() => void) | null = null;
+  private filterPopoverClose: (() => void) | null = null;
+  private headerMenuClose: (() => void) | null = null;
 
   private rootEl: HTMLElement;
   private controlsEl: HTMLElement;
+  private groupPanelEl: HTMLElement;
+  private filterChipsEl: HTMLElement;
   private pivotPanelEl: HTMLElement;
+  private rowEditBarEl: HTMLElement;
+  private bodyWrapEl: HTMLElement;
+  private sideBarEl: HTMLElement;
+  private statusBarEl: HTMLElement;
+  private sideBarActivePanel: TableSideBarPanelId | null = null;
+  private deleteSelectedBtn: HTMLButtonElement | null = null;
+  private flashedCells = new Map<string, 'up' | 'down' | 'neutral'>();
+  private flashTimer: ReturnType<typeof setTimeout> | null = null;
+  private asyncBatcher: AsyncTransactionBatcher;
   private pivotConfig: TablePivotConfig | null = null;
   private pivotPanelOpen = false;
   private pivotResult: TablePivotResult | null = null;
@@ -167,6 +201,8 @@ export class PallattuTable {
   private paginationEl: HTMLElement;
   private remoteBannerEl: HTMLElement;
   private resizeObserver: ResizeObserver | null = null;
+  private lastObservedWidth = -1;
+  private lastObservedHeight = -1;
   private destroyed = false;
   private dataEpoch = 0;
   private commitSeq = 0;
@@ -196,6 +232,13 @@ export class PallattuTable {
     if (options.pivot) {
       this.pivotConfig = normalizePivotConfig(options.pivot);
     }
+    if (typeof options.sideBar === 'object' && options.sideBar?.defaultPanel) {
+      this.sideBarActivePanel = options.sideBar.defaultPanel;
+    }
+    this.asyncBatcher = new AsyncTransactionBatcher(
+      () => this.options.asyncTransactionWaitMs ?? 50,
+      (merged) => this.commitAsyncTransactionBatch(merged)
+    );
     this.resolveColumns();
     this.columnOrder = this.columns.map((c) => c.key);
     for (const col of this.columns) {
@@ -231,8 +274,23 @@ export class PallattuTable {
     this.controlsEl.style.gap = '8px';
     this.controlsEl.style.paddingBottom = '8px';
 
+    this.groupPanelEl = document.createElement('div');
+    this.groupPanelEl.style.cssText =
+      'display:none;align-items:center;flex-wrap:wrap;gap:6px;padding:6px 10px;margin-bottom:6px;border-radius:6px;border:1px dashed var(--pd-border, #cbd5e1);background:var(--pd-surface-subtle, #f8fafc);font-size:12px';
+
+    this.filterChipsEl = document.createElement('div');
+    this.filterChipsEl.style.cssText =
+      'display:none;align-items:center;flex-wrap:wrap;gap:6px;padding-bottom:6px';
+
     this.pivotPanelEl = document.createElement('div');
     this.pivotPanelEl.style.display = 'none';
+
+    this.rowEditBarEl = document.createElement('div');
+    this.rowEditBarEl.className = 'pt-table-row-edit-bar';
+    this.rowEditBarEl.setAttribute('data-pt-row-edit-bar', 'true');
+    this.rowEditBarEl.setAttribute('role', 'status');
+    this.rowEditBarEl.style.cssText =
+      'display:none;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:6px 10px;margin-bottom:6px;border-radius:6px;font-size:12px;color:var(--pd-text, #0f172a)';
 
     this.countEl = document.createElement('span');
     this.countEl.style.fontSize = '12px';
@@ -332,6 +390,11 @@ export class PallattuTable {
     this.viewportEl.style.right = '0';
     this.viewportEl.style.top = '0';
 
+    this.pinnedBottomEl = document.createElement('div');
+    this.pinnedBottomEl.setAttribute('data-pt-pinned-bottom', 'true');
+    this.pinnedBottomEl.style.cssText =
+      'display:none;position:sticky;bottom:34px;z-index:3;background:var(--pd-surface-subtle, #f8fafc)';
+
     this.totalsEl = document.createElement('div');
     this.totalsEl.setAttribute('data-pt-totals-row', 'true');
     this.totalsEl.setAttribute('role', 'row');
@@ -347,7 +410,18 @@ export class PallattuTable {
     this.totalsEl.style.height = '34px';
 
     this.spacerEl.appendChild(this.viewportEl);
-    this.scrollerEl.append(this.headerWrapEl, this.spacerEl, this.totalsEl);
+    this.scrollerEl.append(this.headerWrapEl, this.spacerEl, this.pinnedBottomEl, this.totalsEl);
+
+    this.bodyWrapEl = document.createElement('div');
+    this.bodyWrapEl.style.cssText = 'display:flex;flex:1;min-height:0;min-width:0;gap:0';
+    this.scrollerEl.style.minWidth = '0';
+    this.sideBarEl = document.createElement('div');
+    this.sideBarEl.style.display = 'none';
+    this.bodyWrapEl.append(this.scrollerEl, this.sideBarEl);
+
+    this.statusBarEl = document.createElement('div');
+    this.statusBarEl.style.cssText =
+      'display:none;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:6px 8px;margin-top:6px;border-radius:6px;border:1px solid var(--pd-border, #e2e8f0);background:var(--pd-surface-subtle, #f8fafc);font-size:12px;color:var(--pd-text-muted, #64748b)';
 
     this.remoteBannerEl = document.createElement('div');
     this.remoteBannerEl.setAttribute('data-pt-remote-banner', 'true');
@@ -399,13 +473,17 @@ export class PallattuTable {
     this.pinnedRecordsEl.style.cssText = 'max-height:35%;overflow:auto';
     this.rootEl.append(
       this.controlsEl,
+      this.groupPanelEl,
+      this.filterChipsEl,
       this.pivotPanelEl,
+      this.rowEditBarEl,
       this.draftBarEl,
       this.editBannerEl,
       this.remoteBannerEl,
       this.pinnedRecordsEl,
-      this.scrollerEl,
-      this.paginationEl
+      this.bodyWrapEl,
+      this.paginationEl,
+      this.statusBarEl
     );
     this.container.appendChild(this.rootEl);
 
@@ -415,7 +493,13 @@ export class PallattuTable {
 
     if (typeof ResizeObserver !== 'undefined') {
       this.resizeObserver = new ResizeObserver(() => {
-        this.renderHeader();
+        const w = this.scrollerEl.clientWidth;
+        const h = this.scrollerEl.clientHeight;
+        if (w === this.lastObservedWidth && h === this.lastObservedHeight) return;
+        const widthChanged = w !== this.lastObservedWidth;
+        this.lastObservedWidth = w;
+        this.lastObservedHeight = h;
+        if (widthChanged) this.renderHeader();
         this.renderVisibleRows();
       });
       this.resizeObserver.observe(this.scrollerEl);
@@ -430,6 +514,7 @@ export class PallattuTable {
       this.renderHeader();
       this.renderVisibleRows();
     }
+    this.syncPanels();
   }
 
   update(nextOptions: TableOptions): void {
@@ -441,6 +526,9 @@ export class PallattuTable {
     if (nextOptions.pivot !== this.options.pivot) {
       this.pivotConfig = nextOptions.pivot ? normalizePivotConfig(nextOptions.pivot) : null;
     }
+    if (typeof nextOptions.sideBar === 'object' && nextOptions.sideBar?.defaultPanel !== undefined && !this.sideBarActivePanel) {
+      this.sideBarActivePanel = nextOptions.sideBar.defaultPanel ?? null;
+    }
     this.options = nextOptions;
     this.messages = resolveTableMessages(nextOptions.messages);
     this.scrollerEl.setAttribute('aria-label', this.messages.gridLabel);
@@ -449,6 +537,7 @@ export class PallattuTable {
       this.dataEpoch += 1;
       this.cellCommitTracks.clear();
       this.editingCell = null;
+      this.rowEditSession = null;
     }
     this.resolveColumns();
     this.syncColumnOrderWithColumns();
@@ -467,6 +556,7 @@ export class PallattuTable {
     this.renderHeader();
     this.renderVisibleRows();
     this.renderTotalsRow();
+    this.syncPanels();
   }
 
   setRows(rows: TableRow[]): void {
@@ -475,6 +565,7 @@ export class PallattuTable {
     this.draftChanges.clear();
     this.lastDraftStatusText = null;
     this.editingCell = null;
+    this.rowEditSession = null;
     this.options = { ...this.options, rows };
     this.resolveColumns();
     this.syncColumnOrderWithColumns();
@@ -483,6 +574,7 @@ export class PallattuTable {
     this.renderHeader();
     this.renderVisibleRows();
     this.renderTotalsRow();
+    this.syncPanels();
   }
 
   applyTransaction(tx: TableRowTransaction): {
@@ -494,13 +586,78 @@ export class PallattuTable {
     this.dataEpoch += 1;
     this.cellCommitTracks.clear();
     this.editingCell = null;
+    this.rowEditSession = null;
     this.options = { ...this.options, rows: result.rows };
     this.resolveColumns();
     this.syncColumnOrderWithColumns();
     this.recomputeRows();
     this.renderHeader();
     this.renderVisibleRows();
+    this.syncPanels();
     return { added: result.added, updated: result.updated, removed: result.removed };
+  }
+
+  applyTransactionAsync(tx: TableRowTransaction): Promise<TableAsyncTransactionResult> {
+    return this.asyncBatcher.enqueue(tx);
+  }
+
+  flushAsyncTransactions(): TableAsyncTransactionResult | null {
+    return this.asyncBatcher.flush();
+  }
+
+  private commitAsyncTransactionBatch(merged: TableRowTransaction): TableAsyncTransactionResult {
+    const prevRows = this.options.rows;
+    const result = applyRowTransaction(prevRows, this.options, merged);
+    const changedCells = diffUpdatedRows(
+      prevRows,
+      merged.update ?? [],
+      (row, idx) => getTableRowKey(this.options, row, idx),
+      this.columns,
+      this.options
+    );
+    this.dataEpoch += 1;
+    this.cellCommitTracks.clear();
+    this.editingCell = null;
+    this.rowEditSession = null;
+    this.options = { ...this.options, rows: result.rows };
+    this.resolveColumns();
+    this.syncColumnOrderWithColumns();
+    this.recomputeRows();
+    this.renderHeader();
+    this.renderVisibleRows();
+    this.syncPanels();
+    if (changedCells.length > 0) {
+      this.flashCells(changedCells);
+    }
+    return {
+      add: merged.add ?? [],
+      update: merged.update ?? [],
+      remove: merged.remove ?? [],
+      changedCells,
+    };
+  }
+
+  flashCells(
+    cells: Array<{ rowKey: string; columnKey: string; direction?: 'up' | 'down' | 'neutral' }>,
+    durationMs = 900
+  ): void {
+    if (this.flashTimer !== null) {
+      clearTimeout(this.flashTimer);
+      this.flashTimer = null;
+    }
+    this.flashedCells.clear();
+    for (const c of cells) {
+      this.flashedCells.set(`${c.rowKey}::${c.columnKey}`, c.direction ?? 'neutral');
+    }
+    this.renderVisibleRows(false);
+    if (this.flashedCells.size > 0 && durationMs > 0) {
+      this.flashTimer = setTimeout(() => {
+        this.flashTimer = null;
+        if (this.destroyed) return;
+        this.flashedCells.clear();
+        this.renderVisibleRows(false);
+      }, durationMs);
+    }
   }
 
   setPage(page: number): void {
@@ -698,6 +855,38 @@ export class PallattuTable {
     this.emitFilterChange();
   }
 
+  setGroupBy(groupBy: string | string[] | undefined): void {
+    const normalized = Array.isArray(groupBy) ? groupBy.filter(Boolean) : groupBy;
+    this.groupBy = Array.isArray(normalized) && normalized.length === 0 ? undefined : normalized;
+    this.collapsedGroups.clear();
+    this.expandedGroups.clear();
+    this.recomputeRows();
+    this.renderHeader();
+    this.renderVisibleRows();
+    this.syncPanels();
+    this.emitStateChange();
+  }
+
+  setSideBarPanel(panel: TableSideBarPanelId | null): void {
+    this.sideBarActivePanel = panel;
+    this.syncPanels();
+  }
+
+  clearAllFilters(): void {
+    this.columnFilterValues.clear();
+    this.filterExpression = null;
+    this.searchQuery = '';
+    if (this.searchInputEl) this.searchInputEl.value = '';
+    this.resetAllMatchingSelectionOnFilterChange();
+    this.currentPage = 0;
+    this.scrollerEl.scrollTop = 0;
+    this.recomputeRows();
+    this.renderHeader();
+    this.renderVisibleRows();
+    this.syncPanels();
+    this.emitFilterChange();
+  }
+
   setColumnFilter(key: string, filter: TableColumnFilter | null): void {
     if (filter === null || (typeof filter === 'string' && filter.trim() === '')) {
       this.columnFilterValues.delete(key);
@@ -709,6 +898,7 @@ export class PallattuTable {
     this.recomputeRows();
     this.renderHeader();
     this.renderVisibleRows();
+    this.syncPanels();
     this.emitFilterChange();
   }
 
@@ -746,6 +936,12 @@ export class PallattuTable {
 
   fitColumnsToContent(): void {
     this.applyColumnWidths(measureColumnWidths(this.getVisibleColumns(), this.processedRows, getComputedStyle(this.rootEl)));
+  }
+
+  fitColumnToContent(key: string): void {
+    const col = this.columns.find((c) => c.key === key);
+    if (!col) return;
+    this.applyColumnWidths(measureColumnWidths([col], this.processedRows, getComputedStyle(this.rootEl)));
   }
 
   fitColumnsToViewport(): void {
@@ -801,6 +997,24 @@ export class PallattuTable {
     const to = keys.indexOf(neighbor);
     [keys[from], keys[to]] = [keys[to]!, keys[from]!];
     this.rowOrder = keys.filter((key): key is string => key !== null);
+    this.recomputeRows();
+    this.renderHeader();
+    this.renderVisibleRows();
+    this.emitStateChange();
+    return true;
+  }
+
+  moveRowTo(sourceRowKey: string, targetRowKey: string): boolean {
+    if (!this.canMoveRows() || sourceRowKey === targetRowKey) return false;
+    const ordered = this.getOrderedLocalRows();
+    const sourceIndices = new Map(this.options.rows.map((row, index) => [row, index]));
+    const keys = ordered.map((row) => getTableRowKey(this.options, row, sourceIndices.get(row)!));
+    const fromIdx = keys.indexOf(sourceRowKey);
+    const toIdx = keys.indexOf(targetRowKey);
+    if (fromIdx === -1 || toIdx === -1) return false;
+    const [moved] = keys.splice(fromIdx, 1);
+    keys.splice(toIdx, 0, moved!);
+    this.rowOrder = keys;
     this.recomputeRows();
     this.renderHeader();
     this.renderVisibleRows();
@@ -892,6 +1106,7 @@ export class PallattuTable {
     this.updateCountText();
     this.renderHeader();
     this.renderVisibleRows();
+    this.syncPanels();
     this.emitSelectionChange();
     this.emitStateChange();
   }
@@ -907,6 +1122,7 @@ export class PallattuTable {
     this.updateCountText();
     this.renderHeader();
     this.renderVisibleRows();
+    this.syncPanels();
     this.emitSelectionChange();
     this.emitStateChange();
   }
@@ -918,6 +1134,7 @@ export class PallattuTable {
     this.updateCountText();
     this.renderHeader();
     this.renderVisibleRows();
+    this.syncPanels();
     this.emitSelectionChange();
     this.emitStateChange();
   }
@@ -1018,6 +1235,9 @@ export class PallattuTable {
       sheetName: options?.sheetName ?? this.messages.exportTitle,
       includeTotals: options?.includeTotals ?? Boolean(this.options.pinnedTotals),
       escapeFormulas: options?.escapeFormulas ?? true,
+      freezeHeader: options?.freezeHeader,
+      autoFilter: options?.autoFilter,
+      columnWidths: options?.columnWidths,
     });
   }
 
@@ -1055,6 +1275,12 @@ export class PallattuTable {
 
   destroy(): void {
     this.closeContextMenu();
+    this.closePopups();
+    if (this.flashTimer !== null) {
+      clearTimeout(this.flashTimer);
+      this.flashTimer = null;
+    }
+    this.asyncBatcher.destroy();
     this.destroyed = true;
     this.dataEpoch += 1;
     this.cellCommitTracks.clear();
@@ -1162,8 +1388,11 @@ export class PallattuTable {
     );
   }
 
-  startCellEdit(rowKey: string, columnKey: string): boolean {
+  startCellEdit(rowKey: string, columnKey: string, initialChar?: string): boolean {
     if (this.isPivotActive()) return false;
+    if (this.options.editMode === 'row') {
+      return this.startRowEdit(rowKey, columnKey);
+    }
     const col = this.columns.find((c) => c.key === columnKey);
     const rowEntry = this.findDataRowByKey(rowKey);
     if (!col || !rowEntry) return false;
@@ -1171,6 +1400,7 @@ export class PallattuTable {
     this.activeCell = { rowKey, columnKey };
     this.rangeAnchor = { rowKey, columnKey };
     this.editingCell = { rowKey, columnKey };
+    this.editingInitialChar = initialChar;
     this.renderVisibleRows();
     return true;
   }
@@ -1178,8 +1408,140 @@ export class PallattuTable {
   cancelCellEdit(): void {
     if (!this.editingCell) return;
     this.editingCell = null;
+    this.editingInitialChar = undefined;
     this.renderVisibleRows();
     this.scrollerEl.focus();
+  }
+
+  getEditingRowKey(): string | null {
+    return this.rowEditSession?.rowKey ?? null;
+  }
+
+  startRowEdit(rowKey: string, columnKey?: string): boolean {
+    if (this.isPivotActive() || this.remoteModel) return false;
+    const entry = this.findDataRowByKey(rowKey);
+    if (!entry) return false;
+    const hasEditable = this.columns.some((col) => isColumnEditable(this.options, col, entry.row));
+    if (!hasEditable) return false;
+    this.editingCell = null;
+    this.rowEditSession = createRowEditSession(rowKey, entry.row, entry.index, this.columns, this.options);
+    const focusCol =
+      columnKey ??
+      this.getVisibleColumns().find((col) => isColumnEditable(this.options, col, entry.row))?.key;
+    if (focusCol) {
+      this.activeCell = { rowKey, columnKey: focusCol };
+      this.rangeAnchor = { rowKey, columnKey: focusCol };
+    }
+    this.syncPanels();
+    this.renderVisibleRows();
+    return true;
+  }
+
+  cancelRowEdit(): void {
+    if (!this.rowEditSession) return;
+    this.rowEditSession = null;
+    this.syncPanels();
+    this.renderVisibleRows();
+    this.scrollerEl.focus();
+  }
+
+  async commitRowEdit(): Promise<boolean> {
+    const session = this.rowEditSession;
+    if (!session || session.saving) return false;
+    const valid = validateRowEditSession(session, this.columns, this.options);
+    if (!valid) {
+      this.syncPanels();
+      this.renderVisibleRows();
+      return false;
+    }
+    const changes = buildRowEditChanges(session, this.columns);
+    if (changes.length === 0) {
+      this.cancelRowEdit();
+      return true;
+    }
+    if (this.options.onRowEditCommit) {
+      session.saving = true;
+      this.syncPanels();
+      try {
+        const colByKey = new Map(this.columns.map((c) => [c.key, c]));
+        const nextRow = applyChangesToRows([session.originalRow], this.options, changes, false, colByKey)[0]!;
+        const allowed = await this.options.onRowEditCommit(session.rowKey, changes, nextRow);
+        if (allowed === false) {
+          throw new Error(this.messages.editRejected);
+        }
+      } catch (err) {
+        session.saving = false;
+        const msg = err instanceof Error ? err.message : String(err);
+        this.lastEditError = msg;
+        this.renderEditBanner();
+        this.syncPanels();
+        return false;
+      }
+    }
+    this.rowEditSession = null;
+    this.syncPanels();
+    return this.commitCellChanges(changes, true);
+  }
+
+  async addRow(row?: TableRow): Promise<TableRow | null> {
+    if (this.remoteModel || this.isPivotActive()) return null;
+    const nextRow = row ? { ...row } : createDefaultNewRow(this.columns, this.options.rows, this.options);
+    if (this.options.onRowAdd) {
+      try {
+        const allowed = await this.options.onRowAdd(nextRow);
+        if (allowed === false) return null;
+      } catch {
+        return null;
+      }
+    }
+    const nextRows = [...this.options.rows, nextRow];
+    const rowKey = getTableRowKey(this.options, nextRow, nextRows.length - 1);
+    this.setRows(nextRows);
+    this.setFocusedRowKey(rowKey);
+    const firstVisible = this.getVisibleColumns()[0]?.key;
+    if (firstVisible) {
+      this.setCellRange({ rowKey, columnKey: firstVisible }, { rowKey, columnKey: firstVisible });
+    }
+    this.rowActionStatus.textContent = this.messages.rowAdded;
+    if (this.options.editMode === 'row') {
+      this.startRowEdit(rowKey);
+    }
+    return nextRow;
+  }
+
+  async deleteRows(rowKeys?: string[]): Promise<number> {
+    if (this.remoteModel || this.isPivotActive()) return 0;
+    const keys = rowKeys ?? this.getSelectedRowKeys();
+    if (keys.length === 0) return 0;
+    const keySet = new Set(keys);
+    const targetRows: TableRow[] = [];
+    const remaining: TableRow[] = [];
+    this.options.rows.forEach((row, idx) => {
+      const rk = getTableRowKey(this.options, row, idx);
+      if (keySet.has(rk)) targetRows.push(row);
+      else remaining.push(row);
+    });
+    if (targetRows.length === 0) return 0;
+    if (this.options.onRowDelete) {
+      try {
+        const allowed = await this.options.onRowDelete(targetRows, keys);
+        if (allowed === false) return 0;
+      } catch {
+        return 0;
+      }
+    }
+    for (const rk of keys) {
+      this.selectedRowKeys.delete(rk);
+      this.pinnedRowKeys.delete(rk);
+    }
+    if (this.focusedRowKey && keySet.has(this.focusedRowKey)) {
+      this.focusedRowKey = null;
+      this.focusedDisplayIndex = -1;
+    }
+    this.setRows(remaining);
+    this.rowActionStatus.textContent = this.messages.rowsDeleted(this.formatCount(targetRows.length));
+    this.emitSelectionChange();
+    return targetRows.length;
   }
 
   private getEffectiveCellValue(track: {
@@ -1221,10 +1583,12 @@ export class PallattuTable {
       track.pending.push({ commitId, nextValue: ch.nextValue });
     }
 
-    const nextRows = applyChangesToRows(this.options.rows, this.options, changes, mutate);
+    const colByKey = new Map(this.columns.map((c) => [c.key, c]));
+    const nextRows = applyChangesToRows(this.options.rows, this.options, changes, mutate, colByKey);
 
     this.options = { ...this.options, rows: nextRows };
     this.editingCell = null;
+    this.editingInitialChar = undefined;
     this.clearEditBanner();
     this.recomputeRows();
     this.renderVisibleRows();
@@ -1270,7 +1634,8 @@ export class PallattuTable {
             this.options.rows,
             this.options,
             reconciliationChanges,
-            mutate
+            mutate,
+            colByKey
           );
           this.options = { ...this.options, rows: rolledBack };
         }
@@ -1327,7 +1692,7 @@ export class PallattuTable {
     if (displayUpdates.length > 0) {
       this.options = {
         ...this.options,
-        rows: applyChangesToRows(this.options.rows, this.options, displayUpdates, mutate),
+        rows: applyChangesToRows(this.options.rows, this.options, displayUpdates, mutate, colByKey),
       };
       this.recomputeRows();
       this.renderVisibleRows();
@@ -1438,12 +1803,53 @@ export class PallattuTable {
     });
   }
 
-  copySelectionToTsv(): string {
+  copySelectionToTsv(includeHeaders = false): string {
     return buildSelectionTsv(
       this.getSelectedCellRange(),
       this.columns,
-      (rk) => this.findDataRowByKey(rk)
+      (rk) => this.findDataRowByKey(rk),
+      includeHeaders
     );
+  }
+
+  async clearSelectedCells(): Promise<boolean> {
+    if (this.isPivotActive()) return false;
+    const coords = this.getSelectedCellRange();
+    if (coords.length === 0) return false;
+    const colByKey = new Map(this.columns.map((c) => [c.key, c]));
+    const changes: TableCellChange[] = [];
+    for (const c of coords) {
+      const col = colByKey.get(c.columnKey);
+      const entry = this.findDataRowByKey(c.rowKey);
+      if (!col || !entry || !isColumnEditable(this.options, col, entry.row)) continue;
+      const curVal = getTableCellValue(entry.row, col);
+      const editorType = resolveEditorType(col, curVal);
+      const nextVal = editorType === 'number' ? null : editorType === 'boolean' ? false : editorType === 'multiselect' ? [] : '';
+      if (curVal === nextVal || (curVal === null && nextVal === '') || (curVal === undefined && nextVal === '')) {
+        continue;
+      }
+      const err = col.validate?.(nextVal, {
+        value: nextVal,
+        row: entry.row,
+        rowKey: c.rowKey,
+        column: col,
+        rowIndex: entry.index,
+      });
+      if (err) continue;
+      if (this.options.editMode === 'batch') {
+        this.stageDraftChange(c.rowKey, c.columnKey, nextVal);
+      } else {
+        changes.push({
+          rowKey: c.rowKey,
+          columnKey: c.columnKey,
+          previousValue: curVal,
+          nextValue: nextVal,
+          row: entry.row,
+        });
+      }
+    }
+    if (changes.length === 0) return this.options.editMode === 'batch';
+    return this.commitCellChanges(changes, true);
   }
 
   async pasteTsv(text: string): Promise<{ applied: number; rejected: string[] }> {
@@ -1738,6 +2144,7 @@ export class PallattuTable {
     this.updateCountText();
     this.renderHeader();
     this.renderVisibleRows();
+    this.syncPanels();
     this.emitSelectionChange();
     this.emitStateChange();
   }
@@ -1751,6 +2158,14 @@ export class PallattuTable {
     for (const [k, v] of this.columnFilterValues.entries()) filters[k] = v;
     this.options.onFilterChange?.(filters, this.searchQuery);
     this.emitStateChange();
+  }
+
+  private get showRowDragHandle(): boolean {
+    return Boolean(this.options.rowDragReorder && !this.remoteModel && !this.isPivotActive());
+  }
+
+  private get dragColWidth(): number {
+    return this.showRowDragHandle ? 28 : 0;
   }
 
   private get selectColWidth(): number {
@@ -1870,6 +2285,7 @@ export class PallattuTable {
 
   private getTotalWidth(): number {
     return (
+      this.dragColWidth +
       this.selectColWidth +
       this.getVisibleColumns().reduce((sum, col) => sum + this.getColumnWidth(col), 0)
     );
@@ -1894,6 +2310,7 @@ export class PallattuTable {
         countEl: this.countEl,
         summaryEl: this.summaryEl,
         rowActionStatus: this.rowActionStatus,
+        selectedCount: this.getSelectedCount(),
       },
       {
         onSearchInput: (query) => {
@@ -1903,6 +2320,7 @@ export class PallattuTable {
           this.recomputeRows();
           this.renderHeader();
           this.renderVisibleRows();
+          this.syncPanels();
           this.emitFilterChange();
         },
         onFindQueryChange: (query) => {
@@ -1951,6 +2369,12 @@ export class PallattuTable {
             this,
             this.baseColumns.map((column) => column.key)
           ),
+        onAddRow: () => {
+          void this.addRow();
+        },
+        onDeleteSelectedRows: () => {
+          void this.deleteRows();
+        },
         onDownloadCsv: () => {
           this.downloadCsv();
         },
@@ -1959,6 +2383,7 @@ export class PallattuTable {
     this.searchInputEl = els.searchInputEl;
     this.findStatusEl = els.findStatusEl;
     this.rowActionButtons = els.rowActionButtons;
+    this.deleteSelectedBtn = els.deleteSelectedBtn;
     if (this.findStatusEl) {
       this.updateFindStatus();
     }
@@ -2208,10 +2633,16 @@ export class PallattuTable {
         expandedDetailKeys: this.expandedDetailKeys,
         getRowKey: (row, idx) => this.getDisplayRowKey(row, idx),
         emptyGroupLabel: this.messages.emptyGroup,
+        groupIncludeFooter: this.options.groupIncludeFooter,
+        groupDefaultExpanded: this.options.groupDefaultExpanded,
+        expandedGroups: this.expandedGroups,
       }
     );
     this.rebuildRowLayout();
-    const colCount = this.getVisibleColumns().length + (this.options.selectable ? 1 : 0);
+    const colCount =
+      this.getVisibleColumns().length +
+      (this.options.selectable ? 1 : 0) +
+      (this.showRowDragHandle ? 1 : 0);
     this.scrollerEl.setAttribute('aria-rowcount', String(this.displayRows.length + 1));
     this.scrollerEl.setAttribute('aria-colcount', String(colCount));
     this.renderTotalsRow();
@@ -2231,6 +2662,28 @@ export class PallattuTable {
   }
 
   private renderTotalsRow(): void {
+    const visibleCols = this.getVisibleColumns();
+    const pins = this.getLayoutPins();
+    const { leftOffsets, rightOffsets } = computePinnedOffsets(
+      visibleCols,
+      pins,
+      this.dragColWidth + this.selectColWidth,
+      (col) => this.getColumnWidth(col)
+    );
+    renderTablePinnedBottomRows(this.pinnedBottomEl, {
+      rows: this.isPivotActive() ? undefined : this.options.pinnedBottomRows,
+      visibleCols,
+      activePins: pins,
+      leftOffsets,
+      rightOffsets,
+      selectable: Boolean(this.options.selectable),
+      selectColWidth: this.selectColWidth,
+      showRowDragHandle: this.showRowDragHandle,
+      dragColWidth: this.dragColWidth,
+      totalWidth: this.getTotalWidth(),
+      scrollerClientWidth: this.scrollerEl.clientWidth,
+      getColumnWidth: (col) => this.getColumnWidth(col),
+    });
     renderTableTotalsRow(this.totalsEl, {
       pivotActive: this.isPivotActive(),
       pivotConfig: this.pivotConfig,
@@ -2240,16 +2693,171 @@ export class PallattuTable {
       remoteAggs: this.remoteModel ? this.remoteModel.getGrandAggregates() : null,
       remoteTotalRows: this.remoteModel ? this.remoteModel.getTotalRows() : 0,
       processedRows: this.processedRows,
-      visibleCols: this.getVisibleColumns(),
-      activePins: this.getLayoutPins(),
+      visibleCols,
+      activePins: pins,
       selectable: Boolean(this.options.selectable),
       selectColWidth: this.selectColWidth,
+      dragColWidth: this.dragColWidth,
       totalWidth: this.getTotalWidth(),
       scrollerClientWidth: this.scrollerEl.clientWidth,
       getColumnWidth: (col) => this.getColumnWidth(col),
       formatCount: (count) => this.formatCount(count),
       messages: this.messages,
     });
+  }
+
+  private syncPanels(): void {
+    if (this.deleteSelectedBtn) {
+      this.deleteSelectedBtn.disabled = this.getSelectedCount() === 0;
+    }
+    const sidePos = typeof this.options.sideBar === 'object' ? this.options.sideBar?.position : 'right';
+    this.bodyWrapEl.style.flexDirection = sidePos === 'left' ? 'row-reverse' : 'row';
+
+    renderGroupPanel(this.groupPanelEl, {
+      enabled: Boolean(this.options.groupPanel),
+      hasRemoteModel: Boolean(this.remoteModel),
+      columns: this.columns,
+      groupBy: this.groupBy,
+      messages: this.messages,
+      onSetGroupBy: (fields) => this.setGroupBy(fields),
+    });
+
+    renderActiveFilterChips(this.filterChipsEl, {
+      columns: this.columns,
+      columnFilters: this.columnFilterValues,
+      hasFilterExpression: Boolean(this.filterExpression),
+      messages: this.messages,
+      onRemoveColumnFilter: (key) => this.setColumnFilter(key, null),
+      onClearFilterExpression: () => this.setFilterExpression(null),
+      onClearAll: () => this.clearAllFilters(),
+    });
+
+    renderRowEditBar(this.rowEditBarEl, this.rowEditSession, this.messages, {
+      onSave: () => {
+        void this.commitRowEdit();
+      },
+      onCancel: () => this.cancelRowEdit(),
+    });
+
+    renderSideBar(this.sideBarEl, {
+      options: this.options,
+      activePanel: this.sideBarActivePanel,
+      columns: this.columns,
+      baseColumns: this.baseColumns,
+      columnOrder: this.columnOrder,
+      hiddenColumns: this.hiddenColumns,
+      pinnedColumns: this.pinnedColumns,
+      columnFilters: this.columnFilterValues,
+      hasRemoteModel: Boolean(this.remoteModel),
+      pivotConfig: this.pivotConfig,
+      pivotLiveStatus: this.pivotLiveStatus,
+      messages: this.messages,
+      onSelectPanel: (panel) => this.setSideBarPanel(panel),
+      onSetColumnVisibility: (key, visible) => this.setColumnVisibility(key, visible),
+      onMoveColumn: (key, toIndex) => this.moveColumn(key, toIndex),
+      onSetColumnPin: (key, pin) => this.setColumnPin(key, pin),
+      onFitColumnsToContent: () => this.fitColumnsToContent(),
+      onFitColumnsToViewport: () => this.fitColumnsToViewport(),
+      onOpenFilterPopover: (colKey, anchorEl) => this.openFilterPopover(colKey, anchorEl),
+      onClearAllFilters: () => this.clearAllFilters(),
+      onPivotChange: (next, announcement) => {
+        this.pivotLiveStatus = announcement;
+        this.setPivotConfig(next);
+      },
+    });
+
+    renderStatusBar(this.statusBarEl, {
+      options: this.options,
+      totalRows: this.remoteModel ? this.remoteModel.getTotalRows() : this.options.rows.length,
+      filteredRows: this.getTotalMatchingRows(),
+      selectedRows: this.getSelectedCount(),
+      selectionSummary: this.getSelectionSummary(),
+      messages: this.messages,
+      formatCount: (c) => this.formatCount(c),
+    });
+  }
+
+  private closePopups(): void {
+    if (this.filterPopoverClose) {
+      const close = this.filterPopoverClose;
+      this.filterPopoverClose = null;
+      close();
+    }
+    if (this.headerMenuClose) {
+      const close = this.headerMenuClose;
+      this.headerMenuClose = null;
+      close();
+    }
+  }
+
+  private openFilterPopover(colKey: string, anchorEl: HTMLElement): void {
+    const col = this.columns.find((c) => c.key === colKey);
+    if (!col) return;
+    this.closePopups();
+    const opened = openColumnFilterPopover(anchorEl, {
+      column: col,
+      rows: this.options.rows.length > 0 ? this.options.rows : this.processedRows,
+      currentFilter: this.columnFilterValues.get(colKey),
+      messages: this.messages,
+      locale: this.options.locale,
+      onApply: (filter) => this.setColumnFilter(colKey, filter),
+      onClosed: () => {
+        this.filterPopoverClose = null;
+      },
+    });
+    this.filterPopoverClose = opened.close;
+  }
+
+  private openHeaderMenu(colKey: string, anchorEl: HTMLElement, coords?: { x: number; y: number }): void {
+    const col = this.columns.find((c) => c.key === colKey);
+    if (!col) return;
+    this.closePopups();
+    const currentGroups = Array.isArray(this.groupBy)
+      ? this.groupBy
+      : this.groupBy
+        ? [this.groupBy]
+        : [];
+    const currentSort = this.sorts.find((s) => s.key === colKey)?.direction ?? null;
+    const opened = openColumnHeaderMenu(
+      anchorEl,
+      {
+        column: col,
+        currentPin: this.pinnedColumns.get(colKey) ?? false,
+        currentSort,
+        isGroupedBy: currentGroups.includes(colKey),
+        canGroup: !this.remoteModel && !this.isPivotActive(),
+        canHide: this.getVisibleColumns().length > 1,
+        messages: this.messages,
+        onSort: (direction) => {
+          this.setSorts(direction ? [{ key: colKey, direction }] : []);
+        },
+        onPin: (pin) => this.setColumnPin(colKey, pin),
+        onAutoSizeColumn: () => this.fitColumnToContent(colKey),
+        onFitAllColumns: () => this.fitColumnsToContent(),
+        onToggleGroup: () => {
+          const next = currentGroups.includes(colKey)
+            ? currentGroups.filter((k) => k !== colKey)
+            : [...currentGroups, colKey];
+          this.setGroupBy(next);
+        },
+        onFilterColumn: () => {
+          const btn = this.filterRowEl.querySelector<HTMLElement>(
+            `[data-pt-filter-popover-btn="${colKey}"]`
+          );
+          if (btn) {
+            this.openFilterPopover(colKey, btn);
+          } else {
+            this.openFilterPopover(colKey, anchorEl);
+          }
+        },
+        onHideColumn: () => this.setColumnVisibility(colKey, false),
+        onClosed: () => {
+          this.headerMenuClose = null;
+        },
+      },
+      coords
+    );
+    this.headerMenuClose = opened.close;
   }
 
   private closeContextMenu(): void {
@@ -2282,13 +2890,15 @@ export class PallattuTable {
   }
 
   private renderHeader(): void {
+    this.lastObservedWidth = this.scrollerEl.clientWidth;
+    this.lastObservedHeight = this.scrollerEl.clientHeight;
     const visibleCols = this.getVisibleColumns();
     const pins = this.getLayoutPins();
     const columnWindow = this.computeActiveColumnWindow(visibleCols, pins);
     const { leftOffsets, rightOffsets } = computePinnedOffsets(
       visibleCols,
       pins,
-      this.selectColWidth,
+      this.dragColWidth + this.selectColWidth,
       (col) => this.getColumnWidth(col)
     );
     const totalWidth = Math.max(this.getTotalWidth(), this.scrollerEl.clientWidth);
@@ -2301,11 +2911,14 @@ export class PallattuTable {
       headerEl: this.headerEl,
       filterRowEl: this.filterRowEl,
       visibleCols,
+      columnOrder: this.columnOrder,
       columnWindow,
       leftOffsets,
       rightOffsets,
       totalWidth,
       selectColWidth: this.selectColWidth,
+      dragColWidth: this.dragColWidth,
+      showRowDragHandle: this.showRowDragHandle,
       processedRows: this.processedRows,
       totalMatchingRows: this.getTotalMatchingRows(),
       selectedRowKeys: this.selectedRowKeys,
@@ -2315,7 +2928,16 @@ export class PallattuTable {
       columnFilterValues: this.columnFilterValues,
       pivotActive: this.isPivotActive(),
       getColumnWidth: (col) => this.getColumnWidth(col),
+      registerCleanup: (fn) => this.activeCellCleanups.push(fn),
       onColumnResize: (colKey, nextWidth) => this.setColumnWidth(colKey, nextWidth),
+      onAutoSizeColumn: (colKey) => this.fitColumnToContent(colKey),
+      onMoveColumn: (colKey, toIdx) => this.moveColumn(colKey, toIdx),
+      onGroupColumn: (colKey) => {
+        const cur = Array.isArray(this.groupBy) ? this.groupBy : this.groupBy ? [this.groupBy] : [];
+        if (!cur.includes(colKey)) this.setGroupBy([...cur, colKey]);
+      },
+      onOpenHeaderMenu: (colKey, anchorEl, coords) => this.openHeaderMenu(colKey, anchorEl, coords),
+      onOpenFilterPopover: (colKey, anchorEl) => this.openFilterPopover(colKey, anchorEl),
       onToggleSelectAll: (checked) => {
         if (this.remoteModel) {
           if (checked) {
@@ -2337,6 +2959,7 @@ export class PallattuTable {
         this.updateCountText();
         this.renderHeader();
         this.renderVisibleRows();
+        this.syncPanels();
         this.emitSelectionChange();
         this.emitStateChange();
       },
@@ -2375,6 +2998,7 @@ export class PallattuTable {
         this.recomputeRows();
         this.renderHeader();
         this.renderVisibleRows();
+        this.syncPanels();
         this.emitFilterChange();
       },
     });
@@ -2453,22 +3077,27 @@ export class PallattuTable {
   }
 
   private getKeyboardContext(): TableKeyboardContext {
+    const viewH = this.scrollerEl.clientHeight || 240;
+    const pageJumpCount = Math.max(1, Math.floor(viewH / this.rowHeight));
     return {
       displayRows: this.displayRows,
       editingCell: this.editingCell,
+      editingRowKey: this.rowEditSession?.rowKey ?? null,
       activeCell: this.activeCell,
       rangeAnchor: this.rangeAnchor,
       focusedDisplayIndex: this.focusedDisplayIndex,
+      pageJumpCount,
       options: this.options,
       isRtl: this.rootEl.dir === 'rtl',
       getVisibleColumns: () => this.getVisibleColumns(),
-      copySelectionToTsv: () => this.copySelectionToTsv(),
+      copySelectionToTsv: (includeHeaders) => this.copySelectionToTsv(includeHeaders),
       pasteTsv: (text) => this.pasteTsv(text),
+      clearSelectedCells: () => this.clearSelectedCells(),
       undoEdit: () => this.undoEdit(),
       redoEdit: () => this.redoEdit(),
       fillDown: () => this.fillDown(),
       fillRight: () => this.fillRight(),
-      startCellEdit: (rk, ck) => this.startCellEdit(rk, ck),
+      startCellEdit: (rk, ck, ch) => this.startCellEdit(rk, ck, ch),
       ensureColumnVisible: (key, cols) => this.ensureColumnVisible(key, cols),
       setCellRange: (anchor, focus) => this.setCellRange(anchor, focus),
       focusDisplayIndex: (index, extendRange) => this.focusDisplayIndex(index, extendRange),
@@ -2509,7 +3138,18 @@ export class PallattuTable {
       this.syncRemoteView();
       return;
     }
-    if (this.collapsedGroups.has(groupKey)) {
+    const defaultExpanded = this.options.groupDefaultExpanded;
+    const entry = this.displayRows.find((r) => r.kind === 'group' && r.groupKey === groupKey);
+    if (
+      defaultExpanded !== undefined &&
+      defaultExpanded !== -1 &&
+      entry &&
+      entry.kind === 'group' &&
+      entry.depth >= defaultExpanded
+    ) {
+      if (this.expandedGroups.has(groupKey)) this.expandedGroups.delete(groupKey);
+      else this.expandedGroups.add(groupKey);
+    } else if (this.collapsedGroups.has(groupKey)) {
       this.collapsedGroups.delete(groupKey);
     } else {
       this.collapsedGroups.add(groupKey);
@@ -2603,6 +3243,7 @@ export class PallattuTable {
       this.summaryEl.textContent = '';
     }
     this.options.onCellSelectionChange?.(summary, range);
+    this.syncPanels();
   }
 
   private clearEditBanner(): void {
@@ -2631,6 +3272,51 @@ export class PallattuTable {
     );
   }
 
+  private findAdjacentEditableCell(
+    rowKey: string,
+    columnKey: string,
+    move: 'nextCol' | 'prevCol' | 'nextRow' | 'prevRow'
+  ): TableCellCoords | null {
+    const cols = this.getVisibleColumns();
+    const colIdx = cols.findIndex((c) => c.key === columnKey);
+    const rowIdx = this.displayRows.findIndex(
+      (e) => e.kind === 'data' && this.getDisplayRowKey(e.row, e.dataIndex) === rowKey
+    );
+    if (colIdx === -1 || rowIdx === -1) return null;
+
+    if (move === 'nextRow' || move === 'prevRow') {
+      const step = move === 'nextRow' ? 1 : -1;
+      for (let r = rowIdx + step; r >= 0 && r < this.displayRows.length; r += step) {
+        const entry = this.displayRows[r]!;
+        if (entry.kind !== 'data') continue;
+        const col = cols[colIdx]!;
+        if (isColumnEditable(this.options, col, entry.row)) {
+          return { rowKey: this.getDisplayRowKey(entry.row, entry.dataIndex), columnKey };
+        }
+      }
+      return null;
+    }
+
+    const step = move === 'nextCol' ? 1 : -1;
+    let r = rowIdx;
+    let c = colIdx + step;
+    while (r >= 0 && r < this.displayRows.length) {
+      const entry = this.displayRows[r];
+      if (entry && entry.kind === 'data') {
+        while (c >= 0 && c < cols.length) {
+          const col = cols[c]!;
+          if (isColumnEditable(this.options, col, entry.row)) {
+            return { rowKey: this.getDisplayRowKey(entry.row, entry.dataIndex), columnKey: col.key };
+          }
+          c += step;
+        }
+      }
+      r += step;
+      c = step > 0 ? 0 : cols.length - 1;
+    }
+    return null;
+  }
+
   private renderVisibleRows(updatePins = true): void {
     if (updatePins && (this.pinnedRowKeys.size || this.pinnedRecordsSignature)) this.renderPinnedRecords();
     this.updateRowActionButtons();
@@ -2641,7 +3327,7 @@ export class PallattuTable {
     const { leftOffsets, rightOffsets } = computePinnedOffsets(
       visibleCols,
       pins,
-      this.selectColWidth,
+      this.dragColWidth + this.selectColWidth,
       (col) => this.getColumnWidth(col)
     );
     const selectedCellKeys = new Set(
@@ -2672,14 +3358,20 @@ export class PallattuTable {
       focusedDisplayIndex: this.focusedDisplayIndex,
       activeCell: this.activeCell,
       editingCell: this.editingCell,
+      editingInitialChar: this.editingInitialChar,
+      rowEditSession: this.rowEditSession,
       selectedCellKeys,
       findMatchKeys,
       activeFindKey,
       draftChanges: this.draftChanges.size > 0 ? this.draftChanges : undefined,
+      flashedCells: this.flashedCells.size > 0 ? this.flashedCells : undefined,
       rowHeight: this.rowHeight,
       rowLayout: this.rowLayout ?? undefined,
       overscan: this.overscan,
       selectColWidth: this.selectColWidth,
+      dragColWidth: this.dragColWidth,
+      showRowDragHandle: this.showRowDragHandle,
+      canMoveRows: this.canMoveRows(),
       getColumnWidth: (col) => this.getColumnWidth(col),
       getRowKey: (row, idx) => this.getDisplayRowKey(row, idx),
       registerCleanup: (fn) => this.activeCellCleanups.push(fn),
@@ -2687,6 +3379,25 @@ export class PallattuTable {
       onToggleRowSelect: (rowKey, checked) => {
         this.toggleRowSelectionByKey(rowKey, checked);
       },
+      onMoveRowTo: (sourceRowKey, targetRowKey) => {
+        this.moveRowTo(sourceRowKey, targetRowKey);
+      },
+      onRowEditFieldChange: (columnKey, nextValue) => {
+        if (!this.rowEditSession) return;
+        const col = this.columns.find((c) => c.key === columnKey);
+        if (!col) return;
+        updateRowEditField(this.rowEditSession, col, nextValue, this.messages);
+        renderRowEditBar(this.rowEditBarEl, this.rowEditSession, this.messages, {
+          onSave: () => {
+            void this.commitRowEdit();
+          },
+          onCancel: () => this.cancelRowEdit(),
+        });
+      },
+      onSaveRowEdit: () => {
+        void this.commitRowEdit();
+      },
+      onCancelRowEdit: () => this.cancelRowEdit(),
       onRowActivate: (displayIndex, row, dataIndex) => {
         this.focusedDisplayIndex = displayIndex;
         this.focusedRowKey = this.getDisplayRowKey(row, dataIndex);
@@ -2694,7 +3405,7 @@ export class PallattuTable {
         this.renderVisibleRows();
         this.emitStateChange();
       },
-      onCellClick: (rowKey, columnKey, displayIndex, shiftKey, addRange) => {
+      onCellClick: (rowKey, columnKey, displayIndex, shiftKey, addRange, canEdit) => {
         this.focusedDisplayIndex = displayIndex;
         this.focusedRowKey = rowKey;
         const nextCell = { rowKey, columnKey };
@@ -2710,6 +3421,9 @@ export class PallattuTable {
           }
         } else {
           this.setCellRange(nextCell, nextCell);
+          if (this.options.singleClickEdit && canEdit) {
+            this.startCellEdit(rowKey, columnKey);
+          }
         }
       },
       onCellDoubleClick: (rowKey, columnKey) => {
@@ -2731,19 +3445,23 @@ export class PallattuTable {
       onCellContextMenu: (ev, row, rowKey, col) => {
         this.openContextMenu(ev, row, rowKey, col);
       },
-      onEditorCommit: (rowKey, columnKey, nextValue) => {
+      onEditorCommit: (rowKey, columnKey, nextValue, move) => {
         const entry = this.findDataRowByKey(rowKey);
         if (!entry) {
           this.cancelCellEdit();
           return;
         }
+        const nextCell = move ? this.findAdjacentEditableCell(rowKey, columnKey, move) : null;
         if (this.options.editMode === 'batch') {
           this.stageDraftChange(rowKey, columnKey, nextValue);
+          if (nextCell) this.startCellEdit(nextCell.rowKey, nextCell.columnKey);
           return;
         }
-        const prevValue = entry.row[columnKey];
+        const col = this.columns.find((c) => c.key === columnKey);
+        const prevValue = col ? getTableCellValue(entry.row, col) : entry.row[columnKey];
         if (prevValue === nextValue) {
           this.cancelCellEdit();
+          if (nextCell) this.startCellEdit(nextCell.rowKey, nextCell.columnKey);
           return;
         }
         void this.commitCellChanges(
@@ -2757,7 +3475,11 @@ export class PallattuTable {
             },
           ],
           true
-        );
+        ).then((ok) => {
+          if (ok && nextCell && !this.destroyed) {
+            this.startCellEdit(nextCell.rowKey, nextCell.columnKey);
+          }
+        });
       },
       onEditorCancel: () => this.cancelCellEdit(),
     });

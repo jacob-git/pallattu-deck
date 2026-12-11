@@ -181,21 +181,108 @@ For `['North']`, return a page of account descriptors in `groups`, an empty `row
 
 With the grid focused, use the arrow keys to reach a group and Enter or Space to expand or collapse it. Retry reloads failed child pages while retaining loaded siblings.
 
+## Filter popovers, header menus, and column drag
+
+Enable interactive Set Filter popovers (with value search and multi-select checkboxes), active filter chips, per-column header menus (Sort, Pin, Auto-fit, Hide), and drag-and-drop column reordering without custom markup:
+
+```ts
+import { PallattuTable } from '@pallattu/table';
+
+const table = new PallattuTable(document.getElementById('filters-table')!, {
+  rows,
+  rowKey: 'id',
+  columnFilters: true,
+  filterPopovers: true,
+  headerMenus: true,
+  columnDragReorder: true,
+  columns: [
+    { key: 'account', label: 'Account', width: 170, filterType: 'text', headerTooltip: 'Primary contracting entity' },
+    { key: 'region', label: 'Region', width: 120, filterType: 'set' },
+    { key: 'arr', label: 'ARR', width: 120, align: 'right', filterType: 'number', valueFormat: 'currency' },
+    { key: 'renewal', label: 'Renewal', width: 130, filterType: 'date', valueFormat: 'date' },
+  ],
+});
+
+// Download filtered rows as an OpenXML workbook with frozen header and auto-filter
+table.downloadXlsx('accounts.xlsx', { scope: 'filtered', freezeHeader: true, autoFilter: true });
+```
+
+## Spreadsheet editing, rich editors, and full-row CRUD
+
+Combine single-click/type-to-edit ergonomics, `autocomplete`/`multiselect`/`textarea` editors, `valueParser`/`valueSetter`, full-row edit mode (`editMode: 'row'`), and built-in Add Row / Delete Selected actions:
+
+```ts
+import { PallattuTable } from '@pallattu/table';
+
+const table = new PallattuTable(document.getElementById('crud-table')!, {
+  rows,
+  rowKey: 'id',
+  selectable: true,
+  editable: true,
+  editMode: 'row',
+  singleClickEdit: true,
+  typeToEdit: true,
+  enterNavigatesVertically: true,
+  allowRowAdd: true,
+  allowRowDelete: true,
+  rowDragReorder: true,
+  createEmptyRow: () => ({ id: `T-${Date.now()}`, title: 'New Item', owner: 'Ada', tags: [] }),
+  columns: [
+    { key: 'title', label: 'Title', width: 180 },
+    { key: 'owner', label: 'Owner', width: 150, editor: 'autocomplete', editorOptions: ['Ada', 'Grace', 'Linus'] },
+    { key: 'tags', label: 'Tags', width: 170, editor: 'multiselect', editorOptions: ['SaaS', 'Renewal', 'VIP'] },
+  ],
+});
+```
+
+## Workspace panels, sparklines, and live streaming
+
+Compose the drag-to-group bar (`groupPanel`, `groupDisplayType`, `groupIncludeFooter`), dockable `sideBar` (Columns, Filters, Pivot), `statusBar`, inline SVG `sparkline` columns, and frame-coalesced `applyTransactionAsync` updates with directional cell flash:
+
+```ts
+import { PallattuTable } from '@pallattu/table';
+
+const table = new PallattuTable(document.getElementById('workspace-table')!, {
+  rows,
+  rowKey: 'id',
+  selectable: true,
+  groupPanel: true,
+  groupDisplayType: 'singleColumn',
+  groupIncludeFooter: true,
+  groupDefaultExpanded: 1,
+  sideBar: { panels: ['columns', 'filters', 'pivot'], defaultPanel: 'columns' },
+  statusBar: true,
+  enableCellChangeFlash: true,
+  columns: [
+    { key: 'account', label: 'Account', width: 160, pinned: 'left' },
+    { key: 'region', label: 'Region', width: 110 },
+    { key: 'mrr', label: 'MRR', width: 110, align: 'right', valueFormat: 'currency', aggFunc: 'sum' },
+    { key: 'trend', label: 'Trend', width: 120, sparkline: { type: 'area' } },
+  ],
+});
+
+void table.applyTransactionAsync({ update: [{ id: 'W-101', mrr: 15250 }] });
+```
+
 ## Features
 
-- Fixed-height row virtualization and horizontal column virtualization (`virtualizeColumns`, `columnOverscan`) for tall and wide datasets
-- Incremental row transactions (`applyTransaction`) and client-side pagination (`pagination`, `setPage`, `setPageSize`, `getPaginationInfo`)
+- Fixed-height row virtualization (`rowHeight`), variable-height virtualization (`autoRowHeight`, `getRowHeight`, `detailRowHeight`), and horizontal column virtualization (`virtualizeColumns`, `columnOverscan`)
+- Incremental transactions (`applyTransaction`) and frame-coalesced streaming updates (`applyTransactionAsync`, `flushAsyncTransactions`) with directional cell flash (`enableCellChangeFlash`, `flashCells`)
+- Client-side pagination (`pagination`, `setPage`, `setPageSize`, `getPaginationInfo`)
 - Independent remote row-source contract (`remoteRowSource`, `RemoteRowModel`, `refreshRemote`, `retryRemote`, `getRemoteStats`) with block caching, LRU eviction, `AbortController` cancellation, retry banners, and selection across unloaded rows
 - Single and multi-column sorting (`Shift+click` or `Shift+Enter` on focused headers)
-- Pointer-based column resizing, left and right column pinning, column reordering, grouped headers, and visibility toggles
-- Public state API (`getState`, `setState`, `onStateChange`) and stable row-ID selection/focus (`rowKey` or `id`; fallback source-index keys stay stable across sort, filter, grouping, and edits, while explicit `rowKey`/`id` is recommended when rows are added or removed externally)
-- Quick search, typed per-column filters (text, numeric range, date range, multi-select), multi-level row grouping (`groupBy: string | string[]`) with configurable `aggFunc` (`sum`, `avg`, `min`, `max`, `count`), tree data (`treeData`), master/detail expandable rows (`detailRenderer`), and pinned totals footers (`pinnedTotals`)
-- Context menus (`getContextMenuItems`), print layout HTML (`buildPrintHtml`), and CSV export policies (`scope: 'filtered' | 'selected' | 'all'`, `escapeFormulas` neutralization)
-- Editable cells with built-in `text`, `number`, `date`, `boolean`, and `select` editors, custom `cellRenderer`/`editor` lifecycle cleanup, validation, and copy-on-write row updates (`mutateRows` defaults to `false`)
-- Host-controlled async commit hooks (`onBeforeEditCommit`), rollback and retry on failed saves (`retryLastFailedEdit`), and separate edit undo/redo (`undoEdit`, `redoEdit`)
-- Cell and range selection, TSV clipboard copy/paste (`copySelectionToTsv`, `pasteTsv`), `fillDown`, and selection summaries (`getSelectionSummary`)
-- Row selection checkboxes, inline data bars, threshold color rules, and CSV export
-- Interactive Pivot Mode (`pivotable: true` / `setPivotConfig()`) with row dimensions, column dimensions, value aggregations (`sum`, `avg`, `min`, `max`, `count`, `countDistinct`), multi-level subtotals, swap action, `TableState.pivot` persistence, and grand totals computed directly over filtered source rows (unlike `@pallattu/data`'s `pivotRows()` chart-series helper, Table Pivot Mode shapes interactive grid columns, subtotals, and totals inside the standalone table)
+- Pointer and menu-driven column resizing (`fitColumnToContent`), left/right column pinning, header menus (`headerMenus`), drag-and-drop column reordering (`columnDragReorder`), grouped header bands, and `wrapHeaderText` / `headerTooltip`
+- Public state API (`getState`, `setState`, `onStateChange`) and stable row-ID selection/focus (`rowKey` or `id`)
+- Global quick search (`searchable`), typed column filters (`text`, `number`, `date`, `set`), searchable Set Filter popovers (`filterPopovers`), and dismissible active filter chips
+- Multi-level row grouping (`groupBy`, `groupPanel`, `groupDisplayType`, `groupIncludeFooter`, `groupDefaultExpanded`) with configurable `aggFunc` (`sum`, `avg`, `min`, `max`, `count`, `countDistinct`)
+- Hierarchical tree data (`treeData` via `parentField` or `getDataPath`), expandable master/detail panels (`detailRenderer`), pinned bottom reference rows (`pinnedBottomRows`), and pinned totals footers (`pinnedTotals`)
+- Dockable Side Bar (`sideBar`: Columns, Filters, Pivot panels) and bottom Status Bar (`statusBar`) with row/filtered/selected counts and live range aggregations
+- Inline SVG sparklines (`sparkline`: line, bar, area), inline data bars, conditional `getRowClass`/`getRowStyle`, `cellClass`/`cellStyle`, and custom empty/loading overlays (`emptyOverlayRenderer`, `loadingOverlayRenderer`)
+- Spreadsheet editing (`immediate`, `batch`, and full-row `editMode: 'row'`) with `singleClickEdit`, `typeToEdit`, `enterNavigatesVertically`, inline row add/delete (`allowRowAdd`, `allowRowDelete`), and row drag reorder (`rowDragReorder`)
+- Built-in editors (`text`, `number`, `date`, `boolean`, `select`, `textarea`, `autocomplete`, `multiselect`), `valueParser`/`valueSetter`, copy-on-write row updates (`mutateRows: false`), async `onBeforeEditCommit`/`onRowEditCommit` rollback, retry, and undo/redo
+- Disjoint and rectangular cell range selection (`onCellSelectionChange`, `getSelectionSummary`), TSV clipboard copy/paste (`copySelectionToTsv(includeHeaders?)`, `pasteTsv`, `Ctrl/Cmd+Shift+C`), `Delete`/`Backspace` clear, and `fillDown`/`fillRight`
+- Interactive Pivot Mode (`pivotable`, `setPivotConfig()`) with row dimensions, column dimensions, value aggregations, multi-level subtotals, swap action, and `TableState.pivot` persistence
+- Context menus (`getContextMenuItems`), print HTML (`buildPrintHtml`), typed `.xlsx` export (`freezeHeader`, `autoFilter`, `columnWidths`), and CSV export (`escapeFormulas`)
 - Adapts to `--pd-surface`, `--pd-surface-subtle`, `--pd-border`, `--pd-text`, and `--pd-text-muted` tokens with standalone defaults
 
 ## Standalone Web Component (`<pallattu-table>`)
@@ -221,7 +308,7 @@ Register the zero-dependency Custom Element for declarative HTML, server-rendere
 </script>
 ```
 
-- **Attributes:** `theme`, `density`, `dir`, `searchable`, `selectable`, `editable`, `exportable`, `column-filters`, `pinned-totals`, `findable`, `group-by`, `row-height`, `options`
+- **Attributes:** `theme`, `density`, `dir`, `searchable`, `selectable`, `editable`, `exportable`, `column-filters`, `pinned-totals`, `findable`, `group-by`, `group-panel`, `status-bar`, `header-menus`, `row-drag-reorder`, `allow-row-add`, `allow-row-delete`, `row-height`, `options`
 - **Properties:** `table` (live `PallattuTable` instance), `rows`, `columns`, `options`, `state`
 - **Events:** `pt-state-change`, `pt-sort-change`, `pt-selection-change`, `pt-selection-descriptor-change`, `pt-cell-edit`, `pt-drafts-change`, `pt-row-click`
 - **Reconnect state preservation:** Detaching and reattaching `<pallattu-table>` snapshots `table.getState()` and restores search, sorts, filters, and selection on reconnect.

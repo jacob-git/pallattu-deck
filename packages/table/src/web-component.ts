@@ -24,6 +24,12 @@ export interface PallattuTableElementAttributes {
   'pinned-totals'?: 'true' | 'false' | boolean;
   findable?: 'true' | 'false' | boolean;
   'group-by'?: string;
+  'group-panel'?: 'true' | 'false' | boolean;
+  'status-bar'?: 'true' | 'false' | boolean;
+  'header-menus'?: 'true' | 'false' | boolean;
+  'row-drag-reorder'?: 'true' | 'false' | boolean;
+  'allow-row-add'?: 'true' | 'false' | boolean;
+  'allow-row-delete'?: 'true' | 'false' | boolean;
   'row-height'?: number | string;
   options?: string;
 }
@@ -67,6 +73,12 @@ export class PallattuTableElement extends BaseElement {
     'pinned-totals',
     'findable',
     'group-by',
+    'group-panel',
+    'status-bar',
+    'header-menus',
+    'row-drag-reorder',
+    'allow-row-add',
+    'allow-row-delete',
     'row-height',
     'options',
   ];
@@ -234,6 +246,12 @@ export class PallattuTableElement extends BaseElement {
     const pinnedTotalsAttr = parseBoolAttr(this.readAttr('pinned-totals'));
     const findableAttr = parseBoolAttr(this.readAttr('findable'));
     const groupByAttr = this.readAttr('group-by');
+    const groupPanelAttr = parseBoolAttr(this.readAttr('group-panel'));
+    const statusBarAttr = parseBoolAttr(this.readAttr('status-bar'));
+    const headerMenusAttr = parseBoolAttr(this.readAttr('header-menus'));
+    const rowDragAttr = parseBoolAttr(this.readAttr('row-drag-reorder'));
+    const allowAddAttr = parseBoolAttr(this.readAttr('allow-row-add'));
+    const allowDeleteAttr = parseBoolAttr(this.readAttr('allow-row-delete'));
     const rowHeightAttr = this.readAttr('row-height');
 
     const groupBy =
@@ -279,6 +297,12 @@ export class PallattuTableElement extends BaseElement {
       ...(groupBy !== undefined && (!Array.isArray(groupBy) || groupBy.length > 0)
         ? { groupBy }
         : {}),
+      ...(groupPanelAttr !== undefined ? { groupPanel: groupPanelAttr } : {}),
+      ...(statusBarAttr !== undefined ? { statusBar: statusBarAttr } : {}),
+      ...(headerMenusAttr !== undefined ? { headerMenus: headerMenusAttr } : {}),
+      ...(rowDragAttr !== undefined ? { rowDragReorder: rowDragAttr } : {}),
+      ...(allowAddAttr !== undefined ? { allowRowAdd: allowAddAttr } : {}),
+      ...(allowDeleteAttr !== undefined ? { allowRowDelete: allowDeleteAttr } : {}),
       ...(parsedRowHeight !== undefined && Number.isFinite(parsedRowHeight) && parsedRowHeight > 0
         ? { rowHeight: parsedRowHeight }
         : {}),

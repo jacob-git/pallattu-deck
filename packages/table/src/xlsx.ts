@@ -384,6 +384,7 @@ export function toXlsx(
     rowNum += 1;
   }
 
+  const headerRowNum = rowNum;
   const headerCells = columns.map((col, idx) => {
     const ref = `${columnIndexToLetter(idx)}${rowNum}`;
     return `<c r="${ref}" t="inlineStr" s="${styles.headerStyleId}"><is><t>${escapeXml(col.label ?? col.key)}</t></is></c>`;
@@ -403,6 +404,7 @@ export function toXlsx(
     rowXmls.push(`<row r="${rowNum}">${cells.join('')}</row>`);
     rowNum += 1;
   }
+  const lastDataRowNum = Math.max(headerRowNum, rowNum - 1);
 
   if (includeTotals && columns.length > 0) {
     const totals = computeColumnTotals(rows, columns);
@@ -422,14 +424,24 @@ export function toXlsx(
     rowXmls.push(`<row r="${rowNum}">${cells.join('')}</row>`);
   }
 
+  const headerRowsCount = hasGroupHeaders ? 2 : 1;
+  const sheetViewsXml = options.freezeHeader
+    ? `<sheetViews><sheetView workbookViewId="0"><pane ySplit="${headerRowsCount}" topLeftCell="A${headerRowsCount + 1}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>`
+    : '';
+
   const colsXml =
-    columns.length > 0
+    options.columnWidths !== false && columns.length > 0
       ? `<cols>${columns
           .map((col, idx) => {
-            const widthChars = Math.max(10, Math.round((col.width ?? 140) / 7));
+            const widthChars = Math.max(8, Math.round((col.width ?? 140) / 7));
             return `<col min="${idx + 1}" max="${idx + 1}" width="${widthChars}" customWidth="1"/>`;
           })
           .join('')}</cols>`
+      : '';
+
+  const autoFilterXml =
+    options.autoFilter && columns.length > 0
+      ? `<autoFilter ref="A${headerRowNum}:${columnIndexToLetter(columns.length - 1)}${lastDataRowNum}"/>`
       : '';
 
   const mergeXml =
@@ -441,8 +453,10 @@ export function toXlsx(
 
   const sheetXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+  ${sheetViewsXml}
   ${colsXml}
   <sheetData>${rowXmls.join('')}</sheetData>
+  ${autoFilterXml}
   ${mergeXml}
 </worksheet>`;
 

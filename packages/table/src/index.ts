@@ -6,6 +6,7 @@ export {
   applyChangesToRows,
   computeSelectionSummary,
   parseTsvClipboard,
+  parseValueForColumn,
   parseValueForEditor,
   serializeGridToTsv,
 } from './edit-engine.js';
@@ -24,12 +25,14 @@ export {
   type RowHeightLayout,
 } from './row-heights.js';
 export {
+  collectDistinctColumnValues,
   compileTableFilter,
   computeColumnAggregation,
   computeColumnTotals,
   getTableCellValue,
   matchesColumnFilter,
 } from './row-model.js';
+export { extractSparklineValues, renderCellSparkline } from './sparkline.js';
 export { computeTablePivot, type TablePivotResult } from './pivot-engine.js';
 export { PallattuTable } from './table.js';
 export {
@@ -39,6 +42,7 @@ export {
 } from './web-component.js';
 export type {
   TableAggFunc,
+  TableAsyncTransactionResult,
   TableBatchSaveResult,
   TableCalculatedColumn,
   TableCellChange,
@@ -63,8 +67,10 @@ export type {
   TableDraftCellChange,
   TableEditMode,
   TableEditorType,
+  TableGroupDisplayType,
   TableMessages,
   TableOptions,
+  TableOverlayRenderer,
   TablePaginationInfo,
   TablePaginationOptions,
   TablePinPosition,
@@ -84,8 +90,13 @@ export type {
   TableSelectionMode,
   TableSelectionQuerySnapshot,
   TableSelectionSummary,
+  TableSideBarOptions,
+  TableSideBarPanelId,
   TableSort,
+  TableSparklineOptions,
   TableState,
+  TableStatusBarContext,
+  TableStatusBarOptions,
   TableThemeTokens,
   TableThresholdRule,
   TableTreeDataOptions,

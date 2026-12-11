@@ -1,4 +1,5 @@
 import { isParamToken, validateParameterValue } from './parameters.js';
+import { validateTableWidgetOptions } from './table-options-validation.js';
 import type { DeckParameterConfig, ValidationResult } from './types.js';
 
 export const DECK_CONFIG_VERSION = 1 as const;
@@ -826,41 +827,7 @@ function validateBuiltinWidgetOptions(
   }
 
   if (type === 'table') {
-    for (const key of ['groupBy', 'exportFilename']) {
-      if (options[key] !== undefined && typeof options[key] !== 'string') {
-        errors.push(`${path}.${key}: must be a string.`);
-      }
-    }
-
-    if (
-      options.rowHeight !== undefined &&
-      (!isFiniteNumber(options.rowHeight) || options.rowHeight <= 0)
-    ) {
-      errors.push(`${path}.rowHeight: must be a finite positive number.`);
-    }
-
-    for (const key of ['searchable', 'columnFilters', 'selectable', 'exportable']) {
-      if (options[key] !== undefined && typeof options[key] !== 'boolean') {
-        errors.push(`${path}.${key}: must be a boolean.`);
-      }
-    }
-
-    if (options.columns !== undefined) {
-      if (!Array.isArray(options.columns)) {
-        errors.push(`${path}.columns: must be an array.`);
-      } else {
-        options.columns.forEach((col, idx) => {
-          const colPath = `${path}.columns[${idx}]`;
-          if (!isPlainObject(col)) {
-            errors.push(`${colPath}: must be an object.`);
-            return;
-          }
-          if (!isNonEmptyString(col.key)) {
-            errors.push(`${colPath}.key: must be a non-empty string.`);
-          }
-        });
-      }
-    }
+    validateTableWidgetOptions(options, path, errors);
   }
 }
 

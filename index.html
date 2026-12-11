@@ -1873,6 +1873,10 @@
             <button type="button" class="sidebar-item" data-tab-jump="table" data-scroll-target="standalone-custom-table">Renderers &amp; Validation</button>
             <button type="button" class="sidebar-item" data-tab-jump="table" data-scroll-target="standalone-derived-table">Derived Margin &amp; Aggregates</button>
             <button type="button" class="sidebar-item" data-tab-jump="table" data-scroll-target="standalone-pivot-table">Interactive Revenue Pivot</button>
+            <button type="button" class="sidebar-item" data-tab-jump="table" data-scroll-target="standalone-filters-headers-table">Filter Popovers &amp; Header Menus</button>
+            <button type="button" class="sidebar-item" data-tab-jump="table" data-scroll-target="standalone-rich-editors-table">Spreadsheet &amp; Rich Editors</button>
+            <button type="button" class="sidebar-item" data-tab-jump="table" data-scroll-target="standalone-row-crud-table">Full-Row Edit, CRUD &amp; Row Drag</button>
+            <button type="button" class="sidebar-item" data-tab-jump="table" data-scroll-target="standalone-workspace-table">Panels, Sparklines &amp; Live Flash</button>
             <button type="button" class="sidebar-item" data-tab-jump="table" data-scroll-target="standalone-spanning-table">Auto Height &amp; Cell Spanning</button>
             <button type="button" class="sidebar-item" data-tab-jump="table" data-scroll-target="standalone-range-chart-table">Chart from Selected Range</button>
 
@@ -1882,6 +1886,7 @@
             <button type="button" class="sidebar-item" data-doc="table-rows-api">Rows &amp; Data Model</button>
             <button type="button" class="sidebar-item" data-doc="table-editing-api">Editing &amp; Clipboard</button>
             <button type="button" class="sidebar-item" data-doc="table-filtering-export-api">Filtering, Menus &amp; Export</button>
+            <button type="button" class="sidebar-item" data-doc="table-workspace-api">Workspace, Panels &amp; Sparklines</button>
 
             <div class="sidebar-heading" style="margin-top:12px;"><span>Frameworks</span><code>Adapters</code></div>
             <button type="button" class="sidebar-item" data-doc="table-react">React</button>
@@ -3435,6 +3440,68 @@ const chart = new PallattuChart(document.querySelector('#chart')!, {
             <p class="demo-card-subtitle">Open <strong>Pivot</strong> in the toolbar to group by Region, pivot by Quarter, swap dimensions, change aggregations, filter across columns, and save/reopen named pivot views.</p>
             <div id="pivot-analysis-controls"></div>
             <div id="standalone-pivot-table" class="demo-table-box-sm"></div>
+          </div>
+
+          <div class="demo-card">
+            <div class="demo-card-header">
+              <h2>Filter Popovers, Header Menus &amp; Drag Reorder</h2>
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                <span class="badge">set filter + headerMenus + XLSX freeze</span>
+                <button id="btn-filters-export-xlsx" class="demo-btn" type="button">Export XLSX (Freeze &amp; AutoFilter)</button>
+                <button type="button" class="demo-btn" data-doc="table-filtering-export-api">Filtering &amp; Export →</button>
+              </div>
+            </div>
+            <p class="demo-card-subtitle">Open the <code>▾</code> filter popover on Region (searchable Set Filter with Blanks) or ARR (numeric Between), remove active filter chips, open <code>⋮</code> or right-click header menus, drag headers to reorder, double-click dividers or press <code>Alt+Arrow</code> to resize, and export XLSX with frozen headers and AutoFilter.</p>
+            <div id="standalone-filters-headers-table" class="demo-table-box-sm"></div>
+          </div>
+
+          <div class="demo-card">
+            <div class="demo-card-header">
+              <h2>Spreadsheet Navigation &amp; Rich Cell Editors</h2>
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                <span class="badge">typeToEdit + autocomplete + valueParser</span>
+                <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;">
+                  <input id="chk-rich-single-click" type="checkbox">
+                  Single-click edit
+                </label>
+                <button id="btn-rich-copy-headers" class="demo-btn" type="button">Copy TSV w/ Headers</button>
+                <button type="button" class="demo-btn" data-doc="table-editing-api">Editing API →</button>
+              </div>
+            </div>
+            <p class="demo-card-subtitle">Focus any cell and start typing (<code>typeToEdit</code>), press <code>Tab</code> to advance across editable columns, <code>Enter</code> to move down a row, or <code>Delete</code> to clear. Edit Region (<code>autocomplete</code>), Tags (<code>multiselect</code>), Notes (<code>textarea</code>), and Budget (<code>valueParser</code> accepting shorthand like <code>45k</code> + <code>valueSetter</code>).</p>
+            <div id="standalone-rich-editors-table" class="demo-table-box-sm"></div>
+            <pre id="rich-copy-output" style="margin-top:8px;font-size:11px;color:var(--pd-text-muted);white-space:pre-wrap;"></pre>
+          </div>
+
+          <div class="demo-card">
+            <div class="demo-card-header">
+              <h2>Full-Row Editing, Inline CRUD &amp; Pointer Row Drag</h2>
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                <span class="badge">editMode: row + allowRowAdd + rowDragReorder</span>
+                <button id="btn-crud-edit-row" class="demo-btn" type="button">Edit Focused Row</button>
+                <button type="button" class="demo-btn" data-doc="table-editing-api">Editing API →</button>
+              </div>
+            </div>
+            <p class="demo-card-subtitle">Double-click a row or click <strong>Edit Focused Row</strong> to edit all cells together with Save/Cancel validation, click <strong>+ Add row</strong> or select rows and click <strong>Delete selected</strong>, drag the <code>⋮⋮</code> handle to reorder rows above the sticky <code>pinnedBottomRows</code> benchmark, and search a mismatch to see <code>emptyOverlayRenderer</code>.</p>
+            <div id="standalone-row-crud-table" class="demo-table-box-sm"></div>
+          </div>
+
+          <div class="demo-card">
+            <div class="demo-card-header">
+              <h2>Workspace Panels, Inline Sparklines &amp; Live Flash</h2>
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                <span class="badge">groupPanel + sideBar + statusBar + sparkline</span>
+                <select id="select-workspace-group-display" class="demo-select" aria-label="Group display mode">
+                  <option value="singleColumn">Group Display: Single Column</option>
+                  <option value="multipleColumns">Group Display: Multiple Columns</option>
+                  <option value="groupRows">Group Display: Full-Width Rows</option>
+                </select>
+                <button id="btn-workspace-tick" class="demo-btn" type="button">Stream Price Tick</button>
+                <button type="button" class="demo-btn" data-doc="table-workspace-api">Workspace API →</button>
+              </div>
+            </div>
+            <p class="demo-card-subtitle">Drag headers into the group bar or pick fields to group with per-group subtotal footers, switch Side Bar tabs (Columns, Filters, Pivot), compare <code>area</code>, <code>bar</code>, and <code>line</code> inline SVG sparklines, inspect live counts in the bottom Status Bar, and click <strong>Stream Price Tick</strong> to coalesce updates via <code>applyTransactionAsync</code> with directional cell flash.</p>
+            <div id="standalone-workspace-table" class="demo-table-box-sm" style="height:400px;"></div>
           </div>
 
           <div class="demo-card">

@@ -1216,6 +1216,200 @@ export function DerivedMarginGrid({ rows, columns }: { rows: Record<string, unkn
   );
 }`,
   },
+  'standalone-filters-headers-table': {
+    ts: `// npm install @pallattu/table
+import { PallattuTable } from '@pallattu/table';
+
+const table = new PallattuTable(document.getElementById('standalone-filters-headers-table')!, {
+  rows,
+  rowKey: 'id',
+  searchable: true,
+  columnFilters: true,
+  filterPopovers: true,
+  headerMenus: true,
+  columnDragReorder: true,
+  pinnedTotals: true,
+  columns: [
+    { key: 'id', label: 'ID', width: 76, pinned: 'left', headerTooltip: 'Unique account record ID' },
+    { key: 'account', label: 'Account Name', width: 170, filterType: 'text', wrapHeaderText: true },
+    { key: 'region', label: 'Sales Region', width: 130, filterType: 'set' },
+    { key: 'arr', label: 'ARR', width: 140, align: 'right', filterType: 'number', valueFormat: 'currency', aggFunc: 'sum' },
+    { key: 'closeDate', label: 'Close Date', width: 120, filterType: 'date' },
+  ],
+});
+
+table.downloadXlsx('filtered-accounts.xlsx', {
+  scope: 'filtered',
+  includeTotals: true,
+  freezeHeader: true,
+  autoFilter: true,
+  columnWidths: true,
+});`,
+    react: `// npm install @pallattu/table @pallattu/react react react-dom
+import { PallattuTableView } from '@pallattu/react/table';
+import type { TableColumn } from '@pallattu/table';
+
+export function FilterableAccountsGrid({ rows, columns }: { rows: Record<string, unknown>[]; columns: TableColumn[] }) {
+  return (
+    <div style={{ height: 320 }}>
+      <PallattuTableView
+        rows={rows}
+        rowKey="id"
+        searchable
+        columnFilters
+        filterPopovers
+        headerMenus
+        columnDragReorder
+        pinnedTotals
+        columns={columns}
+      />
+    </div>
+  );
+}`,
+  },
+  'standalone-rich-editors-table': {
+    ts: `// npm install @pallattu/table
+import { PallattuTable } from '@pallattu/table';
+
+const table = new PallattuTable(document.getElementById('standalone-rich-editors-table')!, {
+  rows,
+  rowKey: 'id',
+  editable: true,
+  editMode: 'immediate',
+  typeToEdit: true,
+  enterNavigatesVertically: true,
+  singleClickEdit: false,
+  columns: [
+    { key: 'id', label: 'ID', width: 72, editable: false },
+    { key: 'region', label: 'Region', width: 145, editor: 'autocomplete', editorOptions: ['North', 'South', 'East', 'West'] },
+    { key: 'tags', label: 'Tags', width: 165, editor: 'multiselect', editorOptions: ['Enterprise', 'Mid-Market', 'SMB', 'Cloud'] },
+    { key: 'notes', label: 'Notes', width: 175, editor: 'textarea' },
+    {
+      key: 'budget',
+      label: 'Budget',
+      width: 135,
+      editor: 'number',
+      valueGetter: (row) => (row.meta as { budget?: number })?.budget ?? 0,
+      valueParser: (raw) => (raw.trim().toLowerCase().endsWith('k') ? Number(raw.trim().slice(0, -1)) * 1000 : Number(raw)),
+      valueSetter: (row, next) => ({ ...row, meta: { ...(row.meta as Record<string, unknown>), budget: next } }),
+    },
+  ],
+});`,
+    react: `// npm install @pallattu/table @pallattu/react react react-dom
+import { PallattuTableView } from '@pallattu/react/table';
+import type { TableColumn } from '@pallattu/table';
+
+export function RichEditorsGrid({ rows, columns }: { rows: Record<string, unknown>[]; columns: TableColumn[] }) {
+  return (
+    <div style={{ height: 320 }}>
+      <PallattuTableView
+        rows={rows}
+        rowKey="id"
+        editable
+        editMode="immediate"
+        typeToEdit
+        enterNavigatesVertically
+        columns={columns}
+      />
+    </div>
+  );
+}`,
+  },
+  'standalone-row-crud-table': {
+    ts: `// npm install @pallattu/table
+import { PallattuTable } from '@pallattu/table';
+
+const table = new PallattuTable(document.getElementById('standalone-row-crud-table')!, {
+  rows,
+  rowKey: 'id',
+  selectable: true,
+  editable: true,
+  editMode: 'row',
+  rowDragReorder: true,
+  allowRowAdd: true,
+  allowRowDelete: true,
+  pinnedBottomRows: [{ id: 'BENCHMARK', owner: 'Team Benchmark', stage: 'Target', priority: 'High', quota: 115000 }],
+  emptyOverlayRenderer: () => {
+    const el = document.createElement('div');
+    el.textContent = 'No records match your search.';
+    return el;
+  },
+  columns,
+});`,
+    react: `// npm install @pallattu/table @pallattu/react react react-dom
+import { PallattuTableView } from '@pallattu/react/table';
+import type { TableColumn } from '@pallattu/table';
+
+export function RowCrudGrid({ rows, columns }: { rows: Record<string, unknown>[]; columns: TableColumn[] }) {
+  return (
+    <div style={{ height: 320 }}>
+      <PallattuTableView
+        rows={rows}
+        rowKey="id"
+        selectable
+        editable
+        editMode="row"
+        rowDragReorder
+        allowRowAdd
+        allowRowDelete
+        columns={columns}
+      />
+    </div>
+  );
+}`,
+  },
+  'standalone-workspace-table': {
+    ts: `// npm install @pallattu/table
+import { PallattuTable } from '@pallattu/table';
+
+const table = new PallattuTable(document.getElementById('standalone-workspace-table')!, {
+  rows,
+  rowKey: 'id',
+  selectable: true,
+  columnFilters: true,
+  groupPanel: true,
+  groupDisplayType: 'singleColumn',
+  groupIncludeFooter: true,
+  pinnedTotals: true,
+  enableCellChangeFlash: true,
+  sideBar: { panels: ['columns', 'filters', 'pivot'], defaultPanel: 'columns' },
+  statusBar: true,
+  columns: [
+    { key: 'id', label: 'ID', width: 78, pinned: 'left' },
+    { key: 'account', label: 'Account', width: 155 },
+    { key: 'region', label: 'Region', width: 100, filterType: 'set' },
+    { key: 'mrr', label: 'MRR', width: 105, align: 'right', valueFormat: 'currency', aggFunc: 'sum', enableCellChangeFlash: true },
+    { key: 'trend', label: 'Area Trend', width: 108, sparkline: { type: 'area' } },
+    { key: 'delta', label: 'Delta Bars', width: 108, sparkline: { type: 'bar' } },
+    { key: 'volume', label: 'Line Vol', width: 108, sparkline: { type: 'line' } },
+  ],
+});
+
+void table.applyTransactionAsync({ update: [{ id: 'W-101', mrr: 15250 }] });`,
+    react: `// npm install @pallattu/table @pallattu/react react react-dom
+import { PallattuTableView } from '@pallattu/react/table';
+import type { TableColumn } from '@pallattu/table';
+
+export function WorkspacePanelsGrid({ rows, columns }: { rows: Record<string, unknown>[]; columns: TableColumn[] }) {
+  return (
+    <div style={{ height: 400 }}>
+      <PallattuTableView
+        rows={rows}
+        rowKey="id"
+        selectable
+        columnFilters
+        groupPanel
+        groupIncludeFooter
+        pinnedTotals
+        enableCellChangeFlash
+        sideBar
+        statusBar
+        columns={columns}
+      />
+    </div>
+  );
+}`,
+  },
   'standalone-spanning-table': {
     ts: `// npm install @pallattu/table
 import { PallattuTable } from '@pallattu/table';

@@ -178,3 +178,117 @@ test('Studio built-in chart widgets match standalone bubble, heatmap, histogram,
   expect(result.histBrush).toBe(true);
   expect(result.histSharedTooltip).toBe(true);
 });
+
+test('Studio table widget supports Inspector toggles, filterPopovers, headerMenus, groupPanel, sideBar, statusBar, and sparklines across save/reopen', async ({
+  page,
+}) => {
+  const consoleErrors: string[] = [];
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') consoleErrors.push(msg.text());
+  });
+  page.on('pageerror', (err) => consoleErrors.push(err.message));
+
+  await page.goto(DEV_BASE);
+  await page.waitForSelector('.pd-root');
+
+  await page.evaluate(async () => {
+    const { PallattuDeck, createDefaultConfig } = await import('/packages/deck/src/index.ts');
+    const host = document.createElement('div');
+    host.id = 'table-parity-host';
+    host.style.cssText = 'position:fixed;inset:0;background:#fff;z-index:10000;overflow:auto;padding:12px;';
+    document.body.appendChild(host);
+
+    const rows = [
+      { id: 'A-1', account: 'Northstar', region: 'North', mrr: 14500, trend: [90, 110, 145] },
+      { id: 'A-2', account: 'Meridian', region: 'West', mrr: 9800, trend: [70, 82, 98] },
+      { id: 'A-3', account: 'Harbor', region: 'East', mrr: 18200, trend: [150, 168, 182] },
+    ];
+    const config = createDefaultConfig({
+      id: 'table-parity-report',
+      title: 'Studio Table Parity',
+      widgets: [
+        {
+          id: 'w-table',
+          type: 'table',
+          title: 'Workspace Table Widget',
+          position: { x: 0, y: 0, w: 12, h: 6 },
+          query: { datasetId: 'accounts' },
+          options: {
+            columnFilters: true,
+            filterPopovers: true,
+            headerMenus: true,
+            editable: true,
+            editMode: 'row',
+            sideBar: { panels: ['columns', 'filters'], defaultPanel: 'columns' },
+            columns: [
+              { key: 'account', label: 'Account' },
+              { key: 'region', label: 'Region', filterType: 'set' },
+              { key: 'mrr', label: 'MRR', align: 'right', valueFormat: 'currency' },
+              { key: 'trend', label: 'Trend', sparkline: { type: 'area' } },
+            ],
+          },
+        },
+      ],
+    });
+
+    const deck = new PallattuDeck({
+      config,
+      datasets: [{ id: 'accounts', rows }],
+      mode: 'edit',
+    }).mount(host);
+    (window as unknown as Record<string, unknown>).__tableParityDeck = deck;
+    (window as unknown as Record<string, unknown>).__tableParityDatasets = [{ id: 'accounts', rows }];
+  });
+
+  const widgetEl = page.locator('#table-parity-host [data-widget-id="w-table"]');
+  await expect(widgetEl.locator('[data-pt-filter-popover-btn="region"]')).toBeVisible();
+  await expect(widgetEl.locator('[data-pt-header-menu-btn]').first()).toBeVisible();
+  await expect(widgetEl.locator('[data-pt-side-bar="true"]')).toBeVisible();
+  await expect(widgetEl.locator('svg[role="img"]').first()).toBeVisible();
+
+  // Open Inspector by clicking the widget header and toggle Drag-to-Group Bar and Bottom Status Bar
+  await widgetEl.locator('.pd-widget-header').click();
+  const inspector = page.locator('#table-parity-host .pd-inspector');
+  await expect(inspector).toBeVisible();
+  await inspector.getByLabel('Drag-to-Group Bar').check();
+  await inspector.getByLabel('Bottom Status Bar').check();
+
+  await expect(widgetEl.locator('[data-pt-group-panel="true"]')).toBeVisible();
+  await expect(widgetEl.locator('[data-pt-status-bar="true"]')).toContainText('Rows: 3');
+
+  // Save to JSON and reopen in view mode
+  const reopenedSummary = await page.evaluate(async () => {
+    const { PallattuDeck, serializeDeckConfig } = await import('/packages/deck/src/index.ts');
+    const win = window as unknown as Record<string, unknown>;
+    const deck = win.__tableParityDeck as { exportConfig: () => unknown; destroy: () => void };
+    const datasets = win.__tableParityDatasets as Array<{ id: string; rows: Array<Record<string, unknown>> }>;
+    const json = serializeDeckConfig(deck.exportConfig() as never);
+    deck.destroy();
+
+    const host = document.getElementById('table-parity-host')!;
+    host.innerHTML = '';
+    const reopened = new PallattuDeck({ config: json, datasets, mode: 'view' }).mount(host);
+    const tblOpts = reopened.exportConfig().widgets[0]?.options;
+    return {
+      editMode: tblOpts?.editMode,
+      groupPanel: tblOpts?.groupPanel,
+      statusBar: tblOpts?.statusBar,
+      filterPopovers: tblOpts?.filterPopovers,
+      hasGroupDom: Boolean(host.querySelector('[data-pt-group-panel="true"]')),
+      hasStatusDom: Boolean(host.querySelector('[data-pt-status-bar="true"]')),
+      destroy: (() => {
+        reopened.destroy();
+        host.remove();
+        return true;
+      })(),
+    };
+  });
+
+  expect(reopenedSummary.editMode).toBe('row');
+  expect(reopenedSummary.groupPanel).toBe(true);
+  expect(reopenedSummary.statusBar).toBe(true);
+  expect(reopenedSummary.filterPopovers).toBe(true);
+  expect(reopenedSummary.hasGroupDom).toBe(true);
+  expect(reopenedSummary.hasStatusDom).toBe(true);
+  expect(consoleErrors).toEqual([]);
+});

@@ -1,3 +1,4 @@
+import { trailingColumnFlex } from './column-sizing.js';
 import { formatTableCellValue } from './format.js';
 import type { ResolvedTableMessages } from './messages.js';
 import { getTableCellValue } from './row-model.js';
@@ -294,4 +295,88 @@ export function renderTablePinnedRecords(
   pinnedRecordsEl.hidden = hidden;
   pinnedRecordsEl.replaceChildren(...(hidden ? [] : [records]));
   return signature;
+}
+
+export function renderTablePinnedBottomRows(
+  containerEl: HTMLElement,
+  params: {
+    rows: TableRow[] | undefined;
+    visibleCols: TableColumn[];
+    activePins: ReadonlyMap<string, 'left' | 'right'>;
+    leftOffsets: Map<string, number>;
+    rightOffsets: Map<string, number>;
+    selectable: boolean;
+    selectColWidth: number;
+    showRowDragHandle: boolean;
+    dragColWidth: number;
+    totalWidth: number;
+    scrollerClientWidth: number;
+    getColumnWidth: (col: TableColumn) => number;
+  }
+): void {
+  const rows = params.rows ?? [];
+  if (rows.length === 0) {
+    containerEl.style.display = 'none';
+    containerEl.innerHTML = '';
+    return;
+  }
+
+  const trailingFlex = trailingColumnFlex({
+    visibleCols: params.visibleCols,
+    leftOffsets: params.leftOffsets,
+    rightOffsets: params.rightOffsets,
+  });
+
+  containerEl.innerHTML = '';
+  containerEl.style.display = 'flex';
+  containerEl.style.flexDirection = 'column';
+  containerEl.style.minWidth = `${Math.max(params.totalWidth, params.scrollerClientWidth)}px`;
+
+  for (const row of rows) {
+    const rowEl = document.createElement('div');
+    rowEl.setAttribute('role', 'row');
+    rowEl.dataset.ptPinnedBottomRow = 'true';
+    rowEl.style.cssText =
+      'display:flex;align-items:center;height:32px;font-size:12px;font-weight:500;background:var(--pd-surface-subtle, #f8fafc);border-top:1px solid var(--pd-border, #e2e8f0)';
+
+    if (params.showRowDragHandle) {
+      const sp = document.createElement('div');
+      sp.style.cssText = `width:${params.dragColWidth}px;min-width:${params.dragColWidth}px;flex:0 0 auto`;
+      rowEl.appendChild(sp);
+    }
+    if (params.selectable) {
+      const sp = document.createElement('div');
+      sp.style.cssText = `width:${params.selectColWidth}px;min-width:${params.selectColWidth}px;flex:0 0 auto`;
+      rowEl.appendChild(sp);
+    }
+
+    params.visibleCols.forEach((col, idx) => {
+      const cell = document.createElement('div');
+      cell.setAttribute('role', 'gridcell');
+      cell.dataset.ptColKey = col.key;
+      const w = params.getColumnWidth(col);
+      const isLast = idx === params.visibleCols.length - 1;
+      cell.style.width = `${w}px`;
+      cell.style.minWidth = `${w}px`;
+      cell.style.boxSizing = 'border-box';
+      cell.style.flex = isLast ? trailingFlex : '0 0 auto';
+      cell.style.padding = '0 10px';
+      cell.style.overflow = 'hidden';
+      cell.style.textOverflow = 'ellipsis';
+      cell.style.whiteSpace = 'nowrap';
+      cell.style.textAlign = col.align ?? 'start';
+
+      const val = getTableCellValue(row, col);
+      cell.textContent = col.format
+        ? col.format(val, row)
+        : col.valueFormat
+          ? formatTableCellValue(val, col.valueFormat)
+          : val === null || val === undefined
+            ? ''
+            : String(val);
+      rowEl.appendChild(cell);
+    });
+
+    containerEl.appendChild(rowEl);
+  }
 }

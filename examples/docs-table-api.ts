@@ -1,4 +1,5 @@
 import type { DocPage } from './docs-types.js';
+import { TABLE_WORKSPACE_API_PAGE } from './docs-table-workspace-api.js';
 
 export const TABLE_API_PAGES: DocPage[] = [
   {
@@ -143,6 +144,9 @@ export function AccountsGrid({ rows }: { rows: Record<string, unknown>[] }) {
       {
         id: 'table-core-options',
         heading: 'Core TableOptions',
+        paragraphs: [
+          'For workspace panels (groupPanel, sideBar, statusBar), see [Workspace Panels, Sparklines & Streaming API](#docs/table-workspace-api). For pinned bottom rows, row styling, and overlays, see [Rows, Grouping & Remote Data API](#docs/table-rows-api).',
+        ],
         apiRows: [
           { name: 'rows', type: 'TableRow[]', description: 'Array of row records to render.' },
           { name: 'columns', type: 'TableColumn[]', description: 'Optional column definitions. Auto-inferred from row keys when omitted.' },
@@ -229,8 +233,20 @@ const columns: TableColumn[] = [
         id: 'table-column-properties',
         heading: 'TableColumn Properties',
         apiRows: [
-          { name: 'key / label / group', type: 'string', description: 'Field key on row objects, optional header label, and optional grouped header band title.' },
-          { name: 'valueGetter', type: '(row, column) => unknown', description: 'Derives cell values once for rendering, sorting, filtering, data bars, aggregation, and CSV/print export.' },
+          { name: 'key', type: 'string', description: 'Field key on row objects.' },
+          { name: 'label', type: 'string', description: 'Optional header label displayed in the column header.' },
+          { name: 'group', type: 'string', description: 'Optional grouped header band title spanning adjacent columns with the same group.' },
+          { name: 'valueGetter', type: '(row, column) => unknown', description: 'Derives cell values once for rendering, sorting, filtering, and export.' },
+          { name: 'valueParser', type: '(rawValue, row, column) => unknown', description: 'Parses string input from cell editors or TSV paste before validation and commit.' },
+          { name: 'valueSetter', type: '(row, nextValue, column) => TableRow | void', description: 'Writes structured edits back to nested or computed fields (copy-on-write when returning a new row).' },
+          { name: 'headerTooltip', type: 'string', description: 'Custom tooltip shown on header hover and announced via header title metadata.' },
+          { name: 'wrapHeaderText', type: 'boolean', description: 'Allows long column header titles to wrap onto multiple lines instead of truncating.' },
+          { name: 'headerRenderer', type: '(column) => HTMLElement | { element, destroy }', description: 'Custom DOM header renderer with optional teardown hook on unmount or column rebuild.' },
+          { name: 'headerMenu', type: 'boolean', description: 'Controls whether the per-column header menu button is shown (when headerMenus is enabled).' },
+          { name: 'cellClass', type: 'string | ((ctx) => string | string[] | undefined)', description: 'Static or conditional CSS classes applied per cell based on value and row context.' },
+          { name: 'cellStyle', type: 'Record<string, string> | ((ctx) => Record<string, string> | undefined)', description: 'Static or conditional inline styles applied per cell.' },
+          { name: 'sparkline', type: 'boolean | TableSparklineOptions', description: 'Renders an inline SVG line, bar, or area sparkline when the cell holds a numeric array (see Workspace API).' },
+          { name: 'enableCellChangeFlash', type: 'boolean', description: 'Flashes cells up or down briefly when values change via applyTransactionAsync (see Workspace API).' },
           { name: 'width / minWidth / maxWidth', type: 'number', description: 'Column width constraints in pixels. The last column expands cleanly with flex: 1 0 auto.' },
           { name: 'align', type: "'left' | 'right' | 'center'", description: 'Cell and header horizontal text alignment.' },
           { name: 'pinned', type: "'left' | 'right' | false", description: 'Pins the column to the left or right edge with sticky positioning.' },
@@ -319,9 +335,15 @@ table.applyTransaction({
         heading: 'Row Structure, Hierarchy & Remote Options',
         apiRows: [
           { name: 'groupBy', type: 'string | string[]', description: 'Single field or ordered field array for collapsible multi-level row grouping with aggregates.' },
-          { name: 'treeData', type: '{ idField?: string; parentField: string }', description: 'Renders parent-child tree hierarchy with indentation and expand/collapse toggles.' },
+          { name: 'treeData', type: '{ idField?: string; parentField?: string; getDataPath?: (row: TableRow) => string[] }', description: 'Renders hierarchical tree rows via idField/parentField links or string path arrays returned by getDataPath(), with indentation and expand/collapse toggles.' },
           { name: 'detailRenderer', type: '(row, rowKey) => HTMLElement | { element, destroy }', description: 'Expandable master/detail panel per row with automatic cleanup on collapse or destroy.' },
           { name: 'pinnedTotals', type: 'boolean', description: 'Displays a sticky summary footer row aggregating filtered rows using column aggFunc.' },
+          { name: 'pinnedBottomRows', type: 'TableRow[]', description: 'Sticky reference or benchmark rows pinned at the bottom of the table above any totals footer.' },
+          { name: 'rowDragReorder', type: 'boolean', description: 'Adds a pointer and keyboard-accessible drag handle column for reordering rows directly.' },
+          { name: 'getRowClass', type: '(row, index) => string | string[] | undefined', description: 'Applies custom CSS classes conditionally per row.' },
+          { name: 'getRowStyle', type: '(row, index) => Record<string, string> | undefined', description: 'Applies custom inline styles conditionally per row.' },
+          { name: 'emptyOverlayRenderer', type: '(ctx) => HTMLElement | { element, destroy }', description: 'Custom empty-state overlay renderer with optional cleanup callback.' },
+          { name: 'loadingOverlayRenderer', type: '(ctx) => HTMLElement | { element, destroy }', description: 'Custom loading-state overlay renderer with optional cleanup callback.' },
           { name: 'pagination', type: 'boolean | TablePaginationOptions', description: 'Client-side pagination ({ pageSize, pageSizeOptions, currentPage }).' },
           { name: 'remoteRowSource', type: 'TableRemoteRowSource', description: 'Block-based async loader with LRU block cache, remote groupKeys/groupPath child loading, requested measures, pivot metadata, server-computed grand aggregates over unloaded rows, AbortController cancellation, and retry.' },
           { name: 'TableRemoteBlockRequest', type: '{ startRow, endRow, sorts, searchQuery, columnFilters, groupKeys?, groupPath?, measures?, pivot?, signal? }', description: 'Client contract sent to getRows(). Root group requests pass groupPath: []; expanding a group passes its path (e.g. ["North"]). In-flight requests abort via signal on sort/filter/search/destroy.' },
@@ -336,7 +358,9 @@ table.applyTransaction({
         heading: 'Row, Pagination & Remote Methods',
         apiRows: [
           { name: 'setRows(rows) / getRows()', type: 'void / TableRow[]', description: 'Replaces or reads the current row array.' },
-          { name: 'applyTransaction(tx)', type: '{ added, updated, removed }', description: 'Applies incremental add, update, and remove operations keyed by rowKey.' },
+          { name: 'applyTransaction(tx)', type: 'TableTransactionResult', description: 'Applies incremental add, update, and remove operations synchronously in a single pass.' },
+          { name: 'moveRowTo(sourceKey, targetKey)', type: 'boolean', description: 'Programmatically reorders a row relative to another row key (emits onRowReorder).' },
+          { name: 'setGroupBy(fields)', type: 'void', description: 'Updates active grouping fields (single key or ordered key array). See Workspace API for side bar and cell flash methods.' },
           { name: 'setSelectedRowKeys(keys) / getSelectedRowKeys() / getSelectedRows()', type: 'void / string[] / TableRow[]', description: 'Controls or inspects selected rows.' },
           { name: 'setFocusedRowKey(key) / getFocusedRowKey()', type: 'void / string | null', description: 'Gets or sets the active keyboard-focused row.' },
           { name: 'toggleRowDetail(rowKey)', type: 'boolean', description: 'Expands or collapses the master/detail panel for a specific row.' },
@@ -355,9 +379,22 @@ table.applyTransaction({
       'Inline cell editors, async commit hooks with rollback, validation, copy-on-write mutation control, undo/redo history, cell range summaries, and TSV clipboard.',
     keywords: [
       'editable',
+      'editMode',
+      'singleClickEdit',
+      'typeToEdit',
+      'enterNavigatesVertically',
+      'autocomplete',
+      'multiselect',
+      'textarea',
+      'valueParser',
+      'valueSetter',
+      'allowRowAdd',
+      'allowRowDelete',
+      'rowDragReorder',
       'editor',
       'validate',
       'onBeforeEditCommit',
+      'onRowEditCommit',
       'onCellEdit',
       'onEditError',
       'mutateRows',
@@ -366,6 +403,7 @@ table.applyTransaction({
       'clipboard',
       'tsv',
       'selection',
+      'fillRight',
     ],
     sections: [
       {
@@ -401,14 +439,83 @@ table.applyTransaction({
         },
       },
       {
+        id: 'editing-spreadsheet-editors',
+        heading: 'Spreadsheet Keyboard Flow & Rich Editors',
+        paragraphs: [
+          'Enable singleClickEdit, typeToEdit, and enterNavigatesVertically for rapid keyboard data entry with autocomplete, multiselect, and textarea editors, plus valueParser/valueSetter for structured row updates.',
+        ],
+        code: {
+          label: 'TypeScript',
+          language: 'ts',
+          content: `const table = new PallattuTable(container, {
+  rows,
+  rowKey: 'id',
+  editable: true,
+  singleClickEdit: true,
+  typeToEdit: true,
+  enterNavigatesVertically: true,
+  columns: [
+    { key: 'owner', label: 'Owner', editor: 'autocomplete', editorOptions: ['Ada Lovelace', 'Grace Hopper', 'Linus Torvalds'] },
+    { key: 'tags', label: 'Tags', editor: 'multiselect', editorOptions: ['SaaS', 'Renewal', 'EMEA', 'VIP'] },
+    { key: 'notes', label: 'Notes', editor: 'textarea' },
+    {
+      key: 'arrText',
+      label: 'ARR',
+      valueGetter: (row) => row.metrics.arr,
+      valueParser: (rawValue) => Number(String(rawValue).replace(/[^0-9.-]/g, '')),
+      valueSetter: (row, nextValue) => ({ ...row, metrics: { ...row.metrics, arr: Number(nextValue) } }),
+    },
+  ],
+});`,
+        },
+      },
+      {
+        id: 'editing-row-crud',
+        heading: 'Full-Row Editing & Inline Row CRUD',
+        paragraphs: [
+          'Use editMode: "row" to edit all editable cells in a row together with Save Row / Cancel actions, and pair allowRowAdd, allowRowDelete, and rowDragReorder for inline queue management.',
+        ],
+        code: {
+          label: 'TypeScript',
+          language: 'ts',
+          content: `const table = new PallattuTable(container, {
+  rows,
+  rowKey: 'id',
+  selectable: true,
+  editable: true,
+  editMode: 'row',
+  allowRowAdd: true,
+  allowRowDelete: true,
+  rowDragReorder: true,
+  createEmptyRow: () => ({ id: \`R-\${Date.now()}\`, task: 'New Task', owner: 'Unassigned', status: 'Backlog' }),
+  onRowEditCommit: async (rowKey, _changes, nextRow) => {
+    await saveRowToServer(rowKey, nextRow);
+  },
+  onRowDelete: (_rows, rowKeys) => {
+    console.log('Deleted rows:', rowKeys);
+  },
+});`,
+        },
+      },
+      {
         id: 'editing-options-callbacks',
         heading: 'Editing Options, Column Hooks & Callbacks',
         apiRows: [
           { name: 'editable', type: 'boolean (table) | boolean | ((row) => boolean) (column)', description: 'Enables inline editing, TSV copy/paste, fill-down, and Ctrl/Cmd+Z undo.' },
-          { name: 'editMode', type: "'immediate' | 'batch'", description: "Default 'immediate' commits each cell edit right away. Set 'batch' to stage edits across multiple rows in a review bar with validation counts, Save Changes, Retry Failed, and Discard All." },
+          { name: 'editMode', type: "'immediate' | 'batch' | 'row'", description: "Default 'immediate' commits each cell edit right away; 'batch' stages edits across multiple rows in a review bar; 'row' edits all editable cells in a row together with Save Row / Cancel." },
+          { name: 'singleClickEdit', type: 'boolean', description: 'Enters edit mode immediately on single click of an editable cell.' },
+          { name: 'typeToEdit', type: 'boolean', description: 'Starts editing the focused cell when any printable key is pressed, seeding the editor input.' },
+          { name: 'enterNavigatesVertically', type: 'boolean', description: 'Moves focus down to the next row after committing a cell edit with Enter.' },
+          { name: 'allowRowAdd', type: 'boolean', description: 'Shows a built-in Add Row toolbar action when editable is true.' },
+          { name: 'allowRowDelete', type: 'boolean', description: 'Shows a built-in Delete Selected toolbar action when rows are selected.' },
+          { name: 'createEmptyRow', type: '() => TableRow', description: 'Factory supplying initial row data when the user clicks Add Row or table.addRow() is called without arguments.' },
+          { name: 'onRowAdd', type: '(row) => boolean | void | Promise<boolean | void>', description: 'Optional guard/notification callback fired when adding a new row.' },
+          { name: 'onRowDelete', type: '(rows, rowKeys) => boolean | void | Promise<boolean | void>', description: 'Optional guard/notification callback fired when deleting selected or targeted rows.' },
+          { name: 'onRowEditCommit', type: '(rowKey, changes, row) => boolean | void | Promise<boolean | void>', description: 'Async or sync commit hook for full-row edit mode; reject or return false to roll back the row.' },
+          { name: 'rowDragReorder', type: 'boolean', description: 'Enables drag-and-drop row reordering handle column alongside full-row editing or CRUD.' },
           { name: 'onSaveDrafts', type: '(drafts: TableDraftCellChange[]) => TableBatchSaveResult | void | Promise<...>', description: 'Batch save callback returning { acceptedRowKeys?, rejectedRows? }. Accepted rows persist and leave the draft map; rejected rows stay editable for correction and retry without resubmitting persisted rows.' },
           { name: 'mutateRows', type: 'boolean', description: 'Default false (copy-on-write replaces edited row objects). Set true to mutate row objects in place.' },
-          { name: 'column.editor / column.editorOptions', type: 'TableEditorType | TableCellEditor', description: 'Built-in text, number, date, boolean, or select editors, or a custom editor factory.' },
+          { name: 'column.editor / column.editorOptions', type: 'TableEditorType | TableCellEditor', description: 'Built-in text, number, date, boolean, select, textarea, autocomplete, or multiselect editors, or a custom editor factory.' },
           { name: 'column.validate', type: '(nextValue, ctx) => string | null | undefined', description: 'Synchronous validator returning an error message string to block invalid commits.' },
           { name: 'onBeforeEditCommit', type: '(changes) => boolean | void | Promise<boolean | void>', description: 'Async or sync guard before commit. Return false or reject to roll back cleanly.' },
           { name: 'onCellEdit / onEditError', type: 'callbacks', description: 'Notified after committed edits or when onBeforeEditCommit throws.' },
@@ -420,11 +527,17 @@ table.applyTransaction({
         id: 'editing-methods',
         heading: 'Editing, Undo & Range Selection Methods',
         apiRows: [
-          { name: 'startCellEdit(rowKey, columnKey) / cancelCellEdit()', type: 'boolean / void', description: 'Programmatically opens or cancels an active inline cell editor.' },
+          { name: 'startCellEdit(rowKey, colKey)', type: 'boolean', description: 'Opens the cell editor programmatically on the target cell.' },
+          { name: 'cancelCellEdit()', type: 'void', description: 'Cancels the active cell edit and restores focus to the cell.' },
+          { name: 'startRowEdit(rowKey)', type: 'boolean', description: 'Enters full-row edit mode for rowKey.' },
+          { name: 'commitRowEdit()', type: 'Promise<boolean>', description: 'Validates and commits all pending changes in the active row edit.' },
+          { name: 'cancelRowEdit()', type: 'void', description: 'Discards unsaved changes in the active row edit.' },
+          { name: 'addRow(row?, index?)', type: 'Promise<TableRow | null>', description: 'Inserts a new row via createEmptyRow or explicit row object.' },
+          { name: 'deleteRows(rowKeys)', type: 'Promise<boolean>', description: 'Removes one or more rows after optional onRowDelete confirmation.' },
           { name: 'undo() / redo()', type: 'boolean', description: 'Steps backward or forward through the EditHistoryStack.' },
           { name: 'setCellRange(anchor, focus) / getSelectedCellRange() / getSelectedRangeData()', type: 'void / TableCellCoords[] / TableRangeData', description: 'Sets or reads the selected rectangular cell range, or extracts structured category + numeric series rows (respecting current filters/sorts and valueGetters) for charting.' },
           { name: 'getSelectionSummary()', type: 'TableSelectionSummary', description: 'Returns cellCount, numericCount, sum, avg, min, and max for the active range.' },
-          { name: 'copySelectionToTsv()', type: 'string', description: 'Serializes the selected cell range to tab-separated values for spreadsheet paste.' },
+          { name: 'copySelectionToTsv(includeHeaders?) / clearSelectedCells()', type: 'string / Promise<boolean>', description: 'Serializes selected cells to TSV (Ctrl+Shift+C includes column headers) or clears editable selected cells on Delete/Backspace.' },
         ],
       },
     ],
@@ -441,16 +554,75 @@ table.applyTransaction({
       'TableSort',
       'filter',
       'TableColumnFilter',
+      'filterPopovers',
+      'filterChips',
+      'setFilter',
+      'headerMenus',
+      'columnDragReorder',
+      'fitColumnToContent',
+      'clearAllFilters',
       'searchable',
       'contextMenu',
       'exportCsv',
+      'exportXlsx',
+      'freezeHeader',
+      'autoFilter',
       'buildPrintHtml',
       'escapeFormulas',
     ],
     sections: [
       {
+        id: 'filter-popovers-example',
+        heading: 'Filter Popovers, Set Filter & Active Chips',
+        paragraphs: [
+          'Enable filterPopovers alongside columnFilters to render per-column filter popovers (searchable value checkboxes for Set filters, operator rules for text/number/date) and removable active filter chips above the table.',
+        ],
+        code: {
+          label: 'TypeScript',
+          language: 'ts',
+          content: `const table = new PallattuTable(container, {
+  rows,
+  columnFilters: true,
+  filterPopovers: true,
+  columns: [
+    { key: 'account', label: 'Account', filterType: 'text' },
+    { key: 'region', label: 'Region', filterType: 'set' },
+    { key: 'arr', label: 'ARR', filterType: 'number', valueFormat: 'currency' },
+    { key: 'renewal', label: 'Renewal', filterType: 'date' },
+  ],
+});
+
+// Clear all column filters and search query in one call
+table.clearAllFilters();`,
+        },
+      },
+      {
+        id: 'header-menus-reorder-example',
+        heading: 'Header Menus, Column Drag Reorder & Sizing',
+        paragraphs: [
+          'Enable headerMenus for per-column Sort Asc/Desc, Pin Left/Right/Unpin, Auto-fit Column, Reset Column Widths, and Hide Column actions, and pair with columnDragReorder for direct drag-and-drop column ordering.',
+        ],
+        code: {
+          label: 'TypeScript',
+          language: 'ts',
+          content: `const table = new PallattuTable(container, {
+  rows,
+  headerMenus: true,
+  columnDragReorder: true,
+  columns: [
+    { key: 'account', label: 'Account', width: 170, headerTooltip: 'Primary contracting entity' },
+    { key: 'tier', label: 'Support Tier', width: 130, wrapHeaderText: true },
+    { key: 'arr', label: 'ARR', width: 120, align: 'right', valueFormat: 'currency' },
+  ],
+});
+
+// Auto-size a single column to its widest cell or header
+table.fitColumnToContent('account');`,
+        },
+      },
+      {
         id: 'filter-export-example',
-        heading: 'Programmatic Filters, Context Menu & CSV Export',
+        heading: 'Programmatic Filters, Context Menu & CSV/XLSX Export',
         code: {
           label: 'TypeScript',
           language: 'ts',
@@ -458,15 +630,26 @@ table.applyTransaction({
 table.setColumnFilter('arr', { type: 'number', operator: 'gte', value: 50000 });
 table.setColumnFilter('status', { type: 'set', values: ['Active', 'Trial'] });
 
-// Export only filtered rows with spreadsheet formula escaping
-const csv = table.exportCsv({ scope: 'filtered', escapeFormulas: true });`,
+// Export filtered rows as CSV with formula neutralization
+const csv = table.exportCsv({ scope: 'filtered', escapeFormulas: true });
+
+// Or download a formatted OpenXML workbook with frozen header and Excel auto-filter
+table.downloadXlsx('pipeline.xlsx', {
+  scope: 'filtered',
+  freezeHeader: true,
+  autoFilter: true,
+});`,
         },
       },
       {
         id: 'filter-sort-options',
         heading: 'Filtering, Sorting, Context Menu & Export Options',
         apiRows: [
-          { name: 'searchable / columnFilters', type: 'boolean', description: 'Enables the global toolbar search input and per-column filter controls.' },
+          { name: 'searchable', type: 'boolean', description: 'Enables the global quick search bar in the table toolbar.' },
+          { name: 'columnFilters', type: 'boolean', description: 'Renders the per-column filter header row below column titles.' },
+          { name: 'filterPopovers', type: 'boolean', description: 'Replaces plain inputs with searchable Set checkboxes and typed operator popovers plus dismissible active filter chips.' },
+          { name: 'headerMenus', type: 'boolean', description: 'Adds a per-column menu button with Sort, Pin Left/Right/Unpin, Auto-fit Width, Reset Widths, and Hide Column.' },
+          { name: 'columnDragReorder', type: 'boolean', description: 'Allows dragging leaf column headers horizontally to reorder columns.' },
           { name: 'column.filterType', type: "'text' | 'number' | 'date' | 'set'", description: 'Selects the filter operator UI and matching strategy for a column.' },
           { name: 'getContextMenuItems', type: '(ctx: TableContextMenuContext) => TableContextMenuItem[]', description: 'Returns custom menu items on cell right-click with row, column, and cell value context.' },
           { name: 'exportable / exportFilename', type: 'boolean / string', description: 'Shows the toolbar CSV export button and configures the default download filename.' },
@@ -475,13 +658,17 @@ const csv = table.exportCsv({ scope: 'filtered', escapeFormulas: true });`,
       },
       {
         id: 'filter-export-methods',
-        heading: 'Filtering, Sorting & Export Methods',
+        heading: 'Filtering, Sorting, Column Sizing & Export Methods',
         apiRows: [
           { name: 'setSorts(sorts)', type: 'void', description: 'Applies single or multi-column sort specs (TableSort[]).' },
           { name: 'setSearchQuery(query) / getSearchQuery()', type: 'void / string', description: 'Updates or reads the global text search query.' },
           { name: 'setColumnFilter(key, filter)', type: 'void', description: 'Sets a structured TableColumnFilter (text, number, date, set, and/or) or clears it with null.' },
+          { name: 'clearAllFilters()', type: 'void', description: 'Clears all active column filters and the global search query.' },
+          { name: 'fitColumnToContent(key)', type: 'void', description: 'Measures rendered header and cell content to auto-fit a column width.' },
+          { name: 'collectDistinctColumnValues(rows, column)', type: '{ values: string[]; blankCount: number }', description: 'Helper extracting sorted distinct formatted values and blank count for Set filters.' },
           { name: 'exportCsv(options?)', type: 'string', description: 'Exports filtered, selected, or all rows as RFC 4180 CSV with optional escapeFormulas protection.' },
-          { name: 'exportXlsx(options?) / downloadXlsx(filename?, options?)', type: 'Uint8Array', description: 'Generates or downloads a zero-dependency OpenXML .xlsx workbook with typed dates, per-column currency symbols (USD, EUR, GBP, JPY, INR, or ISO code), percent, grouped header merges, bold totals row, and XML 1.0 control-character stripping (U+0000-U+0008, U+000B, U+000C, U+000E-U+001F) so worksheets are always well-formed.' },
+          { name: 'exportXlsx(options?) / downloadXlsx(filename?, options?)', type: 'Uint8Array', description: 'Generates or downloads a zero-dependency OpenXML .xlsx workbook with typed dates, per-column currency/percent formats, grouped header merges, bold totals row, and XML 1.0 control-character stripping.' },
+          { name: 'xlsxOption: freezeHeader / autoFilter / columnWidths', type: 'boolean / Record<string, number>', description: 'Options passed to exportXlsx/downloadXlsx to freeze header panes, attach sheet AutoFilter, or override column widths.' },
           { name: 'buildPrintHtml(title?, scope?)', type: 'string', description: 'Generates clean standalone HTML markup for printing filtered, selected, or all rows.' },
         ],
       },
@@ -499,4 +686,5 @@ const csv = table.exportCsv({ scope: 'filtered', escapeFormulas: true });`,
       },
     ],
   },
+  TABLE_WORKSPACE_API_PAGE,
 ];

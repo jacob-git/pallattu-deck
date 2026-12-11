@@ -36,6 +36,7 @@ import { initNavDropdowns } from './nav-menus.js';
 import { initStandaloneTransport } from './transport-demo.js';
 import { initStandaloneIngest } from './ingest-demo.js';
 import { initStandaloneExport } from './export-demo.js';
+import { mountTableWorkspaceDemos } from './table-workspace-demos.js';
 import {
   EXPLAIN_ORDERS,
   EXPLAIN_RETURNS,
@@ -3494,6 +3495,8 @@ function initStandaloneTable(): void {
     }
   }
 
+  mountTableWorkspaceDemos();
+
   // Automatic Row Height, Wrapped Text, Detail Panel & Cell Spanning showcase
   const spanningHost = document.getElementById('standalone-spanning-table');
   if (spanningHost) {
@@ -4235,6 +4238,38 @@ if (qsDialog && qsInput && qsList) {
       kind: 'Demo',
       keywords: 'editing rollback retry onBeforeEditCommit cellRenderer validate save view table',
       onSelect: () => activateExamplePage('table', 'standalone-custom-table', 'Renderers & Validation'),
+    },
+    {
+      id: 'demo-filters-headers',
+      title: 'Filter Popovers & Header Menus (@pallattu/table)',
+      subtitle: 'Searchable Set Filter with Blanks, numeric/date operators, filter chips, header menus, drag reorder, and XLSX AutoFilter',
+      kind: 'Demo',
+      keywords: 'set filter filterPopovers headerMenus columnDragReorder chips freezeHeader autoFilter xlsx',
+      onSelect: () => activateExamplePage('table', 'standalone-filters-headers-table', 'Filter Popovers & Header Menus'),
+    },
+    {
+      id: 'demo-rich-editors',
+      title: 'Spreadsheet Navigation & Rich Editors (@pallattu/table)',
+      subtitle: 'Type-to-edit, Tab/Enter cell flow, autocomplete, multiselect, textarea, valueParser, valueSetter, and TSV with headers',
+      kind: 'Demo',
+      keywords: 'typeToEdit singleClickEdit enterNavigatesVertically autocomplete multiselect textarea valueParser valueSetter',
+      onSelect: () => activateExamplePage('table', 'standalone-rich-editors-table', 'Spreadsheet & Rich Editors'),
+    },
+    {
+      id: 'demo-row-crud',
+      title: 'Full-Row Edit, Inline CRUD & Row Drag (@pallattu/table)',
+      subtitle: 'editMode row validation, Add/Delete row controls, pointer drag handles, pinnedBottomRows, and custom empty overlay',
+      kind: 'Demo',
+      keywords: 'editMode row startRowEdit allowRowAdd allowRowDelete rowDragReorder pinnedBottomRows emptyOverlayRenderer',
+      onSelect: () => activateExamplePage('table', 'standalone-row-crud-table', 'Full-Row Edit, CRUD & Row Drag'),
+    },
+    {
+      id: 'demo-workspace-panels',
+      title: 'Workspace Panels, Sparklines & Live Flash (@pallattu/table)',
+      subtitle: 'Group bar & display modes, dockable Side Bar, Status Bar, line/bar/area sparklines, and applyTransactionAsync flash',
+      kind: 'Demo',
+      keywords: 'groupPanel groupDisplayType groupIncludeFooter sideBar statusBar sparkline applyTransactionAsync flashCells',
+      onSelect: () => activateExamplePage('table', 'standalone-workspace-table', 'Panels, Sparklines & Live Flash'),
     },
     {
       id: 'demo-transport-cache',
