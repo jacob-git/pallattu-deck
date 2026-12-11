@@ -27,6 +27,7 @@ const PACKAGES = [
   { dir: 'packages/ingest', name: '@pallattu/ingest', foundation: true },
   { dir: 'packages/export', name: '@pallattu/export', foundation: true },
   { dir: 'packages/schedule', name: '@pallattu/schedule', foundation: true },
+  { dir: 'packages/flow', name: '@pallattu/flow', foundation: true },
   { dir: 'packages/charts', name: '@pallattu/charts', foundation: true },
   { dir: 'packages/table', name: '@pallattu/table', foundation: true },
   { dir: 'packages/deck', name: '@pallattu/deck', foundation: false },
@@ -648,7 +649,7 @@ async function main() {
   mkdirSync(tarballsDir, { recursive: true });
   mkdirSync(consumersDir, { recursive: true });
 
-  console.log(`\n[1/12] Packing all ${PACKAGES.length} workspaces into ${tarballsDir}`);
+  console.log(`\n[1/13] Packing all ${PACKAGES.length} workspaces into ${tarballsDir}`);
   const packed = {};
   const bundleBaseline = [];
 
@@ -787,7 +788,7 @@ async function main() {
   console.table(bundleBaseline);
 
   // 2. Transport-only isolated consumer
-  console.log('[2/12] Verifying transport-only packed consumer...');
+  console.log('[2/13] Verifying transport-only packed consumer...');
   const transportDir = join(consumersDir, 'transport-only');
   mkdirSync(transportDir, { recursive: true });
   writeFileSync(
@@ -946,7 +947,7 @@ if (typeof createTransport !== 'function' || typeof fetchJson !== 'function') {
   run(process.execPath, ['consumer-cjs.cjs'], transportDir);
 
   // 3. Ingest-only isolated consumer
-  console.log('[3/12] Verifying ingest-only packed consumer...');
+  console.log('[3/13] Verifying ingest-only packed consumer...');
   const ingestDir = join(consumersDir, 'ingest-only');
   mkdirSync(ingestDir, { recursive: true });
   writeFileSync(
@@ -1094,7 +1095,7 @@ if (typeof parseDelimitedText !== 'function' || detectDelimiter('a;b\\n1;2') !==
   run(process.execPath, ['consumer-cjs.cjs'], ingestDir);
 
   // 4. Export-only isolated consumer
-  console.log('[4/12] Verifying export-only packed consumer...');
+  console.log('[4/13] Verifying export-only packed consumer...');
   const exportDir = join(consumersDir, 'export-only');
   mkdirSync(exportDir, { recursive: true });
   writeFileSync(
@@ -1388,7 +1389,7 @@ if (
   run(process.execPath, ['consumer-esm.mjs'], exportDir);
   run(process.execPath, ['consumer-cjs.cjs'], exportDir);
 
-  console.log('[5/12] Verifying schedule-only packed consumer...');
+  console.log('[5/13] Verifying schedule-only packed consumer...');
   const scheduleDir = join(consumersDir, 'schedule-only');
   mkdirSync(scheduleDir, { recursive: true });
   writeFileSync(
@@ -1538,8 +1539,107 @@ if (typeof PallattuSchedule !== 'function' || typeof PallattuScheduleElement !==
   run(process.execPath, ['consumer-esm.mjs'], scheduleDir);
   run(process.execPath, ['consumer-cjs.cjs'], scheduleDir);
 
-  // 5. Table-only isolated consumer
-  console.log('[6/12] Verifying table-only packed consumer...');
+  console.log('[6/13] Verifying flow-only packed consumer...');
+  const flowDir = join(consumersDir, 'flow-only');
+  mkdirSync(flowDir, { recursive: true });
+  writeFileSync(
+    join(flowDir, 'package.json'),
+    JSON.stringify({ name: 'consumer-flow-only', private: true, type: 'module' }, null, 2)
+  );
+  run('npm', ['install', '--no-audit', '--no-fund', packed['@pallattu/flow']], flowDir);
+  for (const forbidden of ['data', 'layout', 'transport', 'ingest', 'export', 'schedule', 'charts', 'table', 'deck']) {
+    assert(
+      !existsSync(join(flowDir, 'node_modules', '@pallattu', forbidden)),
+      `flow-only consumer must not install @pallattu/${forbidden}`
+    );
+  }
+  writeConsumerTsConfig(flowDir);
+  writeFileSync(
+    join(flowDir, 'consumer.ts'),
+    `import {
+  FLOW_SCHEMA_VERSION,
+  autoLayoutFlowGraph,
+  canConnectPorts,
+  cloneFlowConfig,
+  computeGraphBounds,
+  detectFlowCycles,
+  parseFlowConfig,
+  routeAllFlowEdges,
+  serializeFlowConfig,
+  validateFlowGraph,
+  type FlowAutoLayoutResult,
+  type FlowGraphConfig,
+} from '@pallattu/flow';
+
+const config: FlowGraphConfig = {
+  schemaVersion: FLOW_SCHEMA_VERSION,
+  direction: 'LR',
+  nodes: [
+    { id: 'n1', label: 'Source', x: 0, y: 0, ports: [{ id: 'out', direction: 'out', dataType: 'rows' }] },
+    { id: 'n2', label: 'Target', x: 0, y: 0, ports: [{ id: 'in', direction: 'in', dataType: 'rows' }] },
+  ],
+  edges: [{ id: 'e1', sourceNodeId: 'n1', sourcePortId: 'out', targetNodeId: 'n2', targetPortId: 'in', routing: 'bezier' }],
+};
+
+const validation = validateFlowGraph(config);
+const compat = canConnectPorts(config.nodes, [], 'n1', 'out', 'n2', 'in');
+const layout: FlowAutoLayoutResult = autoLayoutFlowGraph(config.nodes, config.edges, { direction: 'LR' });
+const routed = routeAllFlowEdges(layout.nodes, config.edges, { direction: 'LR' });
+const bounds = computeGraphBounds(layout.nodes);
+const cycles = detectFlowCycles(layout.nodes, config.edges);
+const restored = parseFlowConfig(serializeFlowConfig(cloneFlowConfig({ ...config, nodes: layout.nodes })));
+void [validation, compat, routed, bounds, cycles, restored];
+`
+  );
+  run(TSC_BIN, ['-p', join(flowDir, 'tsconfig.json')], flowDir);
+  writeFileSync(
+    join(flowDir, 'consumer-esm.mjs'),
+    `import {
+  autoLayoutFlowGraph,
+  canConnectPorts,
+  parseFlowConfig,
+  routeAllFlowEdges,
+  serializeFlowConfig,
+  validateFlowGraph,
+} from '@pallattu/flow';
+const config = {
+  schemaVersion: 1,
+  direction: 'LR',
+  nodes: [
+    { id: 'a', label: 'A', x: 0, y: 0, ports: [{ id: 'o', direction: 'out', dataType: 'json' }] },
+    { id: 'b', label: 'B', x: 0, y: 0, ports: [{ id: 'i', direction: 'in', dataType: 'json' }] },
+  ],
+  edges: [{ id: 'e1', sourceNodeId: 'a', sourcePortId: 'o', targetNodeId: 'b', targetPortId: 'i', routing: 'orthogonal' }],
+};
+if (!validateFlowGraph(config).valid || !canConnectPorts(config.nodes, [], 'a', 'o', 'b', 'i').compatible) {
+  throw new Error('ESM @pallattu/flow validation failed');
+}
+const laidOut = autoLayoutFlowGraph(config.nodes, config.edges);
+const routed = routeAllFlowEdges(laidOut.nodes, config.edges);
+const restored = parseFlowConfig(serializeFlowConfig({ ...config, nodes: laidOut.nodes }));
+if (laidOut.layers.length !== 2 || routed.length !== 1 || restored.nodes.length !== 2) {
+  throw new Error('ESM @pallattu/flow layout/routing failed');
+}
+`
+  );
+  writeFileSync(
+    join(flowDir, 'consumer-cjs.cjs'),
+    `const { autoLayoutFlowGraph, routeAllFlowEdges, serializeFlowConfig } = require('@pallattu/flow');
+const nodes = [{ id: 'a', label: 'A', x: 0, y: 0 }, { id: 'b', label: 'B', x: 0, y: 0 }];
+const edges = [{ id: 'e1', sourceNodeId: 'a', targetNodeId: 'b' }];
+const laidOut = autoLayoutFlowGraph(nodes, edges);
+const routed = routeAllFlowEdges(laidOut.nodes, edges);
+const json = serializeFlowConfig({ schemaVersion: 1, nodes: laidOut.nodes, edges });
+if (laidOut.nodes.length !== 2 || routed.length !== 1 || !json.includes('e1')) {
+  throw new Error('CJS/UMD @pallattu/flow verification failed');
+}
+`
+  );
+  run(process.execPath, ['consumer-esm.mjs'], flowDir);
+  run(process.execPath, ['consumer-cjs.cjs'], flowDir);
+
+  // 6. Table-only isolated consumer
+  console.log('[7/13] Verifying table-only packed consumer...');
   const tableDir = join(consumersDir, 'table-only');
   mkdirSync(tableDir, { recursive: true });
   writeFileSync(
@@ -1627,7 +1727,7 @@ if (typeof PallattuTable !== 'function') throw new Error('CJS/UMD missing Pallat
   run(process.execPath, ['consumer-cjs.cjs'], tableDir);
 
   // 5. Charts-only isolated consumer
-  console.log('[7/12] Verifying charts-only packed consumer...');
+  console.log('[8/13] Verifying charts-only packed consumer...');
   const chartsDir = join(consumersDir, 'charts-only');
   mkdirSync(chartsDir, { recursive: true });
   writeFileSync(
@@ -1707,7 +1807,7 @@ if (typeof PallattuChart !== 'function') throw new Error('CJS/UMD missing Pallat
   run(process.execPath, ['consumer-cjs.cjs'], chartsDir);
 
   // 6. Full Studio isolated consumer
-  console.log('[8/12] Verifying full studio packed consumer...');
+  console.log('[9/13] Verifying full studio packed consumer...');
   const studioDir = join(consumersDir, 'studio');
   mkdirSync(studioDir, { recursive: true });
   writeFileSync(
@@ -1842,7 +1942,7 @@ if (deck.query({ datasetId: 'sales' }).totalRows !== 2) throw new Error('Dataset
   run(process.execPath, ['consumer-esm.mjs'], studioDir);
 
   // 7. Independent React adapter packed consumers (table-only, charts-only, ingest-only, and full studio)
-  console.log('[9/12] Verifying independent @pallattu/react packed consumers (table-only, charts-only, ingest-only, studio)...');
+  console.log('[10/13] Verifying independent @pallattu/react packed consumers (table-only, charts-only, ingest-only, studio)...');
 
   const linkReactPeers = (dir) => {
     for (const peer of ['react', 'react-dom']) {
@@ -2015,7 +2115,7 @@ if (typeof PallattuTableView !== 'object' || typeof PallattuChartView !== 'objec
   run(process.execPath, ['consumer-esm.mjs'], reactDir);
 
   // 8. Independent @pallattu/vue and @pallattu/angular packed consumers
-  console.log('[10/12] Verifying independent @pallattu/vue packed consumers (table-only, charts-only, ingest-only, studio)...');
+  console.log('[11/13] Verifying independent @pallattu/vue packed consumers (table-only, charts-only, ingest-only, studio)...');
 
   const linkVuePeers = (dir) => {
     for (const peer of ['vue', '@vue']) {
@@ -2181,7 +2281,7 @@ if (!PallattuTableView || !PallattuChartView || !PallattuIngestView || !Pallattu
   );
   run(process.execPath, ['consumer.mjs'], vueStudioDir);
 
-  console.log('[11/12] Verifying independent @pallattu/angular packed consumers (table-only, charts-only, ingest-only, studio)...');
+  console.log('[12/13] Verifying independent @pallattu/angular packed consumers (table-only, charts-only, ingest-only, studio)...');
 
   const linkAngularPeers = (dir) => {
     for (const peer of ['@angular', 'rxjs', 'zone.js']) {
@@ -2393,7 +2493,7 @@ for (const cmp of [PallattuDeckComponent, PallattuTableComponent, PallattuChartC
   );
   run(process.execPath, ['consumer.mjs'], ngStudioDir);
 
-  console.log('[12/12] Verifying independent @pallattu/svelte packed consumers (table-only, charts-only, ingest-only, export-only, studio)...');
+  console.log('[13/13] Verifying independent @pallattu/svelte packed consumers (table-only, charts-only, ingest-only, export-only, studio)...');
 
   const svelteSubpathChecks = [
     {

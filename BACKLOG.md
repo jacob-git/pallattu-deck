@@ -432,7 +432,7 @@ Each new product keeps `"dependencies": {}`, zero imports from sibling `@pallatt
 
 ### Priority 2: Visual Node & Flow Canvas (`@pallattu/flow`)
 
-- [ ] **FL1: Package foundation & pure graph/layout engine.** Zero-dependency typed graph model (nodes, typed ports, edges, groups), cycle-safe DAG/hierarchical auto-layout, orthogonal & Bezier edge routing, graph validation, and JSON serialization with unit tests and packed-consumer verification.
+- [x] **FL1: Package foundation & pure graph/layout engine.** Created `packages/flow/` (`@pallattu/flow`, `"dependencies": {}`, zero sibling imports, `19.39 kB` / `5.83 kB` gzip ESM, `14.56 kB` / `5.30 kB` gzip UMD, `.d.ts` declarations) with typed port compatibility, cycle detection & graph validation (`validate.ts`), cycle-safe Sugiyama-style hierarchical layout across `LR`/`RL`/`TB`/`BT` with barycenter crossing reduction & group/graph bounds (`layout.ts`), straight/Bezier/orthogonal edge routing with multi-port slot distribution (`routing.ts`), and JSON serialization/cloning (`serialize.ts`). Verified via `npm run build` & `npm run typecheck` (14/14 packages), `npm test` (4 flow test files / 11 tests; 102 total files / 378 tests), `npm run verify:packages` (`flow-only` isolated consumer), and `npm run verify:starters` (`6/6`).
 - [ ] **FL2: Interactive SVG/DOM canvas (`PallattuFlow`).** Pan/zoom viewport, minimap, drag/snap port connection creation, box/multi-select, alignment guides, undo/redo, keyboard navigation, SVG/PNG export, and Playwright E2E + WCAG 2.2 AA tests.
 - [ ] **FL3: `<pallattu-flow>` Web Component, framework adapters & Docs Portal.** SSR-safe Custom Element, framework subpath adapters, Docs Portal showcase & API reference, and packed-consumer verification.
 

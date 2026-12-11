@@ -42,7 +42,7 @@ jobs:
           node -e '
             const fs = require("node:fs");
             const expected = process.argv[1];
-            for (const dir of ["data", "layout", "transport", "ingest", "export", "schedule", "charts", "table", "deck", "react", "vue", "angular", "svelte"]) {
+            for (const dir of ["data", "layout", "transport", "ingest", "export", "schedule", "flow", "charts", "table", "deck", "react", "vue", "angular", "svelte"]) {
               const pkg = JSON.parse(fs.readFileSync(`packages/${dir}/package.json`, "utf8"));
               if (pkg.version !== expected) {
                 throw new Error(`${pkg.name} version ${pkg.version} does not match tag ${expected}`);
@@ -58,6 +58,7 @@ jobs:
           npm publish --dry-run -w @pallattu/ingest
           npm publish --dry-run -w @pallattu/export
           npm publish --dry-run -w @pallattu/schedule
+          npm publish --dry-run -w @pallattu/flow
           npm publish --dry-run -w @pallattu/charts
           npm publish --dry-run -w @pallattu/table
           npm publish --dry-run -w @pallattu/deck
@@ -77,6 +78,7 @@ jobs:
           npm publish --provenance --access public -w @pallattu/ingest
           npm publish --provenance --access public -w @pallattu/export
           npm publish --provenance --access public -w @pallattu/schedule
+          npm publish --provenance --access public -w @pallattu/flow
           npm publish --provenance --access public -w @pallattu/charts
           npm publish --provenance --access public -w @pallattu/table
           npm publish --provenance --access public -w @pallattu/deck
