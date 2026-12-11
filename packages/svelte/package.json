@@ -69,6 +69,9 @@
     "@pallattu/deck": ">=1.0.0"
   },
   "peerDependenciesMeta": {
+    "svelte": {
+      "optional": true
+    },
     "@pallattu/table": {
       "optional": true
     },
