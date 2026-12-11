@@ -21,6 +21,20 @@ export type {
   SqlDialect,
 } from './types.js';
 
+export type {
+  AsyncQueryOptionsLoader,
+  PallattuQueryOptions,
+  PallattuQueryState,
+  QueryChangeAction,
+  QueryChangeEvent,
+  QueryMessages,
+  QueryTextDirection,
+  QueryTheme,
+  QueryViewMode,
+} from './ui-types.js';
+
+export { defaultQueryMessages } from './ui-types.js';
+
 export {
   VALID_RELATIVE_DATE_PRESETS,
   getOperatorsForFieldType,
@@ -45,3 +59,19 @@ export {
   parseQueryAst,
   serializeQueryAst,
 } from './serialize.js';
+
+export {
+  addNodeToGroup,
+  createDefaultGroup,
+  createDefaultRule,
+  flattenActiveRules,
+  moveNodeRelativeToTarget,
+  nextQueryNodeId,
+  patchNodeInAst,
+  removeNodeFromAst,
+  reorderNodeInAst,
+} from './tree-ops.js';
+
+export { QueryHistoryStack } from './history.js';
+export { QUERY_STYLE_ID, ensureQueryStyles } from './ui-styles.js';
+export { PallattuQuery } from './query.js';

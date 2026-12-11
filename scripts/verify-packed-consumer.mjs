@@ -854,6 +854,154 @@ function buildBrowserHarness(consumersDir) {
 </html>`
   );
 
+  // 6. Query-only consumer (NO studio imports, CSS, or globals)
+  writeFileSync(
+    join(harnessDir, 'query-only.html'),
+    `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Packed Consumer: Query Only</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 16px; background: #fff; color: #0f172a; }
+    body[data-theme="dark"] { background: #0f172a; color: #f8fafc; --pd-surface: #0f172a; --pd-surface-subtle: #1e293b; --pd-border: #334155; --pd-text: #f8fafc; --pd-text-muted: #cbd5e1; }
+    .controls { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+    #mount { width: 920px; margin-top: 8px; }
+  </style>
+  <script type="importmap">
+    { "imports": { "@pallattu/query": "/query-only/node_modules/@pallattu/query/dist/index.es.js" } }
+  </script>
+</head>
+<body>
+  <h1>Query-Only Packed Consumer</h1>
+  <div class="controls">
+    <button id="btn-theme" type="button">Toggle Theme</button>
+    <button id="btn-rtl" type="button">Toggle RTL</button>
+    <button id="btn-remount" type="button">Remount Cycle (3x)</button>
+  </div>
+  <pre id="metrics"></pre>
+  <div id="mount"></div>
+  <script type="module">
+    import { PallattuQuery, QUERY_SCHEMA_VERSION } from '@pallattu/query';
+
+    const schema = [
+      { name: 'status', label: 'Status', type: 'enum', column: 'orders.status' },
+      { name: 'amount', label: 'Amount', type: 'number', column: 'orders.amount' },
+      { name: 'createdAt', label: 'Created At', type: 'date', column: 'orders.created_at' },
+      { name: 'region', label: 'Region', type: 'string', column: 'orders.region' },
+    ];
+
+    const records = [
+      { id: 1, status: 'open', amount: 1500, createdAt: '2026-03-10T00:00:00Z', region: 'North' },
+      { id: 2, status: 'closed', amount: 400, createdAt: '2026-03-11T00:00:00Z', region: 'South' },
+      { id: 3, status: 'pending', amount: 2200, createdAt: '2026-03-12T00:00:00Z', region: 'West' },
+    ];
+
+    const initialAst = {
+      schemaVersion: QUERY_SCHEMA_VERSION,
+      root: {
+        id: 'root',
+        kind: 'group',
+        combinator: 'and',
+        children: [
+          { id: 'r1', kind: 'rule', field: 'status', operator: 'eq', value: 'open' },
+          { id: 'r2', kind: 'rule', field: 'amount', operator: 'gte', value: 1000 },
+        ],
+      },
+    };
+
+    const mountEl = document.getElementById('mount');
+    const metricsEl = document.getElementById('metrics');
+    let changeEvents = 0;
+    let lastAction = null;
+    let remountCycles = 0;
+
+    function createQuery() {
+      const t0 = performance.now();
+      const instance = new PallattuQuery(mountEl, {
+        schema,
+        ast: initialAst,
+        loadFieldOptions: async (field) => {
+          await new Promise((r) => setTimeout(r, 25));
+          if (field === 'status') {
+            return [
+              { value: 'open', label: 'Open' },
+              { value: 'pending', label: 'Pending' },
+              { value: 'closed', label: 'Closed' },
+            ];
+          }
+          return [];
+        },
+        onChange: (ev) => {
+          changeEvents += 1;
+          lastAction = ev.action;
+          report();
+        },
+      });
+      const initMs = +(performance.now() - t0).toFixed(2);
+      return { instance, initMs };
+    }
+
+    let { instance: query, initMs } = createQuery();
+    window.__pallattuQuery = query;
+
+    function report() {
+      const s = query.getState();
+      let sqlResult = { sql: '', params: [] };
+      try {
+        sqlResult = query.toSql({ dialect: 'postgres' });
+      } catch {
+        // ignore partial draft rule errors during editing
+      }
+      const matched = query.evaluate(records);
+      metricsEl.textContent = JSON.stringify({
+        product: 'query-only',
+        initMs,
+        changeEvents,
+        lastAction,
+        remountCycles,
+        hasStudioCss: Boolean(document.querySelector('.pd-root')),
+        viewMode: s.viewMode,
+        valid: s.valid,
+        canUndo: s.canUndo,
+        canRedo: s.canRedo,
+        summary: s.summary,
+        sql: sqlResult,
+        matchedIds: matched.map((r) => r.id),
+        childIds: s.ast.root.children.map((c) => c.id),
+        ast: s.ast,
+      });
+    }
+    report();
+
+    document.getElementById('btn-theme').addEventListener('click', () => {
+      const next = document.body.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      document.body.setAttribute('data-theme', next);
+      query.setTheme(next);
+    });
+
+    document.getElementById('btn-rtl').addEventListener('click', () => {
+      const next = document.documentElement.getAttribute('dir') === 'rtl' ? 'ltr' : 'rtl';
+      document.documentElement.setAttribute('dir', next);
+      query.setDirection(next);
+    });
+
+    document.getElementById('btn-remount').addEventListener('click', () => {
+      for (let i = 0; i < 3; i++) {
+        query.destroy();
+        const next = createQuery();
+        query = next.instance;
+        window.__pallattuQuery = query;
+        initMs = next.initMs;
+        remountCycles += 1;
+      }
+      report();
+    });
+  </script>
+</body>
+</html>`
+  );
+
   return harnessDir;
 }
 
@@ -1887,16 +2035,20 @@ if (laidOut.nodes.length !== 2 || routed.length !== 1 || !json.includes('e1')) {
   writeFileSync(
     join(queryDir, 'consumer.ts'),
     `import {
+  PallattuQuery,
   QUERY_SCHEMA_VERSION,
+  QueryHistoryStack,
   compileToRestFilter,
   compileToSql,
   compileToUrlParams,
+  defaultQueryMessages,
   evaluateQueryAst,
   formatQuerySummary,
   parseQueryAst,
   parseUrlParamsToQuery,
   serializeQueryAst,
   validateQueryAst,
+  type PallattuQueryOptions,
   type QueryAst,
   type QueryFieldSchema,
 } from '@pallattu/query';
@@ -1925,7 +2077,10 @@ const parsedQs = parseUrlParamsToQuery(qs);
 const rest = compileToRestFilter(ast);
 const summary = formatQuerySummary(ast, schema);
 const restored = parseQueryAst(serializeQueryAst(ast, schema), schema);
-void [validation, matched, sql, parsedQs, rest, summary, restored];
+const _QueryCtor: typeof PallattuQuery = PallattuQuery;
+const _hist = new QueryHistoryStack(10);
+const _optsCheck: PallattuQueryOptions = { schema, ast };
+void [validation, matched, sql, parsedQs, rest, summary, restored, _QueryCtor, _hist, _optsCheck, defaultQueryMessages];
 `
   );
   run(TSC_BIN, ['-p', join(queryDir, 'tsconfig.json')], queryDir);
@@ -3081,7 +3236,8 @@ if (!hook || typeof hook !== 'object') {
         urlPath === '/charts-only.html' ||
         urlPath === '/studio.html' ||
         urlPath === '/schedule-only.html' ||
-        urlPath === '/flow-only.html'
+        urlPath === '/flow-only.html' ||
+        urlPath === '/query-only.html'
           ? join(harnessDir, urlPath.slice(1))
           : join(consumersDir, urlPath.slice(1));
       if (!target.startsWith(consumersDir) || !existsSync(target) || statSync(target).isDirectory()) {
@@ -3100,6 +3256,7 @@ if (!hook || typeof hook !== 'object') {
       console.log(`  - http://127.0.0.1:${port}/studio.html`);
       console.log(`  - http://127.0.0.1:${port}/schedule-only.html`);
       console.log(`  - http://127.0.0.1:${port}/flow-only.html`);
+      console.log(`  - http://127.0.0.1:${port}/query-only.html`);
     });
 
     const cleanup = () => {
