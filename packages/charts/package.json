@@ -6,11 +6,17 @@
   "main": "./dist/index.umd.cjs",
   "module": "./dist/index.es.js",
   "types": "./dist/index.d.ts",
+  "sideEffects": false,
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.es.js",
       "require": "./dist/index.umd.cjs"
+    },
+    "./geo-presets": {
+      "types": "./dist/geo-presets.d.ts",
+      "import": "./dist/geo-presets.es.js",
+      "require": "./dist/geo-presets.cjs"
     }
   },
   "files": [
@@ -29,7 +35,7 @@
   "homepage": "https://deck.pallattu.dev",
   "bugs": "https://github.com/jacob-git/pallattu-deck/issues",
   "scripts": {
-    "build": "vite build && tsc --emitDeclarationOnly --declarationDir dist",
+    "build": "vite build && vite build --config vite.subpaths.config.ts && tsc --emitDeclarationOnly --declarationDir dist",
     "typecheck": "tsc --noEmit"
   },
   "author": "Jacob George",

@@ -10,11 +10,16 @@ import {
 } from '@pallattu/layout';
 import {
   buildDefaultWidgetInput,
-  computeKeyboardNudgeLayout,
   executeDeckAction,
   executeDeckWidgetActions,
   type ActionExecutionDeps,
 } from './action-executor.js';
+import {
+  applyDeckPreviewLayout,
+  buildDeckLayoutItems,
+  renderDeckWidgetsGrid,
+  type DeckWidgetHostDeps,
+} from './deck-widget-host.js';
 import {
   computePaginatedPages,
   groupWidgetsBySection,
@@ -116,13 +121,8 @@ import {
 } from '../ui/deck-chrome.js';
 import { createDeckDomScaffold } from '../ui/deck-dom-scaffold.js';
 import { renderDeckWorkspace } from '../ui/deck-render-pipeline.js';
-import { renderDeckGrid, type ResolvedWidgetRenderEntry } from '../ui/grid-renderer.js';
-import {
-  applyWidgetCardDecorations,
-  mountWidgetCard,
-  updateWidgetCardChrome,
-  type MountedWidget,
-} from '../ui/widget-card.js';
+import type { ResolvedWidgetRenderEntry } from '../ui/grid-renderer.js';
+import type { MountedWidget } from '../ui/widget-card.js';
 
 export class PallattuDeck {
   private store: DeckStore;
@@ -1668,53 +1668,48 @@ export class PallattuDeck {
     );
   }
 
-  private ensureMountedWidgetCard(
-    entry: ResolvedWidgetRenderEntry,
-    mode: DeckMode,
-    selectedWidgetId: string | null,
-    options?: {
-      isNarrowEdit?: boolean;
-      hiddenOnNarrow?: boolean;
-      canMoveUp?: boolean;
-      canMoveDown?: boolean;
-    }
-  ): MountedWidget {
-    const { widget, visible, tone } = entry;
-    let mounted = this.mountedWidgets.get(widget.id);
-
-    if (mounted && mounted.type !== widget.type) {
-      mounted.instance?.destroy?.();
-      mounted.cardEl.remove();
-      this.mountedWidgets.delete(widget.id);
-      mounted = undefined;
-    }
-
-    if (!mounted) {
-      mounted = this.mountWidgetCard(widget, mode);
-      this.mountedWidgets.set(widget.id, mounted);
-    } else {
-      const dsId = widget.query?.datasetId ?? widget.datasetId;
-      updateWidgetCardChrome(mounted.cardEl, widget, mode, selectedWidgetId, {
-        explainable: this.isWidgetExplainable(widget),
-        isAsync: Boolean(dsId && this.dataFacade.hasAsyncMeta(dsId)),
-      });
-      mounted.instance?.update?.(widget, mode);
-    }
-
-    applyWidgetCardDecorations(
-      mounted.cardEl,
-      widget,
-      mode,
-      tone,
-      visible,
-      selectedWidgetId,
-      options,
-      {
-        onMoveNarrow: (id, delta) => this.moveWidgetInNarrowLayout(id, delta),
-        onToggleNarrowHidden: (id) => this.toggleWidgetNarrowHidden(id),
-      }
-    );
-    return mounted;
+  private getWidgetHostDeps(): DeckWidgetHostDeps {
+    return {
+      getRegistry: () => this.registry,
+      getMode: () => this.store.getMode(),
+      getConfig: () => this.store.getConfig(),
+      getSelectedWidgetId: () => this.store.getState().selectedWidgetId,
+      getGridEl: () => this.gridEl,
+      getLayoutViewport: () => this.layoutViewport,
+      isPrintPreview: () => this.printPreview,
+      getMountedWidgets: () => this.mountedWidgets,
+      getWidgetStates: () => this.widgetStates,
+      hasAsyncMeta: (dsId) => this.dataFacade.hasAsyncMeta(dsId),
+      isWidgetExplainable: (w) => this.isWidgetExplainable(w),
+      getParameterValues: () => this.getParameterValues(),
+      setParameterValue: (paramId, val) => this.setParameterValue(paramId, val),
+      getDataset: (id) => this.getDataset(id),
+      isAsyncDataset: (id) => this.isAsyncDataset(id),
+      query: (spec, widgetId) => this.query(spec, widgetId),
+      queryAsync: (spec, widgetId, signal) => this.queryAsync(spec, widgetId, signal),
+      explainWidgetMetric: (widgetId, opts) => this.explainWidgetMetric(widgetId, opts),
+      refreshWidget: (widgetId) => this.refreshWidget(widgetId),
+      toggleExpandWidget: (widgetId) => this.toggleExpandWidget(widgetId),
+      duplicateWidget: (widgetId) => this.duplicateWidget(widgetId),
+      removeWidgetWithFocusRestore: (widgetId) => this.removeWidgetWithFocusRestore(widgetId),
+      selectWidget: (widgetId) => {
+        this.store.selectWidget(widgetId);
+        this.events.emit('widgetSelect', { widgetId });
+      },
+      updateWidget: (widgetId, patch) => this.updateWidget(widgetId, patch),
+      setFilters: (filters) => this.setFilters(filters),
+      executeWidgetActions: (widgetId, trigger, detail) =>
+        this.executeWidgetActions(widgetId, trigger, detail),
+      emitDrillThrough: (event) => {
+        this.events.emit('drillThrough', event);
+        this.onDrillThrough?.(event);
+      },
+      updateWidgetPositions: (updates) => this.store.updateWidgetPositions(updates),
+      moveWidgetInNarrowLayout: (id, delta) => this.moveWidgetInNarrowLayout(id, delta),
+      toggleWidgetNarrowHidden: (id) => this.toggleWidgetNarrowHidden(id),
+      toggleSectionCollapsed: (sectionId) => this.toggleSectionCollapsed(sectionId),
+      announce: (message) => this.announce(message),
+    };
   }
 
   private renderWidgets(
@@ -1725,91 +1720,14 @@ export class PallattuDeck {
     visibleGroups: Array<{ section: DeckSectionConfig | null; widgets: WidgetConfig[] }>,
     previewSheets: PaginatedSheet[]
   ): void {
-    if (!this.gridEl) return;
-    renderDeckGrid(this.gridEl, {
-      config: this.store.getConfig(),
+    renderDeckWidgetsGrid(
+      this.getWidgetHostDeps(),
       resolvedWidgets,
       mode,
       selectedWidgetId,
       effectiveColumns,
-      layoutViewport: this.layoutViewport,
-      printPreview: this.printPreview,
       visibleGroups,
-      previewSheets,
-      mountedWidgets: this.mountedWidgets,
-      widgetStates: this.widgetStates,
-      layoutItems: this.toLayoutItems(),
-      ensureMountedWidgetCard: (entry, opts) =>
-        this.ensureMountedWidgetCard(entry, mode, selectedWidgetId, opts),
-      applyGridPosition: (cardEl, widget) => this.applyGridPosition(cardEl, widget),
-      onToggleSectionCollapsed: (sectionId) => this.toggleSectionCollapsed(sectionId),
-    });
-  }
-
-  private mountWidgetCard(widget: WidgetConfig, mode: DeckMode): MountedWidget {
-    return mountWidgetCard(
-      widget,
-      mode,
-      this.registry.get(widget.type),
-      this.widgetStates.get(widget.id),
-      {
-        getMode: () => this.store.getMode(),
-        getConfig: () => this.store.getConfig(),
-        getParameterValues: () => this.getParameterValues(),
-        setParameterValue: (paramId, val) => this.setParameterValue(paramId, val),
-        getDataset: (id) => this.getDataset(id),
-        isAsyncDataset: (id) => this.isAsyncDataset(id),
-        query: (spec, widgetId) => this.query(spec, widgetId),
-        queryAsync: (spec, widgetId, signal) => this.queryAsync(spec, widgetId, signal),
-        isWidgetExplainable: (w) => this.isWidgetExplainable(w),
-        onExplainWidget: (widgetId, triggerEl) =>
-          this.explainWidgetMetric(widgetId, { triggerEl }),
-        onExplainSubtotal: (w, subCtx) => {
-          if (!this.isWidgetExplainable(w)) return;
-          this.explainWidgetMetric(w.id, {
-            measureField: subCtx.columnKey || undefined,
-            groupValues: { [subCtx.groupField]: subCtx.groupValue },
-            title: `${w.title} (${subCtx.groupField}: ${String(subCtx.groupValue)})`,
-          });
-        },
-        onRefreshWidget: (widgetId) => this.refreshWidget(widgetId),
-        onToggleExpandWidget: (widgetId) => this.toggleExpandWidget(widgetId),
-        onDuplicateWidget: (widgetId) => this.duplicateWidget(widgetId),
-        onRemoveWidget: (widgetId) => this.removeWidgetWithFocusRestore(widgetId),
-        onSelectWidget: (widgetId) => {
-          this.store.selectWidget(widgetId);
-          this.events.emit('widgetSelect', { widgetId });
-        },
-        onNudgeWidget: (widgetId, dx, dy, resize) =>
-          this.nudgeWidgetByKeyboard(widgetId, dx, dy, resize),
-        onUpdateWidget: (widgetId, patch) => this.updateWidget(widgetId, patch),
-        onSetFilters: (filters) => this.setFilters(filters),
-        onEmitSelect: (widgetId, detail) => {
-          this.executeWidgetActions(widgetId, 'select', detail);
-        },
-        onEmitDrillThrough: (w, detail) => {
-          const hasDrillAction = this.executeWidgetActions(w.id, 'drillThrough', detail);
-          const event: DeckDrillThroughEvent = {
-            widgetId: w.id,
-            ...detail,
-          };
-          this.events.emit('drillThrough', event);
-          this.onDrillThrough?.(event);
-          if (!hasDrillAction && this.isWidgetExplainable(w)) {
-            this.explainWidgetMetric(w.id, {
-              groupValues:
-                detail.field && detail.value !== undefined
-                  ? { [detail.field]: detail.value }
-                  : undefined,
-              title:
-                detail.field && detail.value !== undefined
-                  ? `${w.title} (${detail.field}: ${String(detail.value)})`
-                  : w.title,
-            });
-          }
-        },
-        announce: (message) => this.announce(message),
-      }
+      previewSheets
     );
   }
 
@@ -1856,60 +1774,12 @@ export class PallattuDeck {
     this.liveRegionEl.textContent = message;
   }
 
-  private nudgeWidgetByKeyboard(
-    widgetId: string,
-    dx: number,
-    dy: number,
-    resize: boolean
-  ): void {
-    const config = this.store.getConfig();
-    const result = computeKeyboardNudgeLayout(
-      config.widgets,
-      widgetId,
-      config.layout.columns,
-      dx,
-      dy,
-      resize
-    );
-    if (!result) return;
-    this.store.updateWidgetPositions(result.updates);
-    const updated = result.updates[widgetId];
-    if (updated) {
-      this.announce(
-        resize
-          ? `Resized ${result.widget.title} to ${updated.w} columns by ${updated.h} rows.`
-          : `Moved ${result.widget.title} to column ${updated.x + 1}, row ${updated.y + 1}.`
-      );
-    }
-    this.mountedWidgets.get(widgetId)?.cardEl.focus();
-  }
-
-  private applyGridPosition(cardEl: HTMLElement, widget: WidgetConfig): void {
-    const { x, y, w, h } = widget.position;
-    cardEl.style.gridColumn = `${x + 1} / span ${w}`;
-    cardEl.style.gridRow = `${y + 1} / span ${h}`;
-  }
-
   private toLayoutItems(): LayoutItem[] {
-    return this.store.getConfig().widgets.map((widget) => ({
-      id: widget.id,
-      x: widget.position.x,
-      y: widget.position.y,
-      w: widget.position.w,
-      h: widget.position.h,
-      minW: widget.position.minW,
-      minH: widget.position.minH,
-    }));
+    return buildDeckLayoutItems(this.store.getConfig());
   }
 
   private applyPreviewLayout(items: LayoutItem[]): void {
-    for (const item of items) {
-      const mounted = this.mountedWidgets.get(item.id);
-      if (!mounted) continue;
-      mounted.cardEl.style.gridColumn = `${item.x + 1} / span ${item.w}`;
-      mounted.cardEl.style.gridRow = `${item.y + 1} / span ${item.h}`;
-      mounted.instance?.resize?.();
-    }
+    applyDeckPreviewLayout(this.mountedWidgets, items);
   }
 
   private createDefaultWidgetOfType(type: string): void {

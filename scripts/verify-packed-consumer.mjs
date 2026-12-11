@@ -516,6 +516,11 @@ async function main() {
         );
       }
     }
+    if (pkg.name === '@pallattu/charts') {
+      for (const sub of ['geo-presets.es.js', 'geo-presets.cjs', 'geo-presets.d.ts']) {
+        assert(existsSync(join(pkgDir, 'dist', sub)), `@pallattu/charts missing subpath build artifact dist/${sub}`);
+      }
+    }
     if (pkg.name === '@pallattu/export') {
       for (const sub of [
         'pptx.es.js',
@@ -1277,6 +1282,7 @@ if (typeof PallattuTable !== 'function') throw new Error('CJS/UMD missing Pallat
   type ChartOptions,
   type PallattuChartElementAttributes,
 } from '@pallattu/charts';
+import { BUILTIN_US_STATES, BUILTIN_WORLD_COUNTRIES } from '@pallattu/charts/geo-presets';
 const scale = computeLinearScale(0, 100, 4);
 const val: string = formatChartValue(1500, 'currency');
 const checkTag = (doc: Document): PallattuChartElement => {
@@ -1288,6 +1294,8 @@ const checkType = (opts: ChartOptions, attrs: PallattuChartElementAttributes) =>
   PallattuChart,
   PallattuChartElement,
   registerPallattuChartElement,
+  BUILTIN_US_STATES,
+  BUILTIN_WORLD_COUNTRIES,
   checkTag,
   CHART_PALETTES.ocean,
   scale,
@@ -1302,8 +1310,10 @@ void checkType;
   writeFileSync(
     join(chartsDir, 'consumer-esm.mjs'),
     `import { PallattuChart, computeLinearScale } from '@pallattu/charts';
+import { BUILTIN_US_STATES, BUILTIN_WORLD_COUNTRIES } from '@pallattu/charts/geo-presets';
 if (typeof PallattuChart !== 'function') throw new Error('ESM missing PallattuChart');
 if (computeLinearScale(0, 100, 4).ticks.length === 0) throw new Error('ESM scale helper failed');
+if (BUILTIN_US_STATES.length < 50 || BUILTIN_WORLD_COUNTRIES.length < 50) throw new Error('Subpath geo-presets missing features');
 `
   );
   writeFileSync(

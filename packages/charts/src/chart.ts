@@ -1,4 +1,3 @@
-import { shouldUseCanvasRenderer } from './canvas-plot-math.js';
 import {
   applyChartThemeOverrides,
   createChartDomScaffold,
@@ -11,12 +10,12 @@ import {
   positionChartHtmlTooltip,
   positionChartTextTooltip,
 } from './chart-export-actions.js';
+import { dispatchChartBodyRender } from './chart-render-dispatch.js';
 import {
   executeChartAppendPoints,
   executeChartPatchLatestPoint,
   type ChartStreamingDeps,
 } from './chart-streaming.js';
-import { downsampleChartData } from './downsample.js';
 import {
   DEFAULT_VIEWPORT,
   clampViewport,
@@ -27,33 +26,15 @@ import {
 } from './exploration.js';
 import { formatChartValue } from './format.js';
 import type { CartesianIncrementalHandle } from './incremental-svg.js';
-import { renderNavigatorStrip } from './navigator.js';
 import {
   applyPointSelectionChange,
   buildPointSelectionEvent,
   resolveDatumPointKey,
   resolvePointSelectionConfig,
 } from './point-selection.js';
-import {
-  renderBoxPlotChart,
-  renderBubbleChart,
-  renderHeatmapChart,
-  renderHistogramChart,
-  renderWaterfallChart,
-} from './render-analytical.js';
-import { renderCartesianChart } from './render-cartesian.js';
-import { renderCanvasPlotChart } from './render-canvas-plot.js';
-import { renderFacetedChart } from './render-facets.js';
-import { renderHorizontalBarChart } from './render-horizontal-bar.js';
-import { renderKpiCard, renderPieOrDonutChart } from './render-pie.js';
-import { renderScatterChart } from './render-scatter.js';
-import { renderFunnelChart } from './render-funnel.js';
-import { renderTreemapChart } from './render-treemap.js';
-import { renderBulletChart } from './render-bullet.js';
-import { renderSankeyChart } from './render-sankey.js';
+import { renderKpiCard } from './render-pie.js';
 import {
   getGeoZoomForCanvas,
-  renderGeoMapChart,
   setGeoZoomForCanvas,
   zoomCanvasToGeoRegion,
 } from './render-geo-map.js';
@@ -705,232 +686,29 @@ export class PallattuChart {
     const width = Math.max(180, this.canvasEl.clientWidth || 360);
     const height = Math.max(120, this.canvasEl.clientHeight || 200);
 
-    if (shouldUseCanvasRenderer(this.options.type, data.length, this.options.renderer, this.options.canvasThreshold)) {
-      const { renderedCount } = renderCanvasPlotChart(ctx, data, width, height);
-      this.renderMeta = {
-        originalCount: data.length,
-        renderedCount,
-        downsampled: false,
-        renderer: 'canvas',
-      };
-      if (data.length >= 5000) {
-        this.downsampleBadgeEl.textContent = `Canvas: ${renderedCount.toLocaleString()} pts`;
-        this.downsampleBadgeEl.style.display = 'inline-block';
-      }
-      if (this.options.type !== 'scatter' && this.options.type !== 'heatmap') {
-        const isZoomed = !isFullViewport(this.viewport);
-        if ((this.options.interactiveZoom || this.options.showNavigator) && isZoomed) {
-          this.resetZoomBtn.style.display = 'inline-block';
-        }
-        if (this.options.showNavigator && data.length >= 2) {
-          const allSeries = this.resolveSeries();
-          this.navigatorEl.style.display = 'block';
-          renderNavigatorStrip(this.navigatorEl, {
-            data,
-            series: allSeries,
-            viewport: this.viewport,
-            width,
-            color: allSeries[0] ? this.getSeriesColor(allSeries[0], 0) : '#2563eb',
-            onChange: (next) => this.setViewport(next),
-          });
-        }
-      }
-      return;
-    }
-
-    const facetableTypes = new Set([
-      'line',
-      'area',
-      'bar',
-      'stackedBar',
-      'normalizedStackedBar',
-      'combo',
-      'scatter',
-    ]);
-    if (this.options.facet?.field && facetableTypes.has(this.options.type)) {
-      const willShowLegend = this.options.showLegend ?? this.resolveSeries().length > 1;
-      const legendReserve = willShowLegend ? (prevLegendH > 0 ? prevLegendH : 26) : 0;
-      const navReserve = this.options.showNavigator ? (prevNavH > 0 ? prevNavH : 44) : 0;
-      const facetHeight = Math.max(120, height - legendReserve - navReserve);
-      this.canvasEl.style.overflowY = 'auto';
-      this.canvasEl.style.overflowX = 'hidden';
-      renderFacetedChart(ctx, data, width, facetHeight);
-      this.renderMeta = {
-        originalCount: data.length,
-        renderedCount: data.length,
-        downsampled: false,
-        renderer: 'svg',
-      };
-      if ((this.options.interactiveZoom || this.options.showNavigator) && !isFullViewport(this.viewport)) {
-        this.resetZoomBtn.style.display = 'inline-block';
-      }
-      if (this.options.showNavigator && data.length >= 2) {
-        const allSeries = this.resolveSeries();
-        const primaryKey = allSeries[0]?.key ?? this.options.yField ?? '';
-        const xKey = this.options.xField ?? '';
-        const navBuckets = new Map<string, Record<string, unknown>>();
-        for (const row of data) {
-          const cat = xKey ? String(row[xKey] ?? '') : String(navBuckets.size);
-          let entry = navBuckets.get(cat);
-          if (!entry) {
-            entry = { [xKey || 'x']: row[xKey], [primaryKey]: 0 };
-            navBuckets.set(cat, entry);
-          }
-          if (primaryKey && typeof row[primaryKey] === 'number') {
-            entry[primaryKey] = (entry[primaryKey] as number) + (row[primaryKey] as number);
-          }
-        }
-        const navData = Array.from(navBuckets.values());
-        if (navData.length >= 2) {
-          this.navigatorEl.style.display = 'block';
-          renderNavigatorStrip(this.navigatorEl, {
-            data: navData,
-            series: allSeries,
-            viewport: this.viewport,
-            width,
-            color: allSeries[0] ? this.getSeriesColor(allSeries[0], 0) : '#2563eb',
-            onChange: (next) => this.setViewport(next),
-          });
-        }
-      }
-      return;
-    }
-
-    if (this.options.type === 'pie' || this.options.type === 'donut') {
-      renderPieOrDonutChart(ctx, data, width, height, this.options.type === 'donut');
-      return;
-    }
-
-    if (this.options.type === 'horizontalBar') {
-      renderHorizontalBarChart(ctx, data, width, height);
-      return;
-    }
-
-    if (this.options.type === 'scatter') {
-      renderScatterChart(ctx, data, width, height);
-      return;
-    }
-
-    if (this.options.type === 'histogram') {
-      renderHistogramChart(ctx, data, width, height);
-      return;
-    }
-
-    if (this.options.type === 'bubble') {
-      renderBubbleChart(ctx, data, width, height);
-      return;
-    }
-
-    if (this.options.type === 'heatmap') {
-      renderHeatmapChart(ctx, data, width, height);
-      return;
-    }
-
-    if (this.options.type === 'waterfall') {
-      renderWaterfallChart(ctx, data, width, height);
-      return;
-    }
-
-    if (this.options.type === 'boxPlot') {
-      renderBoxPlotChart(ctx, data, width, height);
-      return;
-    }
-
-    if (this.options.type === 'funnel') {
-      renderFunnelChart(ctx, data, width, height);
-      return;
-    }
-
-    if (this.options.type === 'treemap') {
-      renderTreemapChart(ctx, data, width, height);
-      return;
-    }
-
-    if (this.options.type === 'bullet') {
-      renderBulletChart(ctx, data, width, height);
-      return;
-    }
-
-    if (this.options.type === 'sankey') {
-      renderSankeyChart(ctx, data, width, height);
-      return;
-    }
-
-    if (this.options.type === 'geoMap') {
-      renderGeoMapChart(ctx, data, width, height);
-      return;
-    }
-
-    let renderData = data;
-    const dsOpt = this.options.downsample;
-    const isDenseLineOrArea =
-      (this.options.type === 'line' || this.options.type === 'area') && data.length > 2000;
-    const dsEnabled =
-      dsOpt === false
-        ? false
-        : dsOpt === true || (typeof dsOpt === 'object' && dsOpt.enabled !== false) || isDenseLineOrArea;
-
-    if (dsEnabled && data.length > 4) {
-      const maxPoints =
-        typeof dsOpt === 'object' && typeof dsOpt.maxPoints === 'number'
-          ? dsOpt.maxPoints
-          : 500;
-      const strategy =
-        typeof dsOpt === 'object' && dsOpt.strategy ? dsOpt.strategy : 'minmax';
-      const primaryKey = this.resolveSeries()[0]?.key ?? this.options.yField ?? '';
-      if (primaryKey) {
-        const reduced = downsampleChartData(data, primaryKey, maxPoints, strategy);
-        renderData = reduced.data;
-        this.renderMeta = {
-          originalCount: reduced.originalCount,
-          renderedCount: reduced.renderedCount,
-          downsampled: reduced.downsampled,
-          strategy: reduced.strategy,
-          renderer: 'svg',
-        };
-      } else {
-        this.renderMeta = {
-          originalCount: data.length,
-          renderedCount: data.length,
-          downsampled: false,
-          renderer: 'svg',
-        };
-      }
-    } else {
-      this.renderMeta = {
-        originalCount: data.length,
-        renderedCount: data.length,
-        downsampled: false,
-        renderer: 'svg',
-      };
-    }
-
-    renderCartesianChart(ctx, renderData, width, height);
-    if (this.renderMeta.downsampled) {
-      this.incrementalHandle = null;
-    }
-
-    if (this.renderMeta.downsampled) {
-      this.downsampleBadgeEl.textContent = `Downsampled: ${this.renderMeta.renderedCount.toLocaleString()} of ${this.renderMeta.originalCount.toLocaleString()} pts (${this.renderMeta.strategy})`;
-      this.downsampleBadgeEl.style.display = 'inline-block';
-    }
-
-    const isZoomed = !isFullViewport(this.viewport);
-    if ((this.options.interactiveZoom || this.options.showNavigator) && isZoomed) {
-      this.resetZoomBtn.style.display = 'inline-block';
-    }
-
-    if (this.options.showNavigator && data.length >= 2) {
-      const allSeries = this.resolveSeries();
-      this.navigatorEl.style.display = 'block';
-      renderNavigatorStrip(this.navigatorEl, {
-        data,
-        series: allSeries,
-        viewport: this.viewport,
-        width,
-        color: allSeries[0] ? this.getSeriesColor(allSeries[0], 0) : '#2563eb',
-        onChange: (next) => this.setViewport(next),
-      });
-    }
+    dispatchChartBodyRender({
+      options: this.options,
+      ctx,
+      data,
+      width,
+      height,
+      prevLegendH,
+      prevNavH,
+      viewport: this.viewport,
+      canvasEl: this.canvasEl,
+      navigatorEl: this.navigatorEl,
+      resetZoomBtn: this.resetZoomBtn,
+      downsampleBadgeEl: this.downsampleBadgeEl,
+      resolveSeries: () => this.resolveSeries(),
+      getSeriesColor: (s, idx) => this.getSeriesColor(s, idx),
+      setViewport: (next) => this.setViewport(next),
+      getRenderMeta: () => this.renderMeta,
+      setRenderMeta: (next) => {
+        this.renderMeta = next;
+      },
+      clearIncrementalHandle: () => {
+        this.incrementalHandle = null;
+      },
+    });
   }
 }

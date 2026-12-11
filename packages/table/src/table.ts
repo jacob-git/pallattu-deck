@@ -9,7 +9,6 @@ import {
   resolveSelectedCellRange,
 } from './cell-range.js';
 import { buildCalculatedColumns } from './calc-columns.js';
-import { openCalculatedColumnEditor } from './calc-column-editor.js';
 import { fitViewportWidths, measureColumnWidths } from './column-sizing.js';
 import {
   prepareConditionalFormatContext,
@@ -22,7 +21,7 @@ import {
   computeTablePivot,
   type TablePivotResult,
 } from './pivot-engine.js';
-import { normalizePivotConfig, renderPivotPanel } from './pivot-panel.js';
+import { normalizePivotConfig } from './pivot-panel.js';
 import {
   EditHistoryStack,
   applyChangesToRows,
@@ -69,9 +68,12 @@ import {
   type DisplayRow,
 } from './row-model.js';
 import {
-  renderTableControls,
-  renderTablePagination,
-} from './table-controls.js';
+  buildAndSyncTableControlsBar,
+  syncTablePivotPanelUi,
+  updateTableSelectionSummaryUi,
+  type TableControlsBarDeps,
+} from './table-controls-bar.js';
+import { renderTablePagination } from './table-controls.js';
 import { createTableDomScaffold } from './table-dom-scaffold.js';
 import {
   buildTablePrintHtmlForScope,
@@ -1889,132 +1891,90 @@ export class PallattuTable {
     );
   }
 
-  private buildControls(): void {
-    const els = renderTableControls(
-      this.controlsEl,
-      {
-        options: this.options,
-        messages: this.messages,
-        searchQuery: this.searchQuery,
-        findQuery: this.findQuery,
-        columns: this.columns,
-        columnOrder: this.columnOrder,
-        hiddenColumns: this.hiddenColumns,
-        pinnedColumns: this.pinnedColumns,
-        pinnedRowKeys: this.pinnedRowKeys,
-        hasRemoteModel: Boolean(this.remoteModel),
-        pivotPanelOpen: this.pivotPanelOpen,
-        pivotActive: this.isPivotActive(),
-        countEl: this.countEl,
-        summaryEl: this.summaryEl,
-        rowActionStatus: this.rowActionStatus,
-        selectedCount: this.getSelectedCount(),
+  private getControlsBarDeps(): TableControlsBarDeps {
+    return {
+      rootEl: this.rootEl,
+      controlsEl: this.controlsEl,
+      pivotPanelEl: this.pivotPanelEl,
+      scrollerEl: this.scrollerEl,
+      countEl: this.countEl,
+      summaryEl: this.summaryEl,
+      rowActionStatus: this.rowActionStatus,
+      getOptions: () => this.options,
+      getMessages: () => this.messages,
+      getSearchQuery: () => this.searchQuery,
+      setSearchQuery: (q) => {
+        this.searchQuery = q;
       },
-      {
-        onSearchInput: (query) => {
-          this.searchQuery = query;
-          this.resetAllMatchingSelectionOnFilterChange();
-          this.scrollerEl.scrollTop = 0;
-          this.recomputeRows();
-          this.renderHeader();
-          this.renderVisibleRows();
-          this.syncPanels();
-          this.emitFilterChange();
-        },
-        onFindQueryChange: (query) => {
-          this.setFindQuery(query);
-        },
-        getFindIndex: () => this.findIndex,
-        onFindNext: () => {
-          this.findNext();
-        },
-        onFindPrevious: () => {
-          this.findPrevious();
-        },
-        onFocusScroller: () => {
-          this.scrollerEl.focus();
-        },
-        onToggleFocusedRowPin: () => {
-          const key = this.focusedRowKey;
-          if (key === null) return;
-          const keys = new Set(this.pinnedRowKeys);
-          const pinned = keys.delete(key);
-          if (!pinned) keys.add(key);
-          this.setPinnedRowKeys([...keys]);
-          this.rowActionStatus.textContent = pinned
-            ? this.messages.rowUnpinned
-            : this.messages.rowPinned;
-        },
-        onMoveFocusedRow: (dir) => this.moveFocusedRow(dir),
-        onClearPinnedRows: () => {
-          this.setPinnedRowKeys([]);
-          this.scrollerEl.focus();
-          this.rowActionStatus.textContent = this.messages.pinsCleared;
-        },
-        onFitColumnsToContent: () => this.fitColumnsToContent(),
-        onFitColumnsToViewport: () => this.fitColumnsToViewport(),
-        onSetColumnVisibility: (key, visible) => this.setColumnVisibility(key, visible),
-        onMoveColumn: (key, toIndex) => this.moveColumn(key, toIndex),
-        onSetColumnPin: (key, pin) => this.setColumnPin(key, pin),
-        onTogglePivotPanel: () => {
-          this.pivotPanelOpen = !this.pivotPanelOpen;
-          this.syncPivotPanel();
-          return this.pivotPanelOpen;
-        },
-        onOpenCalculatedColumns: () =>
-          openCalculatedColumnEditor(
-            this.rootEl,
-            this,
-            this.baseColumns.map((column) => column.key)
-          ),
-        onAddRow: () => {
-          void this.addRow();
-        },
-        onDeleteSelectedRows: () => {
-          void this.deleteRows();
-        },
-        onDownloadCsv: () => {
-          this.downloadCsv();
-        },
-      }
-    );
+      getFindQuery: () => this.findQuery,
+      getFindIndex: () => this.findIndex,
+      getColumns: () => this.columns,
+      getBaseColumnKeys: () => this.baseColumns.map((column) => column.key),
+      getColumnOrder: () => this.columnOrder,
+      getHiddenColumns: () => this.hiddenColumns,
+      getPinnedColumns: () => this.pinnedColumns,
+      getPinnedRowKeys: () => this.pinnedRowKeys,
+      getFocusedRowKey: () => this.focusedRowKey,
+      hasRemoteModel: () => Boolean(this.remoteModel),
+      getPivotPanelOpen: () => this.pivotPanelOpen,
+      setPivotPanelOpen: (open) => {
+        this.pivotPanelOpen = open;
+      },
+      getPivotConfig: () => this.pivotConfig,
+      getPivotLiveStatus: () => this.pivotLiveStatus,
+      setPivotLiveStatus: (msg) => {
+        this.pivotLiveStatus = msg;
+      },
+      isPivotActive: () => this.isPivotActive(),
+      getSelectedCount: () => this.getSelectedCount(),
+      onResetAllMatchingSelection: () => this.resetAllMatchingSelectionOnFilterChange(),
+      onRecomputeAndRender: () => {
+        this.recomputeRows();
+        this.renderHeader();
+        this.renderVisibleRows();
+        this.syncPanels();
+      },
+      onEmitFilterChange: () => this.emitFilterChange(),
+      onSetFindQuery: (q) => {
+        this.setFindQuery(q);
+      },
+      onFindNext: () => {
+        this.findNext();
+      },
+      onFindPrevious: () => {
+        this.findPrevious();
+      },
+      onSetPinnedRowKeys: (keys) => this.setPinnedRowKeys(keys),
+      onMoveFocusedRow: (dir) => this.moveFocusedRow(dir),
+      onFitColumnsToContent: () => this.fitColumnsToContent(),
+      onFitColumnsToViewport: () => this.fitColumnsToViewport(),
+      onSetColumnVisibility: (key, visible) => this.setColumnVisibility(key, visible),
+      onMoveColumn: (key, toIndex) => this.moveColumn(key, toIndex),
+      onSetColumnPin: (key, pin) => this.setColumnPin(key, pin),
+      onSetPivotConfig: (next) => this.setPivotConfig(next),
+      onOpenCalcColumnsHost: () => this,
+      onAddRow: () => {
+        void this.addRow();
+      },
+      onDeleteSelectedRows: () => {
+        void this.deleteRows();
+      },
+      onDownloadCsv: () => this.downloadCsv(),
+      onUpdateFindStatus: () => this.updateFindStatus(),
+      onUpdateRowActionButtons: () => this.updateRowActionButtons(),
+    };
+  }
+
+  private buildControls(): void {
+    const els = buildAndSyncTableControlsBar(this.getControlsBarDeps());
     this.searchInputEl = els.searchInputEl;
     this.findStatusEl = els.findStatusEl;
     this.rowActionButtons = els.rowActionButtons;
     this.deleteSelectedBtn = els.deleteSelectedBtn;
-    if (this.findStatusEl) {
-      this.updateFindStatus();
-    }
-    if (this.rowActionButtons.length > 0) {
-      this.updateRowActionButtons();
-    }
-    this.syncPivotPanel();
   }
 
   private syncPivotPanel(): void {
-    if (!this.options.pivotable || this.remoteModel || !this.pivotPanelOpen) {
-      this.pivotPanelEl.style.display = 'none';
-      return;
-    }
-    const current = this.pivotConfig ?? {
-      enabled: false,
-      rowFields: [],
-      columnFields: [],
-      values: [],
-      showRowTotals: true,
-      showGrandTotals: true,
-    };
-    renderPivotPanel({
-      container: this.pivotPanelEl,
-      sourceColumns: this.columns,
-      config: current,
-      messages: this.messages,
-      statusText: this.pivotLiveStatus,
-      onChange: (next, announcement) => {
-        this.pivotLiveStatus = announcement;
-        this.setPivotConfig(next);
-      },
-    });
+    syncTablePivotPanelUi(this.getControlsBarDeps());
   }
 
   private downloadCsv(): void {
@@ -2701,21 +2661,16 @@ export class PallattuTable {
   private updateSelectionSummary(): void {
     const range = this.getSelectedCellRange();
     const summary = this.getSelectionSummary();
-    if (range.length >= 2) {
-      this.summaryEl.style.display = 'inline';
-      this.summaryEl.textContent =
-        summary.numericCount > 0
-          ? this.messages.numericCellSelection(
-              this.formatCount(summary.cellCount), this.formatCount(summary.sum),
-              summary.avg.toLocaleString(this.options.locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
-            )
-          : this.messages.cellSelection(this.formatCount(summary.cellCount));
-    } else {
-      this.summaryEl.style.display = 'none';
-      this.summaryEl.textContent = '';
-    }
-    this.options.onCellSelectionChange?.(summary, range);
-    this.syncPanels();
+    updateTableSelectionSummaryUi({
+      summaryEl: this.summaryEl,
+      range,
+      summary,
+      messages: this.messages,
+      locale: this.options.locale,
+      formatCount: (count) => this.formatCount(count),
+      onCellSelectionChange: this.options.onCellSelectionChange,
+      onSyncPanels: () => this.syncPanels(),
+    });
   }
 
   private clearEditBanner(): void {
