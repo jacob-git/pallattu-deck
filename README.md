@@ -15,8 +15,8 @@ The standalone Table includes pinned records, manual row ordering, column fittin
 ## Why Pallattu?
 
 - **Adopt one piece or the full studio:** Install `@pallattu/table`, `@pallattu/charts`, or `@pallattu/deck` independently. Foundation packages keep `"dependencies": {}` and never force a framework or studio bundle.
-- **Measured bundle sizes (ESM gzip):** `@pallattu/data` `10.76 kB`, `@pallattu/layout` `2.85 kB`, `@pallattu/transport` `9.53 kB`, `@pallattu/ingest` `21.76 kB`, `@pallattu/export` `7.67 kB` root (`pdf` `20.88 kB`, `pptx` `25.53 kB`, shared `11.96 kB`), `@pallattu/table` `86.61 kB`, `@pallattu/charts` `85.20 kB`, `@pallattu/deck` `79.48 kB` (+ `4.58 kB` CSS), and thin React/Vue/Angular/Svelte entry points under `0.25 kB`.
-- **Measured browser performance (Playwright CI):** 50,000-row x 6-col Table initializes in ~140 ms (bounded to ~28 rendered DOM rows), 120-column wide Table initializes in 4-5 ms, 10,000-point dense line charts downsample in 2-3 ms, and 7-widget Studio cross-filters propagate in ~100 ms with 0 DOM leaks across mount/destroy cycles.
+- **Measured bundle sizes (ESM gzip, [release evidence](docs/release-evidence.md)):** `@pallattu/data` `11.90 kB`, `@pallattu/layout` `2.85 kB`, `@pallattu/transport` `9.53 kB`, `@pallattu/ingest` `21.76 kB`, `@pallattu/export` `7.67 kB` root (`pdf` `20.39 kB`, `pptx` `25.21 kB`, shared `zip` `11.68 kB`), `@pallattu/table` `90.25 kB` (`@pallattu/table/xlsx` `6.10 kB`), `@pallattu/charts` `90.29 kB` (`@pallattu/charts/canvas` `5.25 kB`, `@pallattu/charts/geo-presets` `4.21 kB`), `@pallattu/deck` `85.30 kB` (+ `4.58 kB` CSS), and thin React/Vue/Angular/Svelte entry points under `0.25 kB`.
+- **Measured browser performance (`npm run verify:bench`):** 100K-point canvas scatter renders in `66.8 ms` median (`33.2 ms` pointer hover, `33.3 ms` zoom), 100K-row x 8-col Table mounts in `33.2 ms` median (bounded to `29` DOM rows, `33.4 ms` across 10 scroll jumps, `65.9 ms` numeric sort, `34 ms` search filter), 120-column x 2K-row grid mounts in `33 ms` (`16` rendered headers), and 6-widget Studio decks propagate cross-filters in `33.4 ms` with `0` leaked roots across remounts. See [docs/release-evidence.md](docs/release-evidence.md).
 - **Host-owned data and strict CSP safety:** Runs 100% client-side with zero telemetry or `eval`/`new Function()`. JSON config serialization validates schema and separates layout from tenant data and credentials.
 - **Keyboard and accessibility baseline:** Verified ARIA grid semantics, keyboard focus restoration, accessible SVG summaries, and light/dark theme contrast across Chromium, Firefox, and WebKit.
 
@@ -64,8 +64,6 @@ Copy-pasteable examples verified against `v1.4.0` TypeScript APIs in [docs/recip
 - [Filter Popovers, Header Menus & Rich Cell Editors with Value Parsers](docs/recipes.md#10-filter-popovers-header-menus--rich-cell-editors-with-value-parsers)
 - [Full-Row Edit, Inline CRUD, Workspace Panels, Sparklines & Streaming](docs/recipes.md#11-full-row-edit-inline-crud-workspace-panels-sparklines--streaming)
 - [US States / ISO-2 Maps, Native Vector PDF/PPTX, Server Pivot Transport & Live Multi-View Sync](docs/recipes.md#12-us-states--iso-2-maps-native-vector-pdfpptx-server-pivot-transport--live-multi-view-sync)
-- [Svelte 5 Actions with Table, Charts, Ingest, Export, and Studio (`@pallattu/svelte`)](docs/recipes.md#13-svelte-5-actions-with-table-charts-ingest-export-and-studio-pallattusvelte)
-- [Svelte 5 Actions with Table, Charts, Ingest, Export, and Studio (`@pallattu/svelte`)](docs/recipes.md#13-svelte-5-actions-with-table-charts-ingest-export-and-studio-pallattusvelte)
 - [Svelte 5 Actions with Table, Charts, Ingest, Export, and Studio (`@pallattu/svelte`)](docs/recipes.md#13-svelte-5-actions-with-table-charts-ingest-export-and-studio-pallattusvelte)
 
 ## React Quick Start
