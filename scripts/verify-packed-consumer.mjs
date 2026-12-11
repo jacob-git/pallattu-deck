@@ -1226,11 +1226,17 @@ function buildBrowserHarness(consumersDir) {
     <button id="btn-theme" type="button">Toggle Theme</button>
     <button id="btn-dir" type="button">Toggle RTL</button>
     <button id="btn-remount" type="button">Remount</button>
+    <button id="btn-wc-reconnect" type="button">Reconnect &lt;pallattu-form&gt;</button>
   </div>
   <div id="mount"></div>
   <pre id="metrics"></pre>
+  <div id="wc-slot" style="margin-top: 16px;">
+    <pallattu-form id="forms-wc" theme="light"></pallattu-form>
+  </div>
+  <pre id="wc-metrics"></pre>
   <script type="module">
-    import { FORMS_SCHEMA_VERSION, PallattuForm } from '@pallattu/forms';
+    import { FORMS_SCHEMA_VERSION, PallattuForm, registerPallattuFormElement } from '@pallattu/forms';
+    registerPallattuFormElement();
 
     const schema = {
       schemaVersion: FORMS_SCHEMA_VERSION,
@@ -1373,6 +1379,48 @@ function buildBrowserHarness(consumersDir) {
     document.getElementById('btn-remount').addEventListener('click', () => {
       remountCount += 1;
       mountForm(form.getValues());
+    });
+
+    const wcEl = document.getElementById('forms-wc');
+    const wcMetricsEl = document.getElementById('wc-metrics');
+    wcEl.schema = {
+      schemaVersion: FORMS_SCHEMA_VERSION,
+      title: 'Web Component Onboarding',
+      steps: [
+        {
+          id: 'step-a',
+          title: 'Identity',
+          fields: [{ name: 'orgName', label: 'Organization', type: 'text', defaultValue: 'Acme' }],
+        },
+        {
+          id: 'step-b',
+          title: 'Confirm',
+          fields: [{ name: 'agree', label: 'Confirm terms', type: 'checkbox' }],
+        },
+      ],
+    };
+    let wcEvents = 0;
+    let wcReconnectOrg = null;
+    function reportWc() {
+      wcMetricsEl.textContent = JSON.stringify({
+        wcMounted: Boolean(wcEl.form),
+        wcEvents,
+        wcOrg: wcEl.form?.getValues().orgName ?? null,
+        wcReconnectOrg,
+      });
+    }
+    wcEl.addEventListener('pfm-change', () => {
+      wcEvents += 1;
+      reportWc();
+    });
+    reportWc();
+
+    document.getElementById('btn-wc-reconnect').addEventListener('click', () => {
+      const parent = wcEl.parentElement;
+      wcEl.remove();
+      parent.appendChild(wcEl);
+      wcReconnectOrg = wcEl.form?.getValues().orgName ?? null;
+      reportWc();
     });
   </script>
 </body>
@@ -2599,6 +2647,7 @@ if (diffText('a', 'b').summary.added !== 1 || diffJson({ x: 1 }, { x: 2 }).summa
     `import {
   FORMS_SCHEMA_VERSION,
   PallattuForm,
+  PallattuFormElement,
   addArrayItem,
   createInitialValues,
   defaultFormMessages,
@@ -2608,10 +2657,12 @@ if (diffText('a', 'b').summary.added !== 1 || diffJson({ x: 1 }, { x: 2 }).summa
   isFormDirty,
   parseFormDraft,
   parseLocalizedNumber,
+  registerPallattuFormElement,
   resolveFieldStates,
   serializeFormDraft,
   validateFormSync,
   type FormSchema,
+  type PallattuFormElementAttributes,
   type PallattuFormOptions,
 } from '@pallattu/forms';
 
@@ -2634,13 +2685,15 @@ const num = parseLocalizedNumber('1,234.50', 'en-US');
 const cur = formatLocalizedCurrency(num, 'USD', 'en-US');
 const restored = parseFormDraft(serializeFormDraft({ schemaVersion: 1, stepIndex: 0, values: next, updatedAt: Date.now() }));
 const uiOpts: PallattuFormOptions = { schema, messages: defaultFormMessages };
-void [PallattuForm, uiOpts, dirty, dirtyFlag, states, cond, valRes, cur, restored];
+const wcAttrs: PallattuFormElementAttributes = { theme: 'light', dir: 'ltr', locale: 'en-US' };
+void [PallattuForm, PallattuFormElement, registerPallattuFormElement, wcAttrs, uiOpts, dirty, dirtyFlag, states, cond, valRes, cur, restored];
 `
   );
   run(TSC_BIN, ['-p', join(formsDir, 'tsconfig.json')], formsDir);
   writeFileSync(
     join(formsDir, 'consumer-esm.mjs'),
-    `import { FORMS_SCHEMA_VERSION, createInitialValues, validateFormSync, serializeFormDraft, parseFormDraft } from '@pallattu/forms';
+    `import { FORMS_SCHEMA_VERSION, createInitialValues, validateFormSync, serializeFormDraft, parseFormDraft, registerPallattuFormElement } from '@pallattu/forms';
+registerPallattuFormElement();
 const schema = { schemaVersion: FORMS_SCHEMA_VERSION, fields: [{ name: 'name', label: 'Name', type: 'text', required: true }] };
 const init = createInitialValues(schema);
 if (validateFormSync(schema, init).valid) throw new Error('ESM required check failed');
@@ -3185,6 +3238,37 @@ if (!html.includes('isolated-react-diff')) throw new Error('Isolated @pallattu/r
   );
   run(process.execPath, ['consumer.mjs'], reactDiffDir);
 
+  // 5b-7. Forms-only React consumer: ONLY @pallattu/forms + @pallattu/react
+  const reactFormsDir = join(consumersDir, 'react-forms-only');
+  mkdirSync(reactFormsDir, { recursive: true });
+  writeFileSync(
+    join(reactFormsDir, 'package.json'),
+    JSON.stringify({ name: 'react-forms-only', private: true, type: 'module' }, null, 2)
+  );
+  run(
+    'npm',
+    ['install', '--no-audit', '--no-fund', '--legacy-peer-deps', packed['@pallattu/forms'], packed['@pallattu/react']],
+    reactFormsDir
+  );
+  for (const forbidden of ['deck', 'table', 'charts', 'data', 'layout', 'transport', 'ingest', 'schedule', 'flow', 'query', 'diff']) {
+    assert(
+      !existsSync(join(reactFormsDir, 'node_modules', '@pallattu', forbidden)),
+      `Forms-only React consumer must not install @pallattu/${forbidden}`
+    );
+  }
+  linkReactPeers(reactFormsDir);
+  writeFileSync(
+    join(reactFormsDir, 'consumer.mjs'),
+    `import { createElement } from 'react';
+import { renderToString } from 'react-dom/server';
+import { PallattuFormView } from '@pallattu/react/forms';
+import { FORMS_SCHEMA_VERSION } from '@pallattu/forms';
+const html = renderToString(createElement(PallattuFormView, { schema: { schemaVersion: FORMS_SCHEMA_VERSION, fields: [] }, className: 'isolated-react-forms' }));
+if (!html.includes('isolated-react-forms')) throw new Error('Isolated @pallattu/react/forms SSR failed');
+`
+  );
+  run(process.execPath, ['consumer.mjs'], reactFormsDir);
+
   // 5c. Full Studio React consumer: verifies @pallattu/react/deck and root @pallattu/react imports
   const reactDir = join(consumersDir, 'react-consumer');
   mkdirSync(reactDir, { recursive: true });
@@ -3208,6 +3292,7 @@ if (!html.includes('isolated-react-diff')) throw new Error('Isolated @pallattu/r
       packed['@pallattu/flow'],
       packed['@pallattu/query'],
       packed['@pallattu/diff'],
+      packed['@pallattu/forms'],
       packed['@pallattu/deck'],
       packed['@pallattu/react'],
     ],
@@ -3219,10 +3304,10 @@ if (!html.includes('isolated-react-diff')) throw new Error('Isolated @pallattu/r
     `import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { PallattuDeckView } from '@pallattu/react/deck';
-import { PallattuTableView, PallattuChartView, PallattuIngestView, PallattuScheduleView, PallattuFlowView, PallattuQueryView, PallattuDiffView } from '@pallattu/react';
+import { PallattuTableView, PallattuChartView, PallattuIngestView, PallattuScheduleView, PallattuFlowView, PallattuQueryView, PallattuDiffView, PallattuFormView } from '@pallattu/react';
 const html = renderToString(createElement(PallattuDeckView, { mode: 'view', theme: 'light', className: 'packed-react-deck' }));
 if (!html.includes('packed-react-deck')) throw new Error('Packed @pallattu/react/deck SSR failed');
-if (typeof PallattuTableView !== 'object' || typeof PallattuChartView !== 'object' || typeof PallattuIngestView !== 'object' || typeof PallattuScheduleView !== 'object' || typeof PallattuFlowView !== 'object' || typeof PallattuQueryView !== 'object' || typeof PallattuDiffView !== 'object') {
+if (typeof PallattuTableView !== 'object' || typeof PallattuChartView !== 'object' || typeof PallattuIngestView !== 'object' || typeof PallattuScheduleView !== 'object' || typeof PallattuFlowView !== 'object' || typeof PallattuQueryView !== 'object' || typeof PallattuDiffView !== 'object' || typeof PallattuFormView !== 'object') {
   throw new Error('Root @pallattu/react exports missing');
 }
 `
@@ -3446,6 +3531,36 @@ if (!html.includes('isolated-vue-diff')) throw new Error('Isolated @pallattu/vue
   );
   run(process.execPath, ['consumer.mjs'], vueDiffDir);
 
+  const vueFormsDir = join(consumersDir, 'vue-forms-only');
+  mkdirSync(vueFormsDir, { recursive: true });
+  writeFileSync(
+    join(vueFormsDir, 'package.json'),
+    JSON.stringify({ name: 'vue-forms-only', private: true, type: 'module' }, null, 2)
+  );
+  run(
+    'npm',
+    ['install', '--no-audit', '--no-fund', '--legacy-peer-deps', packed['@pallattu/forms'], packed['@pallattu/vue']],
+    vueFormsDir
+  );
+  for (const forbidden of ['deck', 'table', 'charts', 'data', 'layout', 'transport', 'ingest', 'schedule', 'flow', 'query', 'diff']) {
+    assert(
+      !existsSync(join(vueFormsDir, 'node_modules', '@pallattu', forbidden)),
+      `Forms-only Vue consumer must not install @pallattu/${forbidden}`
+    );
+  }
+  linkVuePeers(vueFormsDir);
+  writeFileSync(
+    join(vueFormsDir, 'consumer.mjs'),
+    `import { createSSRApp, h } from 'vue';
+import { renderToString } from 'vue/server-renderer';
+import { PallattuFormView } from '@pallattu/vue/forms';
+import { FORMS_SCHEMA_VERSION } from '@pallattu/forms';
+const html = await renderToString(createSSRApp({ render: () => h(PallattuFormView, { options: { schema: { schemaVersion: FORMS_SCHEMA_VERSION, fields: [] } }, className: 'isolated-vue-forms' }) }));
+if (!html.includes('isolated-vue-forms')) throw new Error('Isolated @pallattu/vue/forms SSR failed');
+`
+  );
+  run(process.execPath, ['consumer.mjs'], vueFormsDir);
+
   const vueStudioDir = join(consumersDir, 'vue-consumer');
   mkdirSync(vueStudioDir, { recursive: true });
   writeFileSync(
@@ -3468,6 +3583,7 @@ if (!html.includes('isolated-vue-diff')) throw new Error('Isolated @pallattu/vue
       packed['@pallattu/flow'],
       packed['@pallattu/query'],
       packed['@pallattu/diff'],
+      packed['@pallattu/forms'],
       packed['@pallattu/deck'],
       packed['@pallattu/vue'],
     ],
@@ -3479,10 +3595,10 @@ if (!html.includes('isolated-vue-diff')) throw new Error('Isolated @pallattu/vue
     `import { createSSRApp, h } from 'vue';
 import { renderToString } from 'vue/server-renderer';
 import { PallattuDeckView } from '@pallattu/vue/deck';
-import { PallattuTableView, PallattuChartView, PallattuIngestView, PallattuScheduleView, PallattuFlowView, PallattuQueryView, PallattuDiffView } from '@pallattu/vue';
+import { PallattuTableView, PallattuChartView, PallattuIngestView, PallattuScheduleView, PallattuFlowView, PallattuQueryView, PallattuDiffView, PallattuFormView } from '@pallattu/vue';
 const html = await renderToString(createSSRApp({ render: () => h(PallattuDeckView, { mode: 'view', theme: 'light', className: 'packed-vue-deck' }) }));
 if (!html.includes('packed-vue-deck')) throw new Error('Packed @pallattu/vue/deck SSR failed');
-if (!PallattuTableView || !PallattuChartView || !PallattuIngestView || !PallattuScheduleView || !PallattuFlowView || !PallattuQueryView || !PallattuDiffView) throw new Error('Root @pallattu/vue exports missing');
+if (!PallattuTableView || !PallattuChartView || !PallattuIngestView || !PallattuScheduleView || !PallattuFlowView || !PallattuQueryView || !PallattuDiffView || !PallattuFormView) throw new Error('Root @pallattu/vue exports missing');
 `
   );
   run(process.execPath, ['consumer.mjs'], vueStudioDir);
@@ -3765,6 +3881,44 @@ if (!PallattuDiffComponent || !('ɵcmp' in PallattuDiffComponent)) {
   );
   run(process.execPath, ['consumer.mjs'], ngDiffDir);
 
+  const ngFormsDir = join(consumersDir, 'angular-forms-only');
+  mkdirSync(ngFormsDir, { recursive: true });
+  writeFileSync(
+    join(ngFormsDir, 'package.json'),
+    JSON.stringify({ name: 'angular-forms-only', private: true, type: 'module' }, null, 2)
+  );
+  run(
+    'npm',
+    ['install', '--no-audit', '--no-fund', '--legacy-peer-deps', packed['@pallattu/forms'], packed['@pallattu/angular']],
+    ngFormsDir
+  );
+  for (const forbidden of ['deck', 'table', 'charts', 'data', 'layout', 'transport', 'ingest', 'schedule', 'flow', 'query', 'diff']) {
+    assert(
+      !existsSync(join(ngFormsDir, 'node_modules', '@pallattu', forbidden)),
+      `Forms-only Angular consumer must not install @pallattu/${forbidden}`
+    );
+  }
+  linkAngularPeers(ngFormsDir);
+  writeConsumerTsConfig(ngFormsDir);
+  writeFileSync(
+    join(ngFormsDir, 'consumer.ts'),
+    `import { PallattuFormComponent } from '@pallattu/angular/forms';
+const check = PallattuFormComponent;
+void check;
+`
+  );
+  run(TSC_BIN, ['-p', join(ngFormsDir, 'tsconfig.json')], ngFormsDir);
+  writeFileSync(
+    join(ngFormsDir, 'consumer.mjs'),
+    `import '@angular/compiler';
+import { PallattuFormComponent } from '@pallattu/angular/forms';
+if (!PallattuFormComponent || !('ɵcmp' in PallattuFormComponent)) {
+  throw new Error('Isolated @pallattu/angular/forms missing Ivy ɵcmp definition');
+}
+`
+  );
+  run(process.execPath, ['consumer.mjs'], ngFormsDir);
+
   const ngStudioDir = join(consumersDir, 'angular-consumer');
   mkdirSync(ngStudioDir, { recursive: true });
   writeFileSync(
@@ -3787,6 +3941,7 @@ if (!PallattuDiffComponent || !('ɵcmp' in PallattuDiffComponent)) {
       packed['@pallattu/flow'],
       packed['@pallattu/query'],
       packed['@pallattu/diff'],
+      packed['@pallattu/forms'],
       packed['@pallattu/deck'],
       packed['@pallattu/angular'],
     ],
@@ -3797,8 +3952,8 @@ if (!PallattuDiffComponent || !('ɵcmp' in PallattuDiffComponent)) {
   writeFileSync(
     join(ngStudioDir, 'consumer.ts'),
     `import { PallattuDeckComponent } from '@pallattu/angular/deck';
-import { PallattuTableComponent, PallattuChartComponent, PallattuIngestComponent, PallattuScheduleComponent, PallattuFlowComponent, PallattuQueryComponent, PallattuDiffComponent } from '@pallattu/angular';
-void [PallattuDeckComponent, PallattuTableComponent, PallattuChartComponent, PallattuIngestComponent, PallattuScheduleComponent, PallattuFlowComponent, PallattuQueryComponent, PallattuDiffComponent];
+import { PallattuTableComponent, PallattuChartComponent, PallattuIngestComponent, PallattuScheduleComponent, PallattuFlowComponent, PallattuQueryComponent, PallattuDiffComponent, PallattuFormComponent } from '@pallattu/angular';
+void [PallattuDeckComponent, PallattuTableComponent, PallattuChartComponent, PallattuIngestComponent, PallattuScheduleComponent, PallattuFlowComponent, PallattuQueryComponent, PallattuDiffComponent, PallattuFormComponent];
 `
   );
   run(TSC_BIN, ['-p', join(ngStudioDir, 'tsconfig.json')], ngStudioDir);
@@ -3806,8 +3961,8 @@ void [PallattuDeckComponent, PallattuTableComponent, PallattuChartComponent, Pal
     join(ngStudioDir, 'consumer.mjs'),
     `import '@angular/compiler';
 import { PallattuDeckComponent } from '@pallattu/angular/deck';
-import { PallattuTableComponent, PallattuChartComponent, PallattuIngestComponent, PallattuScheduleComponent, PallattuFlowComponent, PallattuQueryComponent, PallattuDiffComponent } from '@pallattu/angular';
-for (const cmp of [PallattuDeckComponent, PallattuTableComponent, PallattuChartComponent, PallattuIngestComponent, PallattuScheduleComponent, PallattuFlowComponent, PallattuQueryComponent, PallattuDiffComponent]) {
+import { PallattuTableComponent, PallattuChartComponent, PallattuIngestComponent, PallattuScheduleComponent, PallattuFlowComponent, PallattuQueryComponent, PallattuDiffComponent, PallattuFormComponent } from '@pallattu/angular';
+for (const cmp of [PallattuDeckComponent, PallattuTableComponent, PallattuChartComponent, PallattuIngestComponent, PallattuScheduleComponent, PallattuFlowComponent, PallattuQueryComponent, PallattuDiffComponent, PallattuFormComponent]) {
   if (!cmp || !('ɵcmp' in cmp) || !('ɵfac' in cmp)) {
     throw new Error('Packed @pallattu/angular component missing Ivy metadata');
   }
@@ -3891,6 +4046,15 @@ for (const cmp of [PallattuDeckComponent, PallattuTableComponent, PallattuChartC
       typeSample: `const res = pallattuDiff(null as unknown as HTMLElement, { diff: { schemaVersion: 1, kind: 'text', oldText: '', newText: '', hunks: [], summary: { added: 0, removed: 0, modified: 0, unchanged: 0, totalChanges: 0 } } });`,
       runtimeCall: `pallattuDiff({}, { diff: { schemaVersion: 1, kind: 'text', oldText: '', newText: '', hunks: [], summary: { added: 0, removed: 0, modified: 0, unchanged: 0, totalChanges: 0 } } })`,
     },
+    {
+      name: 'svelte-forms-only',
+      pkg: '@pallattu/forms',
+      subpath: '@pallattu/svelte/forms',
+      fn: 'pallattuForm',
+      forbidden: ['deck', 'table', 'charts', 'data', 'layout', 'transport', 'ingest', 'export', 'schedule', 'flow', 'query', 'diff'],
+      typeSample: `const res = pallattuForm(null as unknown as HTMLElement, { schema: { schemaVersion: 1, fields: [] } });`,
+      runtimeCall: `pallattuForm({}, { schema: { schemaVersion: 1, fields: [] } })`,
+    },
   ];
 
   for (const check of svelteSubpathChecks) {
@@ -3955,6 +4119,7 @@ if (!hook || typeof hook !== 'object') {
       packed['@pallattu/flow'],
       packed['@pallattu/query'],
       packed['@pallattu/diff'],
+      packed['@pallattu/forms'],
       packed['@pallattu/deck'],
       packed['@pallattu/svelte'],
     ],
@@ -3964,8 +4129,8 @@ if (!hook || typeof hook !== 'object') {
   writeFileSync(
     join(svelteStudioDir, 'consumer.ts'),
     `import { pallattuDeck } from '@pallattu/svelte/deck';
-import { pallattuTable, pallattuChart, pallattuIngest, pallattuExport, pallattuSchedule, pallattuFlow, pallattuQuery, pallattuDiff } from '@pallattu/svelte';
-void [pallattuDeck, pallattuTable, pallattuChart, pallattuIngest, pallattuExport, pallattuSchedule, pallattuFlow, pallattuQuery, pallattuDiff];
+import { pallattuTable, pallattuChart, pallattuIngest, pallattuExport, pallattuSchedule, pallattuFlow, pallattuQuery, pallattuDiff, pallattuForm } from '@pallattu/svelte';
+void [pallattuDeck, pallattuTable, pallattuChart, pallattuIngest, pallattuExport, pallattuSchedule, pallattuFlow, pallattuQuery, pallattuDiff, pallattuForm];
 `
   );
   run(TSC_BIN, ['-p', join(svelteStudioDir, 'tsconfig.json')], svelteStudioDir);

@@ -4,7 +4,7 @@ const DEV_BASE = 'http://127.0.0.1:4173';
 
 async function selectProduct(
   page: Page,
-  product: 'studio' | 'table' | 'charts' | 'transport' | 'ingest' | 'schedule' | 'flow' | 'query' | 'diff' | 'export' | 'layout'
+  product: 'studio' | 'table' | 'charts' | 'transport' | 'ingest' | 'schedule' | 'flow' | 'query' | 'diff' | 'forms' | 'export' | 'layout'
 ): Promise<void> {
   await page.locator('#btn-products-menu').click();
   await page.locator(`#products-dropdown-menu [data-product-nav="${product}"]`).click();
@@ -467,6 +467,19 @@ test.describe('Docs Portal, Interactive Theme Builder, and Quick Search', () => 
     await page.locator('#quick-search-input').fill('applyTableDiffDecisions');
     await page.locator('#quick-search-input').press('Enter');
     await expect(page.locator('#docs-content-root h2')).toHaveText('Diff API (@pallattu/diff)');
+
+    // 14. Forms product showcase & <pallattu-form> render cleanly
+    await selectProduct(page, 'forms');
+    await expect(page.locator('[data-hero-product="forms"]')).toBeVisible();
+    await expect(page.locator('#install-pill-cmd')).toHaveText('npm i @pallattu/forms');
+    await expect(page.locator('#standalone-forms-wizard .pfm-root')).toBeVisible();
+    await expect(page.locator('#standalone-forms-wc .pfm-root')).toBeVisible();
+
+    // 15. Quick Search jumps to Forms API docs
+    await page.locator('#btn-quick-search').click();
+    await page.locator('#quick-search-input').fill('serializeFormDraft');
+    await page.locator('#quick-search-input').press('Enter');
+    await expect(page.locator('#docs-content-root h2')).toHaveText('Forms API (@pallattu/forms)');
 
     expect(errors).toEqual([]);
   });

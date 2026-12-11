@@ -3,6 +3,7 @@ import { EXPORT_API_PAGES } from './docs-export-api.js';
 import { EXPORT_JAVA_API_PAGES } from './docs-export-java-api.js';
 import { FLOW_API_PAGES } from './docs-flow-api.js';
 import { DIFF_API_PAGES } from './docs-diff-api.js';
+import { FORMS_API_PAGES } from './docs-forms-api.js';
 import { QUERY_API_PAGES } from './docs-query-api.js';
 import { FRAMEWORK_DOC_PAGES } from './docs-frameworks.js';
 import { INGEST_API_PAGES } from './docs-ingest-api.js';
@@ -55,6 +56,9 @@ npm install @pallattu/query
 
 # Standalone Structured Diff & Approval Viewer (zero dependencies)
 npm install @pallattu/diff
+
+# Standalone Enterprise Forms & Multi-Step Wizard (zero dependencies)
+npm install @pallattu/forms
 
 # Standalone Isomorphic PPTX & PDF Export SDK (zero dependencies)
 npm install @pallattu/export
@@ -150,6 +154,7 @@ const chart = new PallattuChart(document.getElementById('chart')!, {
   ...FLOW_API_PAGES,
   ...QUERY_API_PAGES,
   ...DIFF_API_PAGES,
+  ...FORMS_API_PAGES,
   ...EXPORT_API_PAGES,
   ...EXPORT_JAVA_API_PAGES,
   ...FRAMEWORK_DOC_PAGES,
@@ -222,6 +227,7 @@ const chart = new PallattuChart(document.getElementById('chart')!, {
             ['@pallattu/flow', '0', '19.2 kB', '17.4 kB', 'none'],
             ['@pallattu/query', '0', '15.8 kB', '14.5 kB', 'none'],
             ['@pallattu/diff', '0', '10.1 kB', '9.4 kB', 'none'],
+            ['@pallattu/forms', '0', '10.2 kB', '9.5 kB', 'none'],
             ['@pallattu/export/pdf', '0', '11.1 kB (+5.9 kB shared)', '10.1 kB CJS', 'none'],
             ['@pallattu/export/pptx', '0', '10.5 kB (+5.9 kB shared)', '9.5 kB CJS', 'none'],
             ['@pallattu/charts', '0', '23.5 kB', '20.5 kB', 'none'],
@@ -264,6 +270,7 @@ const chart = new PallattuChart(document.getElementById('chart')!, {
             ['Visual node & flow graph canvas, auto-layout & typed port routing', '@pallattu/flow: cycle-safe hierarchical auto-layout, orthogonal/Bezier routing, alignment guides, PallattuFlow & <pallattu-flow>', 'Zero dependencies and zero cross-package imports; pan/zoom, minimap, marquee select, undo/redo & standalone SVG export', '[Flow API](#docs/flow-api) / [Auto-Layout & Routing](#docs/flow-layout-routing-api) / [UI & Web Component](#docs/flow-ui-wc-api)'],
             ['Visual query & filter rule builder, parameterized SQL & Table/Data adapters', '@pallattu/query: nested AND/OR/NOT builder, async options, compact chips, parameterized SQL & REST/URL compilers, PallattuQuery & <pallattu-query>', 'Zero dependencies and zero cross-package imports; bridge directly via toDataFilterRules() & toTableColumnFilters()', '[Query API](#docs/query-api) / [Compilers & Adapters](#docs/query-compilers-adapters-api)'],
             ['Structured diff & approval viewer for text, JSON, and keyed datasets', '@pallattu/diff: Myers line diff, recursive JSON path diff, keyed table cell deltas, PallattuDiff & <pallattu-diff>', 'Zero dependencies and zero cross-package imports; side-by-side & unified modes, keyboard jumping, per-change Accept/Reject & undo/redo', '[Diff API](#docs/diff-api)'],
+            ['Schema-driven forms, multi-step wizards, conditional rules & draft persistence', '@pallattu/forms: conditional visibility/disabled rules, repeatable field arrays, localized number/currency formatting, async validation, PallattuForm & <pallattu-form>', 'Zero dependencies and zero cross-package imports; focusable error summaries, autosave draft serialization, and WCAG 2.2 AA contrast', '[Forms API](#docs/forms-api)'],
             ['Isomorphic PPTX & PDF generation, native SVG vectors and structured/corporate templates', '@pallattu/export: ECMA-376 .pptx + fillPptxTemplate() (/pptx), ISO 32000 .pdf (/pdf), native PDF & DrawingML SVG vector rendering, renderExportTemplate(), PallattuExport & <pallattu-export>', 'Zero dependencies and zero cross-package imports; bridge Deck snapshots via buildExportDocumentFromDeckSnapshot()', '[Export API](#docs/export-api) / [PPTX, PDF & Templates](#docs/export-pptx-pdf-api) / [Deck Adapter & UI](#docs/export-ui-deck-api) / [Java / JVM Companion](#docs/export-java-api)'],
             ['24 SVG chart families + US states & ISO-2 country maps with pan/zoom', 'Charts: [Explorer](#example/standalone-explorer), [Stacked & 100% Area](#example/standalone-stacked-area), [Conversion Funnel](#example/standalone-funnel), [Product Treemap](#example/standalone-treemap), [Regional Bullet](#example/standalone-bullet), [Gantt Timeline](#example/standalone-gantt), [Sankey Flow](#example/standalone-sankey), [Geographic Map](#example/standalone-geo-map), [Series Styling & Labels](#example/standalone-series-styling), [Small Multiples](#example/standalone-small-multiples), [Intervals & Error Bars](#example/standalone-intervals), [Bubble](#example/standalone-bubble), [Normalized (+/-)](#example/standalone-normalized), [Waterfall](#example/standalone-waterfall)', 'Built-in Studio Chart widget supports all 24 families plus cross-filtering on Sankey nodes/links & GeoMap regions/points', '[Charts API](#docs/charts-api) / [Studio Parity](#docs/studio-modeling-widgets-api)'],
             ['Zoom/pan, navigator, brush, crosshair, downsampling, chart-grid sync', 'Charts: [Explorer & Sync](#example/standalone-explorer), [Point Selection & Lasso](#example/standalone-point-selection), [Incremental Updates](#example/standalone-incremental), [10K Downsample](#example/standalone-dense)', 'Cross-filtering & drill-through built into Studio widgets', '[Interactivity API](#docs/charts-interactivity-api)'],
@@ -274,7 +281,7 @@ const chart = new PallattuChart(document.getElementById('chart')!, {
             ['Page composition, narrow layouts, and paginated print preview', 'Studio: [Page Composition & Print](#studio/page-composition)', 'DeckConfig.sections, DeckConfig.narrowLayout, DeckConfig.pagination + Page Break Preview & @media print output', '[Page Composition & Pagination](#docs/studio-config-persistence-api)'],
             ['Explain this number across KPI, chart, and grid subtotals', 'Studio: [Explain This Number (8% Returns)](#studio/explain-number)', 'explainQueryMetric, onExplainSubtotal, onExplainDetail (loading/error/empty/unavailable), product split reconciliation, and live/snapshot SavedMetricQuestion hashes', '[Explain This Number](#docs/studio-config-persistence-api)'],
             ['Persistence, conflict handling, custom widget plugins & error isolation', 'JSON state via getState()/setState()', 'Studio Save Simulation (Slow/Conflict) & Custom Widget buttons', '[Config & Saving API](#docs/studio-config-persistence-api)'],
-            ['Independent React, Vue, Angular, Svelte adapters & Web Components', '@pallattu/react, @pallattu/vue, @pallattu/angular, @pallattu/svelte subpaths (./table, ./charts, ./ingest, ./schedule, ./flow, ./query, ./diff) + <pallattu-table>, <pallattu-chart>, <pallattu-ingest>, <pallattu-schedule>, <pallattu-flow>, <pallattu-query> & <pallattu-diff>', '<pallattu-deck> Web Component + @pallattu/react/deck, @pallattu/vue/deck, @pallattu/angular/deck, @pallattu/svelte/deck', '[Getting Started](#docs/getting-started)'],
+            ['Independent React, Vue, Angular, Svelte adapters & Web Components', '@pallattu/react, @pallattu/vue, @pallattu/angular, @pallattu/svelte subpaths (./table, ./charts, ./ingest, ./schedule, ./flow, ./query, ./diff, ./forms) + <pallattu-table>, <pallattu-chart>, <pallattu-ingest>, <pallattu-schedule>, <pallattu-flow>, <pallattu-query>, <pallattu-diff> & <pallattu-form>', '<pallattu-deck> Web Component + @pallattu/react/deck, @pallattu/vue/deck, @pallattu/angular/deck, @pallattu/svelte/deck', '[Getting Started](#docs/getting-started)'],
             ['Custom themes, brand palettes, density, i18n & RTL', 'All products: [Theme Builder](#docs/theming-api)', 'Full Studio theme, density, i18n, and RTL support', '[Theming API](#docs/theming-api)'],
           ],
         },
@@ -313,7 +320,7 @@ const chart = new PallattuChart(document.getElementById('chart')!, {
         id: 'csp-exports',
         heading: 'CSP Compatibility & Safe Exports',
         paragraphs: [
-          'No eval(), new Function(), or dynamic script injection is used anywhere in @pallattu/data, @pallattu/layout, @pallattu/transport, @pallattu/ingest, @pallattu/export, @pallattu/schedule, @pallattu/flow, @pallattu/query, @pallattu/diff, @pallattu/charts, @pallattu/table, or @pallattu/deck. Calculated expressions use a safe recursive-descent parser with cycle detection.',
+          'No eval(), new Function(), or dynamic script injection is used anywhere in @pallattu/data, @pallattu/layout, @pallattu/transport, @pallattu/ingest, @pallattu/export, @pallattu/schedule, @pallattu/flow, @pallattu/query, @pallattu/diff, @pallattu/forms, @pallattu/charts, @pallattu/table, or @pallattu/deck. Calculated expressions use a safe recursive-descent parser with cycle detection.',
           'When exporting CSV from @pallattu/table, enable escapeFormulas: true to neutralize spreadsheet formula prefixes (=, +, -, @). Custom cell renderers, detail renderers, and custom widgets are host-supplied code and should use textContent or sanitize untrusted HTML.',
         ],
       },
@@ -339,7 +346,7 @@ for (const issue of issues) {
         id: 'i18n-rtl',
         heading: 'i18n Dictionaries, RTL & SSR',
         paragraphs: [
-          'All foundation and studio packages (including @pallattu/transport, @pallattu/ingest, @pallattu/schedule, @pallattu/flow, and @pallattu/query) are verified SSR-safe for Node/Next.js/Nuxt imports (no top-level window or document access). Pass dir: "rtl" and messages: { ... } to PallattuTable, PallattuChart, PallattuIngest, PallattuSchedule, PallattuFlow, PallattuQuery, or PallattuDeck to localize UI copy and switch layout direction.',
+          'All foundation and studio packages (including @pallattu/transport, @pallattu/ingest, @pallattu/schedule, @pallattu/flow, @pallattu/query, @pallattu/diff, and @pallattu/forms) are verified SSR-safe for Node/Next.js/Nuxt imports (no top-level window or document access). Pass dir: "rtl" and messages: { ... } to PallattuTable, PallattuChart, PallattuIngest, PallattuSchedule, PallattuFlow, PallattuQuery, PallattuDiff, PallattuForm, or PallattuDeck to localize UI copy and switch layout direction.',
         ],
         code: {
           label: 'TypeScript',

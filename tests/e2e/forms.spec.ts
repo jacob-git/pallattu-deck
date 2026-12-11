@@ -188,6 +188,21 @@ test.describe('Standalone PallattuForm E2E & WCAG 2.2 AA (@pallattu/forms)', () 
     }
     const m = JSON.parse((await page.locator('#metrics').textContent()) || '{}');
     expect(m.remountCount).toBe(3);
+
+    // <pallattu-form> Web Component mount, pfm-change event, and reconnect state preservation
+    const wcHost = page.locator('#forms-wc');
+    await wcHost.locator('.pfm-root').waitFor();
+    await wcHost.locator('input[data-field-path="orgName"]').fill('Pallattu Labs');
+    await expect
+      .poll(async () => JSON.parse((await page.locator('#wc-metrics').textContent()) || '{}').wcEvents)
+      .toBeGreaterThanOrEqual(1);
+
+    await page.locator('#btn-wc-reconnect').click();
+    await wcHost.locator('.pfm-root').waitFor();
+    const wcAfter = JSON.parse((await page.locator('#wc-metrics').textContent()) || '{}');
+    expect(wcAfter.wcMounted).toBe(true);
+    expect(wcAfter.wcReconnectOrg).toBe('Pallattu Labs');
+
     expect(consoleErrors).toEqual([]);
     expect(pageErrors).toEqual([]);
   });

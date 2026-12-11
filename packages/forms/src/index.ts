@@ -31,6 +31,11 @@ export type {
 export { defaultFormMessages } from './ui-types.js';
 export { FORMS_STYLE_ID, ensureFormStyles } from './ui-styles.js';
 export { PallattuForm } from './form.js';
+export {
+  PallattuFormElement,
+  registerPallattuFormElement,
+  type PallattuFormElementAttributes,
+} from './web-component.js';
 
 export { collectSchemaFields, evaluateCondition, resolveFieldStates } from './conditions.js';
 export {

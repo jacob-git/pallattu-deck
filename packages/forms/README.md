@@ -101,8 +101,29 @@ const form = new PallattuForm(document.getElementById('form-root')!, {
 });
 ```
 
+## `<pallattu-form>` Web Component & Framework Adapters
+
+```ts
+import { FORMS_SCHEMA_VERSION, registerPallattuFormElement } from '@pallattu/forms';
+
+registerPallattuFormElement();
+const el = document.querySelector('pallattu-form')!;
+el.schema = {
+  schemaVersion: FORMS_SCHEMA_VERSION,
+  fields: [{ name: 'email', label: 'Work Email', type: 'email', required: true }],
+};
+el.addEventListener('pfm-submit', (e) => console.log('Submitted', (e as CustomEvent).detail));
+```
+
+Framework wrappers are available via optional subpaths without adding framework dependencies to `@pallattu/forms`:
+- React: `@pallattu/react/forms` (`PallattuFormView`)
+- Vue 3: `@pallattu/vue/forms` (`PallattuFormView`)
+- Angular: `@pallattu/angular/forms` (`PallattuFormComponent`)
+- Svelte: `@pallattu/svelte/forms` (`pallattuForm`)
+
 ## Key Exports
 
+- **Web Component (`web-component.ts`)**: `PallattuFormElement`, `registerPallattuFormElement`, `PallattuFormElementAttributes`.
 - **UI Controller (`form.ts`, `render-form.ts`, `ui-styles.ts`)**: `PallattuForm`, `ensureFormStyles`, `FORMS_STYLE_ID`, `defaultFormMessages`, plus `FormTheme`, `FormTextDirection`, `PallattuFormOptions`, `PallattuFormState`.
 - **Conditions (`conditions.ts`)**: `evaluateCondition`, `resolveFieldStates`.
 - **Formatting (`format.ts`)**: `parseLocalizedNumber`, `formatLocalizedNumber`, `formatLocalizedCurrency`.

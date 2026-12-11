@@ -54,6 +54,11 @@
       "import": "./dist/diff.es.js",
       "require": "./dist/diff.cjs"
     },
+    "./forms": {
+      "types": "./dist/forms.d.ts",
+      "import": "./dist/forms.es.js",
+      "require": "./dist/forms.cjs"
+    },
     "./deck": {
       "types": "./dist/deck.d.ts",
       "import": "./dist/deck.es.js",
@@ -90,6 +95,7 @@
     "@pallattu/flow": ">=1.0.0",
     "@pallattu/query": ">=1.0.0",
     "@pallattu/diff": ">=1.0.0",
+    "@pallattu/forms": ">=1.0.0",
     "@pallattu/deck": ">=1.0.0"
   },
   "peerDependenciesMeta": {
@@ -118,6 +124,9 @@
       "optional": true
     },
     "@pallattu/diff": {
+      "optional": true
+    },
+    "@pallattu/forms": {
       "optional": true
     },
     "@pallattu/deck": {

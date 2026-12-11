@@ -1,7 +1,7 @@
 import type { DocApiRow, DocPage } from './docs-types.js';
 
 interface FrameworkProductMeta {
-  prefix: 'studio' | 'table' | 'charts' | 'ingest' | 'schedule' | 'flow' | 'query' | 'diff';
+  prefix: 'studio' | 'table' | 'charts' | 'ingest' | 'schedule' | 'flow' | 'query' | 'diff' | 'forms';
   productTitle: string;
   pkg: string;
   parentTitle: string;
@@ -788,6 +788,82 @@ export class ApprovalViewerComponent {
   registerPallattuDiffElement();
   const el = document.querySelector('pallattu-diff');
   el.diff = diffTable([{ id: 1, price: 25 }], [{ id: 1, price: 30 }], { keyField: 'id' });
+</script>`,
+  },
+  {
+    prefix: 'forms',
+    productTitle: 'Forms',
+    pkg: '@pallattu/forms',
+    parentTitle: 'Forms API',
+    reactComponent: 'PallattuFormView',
+    reactSubpath: '@pallattu/react/forms',
+    reactExample: `import { useRef } from 'react';
+import { PallattuFormView } from '@pallattu/react/forms';
+import { FORMS_SCHEMA_VERSION, type PallattuForm } from '@pallattu/forms';
+
+const schema = {
+  schemaVersion: FORMS_SCHEMA_VERSION,
+  fields: [{ name: 'email', label: 'Work Email', type: 'email' as const, required: true }],
+};
+
+export function OnboardingForm() {
+  const formRef = useRef<PallattuForm | null>(null);
+  return <PallattuFormView ref={formRef} schema={schema} onSubmit={({ values }) => console.log(values)} />;
+}`,
+    vueComponent: 'PallattuFormView',
+    vueSubpath: '@pallattu/vue/forms',
+    vueExample: `<script setup lang="ts">
+import { PallattuFormView } from '@pallattu/vue/forms';
+import { FORMS_SCHEMA_VERSION } from '@pallattu/forms';
+
+const schema = {
+  schemaVersion: FORMS_SCHEMA_VERSION,
+  fields: [{ name: 'email', label: 'Work Email', type: 'email' as const, required: true }],
+};
+</script>
+
+<template>
+  <PallattuFormView :options="{ schema, onSubmit: ({ values }) => console.log(values) }" />
+</template>`,
+    angularComponent: 'PallattuFormComponent',
+    angularSelector: '<pallattu-form-view>',
+    angularSubpath: '@pallattu/angular/forms',
+    angularExample: `import { Component } from '@angular/core';
+import { FORMS_SCHEMA_VERSION, type PallattuFormOptions } from '@pallattu/forms';
+import { PallattuFormComponent } from '@pallattu/angular/forms';
+
+@Component({
+  selector: 'app-onboarding-form',
+  standalone: true,
+  imports: [PallattuFormComponent],
+  template: '<pallattu-form-view [options]="formOptions" />',
+})
+export class OnboardingFormComponent {
+  formOptions: PallattuFormOptions = {
+    schema: {
+      schemaVersion: FORMS_SCHEMA_VERSION,
+      fields: [{ name: 'email', label: 'Work Email', type: 'email', required: true }],
+    },
+  };
+}`,
+    svelteAction: 'pallattuForm',
+    svelteSubpath: '@pallattu/svelte/forms',
+    svelteExample: `<script lang="ts">
+  import { pallattuForm } from '@pallattu/svelte/forms';
+  import { FORMS_SCHEMA_VERSION } from '@pallattu/forms';
+</script>
+
+<div use:pallattuForm={{ schema: { schemaVersion: FORMS_SCHEMA_VERSION, fields: [{ name: 'email', label: 'Email', type: 'email' }] } }}></div>`,
+    wcTag: 'pallattu-form',
+    wcClass: 'PallattuFormElement',
+    wcRegister: 'registerPallattuFormElement',
+    wcEvents: 'pfm-change, pfm-step-change, pfm-draft-save, pfm-submit, pfm-error',
+    wcExample: `<pallattu-form theme="light"></pallattu-form>
+<script type="module">
+  import { FORMS_SCHEMA_VERSION, registerPallattuFormElement } from '@pallattu/forms';
+  registerPallattuFormElement();
+  const el = document.querySelector('pallattu-form');
+  el.schema = { schemaVersion: FORMS_SCHEMA_VERSION, fields: [{ name: 'email', label: 'Email', type: 'email' }] };
 </script>`,
   },
 ];

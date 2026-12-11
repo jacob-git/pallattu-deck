@@ -82,6 +82,14 @@ function loadDiffDemo(): Promise<void> {
   return diffDemoPromise;
 }
 
+let formsDemoPromise: Promise<void> | null = null;
+function loadFormsDemo(): Promise<void> {
+  if (!formsDemoPromise) {
+    formsDemoPromise = import('./forms-demo.js').then((m) => m.initStandaloneForms());
+  }
+  return formsDemoPromise;
+}
+
 let exportDemoPromise: Promise<void> | null = null;
 function loadExportDemo(): Promise<void> {
   if (!exportDemoPromise) {
@@ -134,7 +142,7 @@ function showToast(message: string): void {
   }, 2400);
 }
 
-type SiteProduct = 'studio' | 'table' | 'charts' | 'transport' | 'ingest' | 'schedule' | 'flow' | 'query' | 'diff' | 'export' | 'layout';
+type SiteProduct = 'studio' | 'table' | 'charts' | 'transport' | 'ingest' | 'schedule' | 'flow' | 'query' | 'diff' | 'forms' | 'export' | 'layout';
 
 const PRODUCT_INSTALL_COMMANDS: Record<SiteProduct, string> = {
   studio: 'npm i @pallattu/deck',
@@ -146,6 +154,7 @@ const PRODUCT_INSTALL_COMMANDS: Record<SiteProduct, string> = {
   flow: 'npm i @pallattu/flow',
   query: 'npm i @pallattu/query',
   diff: 'npm i @pallattu/diff',
+  forms: 'npm i @pallattu/forms',
   export: 'npm i @pallattu/export',
   layout: 'npm i @pallattu/layout',
 };
@@ -160,6 +169,7 @@ const PRODUCT_LABELS: Record<SiteProduct, string> = {
   flow: 'Flow',
   query: 'Query',
   diff: 'Diff',
+  forms: 'Forms',
   export: 'Export',
   layout: 'Foundations',
 };
@@ -177,6 +187,7 @@ function getProductForDoc(docId: string): SiteProduct | null {
   if (docId.startsWith('flow-')) return 'flow';
   if (docId.startsWith('query-')) return 'query';
   if (docId.startsWith('diff-')) return 'diff';
+  if (docId.startsWith('forms-')) return 'forms';
   if (docId.startsWith('export-')) return 'export';
   return null;
 }
@@ -4090,6 +4101,7 @@ function activateTab(target: string, updateHash = true): void {
   if (product === 'flow') void loadFlowDemo();
   if (product === 'query') void loadQueryDemo();
   if (product === 'diff') void loadDiffDemo();
+  if (product === 'forms') void loadFormsDemo();
   if (product === 'export') void loadExportDemo();
   if (product === 'layout') initStandaloneLayout();
   if (updateHash && !window.location.hash.startsWith('#deck=')) {
@@ -4127,6 +4139,7 @@ function activateExamplePage(tab: string, targetId: string, label?: string): voi
   if (product === 'flow') void loadFlowDemo();
   if (product === 'query') void loadQueryDemo();
   if (product === 'diff') void loadDiffDemo();
+  if (product === 'forms') void loadFormsDemo();
   if (product === 'export') void loadExportDemo();
   if (product === 'layout') initStandaloneLayout();
 
@@ -4155,9 +4168,11 @@ function activateExamplePage(tab: string, targetId: string, label?: string): voi
                     ? 'Query'
                     : product === 'diff'
                       ? 'Diff'
-                      : product === 'export'
-                        ? 'Export'
-                        : 'Layout';
+                      : product === 'forms'
+                        ? 'Forms'
+                        : product === 'export'
+                          ? 'Export'
+                          : 'Layout';
     if (backToGalleryBtn) {
       backToGalleryBtn.textContent = `← All ${sectionName} Examples`;
     }
@@ -4259,6 +4274,7 @@ function syncDocFromHash(): void {
     hash === '#flow' ||
     hash === '#query' ||
     hash === '#diff' ||
+    hash === '#forms' ||
     hash === '#export' ||
     hash === '#layout' ||
     hash === '#foundations'
@@ -4609,6 +4625,22 @@ if (qsDialog && qsInput && qsList) {
       kind: 'Demo',
       keywords: 'pallattu-diff PallattuDiffElement registerPallattuDiffElement web component',
       onSelect: () => activateExamplePage('diff', 'standalone-diff-wc', '<pallattu-diff> Element'),
+    },
+    {
+      id: 'demo-forms-wizard',
+      title: 'Enterprise Forms & Multi-Step Wizard (@pallattu/forms)',
+      subtitle: 'Conditional visibility, repeatable field arrays, localized currencies, async validators, and draft autosave',
+      kind: 'Demo',
+      keywords: 'forms wizard validation PallattuForm serializeFormDraft validateFormAsync',
+      onSelect: () => activateExamplePage('forms', 'standalone-forms-wizard', 'Enterprise Onboarding Wizard'),
+    },
+    {
+      id: 'demo-forms-wc',
+      title: '<pallattu-form> Web Component (@pallattu/forms)',
+      subtitle: 'SSR-safe custom form element preserving values and stepIndex across reconnect with pfm-* events',
+      kind: 'Demo',
+      keywords: 'pallattu-form PallattuFormElement registerPallattuFormElement web component',
+      onSelect: () => activateExamplePage('forms', 'standalone-forms-wc', '<pallattu-form> Element'),
     },
     {
       id: 'demo-export-panel',

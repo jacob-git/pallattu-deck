@@ -17,6 +17,7 @@ Copy-pasteable recipes for common production workflows across `@pallattu/table`,
 - [15. Visual Pipeline & Node Flow Canvas (`@pallattu/flow`)](#15-visual-pipeline--node-flow-canvas-pallattuflow)
 - [16. Visual Query Builder, Parameterized SQL & Table Sync (`@pallattu/query`)](#16-visual-query-builder-parameterized-sql--table-sync-pallattuquery)
 - [17. Import Change Review & Structured Approval Diffs (`@pallattu/diff`)](#17-import-change-review--structured-approval-diffs-pallattudiff)
+- [18. Multi-Step Onboarding Wizard & Draft Persistence (`@pallattu/forms`)](#18-multi-step-onboarding-wizard--draft-persistence-pallattuforms)
 
 ---
 
@@ -1103,6 +1104,84 @@ const viewer = new PallattuDiff('#diff-host', {
 });
 
 registerPallattuDiffElement();
+```
+
+---
+
+## 18. Multi-Step Onboarding Wizard & Draft Persistence (`@pallattu/forms`)
+
+Render a multi-step enterprise onboarding wizard with conditional fields, repeatable member rows, localized currency formatting, async username checks, and local draft autosave:
+
+```ts
+import {
+  FORMS_SCHEMA_VERSION,
+  PallattuForm,
+  parseFormDraft,
+  registerPallattuFormElement,
+  serializeFormDraft,
+  type FormSchema,
+} from '@pallattu/forms';
+
+const schema: FormSchema = {
+  schemaVersion: FORMS_SCHEMA_VERSION,
+  title: 'Workspace Onboarding',
+  steps: [
+    {
+      id: 'account',
+      title: 'Account Details',
+      fields: [
+        {
+          name: 'accountType',
+          label: 'Account Type',
+          type: 'select',
+          required: true,
+          defaultValue: 'personal',
+          options: [
+            { value: 'personal', label: 'Personal' },
+            { value: 'business', label: 'Business' },
+          ],
+        },
+        {
+          name: 'companyName',
+          label: 'Company Name',
+          type: 'text',
+          required: true,
+          visibleWhen: { field: 'accountType', op: 'eq', value: 'business' },
+        },
+      ],
+    },
+    {
+      id: 'team',
+      title: 'Team & Budget',
+      fields: [
+        { name: 'budget', label: 'Monthly Budget', type: 'currency', currency: 'USD', min: 100 },
+        {
+          name: 'members',
+          label: 'Team Members',
+          type: 'array',
+          minItems: 1,
+          items: [{ name: 'email', label: 'Member Email', type: 'email', required: true }],
+        },
+      ],
+    },
+  ],
+};
+
+const savedJson = localStorage.getItem('onboarding-draft');
+const restoredDraft = savedJson ? parseFormDraft(savedJson) : null;
+
+const form = new PallattuForm(document.getElementById('form-host')!, {
+  schema,
+  initialValues: restoredDraft?.values,
+  stepIndex: restoredDraft?.stepIndex ?? 0,
+  onDraftSave: (draft) => localStorage.setItem('onboarding-draft', serializeFormDraft(draft)),
+  onSubmit: ({ values }) => {
+    localStorage.removeItem('onboarding-draft');
+    console.log('Submitted onboarding:', values);
+  },
+});
+
+registerPallattuFormElement();
 ```
 
 

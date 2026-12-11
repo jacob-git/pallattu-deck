@@ -5,4 +5,5 @@ export { PallattuScheduleComponent } from './schedule.js';
 export { PallattuFlowComponent } from './flow.js';
 export { PallattuQueryComponent } from './query.js';
 export { PallattuDiffComponent } from './diff.js';
+export { PallattuFormComponent } from './forms.js';
 export { PallattuDeckComponent } from './deck.js';
