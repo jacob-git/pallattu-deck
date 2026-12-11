@@ -64,5 +64,10 @@ describe('serialization, cloning, and security guards', () => {
     expect(typeof mod.computeScheduleLayout).toBe('function');
     expect(typeof mod.computeCriticalPath).toBe('function');
     expect(typeof mod.generateTimeTicks).toBe('function');
+    expect(typeof mod.PallattuSchedule).toBe('function');
+    expect(typeof mod.ensureScheduleStyles).toBe('function');
+    expect(typeof mod.ScheduleHistoryStack).toBe('function');
+    expect(mod.defaultScheduleMessages.day).toBe('Day');
+    expect(() => mod.ensureScheduleStyles()).not.toThrow();
   });
 });

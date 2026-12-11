@@ -453,6 +453,146 @@ function buildBrowserHarness(consumersDir) {
 </html>`
   );
 
+  // 4. Schedule-only consumer (NO studio imports, CSS, or globals)
+  writeFileSync(
+    join(harnessDir, 'schedule-only.html'),
+    `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Packed Consumer: Schedule Only</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 16px; background: #fff; color: #0f172a; }
+    body[data-theme="dark"] { background: #0f172a; color: #f8fafc; --pd-surface: #0f172a; --pd-surface-subtle: #1e293b; --pd-border: #334155; --pd-text: #f8fafc; --pd-text-muted: #cbd5e1; }
+    .controls { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+    #mount { height: 340px; width: 920px; margin-top: 8px; }
+  </style>
+  <script type="importmap">
+    { "imports": { "@pallattu/schedule": "/schedule-only/node_modules/@pallattu/schedule/dist/index.es.js" } }
+  </script>
+</head>
+<body>
+  <h1>Schedule-Only Packed Consumer</h1>
+  <div class="controls">
+    <button id="btn-theme" type="button">Toggle Theme</button>
+    <button id="btn-rtl" type="button">Toggle RTL</button>
+    <button id="btn-large" type="button">Load 200 Resources</button>
+    <button id="btn-remount" type="button">Remount Cycle (3x)</button>
+  </div>
+  <pre id="metrics"></pre>
+  <div id="mount"></div>
+  <script type="module">
+    import { PallattuSchedule } from '@pallattu/schedule';
+
+    const baseResources = [
+      { id: 'r1', label: 'Platform Team', group: 'Engineering' },
+      { id: 'r2', label: 'QA Team', group: 'Quality' },
+      { id: 'r3', label: 'Release Ops', group: 'Ops' },
+      { id: 'r4', label: 'Security Review', group: 'Security' },
+    ];
+    const baseTasks = [
+      { id: 't1', resourceId: 'r1', title: 'API Schema', start: '2026-03-02T00:00:00Z', end: '2026-03-04T00:00:00Z', progress: 50 },
+      { id: 't2', resourceId: 'r1', title: 'Auth Audit', start: '2026-03-03T00:00:00Z', end: '2026-03-05T00:00:00Z' },
+      { id: 't3', resourceId: 'r2', title: 'Integration Suite', start: '2026-03-04T00:00:00Z', end: '2026-03-06T00:00:00Z' },
+      { id: 't4', resourceId: 'r3', title: 'Locked Deploy Gate', start: '2026-03-06T00:00:00Z', end: '2026-03-07T00:00:00Z', locked: true },
+      { id: 'm1', resourceId: 'r4', title: 'GA Signoff', start: '2026-03-07T00:00:00Z', end: '2026-03-07T00:00:00Z', milestone: true },
+    ];
+    const baseDeps = [
+      { id: 'd1', fromTaskId: 't1', toTaskId: 't3', type: 'FS' },
+      { id: 'd2', fromTaskId: 't3', toTaskId: 't4', type: 'FS' },
+    ];
+
+    const mountEl = document.getElementById('mount');
+    const metricsEl = document.getElementById('metrics');
+    let changeEvents = 0;
+    let zoomEvents = 0;
+    let remountCycles = 0;
+    let lastAction = null;
+
+    function createSchedule(resources = baseResources, tasks = baseTasks, deps = baseDeps) {
+      const t0 = performance.now();
+      const instance = new PallattuSchedule(mountEl, {
+        resources,
+        tasks,
+        dependencies: deps,
+        zoom: 'day',
+        workingHours: { workDays: [1, 2, 3, 4, 5], holidays: ['2026-03-09'] },
+        onTaskChange: (ev) => {
+          changeEvents += 1;
+          lastAction = ev.action;
+          report();
+        },
+        onZoomChange: () => {
+          zoomEvents += 1;
+          report();
+        },
+      });
+      const initMs = +(performance.now() - t0).toFixed(2);
+      return { instance, initMs };
+    }
+
+    let { instance: schedule, initMs } = createSchedule();
+    window.__pallattuSchedule = schedule;
+
+    function report() {
+      metricsEl.textContent = JSON.stringify({
+        product: 'schedule-only',
+        initMs,
+        changeEvents,
+        zoomEvents,
+        remountCycles,
+        lastAction,
+        conflictCount: schedule.getConflicts().length,
+        hasStudioCss: Boolean(document.querySelector('.pd-root')),
+        tasks: schedule.getTasks().map((t) => ({ id: t.id, start: t.start, end: t.end })),
+      });
+    }
+    report();
+
+    document.getElementById('btn-theme').addEventListener('click', () => {
+      const next = document.body.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      document.body.setAttribute('data-theme', next);
+      schedule.setTheme(next);
+    });
+
+    document.getElementById('btn-rtl').addEventListener('click', () => {
+      const next = document.documentElement.getAttribute('dir') === 'rtl' ? 'ltr' : 'rtl';
+      document.documentElement.setAttribute('dir', next);
+      schedule.setDirection(next);
+    });
+
+    document.getElementById('btn-large').addEventListener('click', () => {
+      const bigResources = Array.from({ length: 200 }, (_, i) => ({
+        id: 'res-' + i,
+        label: 'Team ' + (i + 1),
+      }));
+      const bigTasks = bigResources.map((r, i) => ({
+        id: 'task-' + i,
+        resourceId: r.id,
+        title: 'Workstream ' + (i + 1),
+        start: '2026-03-02T00:00:00Z',
+        end: '2026-03-05T00:00:00Z',
+      }));
+      schedule.update({ resources: bigResources, tasks: bigTasks, dependencies: [] });
+      report();
+    });
+
+    document.getElementById('btn-remount').addEventListener('click', () => {
+      for (let i = 0; i < 3; i++) {
+        schedule.destroy();
+        const next = createSchedule();
+        schedule = next.instance;
+        window.__pallattuSchedule = schedule;
+        initMs = next.initMs;
+        remountCycles += 1;
+      }
+      report();
+    });
+  </script>
+</body>
+</html>`
+  );
+
   return harnessDir;
 }
 
@@ -1225,7 +1365,9 @@ if (
   writeFileSync(
     join(scheduleDir, 'consumer.ts'),
     `import {
+  PallattuSchedule,
   SCHEDULE_SCHEMA_VERSION,
+  ScheduleHistoryStack,
   ZOOM_PRESETS,
   cascadeTaskMove,
   cloneScheduleConfig,
@@ -1233,11 +1375,14 @@ if (
   computeDependencyConnectors,
   computeNonWorkingRanges,
   computeScheduleLayout,
+  defaultScheduleMessages,
   detectResourceConflicts,
+  ensureScheduleStyles,
   generateTimeTicks,
   parseScheduleConfig,
   serializeScheduleConfig,
   validateScheduleData,
+  type PallattuScheduleOptions,
   type ScheduleConfig,
   type ScheduleLayoutResult,
 } from '@pallattu/schedule';
@@ -1267,21 +1412,45 @@ const connectors = computeDependencyConnectors(config.dependencies ?? [], layout
 const conflicts = detectResourceConflicts(config.tasks);
 const cascaded = cascadeTaskMove(config.tasks, config.dependencies ?? [], 't1', Date.UTC(2026, 2, 3), Date.UTC(2026, 2, 5));
 const restored = parseScheduleConfig(serializeScheduleConfig(cloneScheduleConfig(config)));
-void [ZOOM_PRESETS, validation, ticks, nonWorking, connectors, conflicts, cascaded, restored];
+const history = new ScheduleHistoryStack(config.tasks);
+const checkOpts = (o: PallattuScheduleOptions | null) => o;
+void [
+  PallattuSchedule,
+  ZOOM_PRESETS,
+  defaultScheduleMessages,
+  ensureScheduleStyles,
+  validation,
+  ticks,
+  nonWorking,
+  connectors,
+  conflicts,
+  cascaded,
+  restored,
+  history,
+  checkOpts,
+];
 `
   );
   run(TSC_BIN, ['-p', join(scheduleDir, 'tsconfig.json')], scheduleDir);
   writeFileSync(
     join(scheduleDir, 'consumer-esm.mjs'),
     `import {
+  PallattuSchedule,
+  ScheduleHistoryStack,
   cascadeTaskMove,
   computeCriticalPath,
   computeDependencyConnectors,
   computeScheduleLayout,
+  defaultScheduleMessages,
+  ensureScheduleStyles,
   generateTimeTicks,
   parseScheduleConfig,
   serializeScheduleConfig,
 } from '@pallattu/schedule';
+ensureScheduleStyles();
+if (typeof PallattuSchedule !== 'function' || typeof ScheduleHistoryStack !== 'function' || defaultScheduleMessages.day !== 'Day') {
+  throw new Error('ESM @pallattu/schedule UI exports missing or unsafe in Node SSR');
+}
 const config = {
   schemaVersion: 1,
   zoom: 'day',
@@ -1306,12 +1475,12 @@ if (restored.tasks.length !== 2) throw new Error('ESM serializeScheduleConfig fa
   );
   writeFileSync(
     join(scheduleDir, 'consumer-cjs.cjs'),
-    `const { computeCriticalPath, computeScheduleLayout, serializeScheduleConfig } = require('@pallattu/schedule');
+    `const { PallattuSchedule, computeCriticalPath, computeScheduleLayout, serializeScheduleConfig } = require('@pallattu/schedule');
 const tasks = [{ id: 't1', resourceId: 'r1', title: 'A', start: 0, end: 86400000 }];
 const layout = computeScheduleLayout({ resources: [{ id: 'r1', label: 'R1' }], tasks });
 const cpm = computeCriticalPath(tasks, []);
 const json = serializeScheduleConfig({ schemaVersion: 1, resources: [{ id: 'r1', label: 'R1' }], tasks });
-if (layout.bars.length !== 1 || cpm.criticalTaskIds[0] !== 't1' || !json.includes('t1')) {
+if (typeof PallattuSchedule !== 'function' || layout.bars.length !== 1 || cpm.criticalTaskIds[0] !== 't1' || !json.includes('t1')) {
   throw new Error('CJS/UMD @pallattu/schedule verification failed');
 }
 `
@@ -2219,7 +2388,10 @@ if (!hook || typeof hook !== 'object') {
     const server = createServer((req, res) => {
       const urlPath = (req.url || '/').split('?')[0];
       const target =
-        urlPath === '/table-only.html' || urlPath === '/charts-only.html' || urlPath === '/studio.html'
+        urlPath === '/table-only.html' ||
+        urlPath === '/charts-only.html' ||
+        urlPath === '/studio.html' ||
+        urlPath === '/schedule-only.html'
           ? join(harnessDir, urlPath.slice(1))
           : join(consumersDir, urlPath.slice(1));
       if (!target.startsWith(consumersDir) || !existsSync(target) || statSync(target).isDirectory()) {
@@ -2236,6 +2408,7 @@ if (!hook || typeof hook !== 'object') {
       console.log(`  - http://127.0.0.1:${port}/table-only.html`);
       console.log(`  - http://127.0.0.1:${port}/charts-only.html`);
       console.log(`  - http://127.0.0.1:${port}/studio.html`);
+      console.log(`  - http://127.0.0.1:${port}/schedule-only.html`);
     });
 
     const cleanup = () => {

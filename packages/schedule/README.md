@@ -85,12 +85,39 @@ const json = serializeScheduleConfig(config);
 const restored = parseScheduleConfig(json);
 ```
 
-## Key Exports (`SC1`)
+## Interactive Timeline View (`PallattuSchedule`, `SC2`)
+
+Mount a virtualized interactive Gantt & resource timeline using shared `--pd-*` theme tokens:
+
+```ts
+import { PallattuSchedule } from '@pallattu/schedule';
+
+const schedule = new PallattuSchedule('#schedule-host', {
+  zoom: 'day',
+  theme: 'light',
+  showCriticalPath: true,
+  resources: [
+    { id: 'eng-1', label: 'Platform Team' },
+    { id: 'eng-2', label: 'QA Team' },
+  ],
+  tasks: [
+    { id: 't1', resourceId: 'eng-1', title: 'API Schema', start: '2026-03-02T00:00:00Z', end: '2026-03-05T00:00:00Z' },
+    { id: 't2', resourceId: 'eng-2', title: 'Integration Suite', start: '2026-03-05T00:00:00Z', end: '2026-03-07T00:00:00Z' },
+  ],
+  dependencies: [{ id: 'd1', fromTaskId: 't1', toTaskId: 't2', type: 'FS' }],
+  onTaskChange: (e) => console.log(e.action, e.movedTaskIds),
+});
+```
+
+Keyboard controls: `Tab` / `ArrowUp` / `ArrowDown` navigate tasks, `Enter` / `Space` selects, `Alt+ArrowLeft` / `Alt+ArrowRight` moves the focused task, `Alt+Shift+ArrowLeft` / `Alt+Shift+ArrowRight` resizes its end time, `+` / `-` zooms, `Ctrl/Cmd+Z` undoes, `Ctrl/Cmd+Y` redoes, and `Escape` clears selection.
+
+## Key Exports (`SC1` & `SC2`)
 
 - **Scale & Calendars (`scale.ts`)**: `ZOOM_PRESETS`, `toTimestampMs`, `formatUtcDateKey`, `computeTimeRange`, `getPxPerMs`, `timeToX`, `xToTime`, `snapTime`, `generateTimeTicks`, `computeNonWorkingRanges`.
 - **Layout & Conflicts (`layout.ts`)**: `packResourceLanes`, `computeScheduleLayout`, `getVisibleResourceRange`, `detectResourceConflicts`.
-- **Dependencies & CPM (`dependencies.ts`)**: `validateScheduleData`, `detectDependencyCycles`, `computeCriticalPath`, `cascadeTaskMove`, `computeDependencyConnectors`.
+- **Dependencies & CPM (`dependencies.ts`, `validate.ts`)**: `validateScheduleData`, `detectDependencyCycles`, `computeCriticalPath`, `cascadeTaskMove`, `computeDependencyConnectors`.
 - **Serialization (`serialize.ts`)**: `SCHEDULE_SCHEMA_VERSION`, `ScheduleConfigError`, `cloneScheduleConfig`, `serializeScheduleConfig`, `parseScheduleConfig`.
+- **Interactive View (`schedule.ts`, `ui-styles.ts`, `ui-types.ts`, `history.ts`)**: `PallattuSchedule`, `ScheduleHistoryStack`, `defaultScheduleMessages`, `ensureScheduleStyles`, `SCHEDULE_STYLE_ID`.
 
 ## Host Integration Boundary
 

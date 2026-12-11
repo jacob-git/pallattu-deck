@@ -67,3 +67,17 @@ export {
   parseScheduleConfig,
   serializeScheduleConfig,
 } from './serialize.js';
+
+export type {
+  PallattuScheduleOptions,
+  ScheduleDirection,
+  ScheduleMessages,
+  ScheduleTaskChangeAction,
+  ScheduleTaskChangeEvent,
+  ScheduleTheme,
+} from './ui-types.js';
+
+export { defaultScheduleMessages } from './ui-types.js';
+export { SCHEDULE_STYLE_ID, ensureScheduleStyles } from './ui-styles.js';
+export { ScheduleHistoryStack } from './history.js';
+export { PallattuSchedule } from './schedule.js';
