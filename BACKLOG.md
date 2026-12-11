@@ -445,7 +445,7 @@ Each new product keeps `"dependencies": {}`, zero imports from sibling `@pallatt
 
 ### Priority 4: Structured Diff & Approval Viewer (`@pallattu/diff`)
 
-- [ ] **DF1: Package foundation & structured diff engines.** Zero-dependency Myers text diff, nested JSON/object diff with field paths, and keyed tabular dataset diff (`added`, `removed`, `modified`, `unchanged`, cell deltas, summary counts, patch application).
+- [x] **DF1: Package foundation & structured diff engines.** Created `packages/diff/` (`@pallattu/diff`, `"dependencies": {}`, zero sibling imports, `12.36 kB` / `3.85 kB` gzip ESM, `8.85 kB` / `3.48 kB` gzip UMD, `.d.ts` declarations) with Myers O(ND) line text diff & context hunks (`text-diff.ts`), recursive nested JSON/object path diff (`json-diff.ts`), keyed tabular dataset cell-delta diff (`table-diff.ts`), selective `accept`/`reject` patch application, and prototype-safe JSON serialization (`serialize.ts`). Verified via `npm run build` & `npm run typecheck` (16/16 packages), `npm test` (4 diff test files / 4 tests; 116 total files / 406 tests), `npm run verify:packages` (`diff-only` isolated consumer), and `npm run verify:starters` (`6/6`).
 - [ ] **DF2: Interactive diff & approval viewer (`PallattuDiff`).** Side-by-side and unified modes, change-type filters, keyboard hunk jumping, per-change accept/reject approval callbacks, and Playwright E2E + WCAG 2.2 AA tests.
 - [ ] **DF3: `<pallattu-diff>` Web Component, framework adapters & Docs Portal.** SSR-safe Custom Element, framework adapters, Docs Portal showcase (including import/table change preview), and packed-consumer verification.
 

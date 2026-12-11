@@ -29,6 +29,7 @@ const PACKAGES = [
   { dir: 'packages/schedule', name: '@pallattu/schedule', foundation: true },
   { dir: 'packages/flow', name: '@pallattu/flow', foundation: true },
   { dir: 'packages/query', name: '@pallattu/query', foundation: true },
+  { dir: 'packages/diff', name: '@pallattu/diff', foundation: true },
   { dir: 'packages/charts', name: '@pallattu/charts', foundation: true },
   { dir: 'packages/table', name: '@pallattu/table', foundation: true },
   { dir: 'packages/deck', name: '@pallattu/deck', foundation: false },
@@ -2164,6 +2165,72 @@ if (rows.length !== 1 || sql.params[0] !== 'open') {
   );
   run(process.execPath, ['consumer-esm.mjs'], queryDir);
   run(process.execPath, ['consumer-cjs.cjs'], queryDir);
+
+  console.log('[6c/13] Verifying diff-only packed consumer...');
+  const diffDir = join(consumersDir, 'diff-only');
+  mkdirSync(diffDir, { recursive: true });
+  writeFileSync(
+    join(diffDir, 'package.json'),
+    JSON.stringify({ name: 'consumer-diff-only', private: true, type: 'module' }, null, 2)
+  );
+  run('npm', ['install', '--no-audit', '--no-fund', packed['@pallattu/diff']], diffDir);
+  for (const forbidden of ['data', 'layout', 'transport', 'ingest', 'export', 'schedule', 'flow', 'query', 'charts', 'table', 'deck']) {
+    assert(
+      !existsSync(join(diffDir, 'node_modules', '@pallattu', forbidden)),
+      `diff-only consumer must not install @pallattu/${forbidden}`
+    );
+  }
+  writeConsumerTsConfig(diffDir);
+  writeFileSync(
+    join(diffDir, 'consumer.ts'),
+    `import {
+  DIFF_SCHEMA_VERSION,
+  applyJsonDiffDecisions,
+  applyTableDiffDecisions,
+  applyTextDiffDecisions,
+  diffJson,
+  diffTable,
+  diffText,
+  parseDiffResult,
+  serializeDiffResult,
+  type JsonDiffResult,
+  type TableDiffResult,
+  type TextDiffResult,
+} from '@pallattu/diff';
+
+const td: TextDiffResult = diffText('a\\nb', 'a\\nc');
+const tm = applyTextDiffDecisions(td, { [td.hunks[0]!.id]: 'accepted' });
+const jd: JsonDiffResult = diffJson({ a: 1 }, { a: 2 });
+const jm = applyJsonDiffDecisions({ a: 1 }, jd, { [jd.entries[0]!.id]: 'accepted' });
+const tabd: TableDiffResult = diffTable([{ id: 1, v: 'x' }], [{ id: 1, v: 'y' }], { keyField: 'id' });
+const tabm = applyTableDiffDecisions([{ id: 1, v: 'x' }], tabd, { [tabd.rows[0]!.id]: 'accepted' });
+const restored = parseDiffResult(serializeDiffResult(jd));
+void [DIFF_SCHEMA_VERSION, tm, jm, tabm, restored];
+`
+  );
+  run(TSC_BIN, ['-p', join(diffDir, 'tsconfig.json')], diffDir);
+  writeFileSync(
+    join(diffDir, 'consumer-esm.mjs'),
+    `import { diffText, applyTextDiffDecisions, diffJson, diffTable, serializeDiffResult, parseDiffResult } from '@pallattu/diff';
+const td = diffText('a\\nb', 'a\\nc');
+if (applyTextDiffDecisions(td, { [td.hunks[0].id]: 'accepted' }) !== 'a\\nc') throw new Error('ESM text diff failed');
+const jd = diffJson({ a: 1 }, { a: 2 });
+const restored = parseDiffResult(serializeDiffResult(jd));
+if (restored.summary.modified !== 1) throw new Error('ESM json diff serialize failed');
+const tb = diffTable([{ id: 1, x: 1 }], [{ id: 1, x: 2 }], { keyField: 'id' });
+if (tb.summary.modified !== 1) throw new Error('ESM table diff failed');
+`
+  );
+  writeFileSync(
+    join(diffDir, 'consumer-cjs.cjs'),
+    `const { diffText, diffJson, diffTable } = require('@pallattu/diff');
+if (diffText('a', 'b').summary.added !== 1 || diffJson({ x: 1 }, { x: 2 }).summary.modified !== 1 || diffTable([{ id: 1 }], [], { keyField: 'id' }).summary.removed !== 1) {
+  throw new Error('CJS/UMD @pallattu/diff verification failed');
+}
+`
+  );
+  run(process.execPath, ['consumer-esm.mjs'], diffDir);
+  run(process.execPath, ['consumer-cjs.cjs'], diffDir);
 
   // 6. Table-only isolated consumer
   console.log('[7/13] Verifying table-only packed consumer...');

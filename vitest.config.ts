@@ -14,6 +14,7 @@ export default defineConfig({
       '@pallattu/schedule': resolve(__dirname, 'packages/schedule/src/index.ts'),
       '@pallattu/flow': resolve(__dirname, 'packages/flow/src/index.ts'),
       '@pallattu/query': resolve(__dirname, 'packages/query/src/index.ts'),
+      '@pallattu/diff': resolve(__dirname, 'packages/diff/src/index.ts'),
       '@pallattu/charts': resolve(__dirname, 'packages/charts/src/index.ts'),
       '@pallattu/table': resolve(__dirname, 'packages/table/src/index.ts'),
       '@pallattu/deck': resolve(__dirname, 'packages/deck/src/index.ts'),
