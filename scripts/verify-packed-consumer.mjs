@@ -32,6 +32,7 @@ const PACKAGES = [
   { dir: 'packages/react', name: '@pallattu/react', foundation: false },
   { dir: 'packages/vue', name: '@pallattu/vue', foundation: false },
   { dir: 'packages/angular', name: '@pallattu/angular', foundation: false },
+  { dir: 'packages/svelte', name: '@pallattu/svelte', foundation: false },
 ];
 
 function run(cmd, args, cwd) {
@@ -465,7 +466,7 @@ async function main() {
   mkdirSync(tarballsDir, { recursive: true });
   mkdirSync(consumersDir, { recursive: true });
 
-  console.log(`\n[1/10] Packing all ${PACKAGES.length} workspaces into ${tarballsDir}`);
+  console.log(`\n[1/11] Packing all ${PACKAGES.length} workspaces into ${tarballsDir}`);
   const packed = {};
   const bundleBaseline = [];
 
@@ -486,7 +487,10 @@ async function main() {
         ? join(pkgDir, 'dist', 'index.js')
         : join(pkgDir, 'dist', 'index.es.js');
     const umdPath =
-      pkg.name === '@pallattu/react' || pkg.name === '@pallattu/vue' || pkg.name === '@pallattu/export'
+      pkg.name === '@pallattu/react' ||
+      pkg.name === '@pallattu/vue' ||
+      pkg.name === '@pallattu/svelte' ||
+      pkg.name === '@pallattu/export'
         ? join(pkgDir, 'dist', 'index.cjs')
         : pkg.name === '@pallattu/angular'
           ? null
@@ -536,12 +540,16 @@ async function main() {
         );
       }
     }
-    if (pkg.name === '@pallattu/react' || pkg.name === '@pallattu/vue') {
+    if (pkg.name === '@pallattu/react' || pkg.name === '@pallattu/vue' || pkg.name === '@pallattu/svelte') {
       assert(
         Object.keys(manifest.dependencies ?? {}).length === 0,
         `${pkg.name} must keep runtime dependencies empty so table/charts/deck can be installed independently`
       );
-      for (const sub of ['table.es.js', 'charts.es.js', 'deck.es.js', 'table.d.ts', 'charts.d.ts', 'deck.d.ts']) {
+      const expectedSubs =
+        pkg.name === '@pallattu/svelte'
+          ? ['table.es.js', 'charts.es.js', 'ingest.es.js', 'export.es.js', 'deck.es.js', 'table.d.ts', 'charts.d.ts', 'ingest.d.ts', 'export.d.ts', 'deck.d.ts']
+          : ['table.es.js', 'charts.es.js', 'deck.es.js', 'table.d.ts', 'charts.d.ts', 'deck.d.ts'];
+      for (const sub of expectedSubs) {
         assert(existsSync(join(pkgDir, 'dist', sub)), `${pkg.name} missing subpath build artifact dist/${sub}`);
       }
     }
@@ -580,7 +588,7 @@ async function main() {
   console.table(bundleBaseline);
 
   // 2. Transport-only isolated consumer
-  console.log('[2/10] Verifying transport-only packed consumer...');
+  console.log('[2/11] Verifying transport-only packed consumer...');
   const transportDir = join(consumersDir, 'transport-only');
   mkdirSync(transportDir, { recursive: true });
   writeFileSync(
@@ -739,7 +747,7 @@ if (typeof createTransport !== 'function' || typeof fetchJson !== 'function') {
   run(process.execPath, ['consumer-cjs.cjs'], transportDir);
 
   // 3. Ingest-only isolated consumer
-  console.log('[3/10] Verifying ingest-only packed consumer...');
+  console.log('[3/11] Verifying ingest-only packed consumer...');
   const ingestDir = join(consumersDir, 'ingest-only');
   mkdirSync(ingestDir, { recursive: true });
   writeFileSync(
@@ -887,7 +895,7 @@ if (typeof parseDelimitedText !== 'function' || detectDelimiter('a;b\\n1;2') !==
   run(process.execPath, ['consumer-cjs.cjs'], ingestDir);
 
   // 4. Export-only isolated consumer
-  console.log('[4/10] Verifying export-only packed consumer...');
+  console.log('[4/11] Verifying export-only packed consumer...');
   const exportDir = join(consumersDir, 'export-only');
   mkdirSync(exportDir, { recursive: true });
   writeFileSync(
@@ -1182,7 +1190,7 @@ if (
   run(process.execPath, ['consumer-cjs.cjs'], exportDir);
 
   // 5. Table-only isolated consumer
-  console.log('[5/10] Verifying table-only packed consumer...');
+  console.log('[5/11] Verifying table-only packed consumer...');
   const tableDir = join(consumersDir, 'table-only');
   mkdirSync(tableDir, { recursive: true });
   writeFileSync(
@@ -1244,7 +1252,7 @@ if (typeof PallattuTable !== 'function') throw new Error('CJS/UMD missing Pallat
   run(process.execPath, ['consumer-cjs.cjs'], tableDir);
 
   // 5. Charts-only isolated consumer
-  console.log('[6/10] Verifying charts-only packed consumer...');
+  console.log('[6/11] Verifying charts-only packed consumer...');
   const chartsDir = join(consumersDir, 'charts-only');
   mkdirSync(chartsDir, { recursive: true });
   writeFileSync(
@@ -1308,7 +1316,7 @@ if (typeof PallattuChart !== 'function') throw new Error('CJS/UMD missing Pallat
   run(process.execPath, ['consumer-cjs.cjs'], chartsDir);
 
   // 6. Full Studio isolated consumer
-  console.log('[7/10] Verifying full studio packed consumer...');
+  console.log('[7/11] Verifying full studio packed consumer...');
   const studioDir = join(consumersDir, 'studio');
   mkdirSync(studioDir, { recursive: true });
   writeFileSync(
@@ -1418,7 +1426,7 @@ if (deck.query({ datasetId: 'sales' }).totalRows !== 2) throw new Error('Dataset
   run(process.execPath, ['consumer-esm.mjs'], studioDir);
 
   // 7. Independent React adapter packed consumers (table-only, charts-only, ingest-only, and full studio)
-  console.log('[8/10] Verifying independent @pallattu/react packed consumers (table-only, charts-only, ingest-only, studio)...');
+  console.log('[8/11] Verifying independent @pallattu/react packed consumers (table-only, charts-only, ingest-only, studio)...');
 
   const linkReactPeers = (dir) => {
     for (const peer of ['react', 'react-dom']) {
@@ -1560,7 +1568,7 @@ if (typeof PallattuTableView !== 'object' || typeof PallattuChartView !== 'objec
   run(process.execPath, ['consumer-esm.mjs'], reactDir);
 
   // 8. Independent @pallattu/vue and @pallattu/angular packed consumers
-  console.log('[9/10] Verifying independent @pallattu/vue packed consumers (table-only, charts-only, ingest-only, studio)...');
+  console.log('[9/11] Verifying independent @pallattu/vue packed consumers (table-only, charts-only, ingest-only, studio)...');
 
   const linkVuePeers = (dir) => {
     for (const peer of ['vue', '@vue']) {
@@ -1696,7 +1704,7 @@ if (!PallattuTableView || !PallattuChartView || !PallattuIngestView) throw new E
   );
   run(process.execPath, ['consumer.mjs'], vueStudioDir);
 
-  console.log('[10/10] Verifying independent @pallattu/angular packed consumers (table-only, charts-only, ingest-only, studio)...');
+  console.log('[10/11] Verifying independent @pallattu/angular packed consumers (table-only, charts-only, ingest-only, studio)...');
 
   const linkAngularPeers = (dir) => {
     for (const peer of ['@angular', 'rxjs', 'zone.js']) {
@@ -1869,7 +1877,137 @@ for (const cmp of [PallattuDeckComponent, PallattuTableComponent, PallattuChartC
   );
   run(process.execPath, ['consumer.mjs'], ngStudioDir);
 
-  console.log('All packed-package consumer checks passed (transport, ingest, table, charts, studio, react, vue, angular)!');
+  console.log('[11/11] Verifying independent @pallattu/svelte packed consumers (table-only, charts-only, ingest-only, export-only, studio)...');
+
+  const svelteSubpathChecks = [
+    {
+      name: 'svelte-table-only',
+      pkg: '@pallattu/table',
+      subpath: '@pallattu/svelte/table',
+      fn: 'pallattuTable',
+      forbidden: ['deck', 'charts', 'data', 'layout', 'ingest', 'export'],
+      typeSample: `const res = pallattuTable(null as unknown as HTMLElement, { rows: [{ id: '1' }] });`,
+      runtimeCall: `pallattuTable({}, { rows: [{ id: '1' }] })`,
+    },
+    {
+      name: 'svelte-charts-only',
+      pkg: '@pallattu/charts',
+      subpath: '@pallattu/svelte/charts',
+      fn: 'pallattuChart',
+      forbidden: ['deck', 'table', 'data', 'layout', 'ingest', 'export'],
+      typeSample: `const res = pallattuChart(null as unknown as HTMLElement, { type: 'bar', xField: 'x', yField: 'y', data: [{ x: 'A', y: 1 }] });`,
+      runtimeCall: `pallattuChart({}, { type: 'bar', xField: 'x', yField: 'y', data: [{ x: 'A', y: 1 }] })`,
+    },
+    {
+      name: 'svelte-ingest-only',
+      pkg: '@pallattu/ingest',
+      subpath: '@pallattu/svelte/ingest',
+      fn: 'pallattuIngest',
+      forbidden: ['deck', 'table', 'charts', 'data', 'layout', 'transport', 'export'],
+      typeSample: `const res = pallattuIngest(null as unknown as HTMLElement, { schema: { fields: [{ key: 'id', type: 'string', required: true }] } });`,
+      runtimeCall: `pallattuIngest({}, { schema: { fields: [{ key: 'id', type: 'string', required: true }] } })`,
+    },
+    {
+      name: 'svelte-export-only',
+      pkg: '@pallattu/export',
+      subpath: '@pallattu/svelte/export',
+      fn: 'pallattuExport',
+      forbidden: ['deck', 'table', 'charts', 'data', 'layout', 'transport', 'ingest'],
+      typeSample: `const res = pallattuExport(null as unknown as HTMLElement, { defaultFormat: 'pdf' });`,
+      runtimeCall: `pallattuExport({}, { defaultFormat: 'pdf' })`,
+    },
+  ];
+
+  for (const check of svelteSubpathChecks) {
+    const dir = join(consumersDir, check.name);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(
+      join(dir, 'package.json'),
+      JSON.stringify({ name: check.name, private: true, type: 'module' }, null, 2)
+    );
+    run(
+      'npm',
+      ['install', '--no-audit', '--no-fund', '--legacy-peer-deps', packed[check.pkg], packed['@pallattu/svelte']],
+      dir
+    );
+    for (const forbidden of check.forbidden) {
+      assert(
+        !existsSync(join(dir, 'node_modules', '@pallattu', forbidden)),
+        `${check.name} Svelte consumer must not install @pallattu/${forbidden}`
+      );
+    }
+    writeConsumerTsConfig(dir);
+    writeFileSync(
+      join(dir, 'consumer.ts'),
+      `import { ${check.fn} } from '${check.subpath}';
+${check.typeSample}
+void res;
+`
+    );
+    run(TSC_BIN, ['-p', join(dir, 'tsconfig.json')], dir);
+    writeFileSync(
+      join(dir, 'consumer.mjs'),
+      `import { ${check.fn} } from '${check.subpath}';
+const hook = ${check.runtimeCall};
+if (!hook || typeof hook !== 'object') {
+  throw new Error('Isolated ${check.subpath} SSR check failed');
+}
+`
+    );
+    run(process.execPath, ['consumer.mjs'], dir);
+  }
+
+  const svelteStudioDir = join(consumersDir, 'svelte-studio');
+  mkdirSync(svelteStudioDir, { recursive: true });
+  writeFileSync(
+    join(svelteStudioDir, 'package.json'),
+    JSON.stringify({ name: 'svelte-studio', private: true, type: 'module' }, null, 2)
+  );
+  run(
+    'npm',
+    [
+      'install',
+      '--no-audit',
+      '--no-fund',
+      '--legacy-peer-deps',
+      packed['@pallattu/data'],
+      packed['@pallattu/layout'],
+      packed['@pallattu/charts'],
+      packed['@pallattu/table'],
+      packed['@pallattu/ingest'],
+      packed['@pallattu/export'],
+      packed['@pallattu/deck'],
+      packed['@pallattu/svelte'],
+    ],
+    svelteStudioDir
+  );
+  writeConsumerTsConfig(svelteStudioDir);
+  writeFileSync(
+    join(svelteStudioDir, 'consumer.ts'),
+    `import { pallattuDeck } from '@pallattu/svelte/deck';
+import { pallattuTable, pallattuChart, pallattuIngest, pallattuExport } from '@pallattu/svelte';
+void [pallattuDeck, pallattuTable, pallattuChart, pallattuIngest, pallattuExport];
+`
+  );
+  run(TSC_BIN, ['-p', join(svelteStudioDir, 'tsconfig.json')], svelteStudioDir);
+  writeFileSync(
+    join(svelteStudioDir, 'consumer.mjs'),
+    `import { pallattuDeck } from '@pallattu/svelte/deck';
+import { pallattuTable, pallattuChart, pallattuIngest, pallattuExport } from '@pallattu/svelte';
+for (const fn of [pallattuDeck, pallattuTable, pallattuChart, pallattuIngest, pallattuExport]) {
+  if (typeof fn !== 'function') {
+    throw new Error('Packed @pallattu/svelte export missing action function');
+  }
+}
+const hook = pallattuDeck({}, { mode: 'view' });
+if (!hook || typeof hook !== 'object') {
+  throw new Error('Packed @pallattu/svelte/deck SSR check failed');
+}
+`
+  );
+  run(process.execPath, ['consumer.mjs'], svelteStudioDir);
+
+  console.log('All packed-package consumer checks passed (transport, ingest, export, table, charts, studio, react, vue, angular, svelte)!');
 
   if (serveMode) {
     const harnessDir = buildBrowserHarness(consumersDir);

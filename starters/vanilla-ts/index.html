@@ -28,6 +28,27 @@
         margin: 0;
         font-size: 20px;
       }
+      .actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .actions button {
+        border: 1px solid #cbd5e1;
+        background: #ffffff;
+        color: #0f172a;
+        border-radius: 6px;
+        padding: 6px 12px;
+        font-size: 13px;
+        font-weight: 500;
+        cursor: pointer;
+      }
+      .actions button.primary {
+        border-color: #2563eb;
+        background: #2563eb;
+        color: #ffffff;
+      }
       #save-status {
         font-size: 13px;
         color: #475569;
@@ -37,8 +58,15 @@
   <body>
     <main>
       <div class="status-bar">
-        <h1>Pallattu Studio Starter</h1>
-        <span id="save-status">Click a bar to cross-filter, or switch to Edit mode.</span>
+        <div>
+          <h1>Pallattu Studio Starter</h1>
+          <span id="save-status">Click a bar to cross-filter, switch to Edit mode, or export a report.</span>
+        </div>
+        <div class="actions">
+          <button type="button" id="sync-remote-btn">Refresh Transport Data</button>
+          <button type="button" id="export-pdf-btn">Export PDF</button>
+          <button type="button" id="export-pptx-btn" class="primary">Export PPTX</button>
+        </div>
       </div>
       <div id="app"></div>
     </main>

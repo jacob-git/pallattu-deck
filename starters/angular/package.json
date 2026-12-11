@@ -13,6 +13,8 @@
     "@angular/platform-browser": "^19.2.0",
     "@pallattu/angular": "^1.3.0",
     "@pallattu/charts": "^1.3.0",
+    "@pallattu/export": "^1.3.0",
+    "@pallattu/ingest": "^1.3.0",
     "@pallattu/table": "^1.3.0",
     "rxjs": "^7.8.0",
     "zone.js": "^0.15.0"

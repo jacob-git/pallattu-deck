@@ -1,0 +1,88 @@
+{
+  "name": "@pallattu/svelte",
+  "version": "1.3.0",
+  "description": "Optional zero-dependency Svelte action adapters for @pallattu/table, @pallattu/charts, @pallattu/ingest, @pallattu/export, and @pallattu/deck with independent subpath entry points",
+  "author": "Jacob George",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.es.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.es.js",
+      "require": "./dist/index.cjs"
+    },
+    "./table": {
+      "types": "./dist/table.d.ts",
+      "import": "./dist/table.es.js",
+      "require": "./dist/table.cjs"
+    },
+    "./charts": {
+      "types": "./dist/charts.d.ts",
+      "import": "./dist/charts.es.js",
+      "require": "./dist/charts.cjs"
+    },
+    "./ingest": {
+      "types": "./dist/ingest.d.ts",
+      "import": "./dist/ingest.es.js",
+      "require": "./dist/ingest.cjs"
+    },
+    "./export": {
+      "types": "./dist/export.d.ts",
+      "import": "./dist/export.es.js",
+      "require": "./dist/export.cjs"
+    },
+    "./deck": {
+      "types": "./dist/deck.d.ts",
+      "import": "./dist/deck.es.js",
+      "require": "./dist/deck.cjs"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jacob-git/pallattu-deck.git",
+    "directory": "packages/svelte"
+  },
+  "homepage": "https://deck.pallattu.dev",
+  "bugs": "https://github.com/jacob-git/pallattu-deck/issues",
+  "scripts": {
+    "build": "vite build && tsc --emitDeclarationOnly --declarationDir dist",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {},
+  "peerDependencies": {
+    "svelte": ">=4.0.0",
+    "@pallattu/table": ">=1.0.0",
+    "@pallattu/charts": ">=1.0.0",
+    "@pallattu/ingest": ">=1.0.0",
+    "@pallattu/export": ">=1.0.0",
+    "@pallattu/deck": ">=1.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@pallattu/table": {
+      "optional": true
+    },
+    "@pallattu/charts": {
+      "optional": true
+    },
+    "@pallattu/ingest": {
+      "optional": true
+    },
+    "@pallattu/export": {
+      "optional": true
+    },
+    "@pallattu/deck": {
+      "optional": true
+    }
+  }
+}

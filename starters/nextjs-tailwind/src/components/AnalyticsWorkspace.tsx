@@ -8,15 +8,20 @@ import {
   type DeckConfig,
 } from '@pallattu/deck';
 import '@pallattu/deck/style.css';
+import { createExportDocument, downloadPdf, downloadPptx } from '@pallattu/export';
 import type { PallattuChart } from '@pallattu/charts';
+import type { IngestSchema } from '@pallattu/ingest';
 import type { PallattuTable, TableRow } from '@pallattu/table';
 import { PallattuChartView } from '@pallattu/react/charts';
 import { PallattuDeckView } from '@pallattu/react/deck';
+import { PallattuIngestView } from '@pallattu/react/ingest';
 import { PallattuTableView } from '@pallattu/react/table';
+import { fetchOrdersWithFallback } from '../lib/transport';
 
 const STORAGE_KEY = 'pallattu-nextjs-starter-config';
 
 interface OrderRow extends TableRow {
+  [key: string]: string | number;
   id: string;
   region: string;
   revenue: number;
@@ -93,8 +98,17 @@ const LIGHT_TOKENS = {
   accentHover: '#1d4ed8',
 };
 
+const INGEST_SCHEMA: IngestSchema = {
+  fields: [
+    { key: 'id', label: 'Order ID', type: 'string', required: true },
+    { key: 'region', label: 'Region', type: 'string', required: true },
+    { key: 'revenue', label: 'Revenue', type: 'number', required: true },
+    { key: 'orders', label: 'Orders', type: 'number', required: true },
+  ],
+};
+
 export function AnalyticsWorkspace() {
-  const [activeTab, setActiveTab] = useState<'studio' | 'standalone'>('studio');
+  const [activeTab, setActiveTab] = useState<'studio' | 'standalone' | 'ingest'>('studio');
   const [dark, setDark] = useState(false);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const [selectedRegion, setSelectedRegion] = useState<string | null>(null);
@@ -168,7 +182,30 @@ export function AnalyticsWorkspace() {
             >
               Editable Table + Chart
             </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('ingest')}
+              className={`rounded-md px-3 py-1.5 font-medium transition ${
+                activeTab === 'ingest' ? 'bg-blue-600 text-white' : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Import Data
+            </button>
           </div>
+
+          <button
+            type="button"
+            onClick={async () => {
+              const res = await fetchOrdersWithFallback(rows);
+              setRows(res.rows);
+              setSavedNotice(
+                res.fromRemote ? 'Loaded rows from /api/orders.' : 'Synced using local starter dataset.'
+              );
+            }}
+            className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"
+          >
+            Sync API
+          </button>
 
           <button
             type="button"
@@ -215,11 +252,33 @@ export function AnalyticsWorkspace() {
             }}
           />
         </section>
+      ) : activeTab === 'ingest' ? (
+        <section className="space-y-4">
+          <p className="text-sm text-slate-500">
+            Import CSV, TSV, or Excel files client-side with schema mapping and validation, then append rows into the live workspace.
+          </p>
+          <PallattuIngestView
+            schema={INGEST_SCHEMA}
+            theme={dark ? 'dark' : 'light'}
+            onCommit={async (payload) => {
+              const imported: OrderRow[] = payload.rows.map((row, idx) => ({
+                id: String(row.id ?? `IMP-${rows.length + idx + 1}`),
+                region: String(row.region ?? 'North'),
+                revenue: Number(row.revenue ?? 0),
+                orders: Number(row.orders ?? 1),
+              }));
+              setRows((prev) => [...prev, ...imported]);
+              setSavedNotice(`Imported ${imported.length} validated rows.`);
+              return { acceptedCount: imported.length };
+            }}
+            onComplete={() => setActiveTab('standalone')}
+          />
+        </section>
       ) : (
         <section className="space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="text-sm text-slate-500">
-              Click a bar to filter the table, double-click a Revenue cell to edit, or export to Excel.
+              Click a bar to filter the table, double-click a Revenue cell to edit, or export to XLSX, PDF, or PPTX.
             </div>
             <div className="flex items-center gap-2">
               {selectedRegion && (
@@ -237,6 +296,63 @@ export function AnalyticsWorkspace() {
                 className="rounded-md bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700"
               >
                 Export XLSX
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  downloadPdf(
+                    createExportDocument({
+                      title: 'Regional Orders Report',
+                      sections: [
+                        {
+                          title: 'Orders Summary',
+                          blocks: [
+                            {
+                              type: 'table',
+                              columns: [
+                                { key: 'id', label: 'Order ID' },
+                                { key: 'region', label: 'Region' },
+                                { key: 'revenue', label: 'Revenue', align: 'right' },
+                                { key: 'orders', label: 'Orders', align: 'right' },
+                              ],
+                              rows: visibleRows,
+                            },
+                          ],
+                        },
+                      ],
+                    })
+                  )
+                }
+                className="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-medium hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"
+              >
+                Export PDF
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  downloadPptx(
+                    createExportDocument({
+                      title: 'Regional Orders Deck',
+                      sections: [
+                        {
+                          title: 'Revenue by Region',
+                          blocks: [
+                            {
+                              type: 'chart',
+                              chartType: 'bar',
+                              categories: chartData.map((d) => d.region),
+                              series: [{ name: 'Revenue', values: chartData.map((d) => d.revenue), color: '#2563eb' }],
+                              alt: 'Revenue by region',
+                            },
+                          ],
+                        },
+                      ],
+                    })
+                  )
+                }
+                className="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-medium hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"
+              >
+                Export PPTX
               </button>
             </div>
           </div>
@@ -266,6 +382,16 @@ export function AnalyticsWorkspace() {
               searchable
               editable
               pinnedTotals
+              conditionalFormats={[
+                {
+                  id: 'high-revenue',
+                  kind: 'highlight',
+                  columnKey: 'revenue',
+                  operator: 'gte',
+                  value: 40000,
+                  style: { backgroundColor: '#dcfce7', textColor: '#166534', bold: true },
+                },
+              ]}
               columns={[
                 { key: 'id', label: 'Order ID', width: 120 },
                 { key: 'region', label: 'Region', width: 120 },

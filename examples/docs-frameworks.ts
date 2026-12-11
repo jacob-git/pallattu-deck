@@ -16,6 +16,9 @@ interface FrameworkProductMeta {
   angularSelector: string;
   angularSubpath: string;
   angularExample: string;
+  svelteAction: string;
+  svelteSubpath: string;
+  svelteExample: string;
   wcTag: string;
   wcClass: string;
   wcRegister: string;
@@ -90,6 +93,26 @@ export class SalesDashboardComponent {
   @ViewChild('deck') deckCmp?: PallattuDeckComponent;
   config = createDefaultConfig({ id: 'sales', title: 'Sales Overview' });
 }`,
+    svelteAction: 'pallattuDeck',
+    svelteSubpath: '@pallattu/svelte/deck',
+    svelteExample: `<script lang="ts">
+  import '@pallattu/deck/style.css';
+  import { createDefaultConfig } from '@pallattu/deck';
+  import { pallattuDeck } from '@pallattu/svelte/deck';
+
+  let mode = $state<'view' | 'edit'>('view');
+  const config = createDefaultConfig({ id: 'sales', title: 'Sales Overview' });
+</script>
+
+<div
+  use:pallattuDeck={{
+    config,
+    datasets: [{ id: 'orders', rows: [{ region: 'North', revenue: 42000 }] }],
+    mode,
+    theme: 'light',
+    onModeChange: (next) => (mode = next),
+  }}
+></div>`,
     wcTag: 'pallattu-deck',
     wcClass: 'PallattuDeckElement',
     wcRegister: 'registerPallattuDeckElement',
@@ -169,6 +192,26 @@ export class OrdersGridComponent {
     exportable: true,
   };
 }`,
+    svelteAction: 'pallattuTable',
+    svelteSubpath: '@pallattu/svelte/table',
+    svelteExample: `<script lang="ts">
+  import { pallattuTable } from '@pallattu/svelte/table';
+  import type { PallattuTable } from '@pallattu/table';
+
+  let grid = $state<PallattuTable | null>(null);
+  const rows = [{ id: '1', account: 'Northwind', arr: 142000 }];
+</script>
+
+<div
+  style="height: 420px;"
+  use:pallattuTable={{
+    rows,
+    rowKey: 'id',
+    searchable: true,
+    exportable: true,
+    onInstance: (inst) => (grid = inst),
+  }}
+></div>`,
     wcTag: 'pallattu-table',
     wcClass: 'PallattuTableElement',
     wcRegister: 'registerPallattuTableElement',
@@ -244,6 +287,22 @@ export class RevenueChartComponent {
     data: [{ quarter: 'Q1', revenue: 42000 }, { quarter: 'Q2', revenue: 58000 }],
   };
 }`,
+    svelteAction: 'pallattuChart',
+    svelteSubpath: '@pallattu/svelte/charts',
+    svelteExample: `<script lang="ts">
+  import { pallattuChart } from '@pallattu/svelte/charts';
+</script>
+
+<div
+  style="height: 320px;"
+  use:pallattuChart={{
+    type: 'bar',
+    xField: 'quarter',
+    yField: 'revenue',
+    valueFormat: 'currency',
+    data: [{ quarter: 'Q1', revenue: 42000 }, { quarter: 'Q2', revenue: 58000 }],
+  }}
+></div>`,
     wcTag: 'pallattu-chart',
     wcClass: 'PallattuChartElement',
     wcRegister: 'registerPallattuChartElement',
@@ -334,6 +393,18 @@ export class OrdersImporterComponent {
     batchSize: 200,
   };
 }`,
+    svelteAction: 'pallattuIngest',
+    svelteSubpath: '@pallattu/svelte/ingest',
+    svelteExample: `<script lang="ts">
+  import { pallattuIngest } from '@pallattu/svelte/ingest';
+</script>
+
+<div
+  use:pallattuIngest={{
+    schema: { fields: [{ key: 'orderId', type: 'string', required: true }] },
+    batchSize: 200,
+  }}
+></div>`,
     wcTag: 'pallattu-ingest',
     wcClass: 'PallattuIngestElement',
     wcRegister: 'registerPallattuIngestElement',
@@ -374,6 +445,12 @@ function buildProductFrameworkPages(m: FrameworkProductMeta): DocPage[] {
     { name: m.wcRegister, type: 'Function', description: `Registers <${m.wcTag}> safely via customElements.define (no-op in SSR without DOM globals).` },
     { name: m.wcClass, type: 'CustomElement', description: `Supports theme, dir, and JSON <script type="application/json"> slots plus snapshot preservation across reconnects.` },
     { name: 'Custom Events', type: 'DOM Events', description: `Dispatches bubbling composed events: ${m.wcEvents}.` },
+  ];
+
+  const svelteRows: DocApiRow[] = [
+    { name: m.svelteAction, type: 'Svelte Action', description: `Zero-dependency Svelte action from ${m.svelteSubpath} mounting ${m.pkg} on element mount.` },
+    { name: 'onInstance', type: 'Callback', description: 'Receives the live imperative controller instance on mount and null on destroy.' },
+    { name: 'SSR Safety', type: 'Built-in', description: 'Svelte actions execute only in browser mounts and guard against undefined document during SSR.' },
   ];
 
   return [
@@ -450,6 +527,31 @@ function buildProductFrameworkPages(m: FrameworkProductMeta): DocPage[] {
           code: { label: 'TypeScript', language: 'ts', content: m.angularExample },
         },
         { id: 'api', heading: 'Adapter Contract & SSR', apiRows: angularRows },
+      ],
+    },
+    {
+      id: `${m.prefix}-svelte`,
+      title: `${m.productTitle} in Svelte`,
+      category: 'Frameworks',
+      parentTitle: m.parentTitle,
+      summary: `Embed ${m.pkg} cleanly in Svelte 4 and Svelte 5 apps using ${m.svelteAction} from ${m.svelteSubpath}.`,
+      keywords: ['svelte', 'svelte5', 'sveltekit', m.prefix, m.pkg, m.svelteAction, m.svelteSubpath],
+      sections: [
+        {
+          id: 'install',
+          heading: 'Install Independent Svelte Subpath',
+          paragraphs: [
+            `Install ${m.pkg} with @pallattu/svelte. Every subpath ships zero external runtime dependencies and works directly with Svelte use:action bindings.${m.cssNote ? ` ${m.cssNote}` : ''}`,
+          ],
+          code: { label: 'Shell', language: 'bash', content: `npm install ${m.pkg} @pallattu/svelte` },
+        },
+        {
+          id: 'quickstart',
+          heading: `Quick Start (${m.svelteAction})`,
+          paragraphs: [`Attach use:${m.svelteAction} to any host element and pass reactive options directly.`],
+          code: { label: 'Svelte SFC', language: 'html', content: m.svelteExample },
+        },
+        { id: 'api', heading: 'Action Contract & SSR', apiRows: svelteRows },
       ],
     },
     {

@@ -30,7 +30,7 @@ export default defineConfig({
       command: 'node scripts/verify-packed-consumer.mjs --serve --port 4179',
       url: 'http://127.0.0.1:4179/studio.html',
       reuseExistingServer: !process.env.CI,
-      timeout: 60_000,
+      timeout: 120_000,
     },
   ],
 });

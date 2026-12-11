@@ -11,6 +11,8 @@
   "dependencies": {
     "@pallattu/charts": "^1.3.0",
     "@pallattu/deck": "^1.3.0",
+    "@pallattu/export": "^1.3.0",
+    "@pallattu/ingest": "^1.3.0",
     "@pallattu/react": "^1.3.0",
     "@pallattu/table": "^1.3.0",
     "react": "^18.3.1",

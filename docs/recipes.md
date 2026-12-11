@@ -857,3 +857,77 @@ createDeckStateSync(leftDeck, { transport: deckHub, scopes: ['filters', 'paramet
 createDeckStateSync(rightDeck, { transport: deckHub, scopes: ['filters', 'parameters', 'activePage'] });
 ```
 
+---
+
+## 13. Svelte 5 Actions with Table, Charts, Ingest, Export, and Studio (`@pallattu/svelte`)
+
+Embed standalone products or the full Studio inside Svelte 4 or Svelte 5 apps with zero third-party adapter dependencies:
+
+```svelte
+<script lang="ts">
+  import { createExportDocument, downloadPdf, downloadPptx } from '@pallattu/export';
+  import { pallattuChart } from '@pallattu/svelte/charts';
+  import { pallattuIngest } from '@pallattu/svelte/ingest';
+  import { pallattuTable } from '@pallattu/svelte/table';
+  import type { PallattuTable } from '@pallattu/table';
+
+  let rows = $state([
+    { id: 'ORD-101', region: 'North', revenue: 42000, orders: 120 },
+    { id: 'ORD-102', region: 'South', revenue: 28500, orders: 85 },
+  ]);
+  let tableInstance = $state<PallattuTable | null>(null);
+</script>
+
+<div
+  use:pallattuIngest={{
+    schema: {
+      fields: [
+        { key: 'id', type: 'string', required: true },
+        { key: 'region', type: 'string', required: true },
+        { key: 'revenue', type: 'number', required: true },
+        { key: 'orders', type: 'number', required: true },
+      ],
+    },
+    onCommit: async ({ rows: batch }) => {
+      rows = [...rows, ...(batch as typeof rows)];
+      return { acceptedCount: batch.length };
+    },
+  }}
+></div>
+
+<div style="height: 260px" use:pallattuChart={{ type: 'bar', xField: 'region', yField: 'revenue', data: rows }}></div>
+
+<div
+  style="height: 260px"
+  use:pallattuTable={{
+    rows,
+    rowKey: 'id',
+    searchable: true,
+    onInstance: (inst) => {
+      tableInstance = inst;
+    },
+  }}
+></div>
+
+<button type="button" onclick={() => tableInstance?.downloadXlsx('orders.xlsx')}>XLSX</button>
+<button
+  type="button"
+  onclick={() =>
+    downloadPdf(
+      createExportDocument({
+        title: 'Orders Report',
+        sections: [
+          {
+            title: 'Summary',
+            blocks: [{ type: 'table', columns: [{ key: 'id', label: 'ID' }, { key: 'revenue', label: 'Revenue' }], rows }],
+          },
+        ],
+      })
+    )
+  }
+>
+  PDF
+</button>
+```
+
+
