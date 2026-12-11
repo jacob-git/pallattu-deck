@@ -635,6 +635,184 @@ function buildBrowserHarness(consumersDir) {
 </html>`
   );
 
+  // 5. Flow-only consumer (NO studio imports, CSS, or globals)
+  writeFileSync(
+    join(harnessDir, 'flow-only.html'),
+    `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Packed Consumer: Flow Only</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 16px; background: #fff; color: #0f172a; }
+    body[data-theme="dark"] { background: #0f172a; color: #f8fafc; --pd-surface: #0f172a; --pd-surface-subtle: #1e293b; --pd-border: #334155; --pd-text: #f8fafc; --pd-text-muted: #cbd5e1; }
+    .controls { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+    #mount { height: 420px; width: 920px; margin-top: 8px; }
+  </style>
+  <script type="importmap">
+    { "imports": { "@pallattu/flow": "/flow-only/node_modules/@pallattu/flow/dist/index.es.js" } }
+  </script>
+</head>
+<body>
+  <h1>Flow-Only Packed Consumer</h1>
+  <div class="controls">
+    <button id="btn-theme" type="button">Toggle Theme</button>
+    <button id="btn-rtl" type="button">Toggle RTL</button>
+    <button id="btn-export" type="button">Export SVG</button>
+    <button id="btn-remount" type="button">Remount Cycle (3x)</button>
+  </div>
+  <pre id="metrics"></pre>
+  <pre id="svg-preview" style="max-height: 80px; overflow: hidden;"></pre>
+  <div id="mount"></div>
+  <script type="module">
+    import { PallattuFlow } from '@pallattu/flow';
+
+    const baseGroups = [{ id: 'g1', label: 'Ingestion & Compute' }];
+    const baseNodes = [
+      {
+        id: 'n1',
+        label: 'CSV Source',
+        type: 'source',
+        groupId: 'g1',
+        x: 40,
+        y: 80,
+        ports: [{ id: 'out-table', label: 'Rows', direction: 'out', dataType: 'table' }],
+      },
+      {
+        id: 'n2',
+        label: 'SQL Transform',
+        type: 'transform',
+        groupId: 'g1',
+        x: 300,
+        y: 80,
+        ports: [
+          { id: 'in-table', label: 'Rows In', direction: 'in', dataType: 'table' },
+          { id: 'out-table', label: 'Rows Out', direction: 'out', dataType: 'table' },
+          { id: 'out-metric', label: 'Metric', direction: 'out', dataType: 'number' },
+        ],
+      },
+      {
+        id: 'n3',
+        label: 'Dashboard Export',
+        type: 'sink',
+        x: 580,
+        y: 80,
+        ports: [
+          { id: 'in-table', label: 'Table Sink', direction: 'in', dataType: 'table' },
+          { id: 'in-config', label: 'JSON Config', direction: 'in', dataType: 'json' },
+        ],
+      },
+      {
+        id: 'n4',
+        label: 'Locked Audit',
+        type: 'audit',
+        locked: true,
+        x: 300,
+        y: 230,
+        ports: [{ id: 'in-any', label: 'Log', direction: 'in', dataType: 'table' }],
+      },
+    ];
+    const baseEdges = [
+      {
+        id: 'e1',
+        sourceNodeId: 'n1',
+        sourcePortId: 'out-table',
+        targetNodeId: 'n2',
+        targetPortId: 'in-table',
+        label: 'rows',
+        routing: 'bezier',
+      },
+    ];
+
+    const mountEl = document.getElementById('mount');
+    const metricsEl = document.getElementById('metrics');
+    const svgPreviewEl = document.getElementById('svg-preview');
+    let changeEvents = 0;
+    let connectEvents = 0;
+    let lastAction = null;
+    let remountCycles = 0;
+
+    function createFlow() {
+      const t0 = performance.now();
+      const instance = new PallattuFlow(mountEl, {
+        nodes: baseNodes,
+        edges: baseEdges,
+        groups: baseGroups,
+        direction: 'LR',
+        snapToGrid: false,
+        onChange: (ev) => {
+          changeEvents += 1;
+          lastAction = ev.action;
+          report();
+        },
+        onConnect: () => {
+          connectEvents += 1;
+          report();
+        },
+        onSelect: () => report(),
+        onViewportChange: () => report(),
+      });
+      const initMs = +(performance.now() - t0).toFixed(2);
+      return { instance, initMs };
+    }
+
+    let { instance: flow, initMs } = createFlow();
+    window.__pallattuFlow = flow;
+
+    function report() {
+      const s = flow.getState();
+      metricsEl.textContent = JSON.stringify({
+        product: 'flow-only',
+        initMs,
+        changeEvents,
+        connectEvents,
+        lastAction,
+        remountCycles,
+        hasStudioCss: Boolean(document.querySelector('.pd-root')),
+        viewport: s.viewport,
+        selectedNodeIds: s.selectedNodeIds,
+        selectedEdgeIds: s.selectedEdgeIds,
+        canUndo: s.canUndo,
+        canRedo: s.canRedo,
+        nodes: s.nodes.map((n) => ({ id: n.id, x: n.x, y: n.y })),
+        edges: s.edges.map((e) => ({ id: e.id, src: e.sourceNodeId, tgt: e.targetNodeId })),
+      });
+    }
+    report();
+
+    document.getElementById('btn-theme').addEventListener('click', () => {
+      const next = document.body.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      document.body.setAttribute('data-theme', next);
+      flow.update({ theme: next });
+    });
+
+    document.getElementById('btn-rtl').addEventListener('click', () => {
+      const next = document.documentElement.getAttribute('dir') === 'rtl' ? 'ltr' : 'rtl';
+      document.documentElement.setAttribute('dir', next);
+      flow.update({ dir: next });
+    });
+
+    document.getElementById('btn-export').addEventListener('click', () => {
+      svgPreviewEl.textContent = flow.exportSvg();
+      report();
+    });
+
+    document.getElementById('btn-remount').addEventListener('click', () => {
+      for (let i = 0; i < 3; i++) {
+        flow.destroy();
+        const next = createFlow();
+        flow = next.instance;
+        window.__pallattuFlow = flow;
+        initMs = next.initMs;
+        remountCycles += 1;
+      }
+      report();
+    });
+  </script>
+</body>
+</html>`
+  );
+
   return harnessDir;
 }
 
@@ -1558,9 +1736,13 @@ if (typeof PallattuSchedule !== 'function' || typeof PallattuScheduleElement !==
     join(flowDir, 'consumer.ts'),
     `import {
   FLOW_SCHEMA_VERSION,
+  FlowHistoryStack,
+  PallattuFlow,
   autoLayoutFlowGraph,
+  buildFlowSvgMarkup,
   canConnectPorts,
   cloneFlowConfig,
+  computeAlignmentGuides,
   computeGraphBounds,
   detectFlowCycles,
   parseFlowConfig,
@@ -1588,7 +1770,11 @@ const routed = routeAllFlowEdges(layout.nodes, config.edges, { direction: 'LR' }
 const bounds = computeGraphBounds(layout.nodes);
 const cycles = detectFlowCycles(layout.nodes, config.edges);
 const restored = parseFlowConfig(serializeFlowConfig(cloneFlowConfig({ ...config, nodes: layout.nodes })));
-void [validation, compat, routed, bounds, cycles, restored];
+const history = new FlowHistoryStack(10);
+const guides = computeAlignmentGuides(new Set(['n2']), layout.nodes, 6);
+const svgMarkup = buildFlowSvgMarkup({ nodes: layout.nodes, edges: config.edges });
+const _FlowCtor: typeof PallattuFlow = PallattuFlow;
+void [validation, compat, routed, bounds, cycles, restored, history, guides, svgMarkup, _FlowCtor];
 `
   );
   run(TSC_BIN, ['-p', join(flowDir, 'tsconfig.json')], flowDir);
@@ -2651,7 +2837,8 @@ if (!hook || typeof hook !== 'object') {
         urlPath === '/table-only.html' ||
         urlPath === '/charts-only.html' ||
         urlPath === '/studio.html' ||
-        urlPath === '/schedule-only.html'
+        urlPath === '/schedule-only.html' ||
+        urlPath === '/flow-only.html'
           ? join(harnessDir, urlPath.slice(1))
           : join(consumersDir, urlPath.slice(1));
       if (!target.startsWith(consumersDir) || !existsSync(target) || statSync(target).isDirectory()) {
@@ -2669,6 +2856,7 @@ if (!hook || typeof hook !== 'object') {
       console.log(`  - http://127.0.0.1:${port}/charts-only.html`);
       console.log(`  - http://127.0.0.1:${port}/studio.html`);
       console.log(`  - http://127.0.0.1:${port}/schedule-only.html`);
+      console.log(`  - http://127.0.0.1:${port}/flow-only.html`);
     });
 
     const cleanup = () => {

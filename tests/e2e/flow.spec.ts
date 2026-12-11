@@ -1,0 +1,241 @@
+import { expect, test, type Locator } from '@playwright/test';
+
+const FLOW_URL = 'http://127.0.0.1:4179/flow-only.html';
+
+async function expectContrastAtLeast(locator: Locator, minRatio = 4.5): Promise<void> {
+  await expect
+    .poll(
+      () =>
+        locator.evaluate((el) => {
+          const parseColor = (raw: string): [number, number, number, number] => {
+            const m = raw.match(/rgba?\(([^)]+)\)/);
+            if (!m) return [0, 0, 0, 0];
+            const parts = m[1]!.split(',').map((p) => Number.parseFloat(p.trim()));
+            return [parts[0] ?? 0, parts[1] ?? 0, parts[2] ?? 0, parts[3] ?? 1];
+          };
+          const compositeOver = (
+            fg: [number, number, number, number],
+            bg: [number, number, number]
+          ): [number, number, number] => {
+            const a = fg[3];
+            return [
+              fg[0] * a + bg[0] * (1 - a),
+              fg[1] * a + bg[1] * (1 - a),
+              fg[2] * a + bg[2] * (1 - a),
+            ];
+          };
+          const luminance = ([r, g, b]: [number, number, number]): number => {
+            const ch = [r, g, b].map((v) => {
+              const s = v / 255;
+              return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+            });
+            return 0.2126 * ch[0]! + 0.7152 * ch[1]! + 0.0722 * ch[2]!;
+          };
+
+          const isDark =
+            document.documentElement.getAttribute('data-theme') === 'dark' ||
+            document.body.getAttribute('data-theme') === 'dark';
+          let bg: [number, number, number] = isDark ? [15, 23, 42] : [255, 255, 255];
+          const chain: Element[] = [];
+          for (let cur: Element | null = el; cur; cur = cur.parentElement) {
+            chain.push(cur);
+          }
+          chain.reverse();
+          for (const node of chain) {
+            const parsed = parseColor(getComputedStyle(node).backgroundColor);
+            if (parsed[3] > 0) bg = compositeOver(parsed, bg);
+          }
+
+          const fgRaw = parseColor(getComputedStyle(el).color);
+          const fg =
+            fgRaw[3] < 1
+              ? compositeOver(fgRaw, bg)
+              : ([fgRaw[0], fgRaw[1], fgRaw[2]] as [number, number, number]);
+          const l1 = luminance(fg);
+          const l2 = luminance(bg);
+          return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+        }),
+      { timeout: 2000 }
+    )
+    .toBeGreaterThanOrEqual(minRatio);
+}
+
+test.describe('Standalone PallattuFlow E2E & WCAG 2.2 AA (@pallattu/flow)', () => {
+  test('renders canvas, supports drag + alignment guides, port connections, marquee, minimap, keyboard & SVG export', async ({
+    page,
+  }) => {
+    const consoleErrors: string[] = [];
+    const pageErrors: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') consoleErrors.push(msg.text());
+    });
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+
+    await page.goto(FLOW_URL);
+    const host = page.locator('#mount');
+    await host.locator('.pf-root').waitFor();
+
+    const metrics0 = JSON.parse((await page.locator('#metrics').textContent()) || '{}');
+    expect(metrics0.hasStudioCss).toBe(false);
+    expect(metrics0.nodes).toHaveLength(4);
+    expect(metrics0.edges).toHaveLength(1);
+
+    await expect(host.locator('.pf-node')).toHaveCount(4);
+    await expect(host.locator('.pf-edge-group')).toHaveCount(1);
+    await expect(host.locator('.pf-group')).toHaveCount(1);
+    await expect(host.locator('.pf-minimap svg')).toBeVisible();
+
+    // Drag node n4 horizontally near n3? Better: drag n4 vertically toward y=80 (within 6px) or drag n1 toward y=230 to trigger guide with n4
+    const n4Card = host.locator('.pf-node[data-node-id="n4"]');
+    await n4Card.click();
+    // Locked node shouldn't move on drag
+    const n4Box = (await n4Card.boundingBox())!;
+    await page.mouse.move(n4Box.x + 40, n4Box.y + 30);
+    await page.mouse.down();
+    await page.mouse.move(n4Box.x + 120, n4Box.y + 30, { steps: 4 });
+    await page.mouse.up();
+    const afterLockedAttempt = JSON.parse((await page.locator('#metrics').textContent()) || '{}');
+    expect(afterLockedAttempt.nodes.find((n: { id: string }) => n.id === 'n4').x).toBe(300);
+
+    // Drag n3 horizontally so its X aligns cleanly near 580 and vertically to y=230 (matching locked n4 y=230!)
+    const n3Card = host.locator('.pf-node[data-node-id="n3"]');
+    const n3Box = (await n3Card.boundingBox())!;
+    await page.mouse.move(n3Box.x + 40, n3Box.y + 30);
+    await page.mouse.down();
+    await page.mouse.move(n3Box.x + 40, n3Box.y + 30 + 148, { steps: 6 });
+    await expect(host.locator('.pf-guide-line[data-guide-orientation="horizontal"]')).toHaveCount(1);
+    await page.mouse.up();
+
+    const afterMove = JSON.parse((await page.locator('#metrics').textContent()) || '{}');
+    const n3Moved = afterMove.nodes.find((n: { id: string }) => n.id === 'n3');
+    expect(n3Moved.y).toBe(230); // aligned & snapped to n4.y!
+    expect(afterMove.canUndo).toBe(true);
+
+    // Undo move via toolbar button -> back to y=80
+    await host.locator('button[data-action="undo"]').click();
+    const afterUndo = JSON.parse((await page.locator('#metrics').textContent()) || '{}');
+    expect(afterUndo.nodes.find((n: { id: string }) => n.id === 'n3').y).toBe(80);
+    expect(afterUndo.canRedo).toBe(true);
+
+    // Redo move
+    await host.locator('button[data-action="redo"]').click();
+    const afterRedo = JSON.parse((await page.locator('#metrics').textContent()) || '{}');
+    expect(afterRedo.nodes.find((n: { id: string }) => n.id === 'n3').y).toBe(230);
+    await host.locator('button[data-action="undo"]').click(); // restore clean layout
+
+    // Drag from n2 out-table port -> n3 in-table port (compatible!)
+    const srcOutPort = host.locator('.pf-port[data-node-id="n2"][data-port-id="out-table"]');
+    const tgtInPort = host.locator('.pf-port[data-node-id="n3"][data-port-id="in-table"]');
+    const tgtInvalidPort = host.locator('.pf-port[data-node-id="n3"][data-port-id="in-config"]');
+
+    const srcBox = (await srcOutPort.boundingBox())!;
+    const tgtBox = (await tgtInPort.boundingBox())!;
+    const badBox = (await tgtInvalidPort.boundingBox())!;
+
+    await page.mouse.move(srcBox.x + srcBox.width / 2, srcBox.y + srcBox.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(badBox.x + badBox.width / 2, badBox.y + badBox.height / 2, { steps: 5 });
+    await expect(tgtInvalidPort).toHaveAttribute('data-port-candidate', 'invalid');
+    await expect(tgtInPort).toHaveAttribute('data-port-candidate', 'valid');
+    await page.mouse.up();
+
+    // Connection should NOT have been created on incompatible port
+    const afterBadConnect = JSON.parse((await page.locator('#metrics').textContent()) || '{}');
+    expect(afterBadConnect.edges).toHaveLength(1);
+    await expect(host.locator('.pf-sr-only')).toContainText('Cannot connect ports');
+
+    // Now drag from n2 out-table -> n3 in-table (compatible)
+    await page.mouse.move(srcBox.x + srcBox.width / 2, srcBox.y + srcBox.height / 2);
+    await page.mouse.down();
+    await page.mouse.move((srcBox.x + tgtBox.x) / 2, srcBox.y + 30, { steps: 3 });
+    await expect(host.locator('.pf-draft-edge')).toBeVisible();
+    await expect(host.locator('.pf-draft-edge')).toHaveAttribute('data-valid', 'true');
+    await page.mouse.move(tgtBox.x + tgtBox.width / 2, tgtBox.y + tgtBox.height / 2, { steps: 4 });
+    await page.mouse.up();
+
+    const afterGoodConnect = JSON.parse((await page.locator('#metrics').textContent()) || '{}');
+    expect(afterGoodConnect.edges).toHaveLength(2);
+    await expect(host.locator('.pf-edge-group')).toHaveCount(2);
+
+    // Shift+drag marquee box select over n1 and n2
+    const vpBox = (await host.locator('.pf-viewport').boundingBox())!;
+    await page.keyboard.down('Shift');
+    await page.mouse.move(vpBox.x + 20, vpBox.y + 40);
+    await page.mouse.down();
+    await page.mouse.move(vpBox.x + 520, vpBox.y + 190, { steps: 5 });
+    await page.mouse.up();
+    await page.keyboard.up('Shift');
+
+    const afterMarquee = JSON.parse((await page.locator('#metrics').textContent()) || '{}');
+    expect(afterMarquee.selectedNodeIds).toContain('n1');
+    expect(afterMarquee.selectedNodeIds).toContain('n2');
+
+    // Keyboard nudge (ArrowRight) moves both selected unlocked nodes cleanly
+    await host.locator('.pf-node[data-node-id="n1"]').click();
+    await page.keyboard.press('ArrowRight');
+    const afterNudge = JSON.parse((await page.locator('#metrics').textContent()) || '{}');
+    expect(afterNudge.nodes.find((n: { id: string }) => n.id === 'n1').x).toBeGreaterThan(40);
+
+    // Delete newly selected edge then undo
+    await page.locator('.pf-edge-hit').nth(1).click({ force: true });
+    await page.keyboard.press('Delete');
+    await expect(host.locator('.pf-edge-group')).toHaveCount(1);
+    await page.keyboard.press('Control+z');
+    await expect(host.locator('.pf-edge-group')).toHaveCount(2);
+
+    // Zoom in, minimap click, fit view
+    await host.locator('button[data-action="zoom-in"]').click();
+    const afterZoomIn = JSON.parse((await page.locator('#metrics').textContent()) || '{}');
+    expect(afterZoomIn.viewport.zoom).toBeGreaterThan(1);
+
+    const mmBox = (await host.locator('.pf-minimap').boundingBox())!;
+    await page.mouse.click(mmBox.x + mmBox.width * 0.25, mmBox.y + mmBox.height * 0.25);
+    await host.locator('button[data-action="fit-view"]').click();
+
+    // Standalone SVG export
+    await page.locator('#btn-export').click();
+    const svgText = await page.locator('#svg-preview').textContent();
+    expect(svgText).toContain('<svg xmlns="http://www.w3.org/2000/svg"');
+    expect(svgText).toContain('CSV Source');
+
+    expect(consoleErrors).toEqual([]);
+    expect(pageErrors).toEqual([]);
+  });
+
+  test('passes WCAG 2.2 AA contrast in light & dark themes, RTL, and clean remounts', async ({ page }) => {
+    const consoleErrors: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') consoleErrors.push(msg.text());
+    });
+
+    await page.goto(FLOW_URL);
+    const host = page.locator('#mount');
+    await host.locator('.pf-root').waitFor();
+
+    // Light theme WCAG contrast checks >= 4.5:1
+    await expectContrastAtLeast(host.locator('.pf-btn').first());
+    await expectContrastAtLeast(host.locator('.pf-node-title').first());
+    await expectContrastAtLeast(host.locator('.pf-node-type').first());
+    await expectContrastAtLeast(host.locator('.pf-group-label').first());
+
+    // Dark theme WCAG contrast checks >= 4.5:1
+    await page.locator('#btn-theme').click();
+    await expect(host.locator('.pf-root')).toHaveAttribute('data-theme', 'dark');
+    await expectContrastAtLeast(host.locator('.pf-btn').first());
+    await expectContrastAtLeast(host.locator('.pf-node-title').first());
+    await expectContrastAtLeast(host.locator('.pf-node-type').first());
+    await expectContrastAtLeast(host.locator('.pf-group-label').first());
+
+    // RTL check
+    await page.locator('#btn-rtl').click();
+    await expect(host.locator('.pf-root')).toHaveAttribute('dir', 'rtl');
+
+    // 3x mount/destroy leak check
+    await page.locator('#btn-remount').click();
+    await expect(host.locator('.pf-root')).toHaveCount(1);
+    const metricsRemount = JSON.parse((await page.locator('#metrics').textContent()) || '{}');
+    expect(metricsRemount.remountCycles).toBe(3);
+
+    expect(consoleErrors).toEqual([]);
+  });
+});

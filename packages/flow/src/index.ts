@@ -20,6 +20,23 @@ export type {
   FlowValidationResult,
 } from './types.js';
 
+export type {
+  FlowAlignmentGuide,
+  FlowChangeAction,
+  FlowChangeEvent,
+  FlowConnectEvent,
+  FlowMessages,
+  FlowSelectionChangeEvent,
+  FlowSnapshot,
+  FlowTextDirection,
+  FlowTheme,
+  FlowViewport,
+  PallattuFlowOptions,
+  PallattuFlowState,
+} from './ui-types.js';
+
+export { defaultFlowMessages, cloneFlowSnapshot } from './ui-types.js';
+
 export {
   canConnectPorts,
   detectFlowCycles,
@@ -47,3 +64,9 @@ export {
   parseFlowConfig,
   serializeFlowConfig,
 } from './serialize.js';
+
+export { FlowHistoryStack } from './history.js';
+export { FLOW_STYLE_ID, ensureFlowStyles } from './ui-styles.js';
+export { computeAlignmentGuides } from './render-canvas.js';
+export { buildFlowSvgMarkup, exportFlowPngDataUrl, type BuildFlowSvgOptions } from './export-svg.js';
+export { PallattuFlow } from './flow.js';

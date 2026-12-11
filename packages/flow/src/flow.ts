@@ -1,0 +1,529 @@
+import { buildFlowSvgMarkup, exportFlowPngDataUrl } from './export-svg.js';
+import { FlowHistoryStack } from './history.js';
+import { attachFlowInteractions } from './interactions.js';
+import { DEFAULT_NODE_HEIGHT, DEFAULT_NODE_WIDTH, autoLayoutFlowGraph, computeGraphBounds } from './layout.js';
+import { createFlowDom, renderFlowCanvas, type DraftEdgePreview, type FlowDomHandles } from './render-canvas.js';
+import type { FlowAutoLayoutOptions, FlowEdge, FlowGroup, FlowLayoutDirection, FlowNode, FlowPoint, FlowRect } from './types.js';
+import { ensureFlowStyles } from './ui-styles.js';
+import {
+  cloneFlowSnapshot,
+  defaultFlowMessages,
+  type FlowAlignmentGuide,
+  type FlowChangeAction,
+  type FlowMessages,
+  type FlowTextDirection,
+  type FlowTheme,
+  type FlowViewport,
+  type PallattuFlowOptions,
+  type PallattuFlowState,
+} from './ui-types.js';
+import { canConnectPorts } from './validate.js';
+
+export class PallattuFlow {
+  private readonly container: HTMLElement;
+  private options: PallattuFlowOptions;
+  private nodes: FlowNode[];
+  private edges: FlowEdge[];
+  private groups: FlowGroup[];
+  private viewport: FlowViewport;
+  private selectedNodeIds = new Set<string>();
+  private selectedEdgeIds = new Set<string>();
+  private history = new FlowHistoryStack(100);
+  private guides: FlowAlignmentGuide[] = [];
+  private draftEdge: DraftEdgePreview | null = null;
+  private portCandidates = new Map<string, 'valid' | 'invalid'>();
+  private marqueeRect: FlowRect | null = null;
+  private pendingHistoryBeforeDrag = false;
+  private destroyed = false;
+
+  private readonly dom: FlowDomHandles;
+  private readonly detachInteractions: () => void;
+  private readonly resizeObserver: ResizeObserver | null = null;
+
+  constructor(container: HTMLElement, options: PallattuFlowOptions) {
+    if (typeof document === 'undefined') {
+      throw new Error('PallattuFlow requires a browser DOM environment.');
+    }
+    this.container = container;
+    this.options = { ...options };
+
+    const snap = cloneFlowSnapshot({
+      nodes: options.nodes,
+      edges: options.edges,
+      groups: options.groups ?? [],
+    });
+    this.nodes = snap.nodes;
+    this.edges = snap.edges;
+    this.groups = snap.groups;
+    this.viewport = {
+      x: options.viewport?.x ?? 24,
+      y: options.viewport?.y ?? 24,
+      zoom: this.clampZoom(options.viewport?.zoom ?? 1),
+    };
+
+    const rootNode = container.getRootNode?.();
+    if (typeof ShadowRoot !== 'undefined' && rootNode instanceof ShadowRoot) {
+      ensureFlowStyles(rootNode);
+    } else {
+      ensureFlowStyles(container.ownerDocument);
+    }
+
+    this.dom = createFlowDom(container.ownerDocument);
+    this.container.replaceChildren(this.dom.root);
+
+    this.detachInteractions = attachFlowInteractions(this.dom, {
+      getState: () => ({
+        nodes: this.nodes,
+        edges: this.edges,
+        direction: this.getDirection(),
+        editable: this.isEditable(),
+        snapToGrid: this.options.snapToGrid ?? true,
+        gridSize: Math.max(4, this.options.gridSize ?? 16),
+        minZoom: this.getMinZoom(),
+        maxZoom: this.getMaxZoom(),
+        viewport: this.viewport,
+        selectedNodeIds: this.selectedNodeIds,
+        selectedEdgeIds: this.selectedEdgeIds,
+      }),
+      setPreview: (preview) => {
+        if (preview.guides !== undefined) this.guides = preview.guides;
+        if (preview.draftEdge !== undefined) this.draftEdge = preview.draftEdge;
+        if (preview.portCandidates !== undefined) this.portCandidates = preview.portCandidates;
+        if (preview.marqueeRect !== undefined) this.marqueeRect = preview.marqueeRect;
+        this.render();
+      },
+      setViewport: (vp) => this.setViewport(vp),
+      setSelection: (nodeIds, edgeIds) => this.applySelection(nodeIds, edgeIds),
+      beginDragHistory: () => {
+        this.history.push({ nodes: this.nodes, edges: this.edges, groups: this.groups });
+        this.pendingHistoryBeforeDrag = true;
+      },
+      cancelPendingHistory: () => {
+        if (this.pendingHistoryBeforeDrag) {
+          this.history.discardLast();
+          this.pendingHistoryBeforeDrag = false;
+          this.render();
+        }
+      },
+      moveNodes: (updates, commit, action) => this.applyNodeMoves(updates, commit, action),
+      connectPorts: (sn, sp, tn, tp) => this.createEdge(sn, sp, tn, tp),
+      rejectPortConnection: (reason) => {
+        const msg = this.getMessages().incompatiblePorts.replace('{reason}', reason);
+        this.announce(msg);
+      },
+      announceLockedNode: (label) => {
+        this.announce(this.getMessages().lockedNode.replace('{label}', label));
+      },
+      deleteSelection: () => this.deleteSelection(),
+      undo: () => this.undo(),
+      redo: () => this.redo(),
+      zoomBy: (factor, focalClient) => this.zoomBy(factor, focalClient),
+      fitView: () => this.fitView(),
+      autoLayout: () => this.autoLayout(),
+      exportSvg: () => {
+        this.exportSvg();
+      },
+    });
+
+    if (typeof ResizeObserver !== 'undefined') {
+      this.resizeObserver = new ResizeObserver(() => {
+        if (!this.destroyed) this.render();
+      });
+      this.resizeObserver.observe(this.dom.viewport);
+    }
+
+    this.render();
+  }
+
+  private getDirection(): FlowLayoutDirection {
+    return this.options.direction ?? 'LR';
+  }
+
+  private getTheme(): FlowTheme {
+    return this.options.theme ?? 'light';
+  }
+
+  private getTextDirection(): FlowTextDirection {
+    return this.options.dir ?? 'ltr';
+  }
+
+  private isEditable(): boolean {
+    return this.options.editable ?? true;
+  }
+
+  private getMinZoom(): number {
+    return Math.max(0.1, this.options.minZoom ?? 0.25);
+  }
+
+  private getMaxZoom(): number {
+    return Math.max(this.getMinZoom(), this.options.maxZoom ?? 2.5);
+  }
+
+  private clampZoom(zoom: number): number {
+    return Math.min(this.getMaxZoom(), Math.max(this.getMinZoom(), Math.round(zoom * 100) / 100));
+  }
+
+  private getMessages(): FlowMessages {
+    return { ...defaultFlowMessages, ...(this.options.messages ?? {}) };
+  }
+
+  private announce(message: string): void {
+    if (!this.destroyed) {
+      this.dom.liveRegion.textContent = message;
+    }
+  }
+
+  private emitChange(action: FlowChangeAction, affectedIds: string[]): void {
+    const snap = cloneFlowSnapshot({ nodes: this.nodes, edges: this.edges, groups: this.groups });
+    this.options.onChange?.({
+      nodes: snap.nodes,
+      edges: snap.edges,
+      groups: snap.groups,
+      action,
+      affectedIds,
+    });
+  }
+
+  private applySelection(nodeIds: string[], edgeIds: string[]): void {
+    const nodeSet = new Set(this.nodes.map((n) => n.id));
+    const edgeSet = new Set(this.edges.map((e) => e.id));
+    this.selectedNodeIds = new Set(nodeIds.filter((id) => nodeSet.has(id)));
+    this.selectedEdgeIds = new Set(edgeIds.filter((id) => edgeSet.has(id)));
+    this.render();
+    this.options.onSelect?.({
+      nodeIds: [...this.selectedNodeIds],
+      edgeIds: [...this.selectedEdgeIds],
+    });
+    if (this.selectedNodeIds.size > 0 || this.selectedEdgeIds.size > 0) {
+      this.announce(
+        this.getMessages()
+          .selectedCount.replace('{nodes}', String(this.selectedNodeIds.size))
+          .replace('{edges}', String(this.selectedEdgeIds.size))
+      );
+    }
+  }
+
+  private applyNodeMoves(
+    updates: ReadonlyMap<string, FlowPoint>,
+    commit: boolean,
+    action: 'move' | 'keyboard'
+  ): void {
+    if (updates.size === 0) return;
+    this.nodes = this.nodes.map((n) => {
+      const pt = updates.get(n.id);
+      return pt ? { ...n, x: pt.x, y: pt.y } : n;
+    });
+    this.render();
+    if (commit) {
+      this.pendingHistoryBeforeDrag = false;
+      this.emitChange(action, [...updates.keys()]);
+      this.announce(this.getMessages().movedNodes.replace('{count}', String(updates.size)));
+    }
+  }
+
+  private createEdge(
+    sourceNodeId: string,
+    sourcePortId: string | undefined,
+    targetNodeId: string,
+    targetPortId: string | undefined
+  ): void {
+    const compat = canConnectPorts(
+      this.nodes,
+      this.edges,
+      sourceNodeId,
+      sourcePortId,
+      targetNodeId,
+      targetPortId
+    );
+    if (!compat.compatible) {
+      const msg = this.getMessages().incompatiblePorts.replace(
+        '{reason}',
+        compat.reason ?? 'Incompatible ports.'
+      );
+      this.announce(msg);
+      return;
+    }
+
+    this.history.push({ nodes: this.nodes, edges: this.edges, groups: this.groups });
+    let suffix = this.edges.length + 1;
+    let id = `edge-${suffix}`;
+    const existingIds = new Set(this.edges.map((e) => e.id));
+    while (existingIds.has(id)) {
+      suffix += 1;
+      id = `edge-${suffix}`;
+    }
+
+    const edge: FlowEdge = {
+      id,
+      sourceNodeId,
+      sourcePortId,
+      targetNodeId,
+      targetPortId,
+      routing: this.options.defaultRouting ?? 'bezier',
+    };
+    this.edges = [...this.edges, edge];
+    this.selectedEdgeIds = new Set([id]);
+    this.selectedNodeIds.clear();
+    this.render();
+
+    const snap = cloneFlowSnapshot({ nodes: this.nodes, edges: this.edges, groups: this.groups });
+    this.options.onConnect?.({ edge: { ...edge }, edges: snap.edges });
+    this.emitChange('connect', [id]);
+    this.announce(
+      this.getMessages()
+        .connectedEdge.replace('{source}', sourceNodeId)
+        .replace('{target}', targetNodeId)
+    );
+  }
+
+  private deleteSelection(): void {
+    if (!this.isEditable()) return;
+    if (this.selectedNodeIds.size === 0 && this.selectedEdgeIds.size === 0) return;
+
+    const unlockedRemovedNodes = new Set<string>();
+    for (const n of this.nodes) {
+      if (this.selectedNodeIds.has(n.id)) {
+        if (n.locked) {
+          this.announce(this.getMessages().lockedNode.replace('{label}', n.label));
+          return;
+        }
+        unlockedRemovedNodes.add(n.id);
+      }
+    }
+
+    const affected = [...unlockedRemovedNodes, ...this.selectedEdgeIds];
+    this.history.push({ nodes: this.nodes, edges: this.edges, groups: this.groups });
+    this.nodes = this.nodes.filter((n) => !unlockedRemovedNodes.has(n.id));
+    this.edges = this.edges.filter(
+      (e) =>
+        !this.selectedEdgeIds.has(e.id) &&
+        !unlockedRemovedNodes.has(e.sourceNodeId) &&
+        !unlockedRemovedNodes.has(e.targetNodeId)
+    );
+    this.selectedNodeIds.clear();
+    this.selectedEdgeIds.clear();
+    this.render();
+    this.emitChange('delete', affected);
+    this.announce(this.getMessages().deletedSelection);
+  }
+
+  update(nextOptions: Partial<PallattuFlowOptions>): void {
+    if (this.destroyed) return;
+    const prevNodes = this.options.nodes;
+    const prevEdges = this.options.edges;
+    const prevGroups = this.options.groups;
+
+    this.options = { ...this.options, ...nextOptions };
+
+    if (
+      (nextOptions.nodes && nextOptions.nodes !== prevNodes) ||
+      (nextOptions.edges && nextOptions.edges !== prevEdges) ||
+      (nextOptions.groups && nextOptions.groups !== prevGroups)
+    ) {
+      const snap = cloneFlowSnapshot({
+        nodes: nextOptions.nodes ?? this.nodes,
+        edges: nextOptions.edges ?? this.edges,
+        groups: nextOptions.groups ?? this.groups,
+      });
+      this.nodes = snap.nodes;
+      this.edges = snap.edges;
+      this.groups = snap.groups;
+      this.history.clear();
+    }
+
+    if (nextOptions.viewport) {
+      this.viewport = {
+        x: nextOptions.viewport.x ?? this.viewport.x,
+        y: nextOptions.viewport.y ?? this.viewport.y,
+        zoom: this.clampZoom(nextOptions.viewport.zoom ?? this.viewport.zoom),
+      };
+    }
+
+    this.render();
+  }
+
+  getState(): PallattuFlowState {
+    const snap = cloneFlowSnapshot({ nodes: this.nodes, edges: this.edges, groups: this.groups });
+    return {
+      nodes: snap.nodes,
+      edges: snap.edges,
+      groups: snap.groups,
+      viewport: { ...this.viewport },
+      selectedNodeIds: [...this.selectedNodeIds],
+      selectedEdgeIds: [...this.selectedEdgeIds],
+      canUndo: this.history.canUndo(),
+      canRedo: this.history.canRedo(),
+    };
+  }
+
+  setViewport(next: Partial<FlowViewport>): void {
+    if (this.destroyed) return;
+    this.viewport = {
+      x: next.x ?? this.viewport.x,
+      y: next.y ?? this.viewport.y,
+      zoom: this.clampZoom(next.zoom ?? this.viewport.zoom),
+    };
+    this.render();
+    this.options.onViewportChange?.({ ...this.viewport });
+  }
+
+  zoomBy(factor: number, focalClientPoint?: FlowPoint): void {
+    if (this.destroyed) return;
+    const prevZoom = this.viewport.zoom;
+    const nextZoom = this.clampZoom(prevZoom * factor);
+    if (nextZoom === prevZoom) return;
+
+    const vpRect = this.dom.viewport.getBoundingClientRect();
+    const focalLocal = focalClientPoint
+      ? { x: focalClientPoint.x - vpRect.left, y: focalClientPoint.y - vpRect.top }
+      : { x: Math.max(200, vpRect.width) / 2, y: Math.max(150, vpRect.height) / 2 };
+
+    const worldX = (focalLocal.x - this.viewport.x) / prevZoom;
+    const worldY = (focalLocal.y - this.viewport.y) / prevZoom;
+    this.setViewport({
+      zoom: nextZoom,
+      x: focalLocal.x - worldX * nextZoom,
+      y: focalLocal.y - worldY * nextZoom,
+    });
+    this.announce(this.getMessages().zoomChanged.replace('{percent}', String(Math.round(nextZoom * 100))));
+  }
+
+  zoomIn(): void {
+    this.zoomBy(1.15);
+  }
+
+  zoomOut(): void {
+    this.zoomBy(1 / 1.15);
+  }
+
+  fitView(padding = 36): void {
+    if (this.destroyed) return;
+    const bounds = computeGraphBounds(this.nodes, this.groups, DEFAULT_NODE_WIDTH, DEFAULT_NODE_HEIGHT);
+    const rect = this.dom.viewport.getBoundingClientRect();
+    const viewW = Math.max(240, rect.width);
+    const viewH = Math.max(180, rect.height);
+    const scaleX = (viewW - padding * 2) / Math.max(1, bounds.width);
+    const scaleY = (viewH - padding * 2) / Math.max(1, bounds.height);
+    const zoom = this.clampZoom(Math.min(1, scaleX, scaleY));
+    const centerX = bounds.x + bounds.width / 2;
+    const centerY = bounds.y + bounds.height / 2;
+    this.setViewport({
+      zoom,
+      x: viewW / 2 - centerX * zoom,
+      y: viewH / 2 - centerY * zoom,
+    });
+    this.announce(this.getMessages().zoomChanged.replace('{percent}', String(Math.round(zoom * 100))));
+  }
+
+  autoLayout(options: FlowAutoLayoutOptions = {}): void {
+    if (this.destroyed || !this.isEditable()) return;
+    this.history.push({ nodes: this.nodes, edges: this.edges, groups: this.groups });
+    const laidOut = autoLayoutFlowGraph(
+      this.nodes,
+      this.edges,
+      {
+        direction: this.getDirection(),
+        ...options,
+      },
+      this.groups
+    );
+    this.nodes = laidOut.nodes;
+    this.render();
+    this.fitView();
+    this.emitChange('layout', this.nodes.map((n) => n.id));
+    this.announce(this.getMessages().layoutApplied);
+  }
+
+  selectNodes(ids: string[]): void {
+    this.applySelection(ids, []);
+  }
+
+  selectEdges(ids: string[]): void {
+    this.applySelection([], ids);
+  }
+
+  clearSelection(): void {
+    this.applySelection([], []);
+  }
+
+  undo(): boolean {
+    if (this.destroyed || !this.isEditable()) return false;
+    const prev = this.history.undo({ nodes: this.nodes, edges: this.edges, groups: this.groups });
+    if (!prev) return false;
+    this.nodes = prev.nodes;
+    this.edges = prev.edges;
+    this.groups = prev.groups;
+    this.selectedNodeIds.clear();
+    this.selectedEdgeIds.clear();
+    this.render();
+    this.emitChange('undo', this.nodes.map((n) => n.id));
+    this.announce(this.getMessages().undone);
+    return true;
+  }
+
+  redo(): boolean {
+    if (this.destroyed || !this.isEditable()) return false;
+    const next = this.history.redo({ nodes: this.nodes, edges: this.edges, groups: this.groups });
+    if (!next) return false;
+    this.nodes = next.nodes;
+    this.edges = next.edges;
+    this.groups = next.groups;
+    this.selectedNodeIds.clear();
+    this.selectedEdgeIds.clear();
+    this.render();
+    this.emitChange('redo', this.nodes.map((n) => n.id));
+    this.announce(this.getMessages().redone);
+    return true;
+  }
+
+  exportSvg(): string {
+    const svg = buildFlowSvgMarkup(
+      { nodes: this.nodes, edges: this.edges, groups: this.groups },
+      { direction: this.getDirection(), theme: this.getTheme() }
+    );
+    this.announce(this.getMessages().exportedSvg);
+    return svg;
+  }
+
+  exportPngDataUrl(width = 1200, height = 800): Promise<string> {
+    const svg = this.exportSvg();
+    return exportFlowPngDataUrl(svg, width, height);
+  }
+
+  private render(): void {
+    if (this.destroyed) return;
+    const rect = this.dom.viewport.getBoundingClientRect();
+    renderFlowCanvas(this.dom, {
+      nodes: this.nodes,
+      edges: this.edges,
+      groups: this.groups,
+      direction: this.getDirection(),
+      theme: this.getTheme(),
+      dir: this.getTextDirection(),
+      editable: this.isEditable(),
+      showGrid: this.options.showGrid ?? true,
+      gridSize: Math.max(4, this.options.gridSize ?? 16),
+      showMinimap: this.options.showMinimap ?? true,
+      showToolbar: this.options.showToolbar ?? true,
+      viewport: this.viewport,
+      viewportSize: { width: rect.width || 800, height: rect.height || 500 },
+      selectedNodeIds: this.selectedNodeIds,
+      selectedEdgeIds: this.selectedEdgeIds,
+      canUndo: this.history.canUndo(),
+      canRedo: this.history.canRedo(),
+      messages: this.getMessages(),
+      guides: this.guides,
+      draftEdge: this.draftEdge,
+      portCandidates: this.portCandidates,
+      marqueeRect: this.marqueeRect,
+    });
+  }
+
+  destroy(): void {
+    if (this.destroyed) return;
+    this.destroyed = true;
+    this.detachInteractions();
+    this.resizeObserver?.disconnect();
+    this.container.replaceChildren();
+  }
+}
