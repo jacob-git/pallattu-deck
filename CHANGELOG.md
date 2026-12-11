@@ -2,6 +2,14 @@
 
 All notable changes to the Pallattu Deck monorepo are documented in this file.
 
+## [1.3.0] - 2026-12-10
+
+- Added Sankey (`sankey`) and Geographic Map (`geoMap`) native SVG chart families to `@pallattu/charts` (23 SVG chart families total), including built-in `world`, `world-countries` (54 ISO-2 / ISO-3 country polygons), `us-regions`, `us-states` (50 states + DC), and `custom` presets, `equirectangular` / `mercator` projections, coordinate point markers, unmatched-key / missing-coordinate diagnostics, interactive wheel/drag/button/keyboard pan & zoom, `zoomOnSelect`, `zoomToRegion`, collision-free compact labels, and Studio Inspector / cross-filtering parity (`#studio/workspace-ops` starter template).
+- Added native zero-dependency vector chart export in `@pallattu/export`: `parseSvgToVectorScene()` renders inline SVG shapes, elliptical arcs, cubic Bézier curves, gradients, transforms, `--pd-*` theme tokens, and labels directly into PDF vector paths with `/ExtGState` opacity (`@pallattu/export/pdf`) and native DrawingML `<p:grpSp>` / `<a:custGeom>` PPTX shapes (`@pallattu/export/pptx`), with optional `renderSvgAs: 'raster'` fallback.
+- Added server-side pivot and aggregation HTTP adapters (`createHttpRemotePivotSource`, `createHttpAggregationAdapter`, `buildPivotQueryPayload`) in `@pallattu/transport` with zero sibling imports.
+- Added multi-view and cross-tab live state synchronization (`createTableStateSync`, `createMemoryTableSyncHub`, `createBroadcastChannelTableTransport`, `table.subscribeState()` in `@pallattu/table`; `createDeckStateSync`, `createMemoryDeckSyncHub`, `createBroadcastChannelDeckTransport`, `selectWidget()`, `getSelectedWidgetId()` in `@pallattu/deck`) with scoped patches and echo-loop prevention.
+- Added the edit-mode Studio Formula Bar (`showFormulaBar`, `renderDeckFormulaBar`, `evaluateFormulaPreview`, `table.calculatedColumns`) in `@pallattu/deck` with live sample preview, unknown-field checks, field/function pills, saved formula chips, and undo support, plus modularization of oversized validation, inspector, deck, and table helpers.
+
 ## [1.2.0] - 2026-12-10
 
 - Expanded `@pallattu/table` grid ergonomics and filtering: searchable Set Filter popovers with Blanks and value counts, extended text/number/date filter operators (`notContains`, `notEquals`, `neq`, `blank`, `notBlank`), dismissible active filter chips, per-column header menus (`headerMenus`), pointer drag-and-drop column reordering (`columnDragReorder`), double-click and `Alt+Arrow` column resizing, type-to-edit, `Tab`/`Shift+Tab`/`Enter` cell navigation, `Delete`/`Backspace` clear, `PageUp`/`PageDown`/`Ctrl+Arrow` navigation, and `Ctrl+Shift+C` copy with headers.

@@ -1,6 +1,6 @@
 {
   "name": "@pallattu/export",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Zero-dependency isomorphic document export SDK for PDF and PPTX generation with ExportDocument v1 validation.",
   "type": "module",
   "main": "./dist/index.cjs",
