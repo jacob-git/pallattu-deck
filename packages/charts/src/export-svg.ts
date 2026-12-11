@@ -21,6 +21,7 @@ export interface ResolvedSvgExportOptions {
   legendItems?: ExportLegendItem[];
   includeLegend?: boolean;
   background?: string;
+  rasterLayer?: { href: string; x: number; y: number; width: number; height: number };
 }
 
 const CSS_VAR_RE = /var\(\s*(--[a-zA-Z0-9_-]+)\s*(?:,\s*([^)]+))?\)/g;
@@ -222,6 +223,19 @@ export function buildSelfContainedSvg(opts: ResolvedSvgExportOptions): string {
     clone.insertBefore(bgRect, firstDrawable);
   } else {
     clone.appendChild(bgRect);
+  }
+
+  if (opts.rasterLayer) {
+    const imgEl = createSvgEl('image', {
+      x: opts.rasterLayer.x,
+      y: opts.rasterLayer.y,
+      width: opts.rasterLayer.width,
+      height: opts.rasterLayer.height,
+      href: opts.rasterLayer.href,
+      preserveAspectRatio: 'none',
+      'data-pc-export-canvas': 'true',
+    });
+    clone.insertBefore(imgEl, bgRect.nextSibling);
   }
 
   // Embed legend directly in exported SVG so standalone SVG/PNG exports retain legends

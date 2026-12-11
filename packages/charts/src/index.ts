@@ -1,3 +1,13 @@
+export {
+  buildSpatialIndex,
+  findHeatmapCell,
+  findNearestPoint,
+  interpolateCanvasHeatmapColor,
+  sampleKeyboardPoints,
+  shouldUseCanvasRenderer,
+  type CanvasHitPoint,
+  type CanvasSpatialIndex,
+} from './canvas-plot-math.js';
 export { CHART_PALETTES, DEFAULT_CHART_PALETTE, PallattuChart } from './chart.js';
 export {
   PallattuChartElement,
@@ -200,6 +210,7 @@ export type {
   ChartPointSelectionSource,
   ChartRangeSelection,
   ChartRenderMeta,
+  ChartRendererMode,
   ChartSankeyOptions,
   ChartSelectEvent,
   ChartSeries,

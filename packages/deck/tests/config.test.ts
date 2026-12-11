@@ -1119,6 +1119,20 @@ describe('DeckConfig persistence contract', () => {
     expect(roundTrip.widgets[0]?.options?.chartType).toBe('sankey');
     expect(roundTrip.widgets[1]?.options?.chartType).toBe('geoMap');
 
+    valid.widgets.push({
+      id: 'w-canvas',
+      type: 'chart',
+      title: 'Dense Scatter',
+      position: { x: 0, y: 4, w: 12, h: 4 },
+      query: { datasetId: 'sales' },
+      options: {
+        chartType: 'scatter',
+        renderer: 'auto',
+        canvasThreshold: 5000,
+      },
+    });
+    expect(validateDeckConfig(valid)).toEqual({ valid: true, errors: [] });
+
     const invalid = makeRichSupportedConfig();
     invalid.widgets = [
       {
@@ -1140,6 +1154,8 @@ describe('DeckConfig persistence contract', () => {
         query: { datasetId: 'sales' },
         options: {
           chartType: 'geoMap',
+          renderer: 'webgl' as never,
+          canvasThreshold: 0,
           geoMap: { mode: 'hexbin' as never, map: 'mars' as never, projection: 'ortho' as never, minPointRadius: -2 },
         },
       },
@@ -1151,6 +1167,8 @@ describe('DeckConfig persistence contract', () => {
         expect.stringContaining('widgets[0].options.sankey.nodeWidth'),
         expect.stringContaining('widgets[0].options.sankey.linkOpacity'),
         expect.stringContaining('widgets[0].options.sankey.showValues'),
+        expect.stringContaining('widgets[1].options.renderer'),
+        expect.stringContaining('widgets[1].options.canvasThreshold'),
         expect.stringContaining('widgets[1].options.geoMap.mode'),
         expect.stringContaining('widgets[1].options.geoMap.map'),
         expect.stringContaining('widgets[1].options.geoMap.projection'),

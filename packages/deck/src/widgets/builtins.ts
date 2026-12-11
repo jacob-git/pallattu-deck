@@ -2,6 +2,7 @@ import {
   CHART_PALETTES,
   PallattuChart,
   type ChartOptions,
+  type ChartRendererMode,
   type ChartSeries,
   type ChartState,
   type ChartType,
@@ -208,6 +209,14 @@ function buildChartOptions(
     downsample:
       typeof opts.downsample === 'boolean' || (opts.downsample && typeof opts.downsample === 'object')
         ? (opts.downsample as ChartOptions['downsample'])
+        : undefined,
+    renderer:
+      opts.renderer === 'svg' || opts.renderer === 'canvas' || opts.renderer === 'auto'
+        ? (opts.renderer as ChartRendererMode)
+        : undefined,
+    canvasThreshold:
+      typeof opts.canvasThreshold === 'number' && Number.isFinite(opts.canvasThreshold)
+        ? opts.canvasThreshold
         : undefined,
     annotations: Array.isArray(opts.annotations)
       ? (opts.annotations as ChartOptions['annotations'])

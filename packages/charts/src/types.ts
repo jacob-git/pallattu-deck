@@ -315,6 +315,8 @@ export interface ChartTooltipContext {
 
 export type ChartDownsampleStrategy = 'minmax' | 'lttb';
 
+export type ChartRendererMode = 'svg' | 'canvas' | 'auto';
+
 export interface ChartDownsampleOptions {
   enabled?: boolean;
   maxPoints?: number;
@@ -326,6 +328,7 @@ export interface ChartRenderMeta {
   renderedCount: number;
   downsampled: boolean;
   strategy?: ChartDownsampleStrategy;
+  renderer?: 'svg' | 'canvas';
 }
 
 export interface ChartExportOptions {
@@ -555,6 +558,10 @@ export interface ChartOptions {
   sharedTooltip?: boolean;
   /** Data reduction configuration for dense cartesian datasets. */
   downsample?: boolean | ChartDownsampleOptions;
+  /** Render mode for dense scatter, line, area, and heatmap plots ('svg' | 'canvas' | 'auto'). */
+  renderer?: ChartRendererMode;
+  /** Point count threshold when renderer is 'auto' (default 5000). */
+  canvasThreshold?: number;
   /** Enable subtle transitions (automatically disabled under prefers-reduced-motion). */
   animate?: boolean;
   /** Controlled chart state (viewport, selection, hiddenSeries). */

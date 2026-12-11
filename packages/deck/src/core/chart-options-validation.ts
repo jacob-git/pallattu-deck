@@ -496,6 +496,22 @@ export function validateChartWidgetOptions(
   if (type === 'chart' && options.geoMap !== undefined) {
     validateGeoMapOption(options.geoMap, `${path}.geoMap`, errors);
   }
+  if (
+    type === 'chart' &&
+    options.renderer !== undefined &&
+    options.renderer !== 'svg' &&
+    options.renderer !== 'canvas' &&
+    options.renderer !== 'auto'
+  ) {
+    errors.push(`${path}.renderer: must be "svg", "canvas", or "auto".`);
+  }
+  if (
+    type === 'chart' &&
+    options.canvasThreshold !== undefined &&
+    (!isFiniteNumber(options.canvasThreshold) || options.canvasThreshold <= 0)
+  ) {
+    errors.push(`${path}.canvasThreshold: must be a positive finite number.`);
+  }
 
   if (options.referenceLine !== undefined) {
     if (!isPlainObject(options.referenceLine)) {

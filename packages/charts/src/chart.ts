@@ -1,3 +1,4 @@
+import { shouldUseCanvasRenderer } from './canvas-plot-math.js';
 import {
   applyChartThemeOverrides,
   createChartDomScaffold,
@@ -41,6 +42,7 @@ import {
   renderWaterfallChart,
 } from './render-analytical.js';
 import { renderCartesianChart } from './render-cartesian.js';
+import { renderCanvasPlotChart } from './render-canvas-plot.js';
 import { renderFacetedChart } from './render-facets.js';
 import { renderHorizontalBarChart } from './render-horizontal-bar.js';
 import { renderKpiCard, renderPieOrDonutChart } from './render-pie.js';
@@ -703,6 +705,39 @@ export class PallattuChart {
     const width = Math.max(180, this.canvasEl.clientWidth || 360);
     const height = Math.max(120, this.canvasEl.clientHeight || 200);
 
+    if (shouldUseCanvasRenderer(this.options.type, data.length, this.options.renderer, this.options.canvasThreshold)) {
+      const { renderedCount } = renderCanvasPlotChart(ctx, data, width, height);
+      this.renderMeta = {
+        originalCount: data.length,
+        renderedCount,
+        downsampled: false,
+        renderer: 'canvas',
+      };
+      if (data.length >= 5000) {
+        this.downsampleBadgeEl.textContent = `Canvas: ${renderedCount.toLocaleString()} pts`;
+        this.downsampleBadgeEl.style.display = 'inline-block';
+      }
+      if (this.options.type !== 'scatter' && this.options.type !== 'heatmap') {
+        const isZoomed = !isFullViewport(this.viewport);
+        if ((this.options.interactiveZoom || this.options.showNavigator) && isZoomed) {
+          this.resetZoomBtn.style.display = 'inline-block';
+        }
+        if (this.options.showNavigator && data.length >= 2) {
+          const allSeries = this.resolveSeries();
+          this.navigatorEl.style.display = 'block';
+          renderNavigatorStrip(this.navigatorEl, {
+            data,
+            series: allSeries,
+            viewport: this.viewport,
+            width,
+            color: allSeries[0] ? this.getSeriesColor(allSeries[0], 0) : '#2563eb',
+            onChange: (next) => this.setViewport(next),
+          });
+        }
+      }
+      return;
+    }
+
     const facetableTypes = new Set([
       'line',
       'area',
@@ -724,6 +759,7 @@ export class PallattuChart {
         originalCount: data.length,
         renderedCount: data.length,
         downsampled: false,
+        renderer: 'svg',
       };
       if ((this.options.interactiveZoom || this.options.showNavigator) && !isFullViewport(this.viewport)) {
         this.resetZoomBtn.style.display = 'inline-block';
@@ -850,12 +886,14 @@ export class PallattuChart {
           renderedCount: reduced.renderedCount,
           downsampled: reduced.downsampled,
           strategy: reduced.strategy,
+          renderer: 'svg',
         };
       } else {
         this.renderMeta = {
           originalCount: data.length,
           renderedCount: data.length,
           downsampled: false,
+          renderer: 'svg',
         };
       }
     } else {
@@ -863,6 +901,7 @@ export class PallattuChart {
         originalCount: data.length,
         renderedCount: data.length,
         downsampled: false,
+        renderer: 'svg',
       };
     }
 

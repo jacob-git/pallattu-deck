@@ -104,12 +104,32 @@ export function exportChartSvgMarkup(params: {
         marker: s.marker,
       }))
     : [];
+  let rasterLayer:
+    | { href: string; x: number; y: number; width: number; height: number }
+    | undefined;
+  const canvasLayer = params.canvasEl.querySelector<HTMLCanvasElement>('canvas[data-pc-canvas-layer="true"]');
+  if (canvasLayer) {
+    const rx = Number(canvasLayer.getAttribute('data-pc-plot-x'));
+    const ry = Number(canvasLayer.getAttribute('data-pc-plot-y'));
+    const rw = Number(canvasLayer.getAttribute('data-pc-plot-w'));
+    const rh = Number(canvasLayer.getAttribute('data-pc-plot-h'));
+    if (Number.isFinite(rx) && Number.isFinite(ry) && rw > 0 && rh > 0) {
+      rasterLayer = {
+        href: canvasLayer.toDataURL('image/png'),
+        x: rx,
+        y: ry,
+        width: rw,
+        height: rh,
+      };
+    }
+  }
   return buildSelfContainedSvg({
     rootEl: params.rootEl,
     svg,
     legendItems,
     includeLegend: params.exportOptions?.includeLegend ?? params.showLegend,
     background: params.exportOptions?.background,
+    rasterLayer,
   });
 }
 

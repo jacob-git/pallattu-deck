@@ -800,6 +800,17 @@ import { createExportDocument } from '@pallattu/export';
 import { exportPdf } from '@pallattu/export/pdf';
 import { exportPptx } from '@pallattu/export/pptx';
 
+// Headless generation or 100K-point high-density canvas scatter plot
+const scatter = new PallattuChart(document.getElementById('dense-scatter')!, {
+  type: 'scatter',
+  renderer: 'auto', // switches to HiDPI <canvas> above 5,000 points while keeping SVG axes & tooltips
+  canvasThreshold: 5000,
+  xField: 'x',
+  series: [{ key: 'y', label: 'Observation', color: '#2563eb' }],
+  data: points,
+});
+console.log(scatter.getRenderMeta().renderer);
+
 // 1. Standalone US States map with pan/zoom and click-to-zoom
 const map = new PallattuChart(document.getElementById('us-map')!, {
   type: 'geoMap',
