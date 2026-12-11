@@ -380,6 +380,29 @@ Start with the returns report. A visitor should be able to click an 8% return ra
 
 ---
 
+## Post-v1.3.0 Roadmap (v1.4.0 & Engineering Health)
+
+### Track 1: Release, CI & Accessibility Polish
+
+- [x] **Publish GitHub Release for `v1.3.0` and automate future releases.** Created the `v1.3.0` GitHub Release from `CHANGELOG.md` and updated `.github/workflows/release.yml` with `contents: write` and an idempotent `Create GitHub Release` step for `refs/tags/v*` pushes.
+- [x] **Upgrade GitHub Actions workflows to Node 24 versions.** Updated `.github/workflows/ci.yml`, `.github/workflows/pages.yml`, and `.github/workflows/release.yml` to `actions/checkout@v7`, `actions/setup-node@v7`, `actions/configure-pages@v6`, `actions/upload-pages-artifact@v5`, and `actions/deploy-pages@v5`.
+- [x] **Expand automated WCAG 2.2 AA coverage (`tests/e2e/a11y.spec.ts`).** Added `expectContrastAtLeast` (>= 4.5:1) and four Playwright accessibility suites covering `geoMap` keyboard pan/zoom/selection, `sankey` selection, Table Filter Popovers, Side Bar drawers, Status Bar, Studio Formula Bar, `<pallattu-ingest>`, and `<pallattu-export>` in light and dark themes (8/8 passing); fixed Table status-bar text contrast (`packages/table/src/table.ts`) and standalone Side Bar button CSS fallbacks (`packages/table/src/panels.ts`).
+
+### Track 2: Core Controller & Renderer Modularization
+
+- [ ] **Modularize `packages/table/src/table.ts` (3,395 lines).** Extract focused internal modules for panel/popover coordination, clipboard/export/find orchestration, and editing/selection handlers while keeping public APIs unchanged.
+- [ ] **Modularize `packages/deck/src/core/deck.ts` (2,415 lines) and `packages/deck/src/core/config-validation.ts` (916 lines).** Extract widget/query execution helpers, parameter/bookmark/navigation helpers, and nested schema validators into cohesive sub-modules while keeping public APIs unchanged.
+- [ ] **Modularize `packages/charts/src/render-cartesian.ts` (1,809 lines), `packages/charts/src/chart.ts` (1,294 lines), and `packages/charts/src/facet-panel-renderer.ts` (1,070 lines).** Separate axis/grid layout, series/interval/data-label drawing, and zoom/selection event binding into focused internal modules while keeping public APIs unchanged.
+
+### Track 3: v1.4.0 Product Capabilities
+
+- [ ] **Editable native OOXML PPTX charts & TrueType PDF Unicode fonts (`@pallattu/export`).** Emit native `<c:chart>` slides in `@pallattu/export/pptx` and add optional TrueType font subsetting in `@pallattu/export/pdf` for non-Latin scripts.
+- [ ] **Declarative conditional formatting rules (`@pallattu/table`, `@pallattu/deck`).** Support highlight rules, color scales, and icon sets persisted in `TableState`, configurable in Studio Inspector, and preserved in `.xlsx` exports.
+- [ ] **High-density `<canvas>` plot layer (`@pallattu/charts`).** Support an optional Canvas plot mode for 100K+ point scatter, line, and heatmap workloads while preserving SVG/DOM axes, legends, tooltips, and keyboard navigation.
+- [ ] **Starter template refreshes (`starters/*`) and optional `@pallattu/svelte` adapter.** Refresh starter templates to showcase `@pallattu/ingest`, `@pallattu/export`, and `@pallattu/transport`, and evaluate an optional thin `@pallattu/svelte` adapter.
+
+---
+
 ## Known Fixes & Maintenance
 
 GitHub Issues hold detailed reproductions, discussion, and acceptance criteria. Keep this list concise and close entries when the linked fix and regression tests are verified. Priorities in the review list indicate bug severity, separate from the roadmap milestone priorities above.

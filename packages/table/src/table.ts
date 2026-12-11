@@ -428,7 +428,7 @@ export class PallattuTable {
 
     this.statusBarEl = document.createElement('div');
     this.statusBarEl.style.cssText =
-      'display:none;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:6px 8px;margin-top:6px;border-radius:6px;border:1px solid var(--pd-border, #e2e8f0);background:var(--pd-surface-subtle, #f8fafc);font-size:12px;color:var(--pd-text-muted, #64748b)';
+      'display:none;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:6px 8px;margin-top:6px;border-radius:6px;border:1px solid var(--pd-border, #e2e8f0);background:var(--pd-surface-subtle, #f8fafc);font-size:12px;color:var(--pd-text, #0f172a)';
 
     this.remoteBannerEl = document.createElement('div');
     this.remoteBannerEl.setAttribute('data-pt-remote-banner', 'true');

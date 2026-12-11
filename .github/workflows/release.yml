@@ -13,15 +13,15 @@ on:
         type: boolean
 
 permissions:
-  contents: read
+  contents: write
   id-token: write
 
 jobs:
   publish:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           registry-url: 'https://registry.npmjs.org'
@@ -79,3 +79,33 @@ jobs:
           npm publish --provenance --access public -w @pallattu/react
           npm publish --provenance --access public -w @pallattu/vue
           npm publish --provenance --access public -w @pallattu/angular
+
+      - name: Create GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            echo "GitHub release $GITHUB_REF_NAME already exists."
+          else
+            VERSION="${GITHUB_REF_NAME#v}"
+            node -e '
+              const fs = require("node:fs");
+              const version = process.argv[1];
+              const changelog = fs.readFileSync("CHANGELOG.md", "utf8");
+              const heading = "## [" + version + "]";
+              const start = changelog.indexOf(heading);
+              if (start !== -1) {
+                const afterHeading = changelog.indexOf("\n", start);
+                const rest = afterHeading === -1 ? "" : changelog.slice(afterHeading + 1);
+                const nextSection = rest.search(/\n## \[/);
+                const body = (nextSection === -1 ? rest : rest.slice(0, nextSection)).trim();
+                fs.writeFileSync("/tmp/release-notes.md", body);
+              }
+            ' "$VERSION"
+            if [ -s /tmp/release-notes.md ]; then
+              gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes-file /tmp/release-notes.md
+            else
+              gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --generate-notes
+            fi
+          fi

@@ -189,6 +189,9 @@ export function renderSideBar(
       'box-sizing:border-box',
     ].join(';');
 
+    const panelBtnStyle =
+      'border:1px solid var(--pd-border, #cbd5e1);background:var(--pd-surface, #ffffff);color:var(--pd-text, #0f172a);border-radius:6px;padding:4px 8px;font-size:12px;cursor:pointer';
+
     if (params.activePanel === 'columns') {
       const search = document.createElement('input');
       search.type = 'search';
@@ -265,11 +268,13 @@ export function renderSideBar(
       const fitC = document.createElement('button');
       fitC.type = 'button';
       fitC.className = 'pd-btn';
+      fitC.style.cssText = panelBtnStyle;
       fitC.textContent = params.messages.fitToContent;
       fitC.addEventListener('click', params.onFitColumnsToContent);
       const fitV = document.createElement('button');
       fitV.type = 'button';
       fitV.className = 'pd-btn';
+      fitV.style.cssText = panelBtnStyle;
       fitV.textContent = params.messages.fitToViewport;
       fitV.addEventListener('click', params.onFitColumnsToViewport);
       fitRow.append(fitC, fitV);
@@ -278,6 +283,7 @@ export function renderSideBar(
       const clearBtn = document.createElement('button');
       clearBtn.type = 'button';
       clearBtn.className = 'pd-btn';
+      clearBtn.style.cssText = panelBtnStyle;
       clearBtn.textContent = params.messages.filterClearAllChips;
       clearBtn.disabled = params.columnFilters.size === 0;
       clearBtn.addEventListener('click', params.onClearAllFilters);
@@ -292,6 +298,7 @@ export function renderSideBar(
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'pd-btn';
+        btn.style.cssText = panelBtnStyle;
         btn.dataset.ptSideFilterCol = col.key;
         const active = params.columnFilters.has(col.key);
         btn.textContent = active ? '● Filter' : 'Filter';
