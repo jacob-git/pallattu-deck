@@ -278,18 +278,48 @@ export function renderGeoMapChart(
       pathEl.addEventListener('mouseleave', () => ctx.hideTooltip());
     }
     regionsGroup.appendChild(pathEl);
+  }
 
-    if (gOpts.showLabels && layout.mode === 'choropleth' && (reg.matched || currentZoom.scale >= 1.8)) {
+  if (gOpts.showLabels && layout.mode === 'choropleth') {
+    const labelScale = Math.max(1, Math.sqrt(currentZoom.scale));
+    const fontSize = 10 / labelScale;
+    const useCompactIds = layout.regions.length > 20 && currentZoom.scale < 1.6;
+    const placedBoxes: Array<{ x1: number; y1: number; x2: number; y2: number }> = [];
+    const labelCandidates = [...paintRegions]
+      .filter((r) => Boolean(r.pathD) && (r.matched || currentZoom.scale >= 1.8))
+      .sort((a, b) => {
+        const aSel = hasSelection && (a.id === selectedStr || a.name === selectedStr) ? 1 : 0;
+        const bSel = hasSelection && (b.id === selectedStr || b.name === selectedStr) ? 1 : 0;
+        if (aSel !== bSel) return bSel - aSel;
+        return (b.value ?? -1) - (a.value ?? -1);
+      });
+
+    for (const reg of labelCandidates) {
+      const labelText = useCompactIds ? reg.id : reg.name;
+      const estW = Math.max(14, labelText.length * fontSize * 0.62);
+      const estH = fontSize * 1.25;
+      const box = {
+        x1: reg.centroidX - estW / 2 - 2,
+        y1: reg.centroidY - estH * 0.85,
+        x2: reg.centroidX + estW / 2 + 2,
+        y2: reg.centroidY + estH * 0.25,
+      };
+      const overlaps = placedBoxes.some(
+        (b) => !(box.x2 < b.x1 || box.x1 > b.x2 || box.y2 < b.y1 || box.y1 > b.y2)
+      );
+      if (overlaps) continue;
+      placedBoxes.push(box);
+
       const txt = createSvgEl('text', {
         x: reg.centroidX.toFixed(1),
         y: reg.centroidY.toFixed(1),
         'text-anchor': 'middle',
         fill: 'var(--pd-text, #0f172a)',
-        'font-size': `${(10 / Math.max(1, Math.sqrt(currentZoom.scale))).toFixed(1)}px`,
+        'font-size': `${fontSize.toFixed(1)}px`,
         'font-weight': '600',
         'pointer-events': 'none',
       });
-      txt.textContent = reg.name;
+      txt.textContent = labelText;
       regionsGroup.appendChild(txt);
     }
   }

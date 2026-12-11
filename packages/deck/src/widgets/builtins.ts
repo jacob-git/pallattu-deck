@@ -7,7 +7,7 @@ import {
   type ChartType,
   type ValueFormatSpec,
 } from '@pallattu/charts';
-import { pivotRows } from '@pallattu/data';
+import { getAggregationAlias, pivotRows } from '@pallattu/data';
 import {
   PallattuTable,
   type TableCalculatedColumn,
@@ -63,7 +63,9 @@ function buildChartOptions(
   const yField =
     typeof opts.yField === 'string'
       ? opts.yField
-      : widget.query?.aggregations?.[0]?.as ?? widget.query?.aggregations?.[0]?.field;
+      : widget.query?.aggregations?.[0]
+        ? getAggregationAlias(widget.query.aggregations[0])
+        : undefined;
   const seriesField = typeof opts.seriesField === 'string' ? opts.seriesField : undefined;
   const facet =
     opts.facet && typeof opts.facet === 'object'

@@ -70,6 +70,8 @@ test.describe('Charts Geographic Map, diagnostics & Studio workspace-ops templat
 
     await page.goto(`${DEV_BASE}#studio/workspace-ops`);
     await expect(page.locator('#studio-page-title')).toHaveText('Operations Workspace & Flow');
+    await expect(page.locator('[data-widget-id="tpl-ops-kpi-total"]')).toContainText('$');
+    await expect(page.locator('[data-widget-id="tpl-ops-kpi-total"]')).not.toContainText('$0');
     await expect(page.locator('[data-widget-id="tpl-ops-flow"] [data-pc-sankey-link]').first()).toBeVisible();
 
     const opsTable = page.locator('[data-widget-id="tpl-ops-table"]');

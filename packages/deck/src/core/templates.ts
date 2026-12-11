@@ -106,7 +106,7 @@ export function createConfigFromTemplate(
           type: 'kpi',
           title: `Total ${measure}`,
           position: { x: 0, y: 0, w: 6, h: 2 },
-          query: { datasetId, aggregations: [{ field: measure, op: 'sum' }] },
+          query: { datasetId, aggregations: [{ field: measure, op: 'sum', as: measure }] },
           options: { valueFormat: 'currency' },
         },
         {
@@ -114,7 +114,7 @@ export function createConfigFromTemplate(
           type: 'kpi',
           title: `Average ${measure}`,
           position: { x: 6, y: 0, w: 6, h: 2 },
-          query: { datasetId, aggregations: [{ field: measure, op: 'avg' }] },
+          query: { datasetId, aggregations: [{ field: measure, op: 'avg', as: measure }] },
           options: { valueFormat: 'currency' },
         },
         {
@@ -173,7 +173,7 @@ export function createConfigFromTemplate(
         type: 'kpi',
         title: `Total ${measure}`,
         position: { x: 0, y: 0, w: 6, h: 2 },
-        query: { datasetId, aggregations: [{ field: measure, op: 'sum' }] },
+        query: { datasetId, aggregations: [{ field: measure, op: 'sum', as: measure }] },
         options: { valueFormat: 'currency' },
       },
       {
@@ -181,7 +181,7 @@ export function createConfigFromTemplate(
         type: 'kpi',
         title: `Average ${measure}`,
         position: { x: 6, y: 0, w: 6, h: 2 },
-        query: { datasetId, aggregations: [{ field: measure, op: 'avg' }] },
+        query: { datasetId, aggregations: [{ field: measure, op: 'avg', as: measure }] },
         options: { valueFormat: 'currency' },
       },
       {
@@ -192,7 +192,7 @@ export function createConfigFromTemplate(
         query: {
           datasetId,
           groupBy: [dim],
-          aggregations: [{ field: measure, op: 'sum' }],
+          aggregations: [{ field: measure, op: 'sum', as: measure }],
         },
         options: { chartType: 'bar', xField: dim, yField: measure },
       },

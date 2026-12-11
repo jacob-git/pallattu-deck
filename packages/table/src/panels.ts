@@ -224,22 +224,28 @@ export function renderSideBar(
 
           const btns = document.createElement('div');
           btns.style.cssText = 'display:flex;gap:2px;flex-shrink:0';
+          const colBtnCss = (disabled: boolean) =>
+            'border:1px solid var(--pd-border, #cbd5e1);background:var(--pd-surface, #ffffff);color:var(--pd-text, #0f172a);' +
+            `border-radius:4px;padding:1px 5px;font-size:11px;line-height:1.2;cursor:${disabled ? 'default' : 'pointer'};opacity:${disabled ? '0.4' : '1'}`;
           const up = document.createElement('button');
           up.type = 'button';
           up.textContent = '↑';
           up.disabled = idx === 0;
+          up.style.cssText = colBtnCss(up.disabled);
           up.setAttribute('aria-label', params.messages.moveColumnLeft(label));
           up.addEventListener('click', () => params.onMoveColumn(col.key, idx - 1));
           const down = document.createElement('button');
           down.type = 'button';
           down.textContent = '↓';
           down.disabled = idx === params.columnOrder.length - 1;
+          down.style.cssText = colBtnCss(down.disabled);
           down.setAttribute('aria-label', params.messages.moveColumnRight(label));
           down.addEventListener('click', () => params.onMoveColumn(col.key, idx + 1));
           const pin = document.createElement('button');
           pin.type = 'button';
           const curPin = params.pinnedColumns.get(col.key);
           pin.textContent = curPin === 'left' ? params.messages.pinLeft : curPin === 'right' ? params.messages.pinRight : '·';
+          pin.style.cssText = colBtnCss(false);
           pin.setAttribute('aria-label', params.messages.cycleColumnPin);
           pin.addEventListener('click', () => {
             const nextPin: TablePinPosition = curPin === undefined ? 'left' : curPin === 'left' ? 'right' : false;
