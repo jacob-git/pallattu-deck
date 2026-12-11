@@ -1,6 +1,6 @@
 # Pallattu Recipes
 
-Copy-pasteable recipes for common production workflows across `@pallattu/table`, `@pallattu/charts`, `@pallattu/deck`, and `@pallattu/react`. Every symbol and option below matches the `v1.0.0` TypeScript declarations.
+Copy-pasteable recipes for common production workflows across `@pallattu/table`, `@pallattu/charts`, `@pallattu/deck`, and `@pallattu/react`. Every symbol and option below matches the `v1.2.0` TypeScript declarations.
 
 - [1. Editable Admin Table with Validation, Optimistic Rollback, and `.xlsx` Export (React)](#1-editable-admin-table-with-validation-optimistic-rollback-and-xlsx-export-react)
 - [2. User-Customizable SaaS Dashboards Saved as JSON to Your Backend](#2-user-customizable-saas-dashboards-saved-as-json-to-your-backend)

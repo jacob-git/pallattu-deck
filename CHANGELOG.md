@@ -2,6 +2,13 @@
 
 All notable changes to the Pallattu Deck monorepo are documented in this file.
 
+## [1.2.0] - 2026-12-10
+
+- Expanded `@pallattu/table` grid ergonomics and filtering: searchable Set Filter popovers with Blanks and value counts, extended text/number/date filter operators (`notContains`, `notEquals`, `neq`, `blank`, `notBlank`), dismissible active filter chips, per-column header menus (`headerMenus`), pointer drag-and-drop column reordering (`columnDragReorder`), double-click and `Alt+Arrow` column resizing, type-to-edit, `Tab`/`Shift+Tab`/`Enter` cell navigation, `Delete`/`Backspace` clear, `PageUp`/`PageDown`/`Ctrl+Arrow` navigation, and `Ctrl+Shift+C` copy with headers.
+- Added `@pallattu/table` operational editing and workspace features: full-row editing (`editMode: 'row'`, `startRowEdit`, `commitRowEdit`, `cancelRowEdit`, `onRowEditCommit`), inline row creation/deletion (`allowRowAdd`, `allowRowDelete`, `addRow`, `deleteRows`), pointer row drag reordering (`rowDragReorder`), `textarea`/`autocomplete`/`multiselect` editors, `valueParser`/`valueSetter`, `singleClickEdit`, `getRowClass`/`getRowStyle`, `cellClass`/`cellStyle`, custom empty/loading overlays, `pinnedBottomRows`, inline SVG sparklines (`line`, `bar`, `area`), coalesced `applyTransactionAsync` updates with directional cell flash, drag-to-group bar (`groupPanel`, `groupDisplayType`, `groupIncludeFooter`, `groupDefaultExpanded`), `treeData.getDataPath`, dockable Side Bar (`sideBar`), Status Bar (`statusBar`), and XLSX `freezeHeader`/`autoFilter`/`columnWidths`.
+- Wired Tier 1/2/3 `@pallattu/table` capabilities into Studio (`@pallattu/deck`): validated options in `packages/deck/src/core/table-options-validation.ts`, forwarded options in `tableWidgetDefinition`, and added Table Inspector controls in `packages/deck/src/ui/inspector-table.ts`.
+- Split the documentation and playground examples into four focused `@pallattu/table` demos (`#standalone-filters-headers-table`, `#standalone-rich-editors-table`, `#standalone-row-crud-table`, `#standalone-workspace-table`), added the dedicated `Workspace Panels, Sparklines & Streaming` API page (`#docs/table-workspace-api`), un-lumped Table API tables, and added focused README sections and Recipes #10 and #11.
+
 ## [1.1.0] - 2026-12-10
 
 - First public npm release of `@pallattu/transport`, `@pallattu/ingest`, and zero-dependency isomorphic `@pallattu/export` (`/pptx`, `/pdf`, `/schema.json`, `renderExportTemplate()`, `fillPptxTemplate()`, `buildExportPrintHtml()`, and `<pallattu-export>`) for both Browser and Node.js (`>= 18`).

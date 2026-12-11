@@ -2,7 +2,7 @@
 
 Embed user-editable dashboards, a virtualized pivot and editing data grid, and 21 native SVG charts in any web app with zero third-party runtime dependencies.
 
-**MIT License | v1.0.0 | Zero Runtime Dependencies on Foundations | Strict TypeScript | React, Vue, Angular & Web Components**
+**MIT License | v1.2.0 | Zero Runtime Dependencies on Foundations | Strict TypeScript | React, Vue, Angular & Web Components**
 
 [Live Playground & Theme Builder](https://deck.pallattu.dev) | [StackBlitz Starters](#try-in-stackblitz) | [Common Recipes](docs/recipes.md) | [Architecture & Benchmarks](https://jacobpallattu.com/article/pallattu-deck)
 
@@ -15,7 +15,7 @@ The standalone Table includes pinned records, manual row ordering, column fittin
 ## Why Pallattu?
 
 - **Adopt one piece or the full studio:** Install `@pallattu/table`, `@pallattu/charts`, or `@pallattu/deck` independently. Foundation packages keep `"dependencies": {}` and never force a framework or studio bundle.
-- **Measured `v1.0.0` bundle sizes (ESM gzip):** `@pallattu/data` `11.02 kB`, `@pallattu/layout` `2.92 kB`, `@pallattu/transport` `9.05 kB`, `@pallattu/ingest` `22.29 kB`, `@pallattu/export/pdf` `11.12 kB` (`/pptx` `10.50 kB`), `@pallattu/table` `58.15 kB`, `@pallattu/charts` `65.65 kB`, `@pallattu/deck` `69.63 kB` (+ `4.44 kB` CSS), and thin React/Vue subpaths under `0.85 kB`.
+- **Measured `v1.2.0` bundle sizes (ESM gzip):** `@pallattu/data` `11.02 kB`, `@pallattu/layout` `2.92 kB`, `@pallattu/transport` `9.27 kB`, `@pallattu/ingest` `22.29 kB`, `@pallattu/export/pdf` `11.12 kB` (`/pptx` `10.50 kB`), `@pallattu/table` `80.47 kB`, `@pallattu/charts` `65.65 kB`, `@pallattu/deck` `71.65 kB` (+ `4.44 kB` CSS), and thin React/Vue subpaths under `0.85 kB`.
 - **Measured browser performance (Playwright CI):** 50,000-row x 6-col Table initializes in ~140 ms (bounded to ~28 rendered DOM rows), 120-column wide Table initializes in 4-5 ms, 10,000-point dense line charts downsample in 2-3 ms, and 7-widget Studio cross-filters propagate in ~100 ms with 0 DOM leaks across mount/destroy cycles.
 - **Host-owned data and strict CSP safety:** Runs 100% client-side with zero telemetry or `eval`/`new Function()`. JSON config serialization validates schema and separates layout from tenant data and credentials.
 - **Keyboard and accessibility baseline:** Verified ARIA grid semantics, keyboard focus restoration, accessible SVG summaries, and light/dark theme contrast across Chromium, Firefox, and WebKit.
@@ -50,7 +50,7 @@ Open a runnable starter directly in the browser without cloning the repo:
 
 ## Common Recipes
 
-Copy-pasteable examples verified against `v1.0.0` TypeScript APIs in [docs/recipes.md](docs/recipes.md):
+Copy-pasteable examples verified against `v1.2.0` TypeScript APIs in [docs/recipes.md](docs/recipes.md):
 
 - [Editable admin table with validation, optimistic rollback, and `.xlsx` export (React)](docs/recipes.md#1-editable-admin-table-with-validation-optimistic-rollback-and-xlsx-export-react)
 - [User-customizable SaaS dashboards saved as JSON to your backend](docs/recipes.md#2-user-customizable-saas-dashboards-saved-as-json-to-your-backend)
