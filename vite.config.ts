@@ -13,6 +13,7 @@ export default defineConfig({
       '@pallattu/export': resolve(__dirname, 'packages/export/src/index.ts'),
       '@pallattu/schedule': resolve(__dirname, 'packages/schedule/src/index.ts'),
       '@pallattu/flow': resolve(__dirname, 'packages/flow/src/index.ts'),
+      '@pallattu/query': resolve(__dirname, 'packages/query/src/index.ts'),
       '@pallattu/charts/geo-presets': resolve(__dirname, 'packages/charts/src/geo-presets.ts'),
       '@pallattu/charts/canvas': resolve(__dirname, 'packages/charts/src/canvas.ts'),
       '@pallattu/charts': resolve(__dirname, 'packages/charts/src/index.ts'),
@@ -50,6 +51,7 @@ export default defineConfig({
           if (id.includes('/packages/ingest/')) return 'pallattu-ingest';
           if (id.includes('/packages/schedule/')) return 'pallattu-schedule';
           if (id.includes('/packages/flow/')) return 'pallattu-flow';
+          if (id.includes('/packages/query/')) return 'pallattu-query';
           if (
             id.includes('/packages/data/') ||
             id.includes('/packages/layout/') ||

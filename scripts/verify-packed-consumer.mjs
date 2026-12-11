@@ -28,6 +28,7 @@ const PACKAGES = [
   { dir: 'packages/export', name: '@pallattu/export', foundation: true },
   { dir: 'packages/schedule', name: '@pallattu/schedule', foundation: true },
   { dir: 'packages/flow', name: '@pallattu/flow', foundation: true },
+  { dir: 'packages/query', name: '@pallattu/query', foundation: true },
   { dir: 'packages/charts', name: '@pallattu/charts', foundation: true },
   { dir: 'packages/table', name: '@pallattu/table', foundation: true },
   { dir: 'packages/deck', name: '@pallattu/deck', foundation: false },
@@ -1867,6 +1868,94 @@ if (laidOut.nodes.length !== 2 || routed.length !== 1 || !json.includes('e1')) {
   );
   run(process.execPath, ['consumer-esm.mjs'], flowDir);
   run(process.execPath, ['consumer-cjs.cjs'], flowDir);
+
+  console.log('[6b/13] Verifying query-only packed consumer...');
+  const queryDir = join(consumersDir, 'query-only');
+  mkdirSync(queryDir, { recursive: true });
+  writeFileSync(
+    join(queryDir, 'package.json'),
+    JSON.stringify({ name: 'consumer-query-only', private: true, type: 'module' }, null, 2)
+  );
+  run('npm', ['install', '--no-audit', '--no-fund', packed['@pallattu/query']], queryDir);
+  for (const forbidden of ['data', 'layout', 'transport', 'ingest', 'export', 'schedule', 'flow', 'charts', 'table', 'deck']) {
+    assert(
+      !existsSync(join(queryDir, 'node_modules', '@pallattu', forbidden)),
+      `query-only consumer must not install @pallattu/${forbidden}`
+    );
+  }
+  writeConsumerTsConfig(queryDir);
+  writeFileSync(
+    join(queryDir, 'consumer.ts'),
+    `import {
+  QUERY_SCHEMA_VERSION,
+  compileToRestFilter,
+  compileToSql,
+  compileToUrlParams,
+  evaluateQueryAst,
+  formatQuerySummary,
+  parseQueryAst,
+  parseUrlParamsToQuery,
+  serializeQueryAst,
+  validateQueryAst,
+  type QueryAst,
+  type QueryFieldSchema,
+} from '@pallattu/query';
+
+const schema: QueryFieldSchema[] = [
+  { name: 'status', label: 'Status', type: 'enum', column: 'orders.status' },
+  { name: 'amount', label: 'Amount', type: 'number', column: 'orders.amount' },
+];
+const ast: QueryAst = {
+  schemaVersion: QUERY_SCHEMA_VERSION,
+  root: {
+    id: 'root',
+    kind: 'group',
+    combinator: 'and',
+    children: [
+      { id: 'r1', kind: 'rule', field: 'status', operator: 'eq', value: 'open' },
+      { id: 'r2', kind: 'rule', field: 'amount', operator: 'gte', value: 100 },
+    ],
+  },
+};
+const validation = validateQueryAst(ast, schema);
+const matched = evaluateQueryAst(ast, [{ status: 'open', amount: 250 }], schema);
+const sql = compileToSql(ast, schema, { dialect: 'postgres' });
+const qs = compileToUrlParams(ast);
+const parsedQs = parseUrlParamsToQuery(qs);
+const rest = compileToRestFilter(ast);
+const summary = formatQuerySummary(ast, schema);
+const restored = parseQueryAst(serializeQueryAst(ast, schema), schema);
+void [validation, matched, sql, parsedQs, rest, summary, restored];
+`
+  );
+  run(TSC_BIN, ['-p', join(queryDir, 'tsconfig.json')], queryDir);
+  writeFileSync(
+    join(queryDir, 'consumer-esm.mjs'),
+    `import { compileToSql, evaluateQueryAst, serializeQueryAst, parseQueryAst } from '@pallattu/query';
+const schema = [{ name: 'amount', label: 'Amount', type: 'number' }];
+const ast = { schemaVersion: 1, root: { id: 'r', kind: 'group', combinator: 'and', children: [{ id: '1', kind: 'rule', field: 'amount', operator: 'gte', value: 100 }] } };
+const rows = evaluateQueryAst(ast, [{ amount: 50 }, { amount: 200 }], schema);
+const sql = compileToSql(ast, schema);
+const restored = parseQueryAst(serializeQueryAst(ast, schema), schema);
+if (rows.length !== 1 || sql.params[0] !== 100 || restored.root.children.length !== 1) {
+  throw new Error('ESM @pallattu/query check failed');
+}
+`
+  );
+  writeFileSync(
+    join(queryDir, 'consumer-cjs.cjs'),
+    `const { evaluateQueryAst, compileToSql } = require('@pallattu/query');
+const schema = [{ name: 'status', label: 'Status', type: 'string' }];
+const ast = { schemaVersion: 1, root: { id: 'r', kind: 'group', combinator: 'and', children: [{ id: '1', kind: 'rule', field: 'status', operator: 'eq', value: 'open' }] } };
+const rows = evaluateQueryAst(ast, [{ status: 'open' }], schema);
+const sql = compileToSql(ast, schema);
+if (rows.length !== 1 || sql.params[0] !== 'open') {
+  throw new Error('CJS/UMD @pallattu/query verification failed');
+}
+`
+  );
+  run(process.execPath, ['consumer-esm.mjs'], queryDir);
+  run(process.execPath, ['consumer-cjs.cjs'], queryDir);
 
   // 6. Table-only isolated consumer
   console.log('[7/13] Verifying table-only packed consumer...');
