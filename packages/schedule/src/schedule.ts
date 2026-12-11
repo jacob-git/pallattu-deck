@@ -150,8 +150,12 @@ export class PallattuSchedule {
     return { ...defaultScheduleMessages, ...this.options.messages };
   }
 
-  private getZoom(): ScheduleZoomLevel {
+  getZoom(): ScheduleZoomLevel {
     return this.options.zoom ?? 'day';
+  }
+
+  getShowCriticalPath(): boolean {
+    return this.options.showCriticalPath ?? false;
   }
 
   private announce(message: string): void {

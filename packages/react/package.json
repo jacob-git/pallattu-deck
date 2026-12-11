@@ -29,6 +29,11 @@
       "import": "./dist/ingest.es.js",
       "require": "./dist/ingest.cjs"
     },
+    "./schedule": {
+      "types": "./dist/schedule.d.ts",
+      "import": "./dist/schedule.es.js",
+      "require": "./dist/schedule.cjs"
+    },
     "./deck": {
       "types": "./dist/deck.d.ts",
       "import": "./dist/deck.es.js",
@@ -60,6 +65,7 @@
     "@pallattu/table": ">=1.0.0",
     "@pallattu/charts": ">=1.0.0",
     "@pallattu/ingest": ">=1.0.0",
+    "@pallattu/schedule": ">=1.0.0",
     "@pallattu/deck": ">=1.0.0"
   },
   "peerDependenciesMeta": {
@@ -70,6 +76,9 @@
       "optional": true
     },
     "@pallattu/ingest": {
+      "optional": true
+    },
+    "@pallattu/schedule": {
       "optional": true
     },
     "@pallattu/deck": {

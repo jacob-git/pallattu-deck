@@ -9,6 +9,8 @@ const mockSpies = vi.hoisted(() => ({
   ingestDestroy: vi.fn(),
   exportUpdate: vi.fn(),
   exportDestroy: vi.fn(),
+  scheduleUpdate: vi.fn(),
+  scheduleDestroy: vi.fn(),
   deckMount: vi.fn(),
   deckDestroy: vi.fn(),
   deckSetMode: vi.fn(),
@@ -64,6 +66,17 @@ vi.mock('@pallattu/export', () => ({
   },
 }));
 
+vi.mock('@pallattu/schedule', () => ({
+  PallattuSchedule: class {
+    constructor(
+      public readonly host: HTMLElement,
+      public readonly opts: Record<string, unknown>
+    ) {}
+    update = mockSpies.scheduleUpdate;
+    destroy = mockSpies.scheduleDestroy;
+  },
+}));
+
 vi.mock('@pallattu/deck', () => ({
   PallattuDeck: class {
     constructor(public readonly opts: Record<string, unknown>) {
@@ -88,6 +101,7 @@ import {
   pallattuDeck,
   pallattuExport,
   pallattuIngest,
+  pallattuSchedule,
   pallattuTable,
 } from '../src/index.js';
 
@@ -115,9 +129,10 @@ describe('@pallattu/svelte actions', () => {
       onInstance,
     });
     const exportHook = pallattuExport(fakeNode, { onInstance });
+    const scheduleHook = pallattuSchedule(fakeNode, { resources: [], tasks: [], onInstance });
     const deckHook = pallattuDeck(fakeNode, { mode: 'view', onInstance });
 
-    for (const hook of [tableHook, chartHook, ingestHook, exportHook, deckHook]) {
+    for (const hook of [tableHook, chartHook, ingestHook, exportHook, scheduleHook, deckHook]) {
       expect(hook).toEqual({});
     }
     expect(onInstance).not.toHaveBeenCalled();
@@ -162,6 +177,14 @@ describe('@pallattu/svelte actions', () => {
     expect(mockSpies.exportUpdate).toHaveBeenCalledWith({ defaultFormat: 'pptx' });
     eAction.destroy?.();
     expect(mockSpies.exportDestroy).toHaveBeenCalledTimes(1);
+
+    const onSchedule = vi.fn();
+    const sAction = pallattuSchedule(node, { resources: [{ id: 'r1', label: 'A' }], tasks: [], onInstance: onSchedule });
+    sAction.update?.({ resources: [{ id: 'r1', label: 'B' }], tasks: [] });
+    expect(mockSpies.scheduleUpdate).toHaveBeenCalledTimes(1);
+    sAction.destroy?.();
+    expect(mockSpies.scheduleDestroy).toHaveBeenCalledTimes(1);
+    expect(onSchedule).toHaveBeenLastCalledWith(null);
   });
 
   it('mounts PallattuDeck, forwards live event handlers, and applies reactive Studio updates', () => {

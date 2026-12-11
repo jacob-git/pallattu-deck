@@ -5,6 +5,7 @@ import {
   PallattuChartView,
   PallattuDeckView,
   PallattuIngestView,
+  PallattuScheduleView,
   PallattuTableView,
 } from '../src/index.js';
 
@@ -59,5 +60,16 @@ describe('@pallattu/vue SSR rendering', () => {
       })
     );
     expect(ingestHtml).toContain('ssr-vue-ingest');
+
+    const scheduleHtml = await renderToString(
+      createSSRApp({
+        render: () =>
+          h(PallattuScheduleView, {
+            options: { resources: [{ id: 'r1', label: 'Team' }], tasks: [] },
+            className: 'ssr-vue-schedule',
+          }),
+      })
+    );
+    expect(scheduleHtml).toContain('ssr-vue-schedule');
   });
 });

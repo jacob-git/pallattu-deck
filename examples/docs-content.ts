@@ -3,6 +3,7 @@ import { EXPORT_API_PAGES } from './docs-export-api.js';
 import { EXPORT_JAVA_API_PAGES } from './docs-export-java-api.js';
 import { FRAMEWORK_DOC_PAGES } from './docs-frameworks.js';
 import { INGEST_API_PAGES } from './docs-ingest-api.js';
+import { SCHEDULE_API_PAGES } from './docs-schedule-api.js';
 import { STUDIO_API_PAGES } from './docs-studio-api.js';
 import { TABLE_API_PAGES } from './docs-table-api.js';
 import { TRANSPORT_API_PAGES } from './docs-transport-api.js';
@@ -39,6 +40,9 @@ npm install @pallattu/transport
 
 # Standalone Client-Side CSV/TSV/XLSX Ingestion & Wizard UI (zero dependencies)
 npm install @pallattu/ingest
+
+# Standalone Gantt Chart & Resource Timeline Scheduler (zero dependencies)
+npm install @pallattu/schedule
 
 # Standalone Isomorphic PPTX & PDF Export SDK (zero dependencies)
 npm install @pallattu/export
@@ -130,6 +134,7 @@ const chart = new PallattuChart(document.getElementById('chart')!, {
   ...STUDIO_API_PAGES,
   ...TRANSPORT_API_PAGES,
   ...INGEST_API_PAGES,
+  ...SCHEDULE_API_PAGES,
   ...EXPORT_API_PAGES,
   ...EXPORT_JAVA_API_PAGES,
   ...FRAMEWORK_DOC_PAGES,
@@ -198,6 +203,7 @@ const chart = new PallattuChart(document.getElementById('chart')!, {
             ['@pallattu/layout', '0', '2.9 kB', '2.7 kB', 'none'],
             ['@pallattu/transport', '0', '9.1 kB', '8.0 kB', 'none'],
             ['@pallattu/ingest', '0', '22.3 kB', '20.3 kB', 'none'],
+            ['@pallattu/schedule', '0', '16.3 kB', '14.9 kB', 'none'],
             ['@pallattu/export/pdf', '0', '11.1 kB (+5.9 kB shared)', '10.1 kB CJS', 'none'],
             ['@pallattu/export/pptx', '0', '10.5 kB (+5.9 kB shared)', '9.5 kB CJS', 'none'],
             ['@pallattu/charts', '0', '23.5 kB', '20.5 kB', 'none'],
@@ -236,6 +242,7 @@ const chart = new PallattuChart(document.getElementById('chart')!, {
             ['Live streaming transactions & 100K remote row model', 'Table: [Live Stream](#example/standalone-stream-table), [100K Remote](#example/standalone-remote-table)', 'Async query adapters with TTL cache & refresh', '[Rows API](#docs/table-rows-api) / [Modeling API](#docs/studio-modeling-widgets-api)'],
             ['Composable HTTP transport, caching, SSE/NDJSON streaming, server pivot & aggregation adapters', '@pallattu/transport: TTL/SWR LRU cache, middleware pipeline, fetchJson, POST SSE & NDJSON streams', 'createHttpRemoteRowSource, createHttpRemotePivotSource, createHttpAsyncQueryAdapter, createHttpAggregationAdapter & connectStreamToSink', '[Transport API](#docs/transport-api) / [Caching & SWR](#docs/transport-cache-api) / [Streaming](#docs/transport-streaming-api) / [Adapters](#docs/transport-adapters-api)'],
             ['Client-side CSV/TSV/XLSX import, mapping, validation & chunked upload', '@pallattu/ingest: streaming delimited & XLSX parser, fuzzy column mapper, validation, PallattuIngest & <pallattu-ingest>', 'Zero cross-package dependencies; pair onCommit with @pallattu/transport or load validated rows into Table/Deck', '[Ingest API](#docs/ingest-api) / [Parsing](#docs/ingest-parsing-api) / [Mapping & Validation](#docs/ingest-mapping-validation-api) / [Commit & UI](#docs/ingest-commit-ui-api)'],
+            ['Gantt chart, resource timeline, CPM critical path & dependency cascading', '@pallattu/schedule: UTC scales, lane packing, conflicts, CPM, PallattuSchedule & <pallattu-schedule>', 'Zero dependencies and zero cross-package imports; virtualized rows, pointer drag/resize, keyboard editing & undo/redo', '[Schedule API](#docs/schedule-api) / [Scales & Layout](#docs/schedule-scale-layout-api) / [CPM & Dependencies](#docs/schedule-dependencies-api) / [UI & Web Component](#docs/schedule-ui-wc-api)'],
             ['Isomorphic PPTX & PDF generation, native SVG vectors and structured/corporate templates', '@pallattu/export: ECMA-376 .pptx + fillPptxTemplate() (/pptx), ISO 32000 .pdf (/pdf), native PDF & DrawingML SVG vector rendering, renderExportTemplate(), PallattuExport & <pallattu-export>', 'Zero dependencies and zero cross-package imports; bridge Deck snapshots via buildExportDocumentFromDeckSnapshot()', '[Export API](#docs/export-api) / [PPTX, PDF & Templates](#docs/export-pptx-pdf-api) / [Deck Adapter & UI](#docs/export-ui-deck-api) / [Java / JVM Companion](#docs/export-java-api)'],
             ['23 SVG chart families + US states & ISO-2 country maps with pan/zoom', 'Charts: [Explorer](#example/standalone-explorer), [Stacked & 100% Area](#example/standalone-stacked-area), [Conversion Funnel](#example/standalone-funnel), [Product Treemap](#example/standalone-treemap), [Regional Bullet](#example/standalone-bullet), [Sankey Flow](#example/standalone-sankey), [Geographic Map](#example/standalone-geo-map), [Series Styling & Labels](#example/standalone-series-styling), [Small Multiples](#example/standalone-small-multiples), [Intervals & Error Bars](#example/standalone-intervals), [Bubble](#example/standalone-bubble), [Normalized (+/-)](#example/standalone-normalized), [Waterfall](#example/standalone-waterfall)', 'Built-in Studio Chart widget supports all 23 families plus cross-filtering on Sankey nodes/links & GeoMap regions/points', '[Charts API](#docs/charts-api) / [Studio Parity](#docs/studio-modeling-widgets-api)'],
             ['Zoom/pan, navigator, brush, crosshair, downsampling, chart-grid sync', 'Charts: [Explorer & Sync](#example/standalone-explorer), [Point Selection & Lasso](#example/standalone-point-selection), [Incremental Updates](#example/standalone-incremental), [10K Downsample](#example/standalone-dense)', 'Cross-filtering & drill-through built into Studio widgets', '[Interactivity API](#docs/charts-interactivity-api)'],
@@ -246,7 +253,7 @@ const chart = new PallattuChart(document.getElementById('chart')!, {
             ['Page composition, narrow layouts, and paginated print preview', 'Studio: [Page Composition & Print](#studio/page-composition)', 'DeckConfig.sections, DeckConfig.narrowLayout, DeckConfig.pagination + Page Break Preview & @media print output', '[Page Composition & Pagination](#docs/studio-config-persistence-api)'],
             ['Explain this number across KPI, chart, and grid subtotals', 'Studio: [Explain This Number (8% Returns)](#studio/explain-number)', 'explainQueryMetric, onExplainSubtotal, onExplainDetail (loading/error/empty/unavailable), product split reconciliation, and live/snapshot SavedMetricQuestion hashes', '[Explain This Number](#docs/studio-config-persistence-api)'],
             ['Persistence, conflict handling, custom widget plugins & error isolation', 'JSON state via getState()/setState()', 'Studio Save Simulation (Slow/Conflict) & Custom Widget buttons', '[Config & Saving API](#docs/studio-config-persistence-api)'],
-            ['Independent React, Vue, Angular, Svelte adapters & Web Components', '@pallattu/react, @pallattu/vue, @pallattu/angular, @pallattu/svelte subpaths (./table, ./charts, ./ingest) + <pallattu-table>, <pallattu-chart> & <pallattu-ingest>', '<pallattu-deck> Web Component + @pallattu/react/deck, @pallattu/vue/deck, @pallattu/angular/deck, @pallattu/svelte/deck', '[Getting Started](#docs/getting-started)'],
+            ['Independent React, Vue, Angular, Svelte adapters & Web Components', '@pallattu/react, @pallattu/vue, @pallattu/angular, @pallattu/svelte subpaths (./table, ./charts, ./ingest, ./schedule) + <pallattu-table>, <pallattu-chart>, <pallattu-ingest> & <pallattu-schedule>', '<pallattu-deck> Web Component + @pallattu/react/deck, @pallattu/vue/deck, @pallattu/angular/deck, @pallattu/svelte/deck', '[Getting Started](#docs/getting-started)'],
             ['Custom themes, brand palettes, density, i18n & RTL', 'All products: [Theme Builder](#docs/theming-api)', 'Full Studio theme, density, i18n, and RTL support', '[Theming API](#docs/theming-api)'],
           ],
         },
@@ -285,7 +292,7 @@ const chart = new PallattuChart(document.getElementById('chart')!, {
         id: 'csp-exports',
         heading: 'CSP Compatibility & Safe Exports',
         paragraphs: [
-          'No eval(), new Function(), or dynamic script injection is used anywhere in @pallattu/data, @pallattu/layout, @pallattu/transport, @pallattu/ingest, @pallattu/export, @pallattu/charts, @pallattu/table, or @pallattu/deck. Calculated expressions use a safe recursive-descent parser with cycle detection.',
+          'No eval(), new Function(), or dynamic script injection is used anywhere in @pallattu/data, @pallattu/layout, @pallattu/transport, @pallattu/ingest, @pallattu/export, @pallattu/schedule, @pallattu/charts, @pallattu/table, or @pallattu/deck. Calculated expressions use a safe recursive-descent parser with cycle detection.',
           'When exporting CSV from @pallattu/table, enable escapeFormulas: true to neutralize spreadsheet formula prefixes (=, +, -, @). Custom cell renderers, detail renderers, and custom widgets are host-supplied code and should use textContent or sanitize untrusted HTML.',
         ],
       },
@@ -311,7 +318,7 @@ for (const issue of issues) {
         id: 'i18n-rtl',
         heading: 'i18n Dictionaries, RTL & SSR',
         paragraphs: [
-          'All foundation and studio packages (including @pallattu/transport and @pallattu/ingest) are verified SSR-safe for Node/Next.js/Nuxt imports (no top-level window or document access). Pass dir: "rtl" and messages: { ... } to PallattuTable, PallattuChart, PallattuIngest, or PallattuDeck to localize UI copy and switch layout direction.',
+          'All foundation and studio packages (including @pallattu/transport, @pallattu/ingest, and @pallattu/schedule) are verified SSR-safe for Node/Next.js/Nuxt imports (no top-level window or document access). Pass dir: "rtl" and messages: { ... } to PallattuTable, PallattuChart, PallattuIngest, PallattuSchedule, or PallattuDeck to localize UI copy and switch layout direction.',
         ],
         code: {
           label: 'TypeScript',

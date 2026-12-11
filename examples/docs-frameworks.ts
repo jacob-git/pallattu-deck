@@ -1,7 +1,7 @@
 import type { DocApiRow, DocPage } from './docs-types.js';
 
 interface FrameworkProductMeta {
-  prefix: 'studio' | 'table' | 'charts' | 'ingest';
+  prefix: 'studio' | 'table' | 'charts' | 'ingest' | 'schedule';
   productTitle: string;
   pkg: string;
   parentTitle: string;
@@ -418,6 +418,105 @@ export class OrdersImporterComponent {
 <script type="module">
   import { registerPallattuIngestElement } from '@pallattu/ingest';
   registerPallattuIngestElement();
+</script>`,
+  },
+  {
+    prefix: 'schedule',
+    productTitle: 'Schedule',
+    pkg: '@pallattu/schedule',
+    parentTitle: 'Schedule API',
+    reactComponent: 'PallattuScheduleView',
+    reactSubpath: '@pallattu/react/schedule',
+    reactExample: `import { useRef } from 'react';
+import { PallattuScheduleView } from '@pallattu/react/schedule';
+import type { PallattuSchedule } from '@pallattu/schedule';
+
+export function RoadmapTimeline() {
+  const scheduleRef = useRef<PallattuSchedule | null>(null);
+  return (
+    <div style={{ height: 340 }}>
+      <PallattuScheduleView
+        ref={scheduleRef}
+        zoom="day"
+        showCriticalPath
+        resources={[{ id: 'r1', label: 'Platform Team' }]}
+        tasks={[{ id: 't1', resourceId: 'r1', title: 'API Schema', start: '2026-03-02T00:00:00Z', end: '2026-03-05T00:00:00Z' }]}
+      />
+    </div>
+  );
+}`,
+    vueComponent: 'PallattuScheduleView',
+    vueSubpath: '@pallattu/vue/schedule',
+    vueExample: `<script setup lang="ts">
+import { ref } from 'vue';
+import { PallattuScheduleView } from '@pallattu/vue/schedule';
+
+const scheduleView = ref<InstanceType<typeof PallattuScheduleView> | null>(null);
+</script>
+
+<template>
+  <div style="height: 340px">
+    <PallattuScheduleView
+      ref="scheduleView"
+      :options="{
+        zoom: 'day',
+        resources: [{ id: 'r1', label: 'Platform Team' }],
+        tasks: [{ id: 't1', resourceId: 'r1', title: 'API Schema', start: '2026-03-02T00:00:00Z', end: '2026-03-05T00:00:00Z' }],
+      }"
+    />
+  </div>
+</template>`,
+    angularComponent: 'PallattuScheduleComponent',
+    angularSelector: '<pallattu-schedule-view>',
+    angularSubpath: '@pallattu/angular/schedule',
+    angularExample: `import { Component, ViewChild } from '@angular/core';
+import type { PallattuScheduleOptions } from '@pallattu/schedule';
+import { PallattuScheduleComponent } from '@pallattu/angular/schedule';
+
+@Component({
+  selector: 'app-roadmap-timeline',
+  standalone: true,
+  imports: [PallattuScheduleComponent],
+  template: '<div style="height:340px"><pallattu-schedule-view #sched [options]="scheduleOptions" /></div>',
+})
+export class RoadmapTimelineComponent {
+  @ViewChild('sched') scheduleCmp?: PallattuScheduleComponent;
+  scheduleOptions: PallattuScheduleOptions = {
+    zoom: 'day',
+    resources: [{ id: 'r1', label: 'Platform Team' }],
+    tasks: [{ id: 't1', resourceId: 'r1', title: 'API Schema', start: '2026-03-02T00:00:00Z', end: '2026-03-05T00:00:00Z' }],
+  };
+}`,
+    svelteAction: 'pallattuSchedule',
+    svelteSubpath: '@pallattu/svelte/schedule',
+    svelteExample: `<script lang="ts">
+  import { pallattuSchedule } from '@pallattu/svelte/schedule';
+</script>
+
+<div
+  style="height: 340px"
+  use:pallattuSchedule={{
+    zoom: 'day',
+    resources: [{ id: 'r1', label: 'Platform Team' }],
+    tasks: [{ id: 't1', resourceId: 'r1', title: 'API Schema', start: '2026-03-02T00:00:00Z', end: '2026-03-05T00:00:00Z' }],
+  }}
+></div>`,
+    wcTag: 'pallattu-schedule',
+    wcClass: 'PallattuScheduleElement',
+    wcRegister: 'registerPallattuScheduleElement',
+    wcEvents: 'ps-task-select, ps-task-change, ps-zoom-change',
+    wcExample: `<pallattu-schedule theme="light" zoom="day" show-critical-path="true" style="height: 340px">
+  <script type="application/json">
+    {
+      "resources": [{ "id": "r1", "label": "Platform Team" }],
+      "tasks": [{ "id": "t1", "resourceId": "r1", "title": "API Schema", "start": "2026-03-02T00:00:00Z", "end": "2026-03-05T00:00:00Z" }]
+    }
+  </script>
+</pallattu-schedule>
+
+<script type="module">
+  import { registerPallattuScheduleElement } from '@pallattu/schedule';
+  registerPallattuScheduleElement();
 </script>`,
   },
 ];

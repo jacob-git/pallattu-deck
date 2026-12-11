@@ -50,6 +50,14 @@ function loadIngestDemo(): Promise<void> {
   return ingestDemoPromise;
 }
 
+let scheduleDemoPromise: Promise<void> | null = null;
+function loadScheduleDemo(): Promise<void> {
+  if (!scheduleDemoPromise) {
+    scheduleDemoPromise = import('./schedule-demo.js').then((m) => m.initStandaloneSchedule());
+  }
+  return scheduleDemoPromise;
+}
+
 let exportDemoPromise: Promise<void> | null = null;
 function loadExportDemo(): Promise<void> {
   if (!exportDemoPromise) {
@@ -102,7 +110,7 @@ function showToast(message: string): void {
   }, 2400);
 }
 
-type SiteProduct = 'studio' | 'table' | 'charts' | 'transport' | 'ingest' | 'export' | 'layout';
+type SiteProduct = 'studio' | 'table' | 'charts' | 'transport' | 'ingest' | 'schedule' | 'export' | 'layout';
 
 const PRODUCT_INSTALL_COMMANDS: Record<SiteProduct, string> = {
   studio: 'npm i @pallattu/deck',
@@ -110,6 +118,7 @@ const PRODUCT_INSTALL_COMMANDS: Record<SiteProduct, string> = {
   charts: 'npm i @pallattu/charts',
   transport: 'npm i @pallattu/transport',
   ingest: 'npm i @pallattu/ingest',
+  schedule: 'npm i @pallattu/schedule',
   export: 'npm i @pallattu/export',
   layout: 'npm i @pallattu/layout',
 };
@@ -120,6 +129,7 @@ const PRODUCT_LABELS: Record<SiteProduct, string> = {
   charts: 'Charts',
   transport: 'Transport',
   ingest: 'Ingest',
+  schedule: 'Schedule',
   export: 'Export',
   layout: 'Foundations',
 };
@@ -133,6 +143,7 @@ function getProductForDoc(docId: string): SiteProduct | null {
   if (docId.startsWith('studio-')) return 'studio';
   if (docId.startsWith('transport-')) return 'transport';
   if (docId.startsWith('ingest-')) return 'ingest';
+  if (docId.startsWith('schedule-')) return 'schedule';
   if (docId.startsWith('export-')) return 'export';
   return null;
 }
@@ -4007,6 +4018,7 @@ function activateTab(target: string, updateHash = true): void {
   if (product === 'table') initStandaloneTable();
   if (product === 'transport') void loadTransportDemo();
   if (product === 'ingest') void loadIngestDemo();
+  if (product === 'schedule') void loadScheduleDemo();
   if (product === 'export') void loadExportDemo();
   if (product === 'layout') initStandaloneLayout();
   if (updateHash && !window.location.hash.startsWith('#deck=')) {
@@ -4040,6 +4052,7 @@ function activateExamplePage(tab: string, targetId: string, label?: string): voi
   if (product === 'table') initStandaloneTable();
   if (product === 'transport') void loadTransportDemo();
   if (product === 'ingest') void loadIngestDemo();
+  if (product === 'schedule') void loadScheduleDemo();
   if (product === 'export') void loadExportDemo();
   if (product === 'layout') initStandaloneLayout();
 
@@ -4060,9 +4073,11 @@ function activateExamplePage(tab: string, targetId: string, label?: string): voi
             ? 'Transport'
             : product === 'ingest'
               ? 'Ingest'
-              : product === 'export'
-                ? 'Export'
-                : 'Layout';
+              : product === 'schedule'
+                ? 'Schedule'
+                : product === 'export'
+                  ? 'Export'
+                  : 'Layout';
     if (backToGalleryBtn) {
       backToGalleryBtn.textContent = `← All ${sectionName} Examples`;
     }
@@ -4160,6 +4175,7 @@ function syncDocFromHash(): void {
     hash === '#charts' ||
     hash === '#transport' ||
     hash === '#ingest' ||
+    hash === '#schedule' ||
     hash === '#export' ||
     hash === '#layout' ||
     hash === '#foundations'
@@ -4438,6 +4454,22 @@ if (qsDialog && qsInput && qsList) {
       kind: 'Demo',
       keywords: 'pallattu-ingest PallattuIngestElement registerPallattuIngestElement web component',
       onSelect: () => activateExamplePage('ingest', 'standalone-ingest-wc', '<pallattu-ingest> Element'),
+    },
+    {
+      id: 'demo-schedule-view',
+      title: 'Interactive Gantt & Resource Timeline (@pallattu/schedule)',
+      subtitle: 'Virtualized rows, pointer drag/resize with cascade, CPM critical path, conflicts, and undo/redo',
+      kind: 'Demo',
+      keywords: 'schedule gantt timeline PallattuSchedule computeCriticalPath cascadeTaskMove',
+      onSelect: () => activateExamplePage('schedule', 'standalone-schedule-view', 'Gantt & Resource Timeline'),
+    },
+    {
+      id: 'demo-schedule-wc',
+      title: '<pallattu-schedule> Web Component (@pallattu/schedule)',
+      subtitle: 'Declarative schedule attributes, reconnect state restoration, and ps-* custom DOM events',
+      kind: 'Demo',
+      keywords: 'pallattu-schedule PallattuScheduleElement registerPallattuScheduleElement web component',
+      onSelect: () => activateExamplePage('schedule', 'standalone-schedule-wc', '<pallattu-schedule> Element'),
     },
     {
       id: 'demo-export-panel',

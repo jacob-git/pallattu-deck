@@ -4,15 +4,17 @@ import {
   PallattuChartComponent,
   PallattuDeckComponent,
   PallattuIngestComponent,
+  PallattuScheduleComponent,
   PallattuTableComponent,
 } from '../dist/index.js';
 
 describe('@pallattu/angular compiled adapters & SSR safety', () => {
-  it('exposes Angular Ivy partial compilation metadata on all 4 standalone components', () => {
+  it('exposes Angular Ivy partial compilation metadata on all 5 standalone components', () => {
     for (const cmp of [
       PallattuTableComponent,
       PallattuChartComponent,
       PallattuIngestComponent,
+      PallattuScheduleComponent,
       PallattuDeckComponent,
     ]) {
       const def = cmp as unknown as {
@@ -60,5 +62,14 @@ describe('@pallattu/angular compiled adapters & SSR safety', () => {
       ingest.ngOnDestroy();
     }).not.toThrow();
     expect(ingest.getInstance()).toBeNull();
+
+    const schedule = new PallattuScheduleComponent();
+    schedule.options = { resources: [{ id: 'r1', label: 'Team' }], tasks: [] };
+    expect(() => {
+      schedule.ngAfterViewInit();
+      schedule.ngOnChanges();
+      schedule.ngOnDestroy();
+    }).not.toThrow();
+    expect(schedule.getInstance()).toBeNull();
   });
 });

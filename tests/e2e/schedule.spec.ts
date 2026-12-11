@@ -72,29 +72,30 @@ test.describe('Standalone PallattuSchedule E2E & WCAG 2.2 AA (@pallattu/schedule
     page.on('pageerror', (err) => pageErrors.push(err.message));
 
     await page.goto(SCHEDULE_URL);
-    await page.waitForSelector('.ps-root');
+    const host = page.locator('#mount');
+    await host.locator('.ps-root').waitFor();
 
     // Standalone isolation & initial geometry
     const metrics0 = JSON.parse((await page.locator('#metrics').textContent()) || '{}');
     expect(metrics0.hasStudioCss).toBe(false);
     expect(metrics0.conflictCount).toBe(1);
 
-    await expect(page.locator('.ps-tick-major').first()).toBeVisible();
-    await expect(page.locator('.ps-tick-minor').first()).toBeVisible();
-    await expect(page.locator('.ps-resource-row')).toHaveCount(4);
-    await expect(page.locator('.ps-bar')).toHaveCount(4);
-    await expect(page.locator('.ps-milestone')).toHaveCount(1);
-    await expect(page.locator('.ps-dep-line')).toHaveCount(2);
-    await expect(page.locator('[data-ps-role="conflicts-badge"]')).toContainText('1 conflicts');
+    await expect(host.locator('.ps-tick-major').first()).toBeVisible();
+    await expect(host.locator('.ps-tick-minor').first()).toBeVisible();
+    await expect(host.locator('.ps-resource-row')).toHaveCount(4);
+    await expect(host.locator('.ps-bar')).toHaveCount(4);
+    await expect(host.locator('.ps-milestone')).toHaveCount(1);
+    await expect(host.locator('.ps-dep-line')).toHaveCount(2);
+    await expect(host.locator('[data-ps-role="conflicts-badge"]')).toContainText('1 conflicts');
 
     // Zoom preset switching & keyboard zoom
-    await page.locator('[data-ps-zoom="week"]').click();
-    await expect(page.locator('[data-ps-zoom="week"]')).toHaveAttribute('aria-pressed', 'true');
-    await page.locator('[data-ps-zoom="day"]').click();
-    await expect(page.locator('[data-ps-zoom="day"]')).toHaveAttribute('aria-pressed', 'true');
+    await host.locator('[data-ps-zoom="week"]').click();
+    await expect(host.locator('[data-ps-zoom="week"]')).toHaveAttribute('aria-pressed', 'true');
+    await host.locator('[data-ps-zoom="day"]').click();
+    await expect(host.locator('[data-ps-zoom="day"]')).toHaveAttribute('aria-pressed', 'true');
 
     // Pointer drag t1 right by ~96px (2 days at 48px/day): should cascade t3 and skip locked t4
-    const t1Bar = page.locator('[data-ps-task-id="t1"]');
+    const t1Bar = host.locator('[data-ps-task-id="t1"]');
     const t1Box = (await t1Bar.boundingBox())!;
     const startX = t1Box.x + t1Box.width / 2;
     const startY = t1Box.y + t1Box.height / 2;
@@ -112,7 +113,7 @@ test.describe('Standalone PallattuSchedule E2E & WCAG 2.2 AA (@pallattu/schedule
     expect(t1AfterMove.start).toBe(Date.UTC(2026, 2, 4));
     expect(t1AfterMove.end).toBe(Date.UTC(2026, 2, 6));
     expect(t3AfterMove.start).toBe(Date.UTC(2026, 2, 6));
-    expect(t4AfterMove.start).toBe('2026-03-06T00:00:00Z'); // locked task untouched
+    expect(t4AfterMove.start).toBe('2026-03-06T00:00:00Z');
 
     // Pointer resize-end on t1 by +48px (+1 day)
     const t1Box2 = (await t1Bar.boundingBox())!;
@@ -128,16 +129,16 @@ test.describe('Standalone PallattuSchedule E2E & WCAG 2.2 AA (@pallattu/schedule
     expect(metricsResized.tasks.find((t: { id: string }) => t.id === 't1').end).toBe(Date.UTC(2026, 2, 7));
 
     // Critical path toggle highlights critical bars & dependency lines
-    await page.locator('[data-ps-action="toggle-critical"]').click();
-    await expect(page.locator('[data-ps-action="toggle-critical"]')).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.locator('[data-ps-task-id="t1"]')).toHaveAttribute('data-ps-critical', 'true');
-    await expect(page.locator('[data-ps-dep-id="d1"]')).toHaveAttribute('data-critical', 'true');
+    await host.locator('[data-ps-action="toggle-critical"]').click();
+    await expect(host.locator('[data-ps-action="toggle-critical"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(host.locator('[data-ps-task-id="t1"]')).toHaveAttribute('data-ps-critical', 'true');
+    await expect(host.locator('[data-ps-dep-id="d1"]')).toHaveAttribute('data-critical', 'true');
 
     expect(consoleErrors).toEqual([]);
     expect(pageErrors).toEqual([]);
   });
 
-  test('supports keyboard editing, undo/redo, virtualization, light/dark contrast, RTL, and remount cleanup', async ({
+  test('supports keyboard editing, undo/redo, virtualization, light/dark contrast, RTL, remount cleanup, and <pallattu-schedule>', async ({
     page,
   }) => {
     const consoleErrors: string[] = [];
@@ -148,71 +149,82 @@ test.describe('Standalone PallattuSchedule E2E & WCAG 2.2 AA (@pallattu/schedule
     page.on('pageerror', (err) => pageErrors.push(err.message));
 
     await page.goto(SCHEDULE_URL);
-    await page.waitForSelector('.ps-root');
+    const host = page.locator('#mount');
+    await host.locator('.ps-root').waitFor();
 
     // Keyboard select, move (Alt+ArrowRight), undo (Ctrl+Z), redo (Ctrl+Y), and focus restoration
-    const t1Bar = page.locator('[data-ps-task-id="t1"]');
+    const t1Bar = host.locator('[data-ps-task-id="t1"]');
     await t1Bar.focus();
     await page.keyboard.press('Enter');
     await expect(t1Bar).toHaveAttribute('aria-pressed', 'true');
 
     await page.keyboard.press('Alt+ArrowRight');
-    await expect(page.locator('[data-ps-role="live-region"]')).toContainText('Moved API Schema');
+    await expect(host.locator('[data-ps-role="live-region"]')).toContainText('Moved API Schema');
     await expect(t1Bar).toBeFocused();
 
     const afterKb = JSON.parse((await page.locator('#metrics').textContent()) || '{}');
     expect(afterKb.tasks.find((t: { id: string }) => t.id === 't1').start).toBe(Date.UTC(2026, 2, 2, 1));
 
     await page.keyboard.press('ControlOrMeta+z');
-    await expect(page.locator('[data-ps-role="live-region"]')).toContainText('Undid schedule change');
+    await expect(host.locator('[data-ps-role="live-region"]')).toContainText('Undid schedule change');
     const afterUndo = JSON.parse((await page.locator('#metrics').textContent()) || '{}');
     expect(afterUndo.tasks.find((t: { id: string }) => t.id === 't1').start).toBe('2026-03-02T00:00:00Z');
 
     await page.keyboard.press('ControlOrMeta+y');
-    await expect(page.locator('[data-ps-role="live-region"]')).toContainText('Redid schedule change');
+    await expect(host.locator('[data-ps-role="live-region"]')).toContainText('Redid schedule change');
     const afterRedo = JSON.parse((await page.locator('#metrics').textContent()) || '{}');
     expect(afterRedo.tasks.find((t: { id: string }) => t.id === 't1').start).toBe(Date.UTC(2026, 2, 2, 1));
 
     // Keyboard zoom (+/-)
     await page.keyboard.press('+');
-    await expect(page.locator('[data-ps-zoom="hour"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(host.locator('[data-ps-zoom="hour"]')).toHaveAttribute('aria-pressed', 'true');
     await page.keyboard.press('-');
-    await expect(page.locator('[data-ps-zoom="day"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(host.locator('[data-ps-zoom="day"]')).toHaveAttribute('aria-pressed', 'true');
 
     // Light & Dark WCAG 2.2 AA contrast verification
-    await expectContrastAtLeast(page.locator('.ps-btn[data-ps-zoom="day"]'));
-    await expectContrastAtLeast(page.locator('.ps-resource-label').first());
-    await expectContrastAtLeast(page.locator('[data-ps-task-id="t1"] .ps-bar-label'));
-    await expectContrastAtLeast(page.locator('[data-ps-role="conflicts-badge"]'));
+    await expectContrastAtLeast(host.locator('.ps-btn[data-ps-zoom="day"]'));
+    await expectContrastAtLeast(host.locator('.ps-resource-label').first());
+    await expectContrastAtLeast(host.locator('[data-ps-task-id="t1"] .ps-bar-label'));
+    await expectContrastAtLeast(host.locator('[data-ps-role="conflicts-badge"]'));
 
     await page.locator('#btn-theme').click();
-    await expect(page.locator('.ps-root')).toHaveAttribute('data-theme', 'dark');
-    await expectContrastAtLeast(page.locator('.ps-btn[data-ps-zoom="day"]'));
-    await expectContrastAtLeast(page.locator('.ps-resource-label').first());
-    await expectContrastAtLeast(page.locator('[data-ps-task-id="t1"] .ps-bar-label'));
-    await expectContrastAtLeast(page.locator('[data-ps-role="conflicts-badge"]'));
+    await expect(host.locator('.ps-root')).toHaveAttribute('data-theme', 'dark');
+    await expectContrastAtLeast(host.locator('.ps-btn[data-ps-zoom="day"]'));
+    await expectContrastAtLeast(host.locator('.ps-resource-label').first());
+    await expectContrastAtLeast(host.locator('[data-ps-task-id="t1"] .ps-bar-label'));
+    await expectContrastAtLeast(host.locator('[data-ps-role="conflicts-badge"]'));
 
     // RTL direction toggle
     await page.locator('#btn-rtl').click();
-    await expect(page.locator('.ps-root')).toHaveAttribute('dir', 'rtl');
+    await expect(host.locator('.ps-root')).toHaveAttribute('dir', 'rtl');
 
     // Virtualization check with 200 resources
     await page.locator('#btn-large').click();
-    const initialDomRows = await page.locator('.ps-resource-row').count();
+    const initialDomRows = await host.locator('.ps-resource-row').count();
     expect(initialDomRows).toBeGreaterThan(3);
     expect(initialDomRows).toBeLessThan(35);
 
-    await page.locator('.ps-viewport').evaluate((el) => {
+    await host.locator('.ps-viewport').evaluate((el) => {
       el.scrollTop = 2500;
       el.dispatchEvent(new Event('scroll'));
     });
-    await expect.poll(() => page.locator('[data-ps-resource-id="res-60"]').count()).toBe(1);
+    await expect.poll(() => host.locator('[data-ps-resource-id="res-60"]').count()).toBe(1);
 
     // 3x Remount leak check
     await page.locator('#btn-remount').click();
     const afterRemount = JSON.parse((await page.locator('#metrics').textContent()) || '{}');
     expect(afterRemount.remountCycles).toBe(3);
-    await expect(page.locator('.ps-root')).toHaveCount(1);
+    await expect(host.locator('.ps-root')).toHaveCount(1);
+
+    // <pallattu-schedule> Web Component slot + reconnect state preservation
+    await expect(page.locator('#schedule-wc .ps-root')).toBeVisible();
+    await expect(page.locator('#schedule-wc [data-ps-task-id="wt1"]')).toBeVisible();
+    await page.locator('#btn-wc-reconnect').click();
+    const wcMetrics = JSON.parse((await page.locator('#wc-metrics').textContent()) || '{}');
+    expect(wcMetrics.wcMounted).toBe(true);
+    expect(wcMetrics.wcEvents).toBeGreaterThanOrEqual(2);
+    expect(wcMetrics.wcReconnectZoom).toBe('week');
+    expect(wcMetrics.wcReconnectStart).toBe(Date.UTC(2026, 2, 3));
 
     expect(consoleErrors).toEqual([]);
     expect(pageErrors).toEqual([]);

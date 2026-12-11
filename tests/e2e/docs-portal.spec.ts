@@ -4,7 +4,7 @@ const DEV_BASE = 'http://127.0.0.1:4173';
 
 async function selectProduct(
   page: Page,
-  product: 'studio' | 'table' | 'charts' | 'transport' | 'ingest' | 'export' | 'layout'
+  product: 'studio' | 'table' | 'charts' | 'transport' | 'ingest' | 'schedule' | 'export' | 'layout'
 ): Promise<void> {
   await page.locator('#btn-products-menu').click();
   await page.locator(`#products-dropdown-menu [data-product-nav="${product}"]`).click();
@@ -414,6 +414,19 @@ test.describe('Docs Portal, Interactive Theme Builder, and Quick Search', () => 
     await page.locator('#docs-content-root a[href="#example/standalone-bubble"]').click();
     expect(page.url()).toContain('#example/standalone-bubble');
     await expect(page.locator('#standalone-bubble')).toBeVisible();
+
+    // 6. Schedule product showcase & <pallattu-schedule> render cleanly
+    await selectProduct(page, 'schedule');
+    await expect(page.locator('[data-hero-product="schedule"]')).toBeVisible();
+    await expect(page.locator('#install-pill-cmd')).toHaveText('npm i @pallattu/schedule');
+    await expect(page.locator('#standalone-schedule-view .ps-root')).toBeVisible();
+    await expect(page.locator('#standalone-schedule-wc .ps-root')).toBeVisible();
+
+    // 7. Quick Search jumps to Schedule API docs
+    await page.locator('#btn-quick-search').click();
+    await page.locator('#quick-search-input').fill('computeCriticalPath');
+    await page.locator('#quick-search-input').press('Enter');
+    await expect(page.locator('#docs-content-root h2')).toHaveText('Schedule API (@pallattu/schedule)');
 
     expect(errors).toEqual([]);
   });

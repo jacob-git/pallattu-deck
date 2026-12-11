@@ -81,3 +81,5 @@ export { defaultScheduleMessages } from './ui-types.js';
 export { SCHEDULE_STYLE_ID, ensureScheduleStyles } from './ui-styles.js';
 export { ScheduleHistoryStack } from './history.js';
 export { PallattuSchedule } from './schedule.js';
+export type { PallattuScheduleElementAttributes } from './web-component.js';
+export { PallattuScheduleElement, registerPallattuScheduleElement } from './web-component.js';

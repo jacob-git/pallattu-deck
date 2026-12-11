@@ -335,6 +335,7 @@
       body[data-product="charts"] .sidebar-product-panel[data-sidebar-product="charts"],
       body[data-product="transport"] .sidebar-product-panel[data-sidebar-product="transport"],
       body[data-product="ingest"] .sidebar-product-panel[data-sidebar-product="ingest"],
+      body[data-product="schedule"] .sidebar-product-panel[data-sidebar-product="schedule"],
       body[data-product="export"] .sidebar-product-panel[data-sidebar-product="export"],
       body[data-product="layout"] .sidebar-product-panel[data-sidebar-product="layout"] {
         display: flex;
@@ -511,6 +512,7 @@
       body[data-product="charts"] .hero-product-panel[data-hero-product="charts"],
       body[data-product="transport"] .hero-product-panel[data-hero-product="transport"],
       body[data-product="ingest"] .hero-product-panel[data-hero-product="ingest"],
+      body[data-product="schedule"] .hero-product-panel[data-hero-product="schedule"],
       body[data-product="export"] .hero-product-panel[data-hero-product="export"],
       body[data-product="layout"] .hero-product-panel[data-hero-product="layout"] {
         display: block;
@@ -1714,6 +1716,13 @@
                   </span>
                   <span class="nav-dropdown-item-desc">Client-side CSV/XLSX import, mapping &amp; validation</span>
                 </button>
+                <button type="button" role="menuitem" class="nav-dropdown-item" data-product-nav="schedule" data-tab="schedule">
+                  <span class="nav-dropdown-item-row">
+                    <span class="nav-dropdown-item-title">Schedule</span>
+                    <span class="nav-dropdown-item-pkg">@pallattu/schedule</span>
+                  </span>
+                  <span class="nav-dropdown-item-desc">Interactive Gantt timeline, CPM &amp; resource lanes</span>
+                </button>
                 <button type="button" role="menuitem" class="nav-dropdown-item" data-product-nav="export" data-tab="export">
                   <span class="nav-dropdown-item-row">
                     <span class="nav-dropdown-item-title">Export</span>
@@ -1782,6 +1791,12 @@
                   <span class="nav-dropdown-item-row">
                     <span class="nav-dropdown-item-title">Ingest &amp; Wizard API</span>
                     <span class="nav-dropdown-item-pkg">@pallattu/ingest</span>
+                  </span>
+                </button>
+                <button type="button" role="menuitem" class="nav-dropdown-item" data-top-doc="schedule-api">
+                  <span class="nav-dropdown-item-row">
+                    <span class="nav-dropdown-item-title">Schedule &amp; Gantt API</span>
+                    <span class="nav-dropdown-item-pkg">@pallattu/schedule</span>
                   </span>
                 </button>
                 <button type="button" role="menuitem" class="nav-dropdown-item" data-top-doc="export-api">
@@ -1995,6 +2010,29 @@
             <button type="button" class="sidebar-item" data-doc="ingest-angular">Angular</button>
             <button type="button" class="sidebar-item" data-doc="ingest-svelte">Svelte</button>
             <button type="button" class="sidebar-item" data-doc="ingest-web-component">Web Component</button>
+          </div>
+
+          <!-- Schedule Scoped Sidebar -->
+          <div class="sidebar-product-panel" data-sidebar-product="schedule">
+            <div class="sidebar-heading"><span>Pallattu Schedule</span><code>@pallattu/schedule</code></div>
+            <button type="button" class="sidebar-item" data-product-home="schedule">Schedule Overview</button>
+
+            <div class="sidebar-heading" style="margin-top:10px;"><span>Interactive Examples</span><code>Zero Deps</code></div>
+            <button type="button" class="sidebar-item" data-tab-jump="schedule" data-scroll-target="standalone-schedule-view">Gantt &amp; Resource Timeline</button>
+            <button type="button" class="sidebar-item" data-tab-jump="schedule" data-scroll-target="standalone-schedule-wc">&lt;pallattu-schedule&gt; Element</button>
+
+            <div class="sidebar-heading" style="margin-top:12px;"><span>Documentation</span><code>Schedule API</code></div>
+            <button type="button" class="sidebar-item" data-doc="schedule-api">Schedule API Overview</button>
+            <button type="button" class="sidebar-item" data-doc="schedule-scale-layout-api">Scales &amp; Lane Layout</button>
+            <button type="button" class="sidebar-item" data-doc="schedule-dependencies-api">CPM &amp; Cascading</button>
+            <button type="button" class="sidebar-item" data-doc="schedule-ui-wc-api">UI &amp; Web Component</button>
+
+            <div class="sidebar-heading" style="margin-top:12px;"><span>Frameworks</span><code>Adapters</code></div>
+            <button type="button" class="sidebar-item" data-doc="schedule-react">React</button>
+            <button type="button" class="sidebar-item" data-doc="schedule-vue">Vue</button>
+            <button type="button" class="sidebar-item" data-doc="schedule-angular">Angular</button>
+            <button type="button" class="sidebar-item" data-doc="schedule-svelte">Svelte</button>
+            <button type="button" class="sidebar-item" data-doc="schedule-web-component">Web Component</button>
           </div>
 
           <!-- Export Scoped Sidebar -->
@@ -2545,6 +2583,45 @@
                   <button type="button" class="product-link-btn" data-hero-doc="ingest-commit-ui-api">UI &amp; Commit Docs →</button>
                 </div>
               </article>
+            </div>
+          </div>
+
+          <!-- Schedule Dedicated Homepage Hero -->
+          <div class="hero-product-panel" data-hero-product="schedule">
+            <div class="home-hero-top">
+              <div class="hero-copy">
+                <span class="hero-eyebrow">Zero Runtime Dependencies · @pallattu/schedule</span>
+                <h1>Interactive Gantt Chart &amp; Resource Timeline Scheduler</h1>
+                <p>
+                  Render virtualized resource timelines with UTC time scales, overlap-aware lane packing, conflict detection, CPM critical-path calculation, dependency cascading, and accessible keyboard editing.
+                </p>
+                <div class="hero-frameworks">
+                  <span class="hero-fw-badge">@pallattu/schedule (~16.3 kB gzip)</span>
+                  <span class="hero-fw-badge">CPM &amp; Cascade Math</span>
+                  <span class="hero-fw-badge">PallattuSchedule</span>
+                  <span class="hero-fw-badge">&lt;pallattu-schedule&gt;</span>
+                </div>
+                <div class="hero-ctas">
+                  <button type="button" class="cta-primary" data-hero-scroll="standalone-schedule-view">Try Live Timeline ↓</button>
+                  <button type="button" class="cta-secondary" data-hero-doc="schedule-api">Schedule API Docs</button>
+                  <button type="button" class="cta-secondary" data-hero-doc="schedule-dependencies-api">CPM &amp; Cascading Docs</button>
+                  <button type="button" class="cta-secondary" data-hero-doc="schedule-ui-wc-api">UI &amp; Web Component Docs</button>
+                </div>
+              </div>
+              <div class="hero-metrics">
+                <div class="metric-chip">
+                  <div class="metric-val">16.3 kB</div>
+                  <div class="metric-lbl">ESM gzipped</div>
+                </div>
+                <div class="metric-chip">
+                  <div class="metric-val">0 deps</div>
+                  <div class="metric-lbl">Zero dependencies</div>
+                </div>
+                <div class="metric-chip">
+                  <div class="metric-val">WCAG AA</div>
+                  <div class="metric-lbl">Keyboard &amp; RTL</div>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -3796,6 +3873,37 @@ const table = new PallattuTable(document.querySelector('#table')!, {
             </div>
             <div id="standalone-ingest-wc"></div>
           </div>
+        </div>
+      </section>
+
+      <!-- TAB 5A: STANDALONE SCHEDULE -->
+      <section id="tab-schedule" class="tab-panel">
+        <div class="demo-card" style="margin-bottom:16px;">
+          <div class="demo-card-header">
+            <div>
+              <h2>Interactive Gantt &amp; Resource Timeline (PallattuSchedule)</h2>
+              <p class="demo-card-subtitle">Drag or resize task bars with downstream dependency cascading, locked-task guards, CPM critical-path highlights, conflict badges, and keyboard editing.</p>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="demo-btn" data-doc="schedule-api">Schedule API →</button>
+              <span class="badge">PallattuSchedule</span>
+            </div>
+          </div>
+          <div id="standalone-schedule-view"></div>
+        </div>
+
+        <div class="demo-card">
+          <div class="demo-card-header">
+            <div>
+              <h2>&lt;pallattu-schedule&gt; Web Component</h2>
+              <p class="demo-card-subtitle">SSR-safe custom element preserving task edits and zoom across DOM reconnection, with ps-* custom events.</p>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="demo-btn" data-doc="schedule-ui-wc-api">Element Docs →</button>
+              <span class="badge">&lt;pallattu-schedule&gt;</span>
+            </div>
+          </div>
+          <div id="standalone-schedule-wc"></div>
         </div>
       </section>
 

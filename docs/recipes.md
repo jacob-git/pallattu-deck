@@ -930,4 +930,49 @@ Embed standalone products or the full Studio inside Svelte 4 or Svelte 5 apps wi
 </button>
 ```
 
+---
+
+## 14. Interactive Gantt & Resource Timeline (`@pallattu/schedule`)
+
+Mount an interactive timeline with dependency cascading, critical-path highlighting, working-hours shading, and `<pallattu-schedule>` Web Component persistence:
+
+```ts
+import {
+  PallattuSchedule,
+  computeCriticalPath,
+  registerPallattuScheduleElement,
+  serializeScheduleConfig,
+} from '@pallattu/schedule';
+
+const resources = [
+  { id: 'eng-1', label: 'Platform Team', group: 'Engineering' },
+  { id: 'qa-1', label: 'QA Team', group: 'Quality' },
+];
+const tasks = [
+  { id: 't1', resourceId: 'eng-1', title: 'API Schema', start: '2026-03-02T00:00:00Z', end: '2026-03-05T00:00:00Z', progress: 60 },
+  { id: 't2', resourceId: 'qa-1', title: 'Integration Suite', start: '2026-03-05T00:00:00Z', end: '2026-03-07T00:00:00Z' },
+];
+const dependencies = [{ id: 'd1', fromTaskId: 't1', toTaskId: 't2', type: 'FS' as const }];
+
+const schedule = new PallattuSchedule('#schedule-host', {
+  resources,
+  tasks,
+  dependencies,
+  zoom: 'day',
+  showCriticalPath: true,
+  workingHours: { workDays: [1, 2, 3, 4, 5], holidays: ['2026-03-09'] },
+  onTaskChange: (ev) => {
+    const json = serializeScheduleConfig({ schemaVersion: 1, resources, tasks: ev.tasks, dependencies });
+    localStorage.setItem('ops-schedule', json);
+  },
+});
+
+const cpm = computeCriticalPath(tasks, dependencies);
+console.log('Critical path:', cpm.criticalTaskIds);
+
+// Or use <pallattu-schedule> declaratively:
+registerPallattuScheduleElement();
+```
+
+
 
