@@ -9,9 +9,9 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@pallattu/deck": "^1.3.0",
-    "@pallattu/export": "^1.3.0",
-    "@pallattu/transport": "^1.3.0"
+    "@pallattu/deck": "^1.4.0",
+    "@pallattu/export": "^1.4.0",
+    "@pallattu/transport": "^1.4.0"
   },
   "devDependencies": {
     "typescript": "^5.8.0",

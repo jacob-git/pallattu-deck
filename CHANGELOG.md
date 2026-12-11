@@ -2,6 +2,14 @@
 
 All notable changes to the Pallattu Deck monorepo are documented in this file.
 
+## [1.4.0] - 2026-12-11
+
+- Added native editable OOXML PPTX `<c:chart>` charts (`column`, `bar`, `line`, `area`, `pie`, `doughnut`, `scatter`) with embedded `.xlsx` workbooks (`ExportChartBlock`, `pptx-chart.ts`, plus `pptx-template.ts` `appendSlides` and vector SVG fallback for PDF/Print HTML) and pure-TypeScript TrueType `.ttf` parsing (`parseTrueTypeFont`) + composite-aware `Type0`/`CIDFontType2` Unicode font subsetting (`PdfExportOptions.fonts`) in `@pallattu/export`.
+- Added declarative conditional formatting rules (`TableConditionalFormatRule`: highlight operators, 2- and 3-stop `colorScale` gradients with WCAG contrast text, and 4 `iconSet` styles) across `@pallattu/table`, Studio Table Inspector (`@pallattu/deck`), `table-options-validation.ts`, and native OpenXML `<conditionalFormatting>`/`.xlsx` export.
+- Added optional high-density `<canvas>` plot mode (`renderer: 'svg' | 'canvas' | 'auto'`, `canvasThreshold`) across `@pallattu/charts` and Studio config validation for 100K+ scatter, line, area, and heatmap workloads while preserving accessible SVG axes, tooltips, sampled keyboard navigation, and composited SVG/PNG export.
+- Added zero-dependency `@pallattu/svelte` action adapters (`pallattuTable`, `pallattuChart`, `pallattuIngest`, `pallattuExport`, `pallattuDeck` with independent subpaths and SvelteKit SSR safety), `starters/svelte`, Svelte API guides, and refreshed all `starters/*` templates to showcase `@pallattu/ingest`, `@pallattu/export`, and `@pallattu/transport`.
+- Modularized core controllers and renderers (`table.ts`, `deck.ts`, `config-validation.ts`, `chart.ts`, `render-cartesian.ts`, `facet-panel-renderer.ts`), expanded automated WCAG 2.2 AA Playwright checks, and upgraded GitHub Actions workflows for Node 24.
+
 ## [1.3.0] - 2026-12-10
 
 - Added Sankey (`sankey`) and Geographic Map (`geoMap`) native SVG chart families to `@pallattu/charts` (23 SVG chart families total), including built-in `world`, `world-countries` (54 ISO-2 / ISO-3 country polygons), `us-regions`, `us-states` (50 states + DC), and `custom` presets, `equirectangular` / `mercator` projections, coordinate point markers, unmatched-key / missing-coordinate diagnostics, interactive wheel/drag/button/keyboard pan & zoom, `zoomOnSelect`, `zoomToRegion`, collision-free compact labels, and Studio Inspector / cross-filtering parity (`#studio/workspace-ops` starter template).

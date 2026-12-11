@@ -2,7 +2,7 @@
 
 Embed user-editable dashboards, a virtualized pivot and editing data grid, and 23 native SVG charts in any web app with zero third-party runtime dependencies.
 
-**MIT License | v1.3.0 | Zero Runtime Dependencies on Foundations | Strict TypeScript | React, Vue, Angular, Svelte & Web Components**
+**MIT License | v1.4.0 | Zero Runtime Dependencies on Foundations | Strict TypeScript | React, Vue, Angular, Svelte & Web Components**
 
 [Live Playground & Theme Builder](https://deck.pallattu.dev) | [StackBlitz Starters](#try-in-stackblitz) | [Common Recipes](docs/recipes.md) | [Architecture & Benchmarks](https://jacobpallattu.com/article/pallattu-deck)
 
@@ -52,7 +52,7 @@ Open a runnable starter directly in the browser without cloning the repo:
 
 ## Common Recipes
 
-Copy-pasteable examples verified against `v1.3.0` TypeScript APIs in [docs/recipes.md](docs/recipes.md):
+Copy-pasteable examples verified against `v1.4.0` TypeScript APIs in [docs/recipes.md](docs/recipes.md):
 
 - [Editable admin table with validation, optimistic rollback, and `.xlsx` export (React)](docs/recipes.md#1-editable-admin-table-with-validation-optimistic-rollback-and-xlsx-export-react)
 - [User-customizable SaaS dashboards saved as JSON to your backend](docs/recipes.md#2-user-customizable-saas-dashboards-saved-as-json-to-your-backend)

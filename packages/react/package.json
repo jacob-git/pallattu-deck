@@ -1,6 +1,6 @@
 {
   "name": "@pallattu/react",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Optional thin React wrappers for @pallattu/table, @pallattu/charts, @pallattu/ingest, and @pallattu/deck with independent subpath entry points",
   "author": "Jacob George",
   "license": "MIT",

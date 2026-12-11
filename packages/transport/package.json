@@ -1,6 +1,6 @@
 {
   "name": "@pallattu/transport",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Zero-dependency composable fetch middleware, SSE/NDJSON streaming, and remote data transport helpers.",
   "type": "module",
   "main": "./dist/index.umd.cjs",
