@@ -10,7 +10,7 @@ npm install @pallattu/forms
 
 Runs cleanly in modern browsers, Node, Bun, and edge runtimes with `"dependencies": {}` and zero sibling `@pallattu/*` imports.
 
-## Quick Start
+## Quick Start (Headless Engine)
 
 ```ts
 import {
@@ -55,8 +55,55 @@ const draftJson = serializeFormDraft({ schemaVersion: 1, formId: 'onboarding', s
 const restored = parseFormDraft(draftJson);
 ```
 
-## Key Exports (`FM1`)
+## Quick Start (`PallattuForm` UI Renderer)
 
+```ts
+import { FORMS_SCHEMA_VERSION, PallattuForm, type FormSchema } from '@pallattu/forms';
+
+const schema: FormSchema = {
+  schemaVersion: FORMS_SCHEMA_VERSION,
+  title: 'Workspace Onboarding',
+  steps: [
+    {
+      id: 'account',
+      title: 'Account',
+      fields: [
+        {
+          name: 'accountType',
+          label: 'Account Type',
+          type: 'select',
+          required: true,
+          defaultValue: 'personal',
+          options: [
+            { value: 'personal', label: 'Personal' },
+            { value: 'business', label: 'Business' },
+          ],
+        },
+        {
+          name: 'companyName',
+          label: 'Company Name',
+          type: 'text',
+          required: true,
+          visibleWhen: { field: 'accountType', op: 'eq', value: 'business' },
+        },
+      ],
+    },
+  ],
+};
+
+const form = new PallattuForm(document.getElementById('form-root')!, {
+  schema,
+  theme: 'light',
+  dir: 'ltr',
+  locale: 'en-US',
+  onDraftSave: (draft) => localStorage.setItem('onboarding-draft', JSON.stringify(draft)),
+  onSubmit: ({ values }) => console.log('Submitted', values),
+});
+```
+
+## Key Exports
+
+- **UI Controller (`form.ts`, `render-form.ts`, `ui-styles.ts`)**: `PallattuForm`, `ensureFormStyles`, `FORMS_STYLE_ID`, `defaultFormMessages`, plus `FormTheme`, `FormTextDirection`, `PallattuFormOptions`, `PallattuFormState`.
 - **Conditions (`conditions.ts`)**: `evaluateCondition`, `resolveFieldStates`.
 - **Formatting (`format.ts`)**: `parseLocalizedNumber`, `formatLocalizedNumber`, `formatLocalizedCurrency`.
 - **Validation (`validate.ts`)**: `validateFormSync`, `validateFormAsync`.

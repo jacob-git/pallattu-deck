@@ -17,6 +17,21 @@ export type {
   FormValidationResult,
 } from './types.js';
 
+export type {
+  FormChangeEvent,
+  FormMessages,
+  FormStepChangeEvent,
+  FormSubmitEvent,
+  FormTextDirection,
+  FormTheme,
+  PallattuFormOptions,
+  PallattuFormState,
+} from './ui-types.js';
+
+export { defaultFormMessages } from './ui-types.js';
+export { FORMS_STYLE_ID, ensureFormStyles } from './ui-styles.js';
+export { PallattuForm } from './form.js';
+
 export { collectSchemaFields, evaluateCondition, resolveFieldStates } from './conditions.js';
 export {
   formatLocalizedCurrency,

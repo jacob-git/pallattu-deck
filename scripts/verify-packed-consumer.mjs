@@ -1203,6 +1203,182 @@ function buildBrowserHarness(consumersDir) {
 </html>`
   );
 
+  writeFileSync(
+    join(harnessDir, 'forms-only.html'),
+    `<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <title>Forms Only Harness</title>
+  <style>
+    body { margin: 24px; font-family: system-ui, sans-serif; background: #ffffff; color: #0f172a; }
+    body[data-theme="dark"] { background: #0f172a; color: #f8fafc; }
+    .toolbar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+    #mount { max-width: 820px; }
+    #metrics { margin-top: 12px; font-family: monospace; font-size: 12px; white-space: pre-wrap; }
+  </style>
+  <script type="importmap">
+    { "imports": { "@pallattu/forms": "/forms-only/node_modules/@pallattu/forms/dist/index.es.js" } }
+  </script>
+</head>
+<body>
+  <div class="toolbar">
+    <button id="btn-theme" type="button">Toggle Theme</button>
+    <button id="btn-dir" type="button">Toggle RTL</button>
+    <button id="btn-remount" type="button">Remount</button>
+  </div>
+  <div id="mount"></div>
+  <pre id="metrics"></pre>
+  <script type="module">
+    import { FORMS_SCHEMA_VERSION, PallattuForm } from '@pallattu/forms';
+
+    const schema = {
+      schemaVersion: FORMS_SCHEMA_VERSION,
+      title: 'Workspace Onboarding',
+      steps: [
+        {
+          id: 'account',
+          title: 'Account Details',
+          fields: [
+            {
+              name: 'accountType',
+              label: 'Account Type',
+              type: 'select',
+              required: true,
+              defaultValue: 'personal',
+              options: [
+                { value: 'personal', label: 'Personal' },
+                { value: 'business', label: 'Business' },
+              ],
+            },
+            {
+              name: 'companyName',
+              label: 'Company Name',
+              type: 'text',
+              required: true,
+              visibleWhen: { field: 'accountType', op: 'eq', value: 'business' },
+            },
+            {
+              name: 'username',
+              label: 'Username',
+              type: 'text',
+              required: true,
+              asyncValidate: async (val) => {
+                await new Promise((r) => setTimeout(r, 10));
+                return String(val).trim().toLowerCase() === 'taken'
+                  ? 'That username is already taken.'
+                  : null;
+              },
+            },
+          ],
+        },
+        {
+          id: 'team',
+          title: 'Team & Budget',
+          fields: [
+            {
+              name: 'budget',
+              label: 'Monthly Budget',
+              type: 'currency',
+              currency: 'USD',
+              defaultValue: 1500,
+              min: 100,
+            },
+            {
+              name: 'members',
+              label: 'Team Members',
+              type: 'array',
+              minItems: 1,
+              items: [
+                { name: 'email', label: 'Member Email', type: 'email', required: true },
+                { name: 'role', label: 'Role', type: 'text', defaultValue: 'Editor' },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+
+    const mount = document.getElementById('mount');
+    const metricsEl = document.getElementById('metrics');
+    let theme = 'light';
+    let dir = 'ltr';
+    let submitCount = 0;
+    let draftSaveCount = 0;
+    let lastSubmitted = null;
+    let lastDraft = null;
+    let remountCount = 0;
+
+    function report() {
+      const state = form.getState();
+      metricsEl.textContent = JSON.stringify({
+        hasStudioCss: Boolean(document.querySelector('[data-pallattu-studio-styles]')),
+        stepIndex: state.stepIndex,
+        totalSteps: state.totalSteps,
+        dirty: state.dirty,
+        errorCount: state.errors.length,
+        validating: state.validating,
+        submitCount,
+        draftSaveCount,
+        lastSubmitted,
+        lastDraftStep: lastDraft?.stepIndex ?? null,
+        remountCount,
+        theme,
+        dir,
+        values: state.values,
+      });
+    }
+
+    let form = null;
+    function mountForm(initialValues) {
+      form?.destroy();
+      form = new PallattuForm(mount, {
+        schema,
+        initialValues,
+        theme,
+        dir,
+        autosaveDebounceMs: 30,
+        onChange: () => report(),
+        onStepChange: () => report(),
+        onDraftSave: (draft) => {
+          draftSaveCount += 1;
+          lastDraft = draft;
+          report();
+        },
+        onSubmit: (evt) => {
+          submitCount += 1;
+          lastSubmitted = evt.values;
+          report();
+        },
+      });
+      report();
+    }
+
+    mountForm();
+
+    document.getElementById('btn-theme').addEventListener('click', () => {
+      theme = theme === 'light' ? 'dark' : 'light';
+      document.documentElement.setAttribute('data-theme', theme);
+      document.body.setAttribute('data-theme', theme);
+      form.setTheme(theme);
+      report();
+    });
+
+    document.getElementById('btn-dir').addEventListener('click', () => {
+      dir = dir === 'ltr' ? 'rtl' : 'ltr';
+      form.setDirection(dir);
+      report();
+    });
+
+    document.getElementById('btn-remount').addEventListener('click', () => {
+      remountCount += 1;
+      mountForm(form.getValues());
+    });
+  </script>
+</body>
+</html>`
+  );
+
   return harnessDir;
 }
 
@@ -2422,8 +2598,10 @@ if (diffText('a', 'b').summary.added !== 1 || diffJson({ x: 1 }, { x: 2 }).summa
     join(formsDir, 'consumer.ts'),
     `import {
   FORMS_SCHEMA_VERSION,
+  PallattuForm,
   addArrayItem,
   createInitialValues,
+  defaultFormMessages,
   evaluateCondition,
   formatLocalizedCurrency,
   getDirtyFields,
@@ -2434,6 +2612,7 @@ if (diffText('a', 'b').summary.added !== 1 || diffJson({ x: 1 }, { x: 2 }).summa
   serializeFormDraft,
   validateFormSync,
   type FormSchema,
+  type PallattuFormOptions,
 } from '@pallattu/forms';
 
 const schema: FormSchema = {
@@ -2454,7 +2633,8 @@ const valRes = validateFormSync(schema, next);
 const num = parseLocalizedNumber('1,234.50', 'en-US');
 const cur = formatLocalizedCurrency(num, 'USD', 'en-US');
 const restored = parseFormDraft(serializeFormDraft({ schemaVersion: 1, stepIndex: 0, values: next, updatedAt: Date.now() }));
-void [dirty, dirtyFlag, states, cond, valRes, cur, restored];
+const uiOpts: PallattuFormOptions = { schema, messages: defaultFormMessages };
+void [PallattuForm, uiOpts, dirty, dirtyFlag, states, cond, valRes, cur, restored];
 `
   );
   run(TSC_BIN, ['-p', join(formsDir, 'tsconfig.json')], formsDir);
@@ -3827,7 +4007,8 @@ if (!hook || typeof hook !== 'object') {
         urlPath === '/schedule-only.html' ||
         urlPath === '/flow-only.html' ||
         urlPath === '/query-only.html' ||
-        urlPath === '/diff-only.html'
+        urlPath === '/diff-only.html' ||
+        urlPath === '/forms-only.html'
           ? join(harnessDir, urlPath.slice(1))
           : join(consumersDir, urlPath.slice(1));
       if (!target.startsWith(consumersDir) || !existsSync(target) || statSync(target).isDirectory()) {
@@ -3848,6 +4029,7 @@ if (!hook || typeof hook !== 'object') {
       console.log(`  - http://127.0.0.1:${port}/flow-only.html`);
       console.log(`  - http://127.0.0.1:${port}/query-only.html`);
       console.log(`  - http://127.0.0.1:${port}/diff-only.html`);
+      console.log(`  - http://127.0.0.1:${port}/forms-only.html`);
     });
 
     const cleanup = () => {
