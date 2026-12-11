@@ -55,7 +55,7 @@ packages/
 
 - **Sync Before Starting:** Before starting any local work, pull the latest changes from `main` (for example `git pull origin main`) so all edits begin from the current upstream state. If uncommitted local changes are present, inspect them before pulling.
 - **Testing:** Add meaningful automated coverage for new behavior and bug fixes. Use Vitest (`npm test`) for pure logic and Playwright (`npm run test:e2e`, `tests/e2e/`) for DOM/component behavior, pointer interactions, layout, focus, and resizing. The browser suite runs in CI and includes isolated packed-package consumers. Reuse the existing infrastructure; new dependencies still require the approval described above. Record manual verification and any remaining coverage gaps. Documentation-only edits do not need new tests.
-- **Modularity:** Keep source files focused and cohesive. Follow the file and function size limits under Code Hygiene & Best Practices below, and ensure behavior coverage is in place before broad refactors.
+- **Modularity:** Keep source files focused and cohesive by responsibility, and ensure behavior coverage is in place before broad refactors.
 - **Lifecycle:** Updates, destroy, and Web Component reconnection must have explicit state semantics. Release event listeners, observers, and pending work on teardown; verify repeated mount/update/destroy cycles and preserve dashboard edits across temporary element disconnection.
 - **Async & Edge Cases:** Any async data or I/O path must handle loading, empty, and error states cleanly, and guard against stale or out-of-order responses when filters, configs, or sources change. Pending work must not update destroyed widgets. Keep the existing synchronous in-memory API usable when adding async support.
 - **Package Integration:** Verify public exports, declarations, CSS, and cross-package dependencies from packed packages in a consumer outside workspace source aliases before release. Keep foundation packages free of runtime dependencies.
@@ -71,8 +71,8 @@ packages/
 
 ## Code Hygiene & Best Practices
 
-- **File Size Limits:** Keep new and extracted source files under 500 lines, with 800 lines as a hard cap for new modules. Do not add new feature blocks inline to existing oversized controllers (such as `table.ts`, `deck.ts`, `chart.ts`, or `inspector.ts`); extract new features or distinct responsibilities into focused internal modules instead.
-- **Function Clarity:** Keep functions focused on a single responsibility (aim for 80 lines or fewer). Prefer early returns, small named helpers, and shallow nesting over long multi-branch blocks.
+- **Module Cohesion:** Organize code into focused modules by responsibility rather than hitting an arbitrary line count. Avoid piling unrelated features into large controllers (such as `table.ts`, `deck.ts`, `chart.ts`, or `inspector.ts`), and do not split cohesive files or compress readable formatting just to satisfy a line limit.
+- **Function Clarity:** Keep functions focused on a single responsibility. Prefer early returns, small named helpers, and shallow nesting over long multi-branch blocks.
 - **Pure Logic vs. DOM:** Separate pure data, math, layout, and state-transition logic (zero DOM dependencies, unit-tested in Vitest) from DOM/SVG rendering and controller orchestration.
 - **Acyclic Internal Modules:** Avoid circular runtime imports between controllers and extracted helpers. Use `import type` for type-only references and always include `.js` extensions on relative TypeScript imports.
 - **Live State in Callbacks:** Never capture mutable controller fields by value inside long-lived event listeners or async callbacks passed to extracted UI modules. Pass getter callbacks (for example `() => this.options`) so handlers always read current state.
