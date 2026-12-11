@@ -37,6 +37,7 @@ import { initStandaloneTransport } from './transport-demo.js';
 import { initStandaloneIngest } from './ingest-demo.js';
 import { initStandaloneExport } from './export-demo.js';
 import { mountTableWorkspaceDemos } from './table-workspace-demos.js';
+import { mountAdvancedChartDemos } from './charts-advanced-demos.js';
 import {
   EXPLAIN_ORDERS,
   EXPLAIN_RETURNS,
@@ -897,6 +898,24 @@ function handleOpenCarriedAnalysis(event: DeckOpenAnalysisEvent): void {
   }
 }
 
+const WORKSPACE_OPS_ROWS = [
+  { id: 'OP-1', account: 'Northstar Systems', region: 'North', revenue: 145000, trend: [92, 108, 114, 132, 145] },
+  { id: 'OP-2', account: 'Meridian Labs', region: 'West', revenue: 98000, trend: [71, 74, 82, 89, 98] },
+  { id: 'OP-3', account: 'Harbor Health', region: 'East', revenue: 182000, trend: [154, 160, 168, 179, 182] },
+  { id: 'OP-4', account: 'Canyon Logistics', region: 'South', revenue: 64000, trend: [51, 49, 54, 60, 64] },
+];
+
+const WORKSPACE_FLOW_ROWS = [
+  { source: 'Organic', target: 'Enterprise', value: 420 },
+  { source: 'Organic', target: 'Pro', value: 640 },
+  { source: 'Paid', target: 'Enterprise', value: 280 },
+  { source: 'Paid', target: 'Pro', value: 390 },
+  { source: 'Enterprise', target: 'Renewed', value: 620 },
+  { source: 'Enterprise', target: 'Churned', value: 80 },
+  { source: 'Pro', target: 'Renewed', value: 870 },
+  { source: 'Pro', target: 'Churned', value: 160 },
+];
+
 const deck = new PallattuDeck({
   config: hashConfig ?? savedJson ?? makeDefaultDemoConfig(),
   enableExplain: true,
@@ -910,6 +929,8 @@ const deck = new PallattuDeck({
     { id: 'quarterly_orders', name: 'Quarterly Orders (Drill Demo)', rows: QUARTERLY_DRILL_ORDERS },
     { id: 'regional_orders', name: 'Regional Orders (Named Views)', rows: REGIONAL_BOOKMARK_ORDERS },
     { id: 'param_metrics', name: 'Quarterly Metrics (Parameters)', rows: PARAM_DEMO_ROWS },
+    { id: 'workspace_ops', name: 'Operations Accounts (Workspace)', rows: WORKSPACE_OPS_ROWS },
+    { id: 'workspace_flow', name: 'Pipeline Conversion Flow', rows: WORKSPACE_FLOW_ROWS },
   ],
   mode: 'view',
   onOpenAnalysis: handleOpenCarriedAnalysis,
@@ -1045,6 +1066,16 @@ templateSelect?.addEventListener('change', () => {
     deck.setMode('view');
   } else if (val === 'explain-number') {
     deck.loadConfig(makeExplainNumberDemoConfig());
+    deck.setMode('view');
+  } else if (val === 'workspace-ops') {
+    deck.loadConfig(
+      createConfigFromTemplate('workspace-ops', {
+        datasetId: 'workspace_ops',
+        flowDatasetId: 'workspace_flow',
+        dimensionField: 'region',
+        measureField: 'revenue',
+      })
+    );
     deck.setMode('view');
   } else {
     deck.loadConfig(
@@ -3827,6 +3858,11 @@ const STUDIO_TEMPLATES_META: Record<string, { title: string; description: string
     description:
       'Multi-page Studio report demonstrating tabbed pages, shared filter controls, and mixed chart and table widgets.',
   },
+  'workspace-ops': {
+    title: 'Operations Workspace & Flow',
+    description:
+      'Combines KPI cards, a Sankey pipeline conversion chart, and a full workspace Table widget with Set filters, Side Bar, Status Bar, full-row edit, and inline sparklines.',
+  },
   blank: {
     title: 'Blank Canvas',
     description:
@@ -4192,6 +4228,30 @@ if (qsDialog && qsInput && qsList) {
       },
     },
     {
+      id: 'demo-workspace-ops',
+      title: 'Operations Workspace & Flow (Studio Template)',
+      subtitle: 'KPIs, Sankey conversion flow, and workspace Table widget with Set filters, Side Bar, Status Bar, full-row edit, and sparklines',
+      kind: 'Demo',
+      keywords: 'workspace-ops studio template sankey sparkline sideBar statusBar filterPopovers groupPanel',
+      onSelect: () => activateStudioTemplatePage('workspace-ops'),
+    },
+    {
+      id: 'demo-sankey',
+      title: 'Sankey Flow Diagram (@pallattu/charts)',
+      subtitle: 'Multi-stage weighted conversion flows with crossing minimization, ribbon highlights, and SVG/PNG export',
+      kind: 'Demo',
+      keywords: 'sankey flow ribbon stages branching source target weight charts',
+      onSelect: () => activateExamplePage('charts', 'standalone-sankey', 'Sankey Flow'),
+    },
+    {
+      id: 'demo-geo-map',
+      title: 'Geographic Map (@pallattu/charts)',
+      subtitle: 'Choropleth regions and lat/lon point markers with unmatched key and missing coordinate diagnostics',
+      kind: 'Demo',
+      keywords: 'geoMap geographic map choropleth points projection mercator diagnostics charts',
+      onSelect: () => activateExamplePage('charts', 'standalone-geo-map', 'Geographic Map'),
+    },
+    {
       id: 'demo-explorer-sync',
       title: 'Interactive Explorer & Linked Table Sync',
       subtitle: 'Brush time ranges or click bars to filter a standalone @pallattu/table via createChartTableSyncAdapter',
@@ -4523,4 +4583,5 @@ document.querySelector<HTMLAnchorElement>('.brand')?.addEventListener('click', (
   window.scrollTo({ top: 0, behavior: 'smooth' });
 });
 
+mountAdvancedChartDemos();
 attachDemoCodeDrawers();

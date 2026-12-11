@@ -6,7 +6,7 @@ export const CHARTS_API_PAGES: DocPage[] = [
     title: 'Charts API (@pallattu/charts)',
     category: 'API Reference',
     summary:
-      '21 native SVG chart families with interactive zoom/pan, range navigator, brush selection, downsampling, annotations, and self-contained SVG/PNG export.',
+      '23 native SVG chart families with interactive zoom/pan, range navigator, brush selection, downsampling, annotations, and self-contained SVG/PNG export.',
     keywords: [
       'charts',
       'svg',
@@ -107,7 +107,7 @@ export function RevenueChart({ data }: { data: Record<string, unknown>[] }) {
       },
       {
         id: 'chart-types',
-        heading: 'Supported Chart Types (21 Families)',
+        heading: 'Supported Chart Types (23 Families)',
         table: {
           headers: ['ChartType', 'Required Fields', 'Where Demonstrated'],
           rows: [
@@ -131,6 +131,8 @@ export function RevenueChart({ data }: { data: Record<string, unknown>[] }) {
             ['funnel', 'xField (stage), optional yField, funnel', '[Conversion Funnel](#example/standalone-funnel) & Studio'],
             ['treemap', 'treemap.hierarchyFields, sizeField, optional colorField', '[Product Treemap](#example/standalone-treemap) & Studio'],
             ['bullet', 'xField, yField, bullet.targetField, bullet.bands', '[Regional Bullet](#example/standalone-bullet) & Studio'],
+            ['sankey', 'sankey.sourceField, sankey.targetField, sankey.valueField', '[Sankey Flow](#example/standalone-sankey) & Studio'],
+            ['geoMap', 'geoMap (choropleth regionField/valueField or points latField/lonField)', '[Geographic Map](#example/standalone-geo-map) & Studio'],
             ['kpi', 'yField, kpiLabel, kpiSubtext', '[KPI Card](#example/standalone-kpi) & Studio'],
           ],
         },
@@ -139,7 +141,7 @@ export function RevenueChart({ data }: { data: Record<string, unknown>[] }) {
         id: 'chart-core-options',
         heading: 'Core ChartOptions & Lifecycle Methods',
         apiRows: [
-          { name: 'type', type: 'ChartType', description: 'One of the 21 built-in native SVG chart families.' },
+          { name: 'type', type: 'ChartType', description: 'One of the 23 built-in native SVG chart families.' },
           { name: 'data', type: 'ChartDatum[]', description: 'Array of record objects to plot.' },
           { name: 'caption', type: 'string', description: 'Accessible SVG title/description text alternative for screen readers.' },
           { name: 'showLegend / showGrid / showTrendline', type: 'boolean', description: 'Toggles interactive series legend, background gridlines, and linear regression trendline.' },
@@ -312,6 +314,8 @@ export function RevenueChart({ data }: { data: Record<string, unknown>[] }) {
           { name: 'funnel', type: 'ChartFunnelOptions', description: 'Ordered stageOrder, recordsField, showConnectors, showConversion, and showOverallConversion for funnel charts.' },
           { name: 'treemap', type: 'ChartTreemapOptions', description: 'Hierarchy levels (hierarchyFields), tile sizeField, optional colorField + colorFormat + colorScale, group headers, and gradient legend.' },
           { name: 'bullet', type: 'ChartBulletOptions', description: 'Target field (targetField), subtitleField, shared or per-row labeled performance bands, shared scale bounds, and variance labels for bullet charts.' },
+          { name: 'sankey', type: 'ChartSankeyOptions', description: 'Source, target, and flow weight fields (sourceField, targetField, valueField), nodeWidth, nodePadding, linkOpacity, showValues, and cycle-breaking Sankey layout.' },
+          { name: 'geoMap', type: 'ChartGeoMapOptions', description: 'Choropleth region polygons (world, us-regions, custom) or coordinate point markers (latField, lonField, projection, colorScale, showDiagnostics).' },
         ],
       },
       {
@@ -325,6 +329,8 @@ export function RevenueChart({ data }: { data: Record<string, unknown>[] }) {
           { name: 'buildTreemapHierarchy / computeTreemapLayout', type: 'TreemapHierarchySummary / TreemapLayoutResult', description: 'Reconciles hierarchical parent totals against inputs and computes proportional squarified tile rectangles and colors.' },
           { name: 'computeStackedAreaSeries(data, series, normalized)', type: 'StackedAreaResult', description: 'Stacks series bands against monthly totals or normalizes nonzero months to 100% while keeping zero-total months at baseline 0% without division by zero.' },
           { name: 'computeBulletLayout(data, xField, yField, options?, xAxis?)', type: 'BulletScaleSummary', description: 'Computes a comparable shared linear scale, contiguous labeled performance bands, above/below target status, and variance metrics across bullet chart rows.' },
+          { name: 'computeSankeyLayout(data, options, width, height)', type: 'SankeyLayoutResult', description: 'Aggregates weighted flows, breaks cycles safely, assigns topological stages, minimizes crossings, and computes proportional Bezier ribbon paths.' },
+          { name: 'computeGeoMapLayout(data, options, width, height) / projectGeoCoord', type: 'GeoMapLayoutResult / [number, number]', description: 'Projects world/us-regions/custom polygons and lat/lon points with equirectangular or mercator projection and unmatched-key / missing-coordinate counts.' },
         ],
       },
     ],

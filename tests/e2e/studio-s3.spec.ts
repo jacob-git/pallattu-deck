@@ -153,7 +153,7 @@ test('S3: multi-page tabs, templates, autosave/revisions/conflicts, capabilities
     };
   });
 
-  expect(result.templateCount).toBe(3);
+  expect(result.templateCount).toBe(4);
   expect(result.tabCount).toBe(2);
   expect(result.overviewWidgets).toBe(3);
   expect(result.detailsWidgets).toBe(1);

@@ -19,6 +19,8 @@ export type ChartType =
   | 'funnel'
   | 'treemap'
   | 'bullet'
+  | 'sankey'
+  | 'geoMap'
   | 'kpi';
 
 export type AxisScaleType = 'category' | 'linear' | 'time' | 'log';
@@ -405,6 +407,79 @@ export interface ChartBulletOptions {
   targetColor?: string;
 }
 
+export interface ChartSankeyOptions {
+  /** Datum field holding the flow source node name (defaults to options.xField ?? 'source'). */
+  sourceField?: string;
+  /** Datum field holding the flow target node name (default 'target'). */
+  targetField?: string;
+  /** Datum field holding positive flow weight (defaults to options.yField ?? options.valueField ?? 'value'). */
+  valueField?: string;
+  /** Width in pixels for each node rectangle (default 16). */
+  nodeWidth?: number;
+  /** Vertical gap in pixels between sibling nodes in the same stage (default 14). */
+  nodePadding?: number;
+  /** Opacity for flow ribbons (0 to 1, default 0.42). */
+  linkOpacity?: number;
+  /** Show node total values alongside node labels (default true). */
+  showValues?: boolean;
+  /** Optional explicit ordered list of node names overriding topological stage placement hints. */
+  stageOrder?: string[];
+}
+
+export type GeoMapMode = 'choropleth' | 'points';
+export type GeoMapPreset = 'world' | 'us-regions' | 'custom';
+export type GeoMapProjection = 'equirectangular' | 'mercator';
+
+export interface GeoMapRegionFeature {
+  /** Primary canonical region identifier (e.g. 'North America' or 'US'). */
+  id: string;
+  /** Display name rendered in labels and tooltips. */
+  name: string;
+  /** Optional matching aliases (case-insensitive, e.g. ['NA', 'USA']). */
+  aliases?: string[];
+  /** Multi-polygon rings as [longitude, latitude] coordinate tuples. */
+  polygons: Array<Array<[number, number]>>;
+}
+
+export interface ChartGeoMapOptions {
+  /** Visualization mode: region choropleth fill or coordinate point markers (default 'choropleth'). */
+  mode?: GeoMapMode;
+  /** Built-in geography preset or 'custom' when providing `regions` (default 'world'). */
+  map?: GeoMapPreset;
+  /** Custom region polygons used when map is 'custom' or to extend built-in regions. */
+  regions?: GeoMapRegionFeature[];
+  /** Datum field matching region id/name/aliases in choropleth mode (defaults to options.xField ?? 'region'). */
+  regionField?: string;
+  /** Latitude field in points mode (default 'lat'). */
+  latField?: string;
+  /** Longitude field in points mode (default 'lon'). */
+  lonField?: string;
+  /** Metric field coloring regions or annotating points (defaults to options.yField ?? options.valueField ?? 'value'). */
+  valueField?: string;
+  /** Point size metric field in points mode (defaults to valueField). */
+  sizeField?: string;
+  /** Label field shown in point tooltips and labels. */
+  labelField?: string;
+  /** Map projection ('equirectangular' or 'mercator', default 'equirectangular'). */
+  projection?: GeoMapProjection;
+  /** Choropleth color scale preset or 2-3 color stops (default 'sequential'). */
+  colorScale?: TreemapColorScale;
+  /** Optional explicit [min, max] domain for choropleth colors. */
+  colorDomain?: [number, number];
+  /** Fill color for regions with no matching records (default 'var(--pd-surface-subtle, #f1f5f9)'). */
+  emptyColor?: string;
+  /** Show legend inside the map SVG (default true). */
+  showLegend?: boolean;
+  /** Show region or top point labels (default false). */
+  showLabels?: boolean;
+  /** Show missing coordinate / unmatched region diagnostics badge when anomalies occur (default true). */
+  showDiagnostics?: boolean;
+  /** Minimum point marker radius in px for points mode (default 5). */
+  minPointRadius?: number;
+  /** Maximum point marker radius in px for points mode (default 18). */
+  maxPointRadius?: number;
+}
+
 export interface ChartOptions {
   type: ChartType;
   data: ChartDatum[];
@@ -424,6 +499,10 @@ export interface ChartOptions {
   treemap?: ChartTreemapOptions;
   /** Bullet chart target, performance bands, and scale configuration. */
   bullet?: ChartBulletOptions;
+  /** Sankey flow diagram node/link field mappings and layout options. */
+  sankey?: ChartSankeyOptions;
+  /** Geographic map projection, regions, and point/choropleth options. */
+  geoMap?: ChartGeoMapOptions;
   series?: ChartSeries[];
   colors?: string[];
   xAxis?: AxisConfig;

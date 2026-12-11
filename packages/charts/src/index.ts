@@ -86,6 +86,22 @@ export {
   type ResolvedBulletBand,
 } from './bullet.js';
 export {
+  computeSankeyLayout,
+  type SankeyLayoutResult,
+  type SankeyLinkLayout,
+  type SankeyNodeLayout,
+} from './sankey.js';
+export {
+  BUILTIN_US_REGIONS,
+  BUILTIN_WORLD_REGIONS,
+  computeGeoMapLayout,
+  projectGeoCoord,
+  resolveGeoFeatures,
+  type GeoMapLayoutResult,
+  type GeoPlacedPoint,
+  type GeoPlacedRegion,
+} from './geo-map.js';
+export {
   buildTreemapHierarchy,
   computeTreemapLayout,
   getContrastingTextColor,
@@ -161,6 +177,7 @@ export type {
   ChartExportOptions,
   ChartFacetConfig,
   ChartFunnelOptions,
+  ChartGeoMapOptions,
   ChartIncrementalUpdateMode,
   ChartIncrementalUpdateResult,
   ChartMessages,
@@ -172,6 +189,7 @@ export type {
   ChartPointSelectionSource,
   ChartRangeSelection,
   ChartRenderMeta,
+  ChartSankeyOptions,
   ChartSelectEvent,
   ChartSeries,
   ChartState,
@@ -187,6 +205,10 @@ export type {
   DataLabelMode,
   DataLabelPosition,
   FacetScaleMode,
+  GeoMapMode,
+  GeoMapPreset,
+  GeoMapProjection,
+  GeoMapRegionFeature,
   ReferenceLineSpec,
   SeriesIntervalConfig,
   SeriesIntervalStyle,

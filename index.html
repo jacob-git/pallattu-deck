@@ -1698,7 +1698,7 @@
                     <span class="nav-dropdown-item-title">Charts</span>
                     <span class="nav-dropdown-item-pkg">@pallattu/charts</span>
                   </span>
-                  <span class="nav-dropdown-item-desc">21 native SVG chart families &amp; KPI cards</span>
+                  <span class="nav-dropdown-item-desc">23 native SVG chart families &amp; KPI cards</span>
                 </button>
                 <button type="button" role="menuitem" class="nav-dropdown-item" data-product-nav="transport" data-tab="transport">
                   <span class="nav-dropdown-item-row">
@@ -1844,6 +1844,7 @@
             <button type="button" class="sidebar-item" data-template-jump="explain-number">Explain This Number (8% Returns)</button>
             <button type="button" class="sidebar-item" data-template-jump="executive-kpi">Executive KPI Overview</button>
             <button type="button" class="sidebar-item" data-template-jump="analytics-grid">Multi-Page Analytics</button>
+            <button type="button" class="sidebar-item" data-template-jump="workspace-ops">Operations Workspace &amp; Flow</button>
             <button type="button" class="sidebar-item" data-template-jump="blank">Blank Canvas</button>
 
             <div class="sidebar-heading" style="margin-top:12px;"><span>Documentation</span><code>Studio API</code></div>
@@ -1900,8 +1901,8 @@
             <div class="sidebar-heading"><span>Charts &amp; KPIs</span><code>@pallattu/charts</code></div>
             <button type="button" class="sidebar-item" data-product-home="charts">Charts Overview</button>
 
-            <div class="sidebar-heading" style="margin-top:10px;"><span>Charts</span><code>21 SVG Types</code></div>
-            <div class="sidebar-charts-list" data-charts-list="true" role="group" aria-label="All 21 SVG charts">
+            <div class="sidebar-heading" style="margin-top:10px;"><span>Charts</span><code>23 SVG Types</code></div>
+            <div class="sidebar-charts-list" data-charts-list="true" role="group" aria-label="All 23 SVG charts">
               <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-bar">Bar Chart</button>
               <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-stacked">Stacked Bar</button>
               <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-normalized">Normalized Stack (+/-)</button>
@@ -1922,6 +1923,8 @@
               <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-funnel">Funnel</button>
               <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-treemap">Treemap</button>
               <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-bullet">Bullet Chart</button>
+              <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-sankey">Sankey Flow</button>
+              <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-geo-map">Geographic Map</button>
               <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-kpi">KPI Card</button>
             </div>
 
@@ -2224,7 +2227,7 @@
             <div class="home-hero-top">
               <div class="hero-copy">
                 <span class="hero-eyebrow">Zero Runtime Dependencies · @pallattu/charts · Native SVG Toolkit</span>
-                <h1>21 Native SVG Chart Families with Built-In Exploration</h1>
+                <h1>23 Native SVG Chart Families with Built-In Exploration</h1>
                 <p>
                   Crisp, responsive SVG visualizations and KPI cards built from scratch. Supports LTTB downsampling for 10,000+ points, zoom/pan, brush lasso, small multiples, error bars, and pure SVG/PNG export.
                 </p>
@@ -2244,7 +2247,7 @@
               </div>
               <div class="hero-metrics">
                 <div class="metric-chip">
-                  <div class="metric-val">21 types</div>
+                  <div class="metric-val">23 types</div>
                   <div class="metric-lbl">Cartesian to Treemap</div>
                 </div>
                 <div class="metric-chip">
@@ -2269,6 +2272,8 @@
               <button type="button" class="chart-quick-pill" data-hero-scroll="standalone-heatmap">Heatmap</button>
               <button type="button" class="chart-quick-pill" data-hero-scroll="standalone-boxplot">Box Plot</button>
               <button type="button" class="chart-quick-pill" data-hero-scroll="standalone-bullet">Bullet</button>
+              <button type="button" class="chart-quick-pill" data-hero-scroll="standalone-sankey">Sankey</button>
+              <button type="button" class="chart-quick-pill" data-hero-scroll="standalone-geo-map">Geo Map</button>
               <button type="button" class="chart-quick-pill" data-hero-scroll="standalone-small-multiples">Small Multiples</button>
             </div>
 
@@ -2276,11 +2281,11 @@
               <article class="product-card">
                 <div>
                   <div class="product-card-top">
-                    <h2>21 Chart Families</h2>
+                    <h2>23 Chart Families</h2>
                     <span class="product-pkg">SVG</span>
                   </div>
                   <p style="margin-top:8px;">
-                    Bar, line, area, stacked and normalized variants, combo dual-axis, pie/donut, scatter with trendlines, bubble, histogram, box plot, heatmap, waterfall, funnel, treemap, bullet, and KPI cards.
+                    Bar, line, area, stacked and normalized variants, combo dual-axis, pie/donut, scatter with trendlines, bubble, histogram, box plot, heatmap, waterfall, funnel, treemap, bullet, sankey, geographic maps, and KPI cards.
                   </p>
                 </div>
                 <div class="product-card-footer">
@@ -2780,6 +2785,7 @@
                 <option value="explain-number">Template: Explain This Number (8% Returns)</option>
                 <option value="executive-kpi">Template: Executive KPI Overview</option>
                 <option value="analytics-grid">Template: Multi-Page Analytics</option>
+                <option value="workspace-ops">Template: Operations Workspace &amp; Flow</option>
                 <option value="blank">Template: Blank Canvas</option>
               </select>
               <select id="select-studio-save-mode" aria-label="Studio save simulation">
@@ -3152,8 +3158,54 @@
           <div id="bullet-summary" style="margin-top:10px;padding:10px 12px;border-radius:8px;border:1px solid var(--pd-border, #e2e8f0);background:var(--pd-surface-subtle, rgba(148,163,184,0.08));font-size:12px;"></div>
         </div>
 
+        <div class="demo-card" style="margin-bottom:20px;">
+          <div class="demo-card-header">
+            <div>
+              <h2>Multi-Stage Flow Diagram (Sankey)</h2>
+              <p class="demo-card-subtitle">Weighted acquisition, plan tier, and renewal/churn flows with crossing minimization, proportional Bezier ribbons, and path selection.</p>
+            </div>
+            <div class="demo-controls-bar" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <label style="font-size:12px;color:var(--text-muted);display:inline-flex;align-items:center;gap:4px;cursor:pointer;">
+                <input id="sankey-show-values" type="checkbox" checked />
+                Node Values
+              </label>
+              <button id="btn-export-sankey-svg" class="demo-btn" type="button">Export SVG</button>
+              <button id="btn-export-sankey-png" class="demo-btn" type="button">Export PNG</button>
+              <span id="sankey-status" class="badge">3 stages · 12 flows</span>
+              <button type="button" class="demo-btn" data-doc="charts-series-api">Sankey API →</button>
+            </div>
+          </div>
+          <div id="standalone-sankey" class="demo-chart-box" style="height:330px;"></div>
+          <div id="sankey-summary" style="margin-top:10px;padding:10px 12px;border-radius:8px;border:1px solid var(--pd-border, #e2e8f0);background:var(--pd-surface-subtle, rgba(148,163,184,0.08));font-size:12px;">Click any ribbon or node to highlight downstream/upstream conversion paths.</div>
+        </div>
+
+        <div class="demo-card" style="margin-bottom:20px;">
+          <div class="demo-card-header">
+            <div>
+              <h2>Geographic Map (Choropleth &amp; Point Markers)</h2>
+              <p class="demo-card-subtitle">Zero-dependency SVG geographic projections supporting regional choropleth fills, coordinate point bubbles, and unmatched-key / missing-coordinate diagnostics.</p>
+            </div>
+            <div class="demo-controls-bar" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <select id="geomap-mode" class="demo-btn" aria-label="Geographic map mode">
+                <option value="choropleth">Mode: Choropleth Regions</option>
+                <option value="points">Mode: Coordinate Points</option>
+              </select>
+              <label style="font-size:12px;color:var(--text-muted);display:inline-flex;align-items:center;gap:4px;cursor:pointer;">
+                <input id="geomap-labels" type="checkbox" checked />
+                Show Labels
+              </label>
+              <button id="btn-export-geomap-svg" class="demo-btn" type="button">Export SVG</button>
+              <button id="btn-export-geomap-png" class="demo-btn" type="button">Export PNG</button>
+              <span id="geomap-status" class="badge">6 regions · 1 unmatched</span>
+              <button type="button" class="demo-btn" data-doc="charts-series-api">GeoMap API →</button>
+            </div>
+          </div>
+          <div id="standalone-geo-map" class="demo-chart-box" style="height:340px;"></div>
+          <div id="geomap-summary" style="margin-top:10px;padding:10px 12px;border-radius:8px;border:1px solid var(--pd-border, #e2e8f0);background:var(--pd-surface-subtle, rgba(148,163,184,0.08));font-size:12px;">6 matched world regions (1 unmatched key "Antarctica" flagged in diagnostics).</div>
+        </div>
+
         <div class="gallery-section-head">
-          <h3>All 21 Native SVG Chart Families</h3>
+          <h3>All 23 Native SVG Chart Families</h3>
           <span>Each card runs standalone via @pallattu/charts with SVG/PNG export and accessible keyboard focus</span>
         </div>
 

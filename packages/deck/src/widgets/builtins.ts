@@ -161,6 +161,14 @@ function buildChartOptions(
       opts.bullet && typeof opts.bullet === 'object'
         ? (opts.bullet as ChartOptions['bullet'])
         : undefined,
+    sankey:
+      opts.sankey && typeof opts.sankey === 'object'
+        ? (opts.sankey as ChartOptions['sankey'])
+        : undefined,
+    geoMap:
+      opts.geoMap && typeof opts.geoMap === 'object'
+        ? (opts.geoMap as ChartOptions['geoMap'])
+        : undefined,
     crosshair: typeof opts.crosshair === 'boolean' ? opts.crosshair : undefined,
     sharedTooltip: typeof opts.sharedTooltip === 'boolean' ? opts.sharedTooltip : undefined,
     downsample:

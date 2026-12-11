@@ -1044,4 +1044,94 @@ describe('DeckConfig persistence contract', () => {
       ])
     );
   });
+
+  it('validates Studio sankey and geoMap options across serialize/parse round-trips', () => {
+    const valid = makeRichSupportedConfig();
+    valid.widgets = [
+      {
+        id: 'w-sankey',
+        type: 'chart',
+        title: 'Channel Flow',
+        position: { x: 0, y: 0, w: 6, h: 4 },
+        query: { datasetId: 'sales' },
+        options: {
+          chartType: 'sankey',
+          sankey: {
+            sourceField: 'source',
+            targetField: 'target',
+            valueField: 'value',
+            nodeWidth: 18,
+            nodePadding: 12,
+            linkOpacity: 0.45,
+            showValues: true,
+          },
+        },
+      },
+      {
+        id: 'w-geo',
+        type: 'chart',
+        title: 'Global Revenue Map',
+        position: { x: 6, y: 0, w: 6, h: 4 },
+        query: { datasetId: 'sales' },
+        options: {
+          chartType: 'geoMap',
+          geoMap: {
+            mode: 'choropleth',
+            map: 'world',
+            projection: 'mercator',
+            regionField: 'region',
+            valueField: 'revenue',
+            colorScale: 'sequential',
+            showLegend: true,
+            showLabels: false,
+            showDiagnostics: true,
+          },
+        },
+      },
+    ];
+    expect(validateDeckConfig(valid)).toEqual({ valid: true, errors: [] });
+
+    const roundTrip = parseDeckConfig(serializeDeckConfig(valid));
+    expect(roundTrip.widgets[0]?.options?.chartType).toBe('sankey');
+    expect(roundTrip.widgets[1]?.options?.chartType).toBe('geoMap');
+
+    const invalid = makeRichSupportedConfig();
+    invalid.widgets = [
+      {
+        id: 'w-sankey-bad',
+        type: 'chart',
+        title: 'Bad Sankey',
+        position: { x: 0, y: 0, w: 6, h: 4 },
+        query: { datasetId: 'sales' },
+        options: {
+          chartType: 'sankey',
+          sankey: { nodeWidth: 0, linkOpacity: 1.5, showValues: 'yes' as never },
+        },
+      },
+      {
+        id: 'w-geo-bad',
+        type: 'chart',
+        title: 'Bad Geo',
+        position: { x: 6, y: 0, w: 6, h: 4 },
+        query: { datasetId: 'sales' },
+        options: {
+          chartType: 'geoMap',
+          geoMap: { mode: 'hexbin' as never, map: 'mars' as never, projection: 'ortho' as never, minPointRadius: -2 },
+        },
+      },
+    ];
+    const res = validateDeckConfig(invalid);
+    expect(res.valid).toBe(false);
+    expect(res.errors).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('widgets[0].options.sankey.nodeWidth'),
+        expect.stringContaining('widgets[0].options.sankey.linkOpacity'),
+        expect.stringContaining('widgets[0].options.sankey.showValues'),
+        expect.stringContaining('widgets[1].options.geoMap.mode'),
+        expect.stringContaining('widgets[1].options.geoMap.map'),
+        expect.stringContaining('widgets[1].options.geoMap.projection'),
+        expect.stringContaining('widgets[1].options.geoMap.minPointRadius'),
+      ])
+    );
+  });
 });

@@ -871,6 +871,88 @@ export function RegionalBulletChart({ data }: { data: Record<string, unknown>[] 
   );
 }`,
   },
+  'standalone-sankey': {
+    ts: `// npm install @pallattu/charts
+import { PallattuChart } from '@pallattu/charts';
+
+new PallattuChart(document.getElementById('standalone-sankey')!, {
+  type: 'sankey',
+  valueFormat: 'compact',
+  sankey: {
+    sourceField: 'source',
+    targetField: 'target',
+    valueField: 'value',
+    showValues: true,
+    linkOpacity: 0.44,
+  },
+  data: [
+    { source: 'Organic', target: 'Enterprise', value: 420 },
+    { source: 'Organic', target: 'Pro', value: 640 },
+    { source: 'Paid', target: 'Pro', value: 390 },
+    { source: 'Enterprise', target: 'Renewed', value: 390 },
+    { source: 'Pro', target: 'Renewed', value: 860 },
+    { source: 'Pro', target: 'Churned', value: 170 },
+  ],
+  onSelect: (ev) => console.log(ev.value, ev.seriesKey, ev.records),
+});`,
+    react: `// npm install @pallattu/charts @pallattu/react react react-dom
+import { PallattuChartView } from '@pallattu/react/charts';
+
+export function ConversionSankeyChart({ data }: { data: Record<string, unknown>[] }) {
+  return (
+    <div style={{ height: 320 }}>
+      <PallattuChartView
+        type="sankey"
+        valueFormat="compact"
+        sankey={{ sourceField: 'source', targetField: 'target', valueField: 'value', showValues: true }}
+        data={data}
+        onSelect={(ev) => console.log(ev.value, ev.seriesKey, ev.records)}
+      />
+    </div>
+  );
+}`,
+  },
+  'standalone-geo-map': {
+    ts: `// npm install @pallattu/charts
+import { PallattuChart } from '@pallattu/charts';
+
+new PallattuChart(document.getElementById('standalone-geo-map')!, {
+  type: 'geoMap',
+  valueFormat: 'currency',
+  geoMap: {
+    mode: 'choropleth',
+    map: 'world',
+    projection: 'equirectangular',
+    regionField: 'region',
+    valueField: 'revenue',
+    colorScale: 'sequential',
+    showLegend: true,
+    showDiagnostics: true,
+  },
+  data: [
+    { region: 'North America', revenue: 1420000 },
+    { region: 'Europe', revenue: 980000 },
+    { region: 'Asia', revenue: 1140000 },
+  ],
+  onSelect: (ev) => console.log(ev.value, ev.records),
+});`,
+    react: `// npm install @pallattu/charts @pallattu/react react react-dom
+import { PallattuChartView } from '@pallattu/react/charts';
+
+export function RegionalRevenueMap({ data }: { data: Record<string, unknown>[] }) {
+  return (
+    <div style={{ height: 320 }}>
+      <PallattuChartView
+        type="geoMap"
+        valueFormat="currency"
+        geoMap={{ mode: 'choropleth', map: 'world', regionField: 'region', valueField: 'revenue', showDiagnostics: true }}
+        data={data}
+        onSelect={(ev) => console.log(ev.value, ev.records)}
+      />
+    </div>
+  );
+}`,
+  },
   'standalone-area': {
     ts: `// npm install @pallattu/charts
 import { PallattuChart } from '@pallattu/charts';

@@ -29,8 +29,21 @@ import {
   EditHistoryStack,
   applyChangesToRows,
   isColumnEditable,
-  resolveEditorType,
 } from './edit-engine.js';
+import {
+  collectClearedCellChanges,
+  reconcileRejectedCommitBatch,
+  resolveEffectiveTrackedValue,
+  type CellCommitTrack,
+} from './table-editing-helpers.js';
+import {
+  buildTableStateSnapshot,
+  computeDirectionalRowMove,
+  computeTargetRowMove,
+  mergeColumnOrderKeys,
+  orderLocalRowsByKeys,
+  pruneRemovedColumnsFromState,
+} from './table-state-helpers.js';
 import {
   RemoteRowModel,
   applyRowTransaction,
@@ -214,14 +227,7 @@ export class PallattuTable {
   private remoteExpandedGroupSpans: RemoteExpandedGroupSpan[] = [];
   private rowLayout: RowHeightLayout | null = null;
   private appliedThemeProps: string[] = [];
-  private cellCommitTracks = new Map<
-    string,
-    {
-      acceptedValue: unknown;
-      acceptedCommitId: number;
-      pending: Array<{ commitId: number; nextValue: unknown }>;
-    }
-  >();
+  private cellCommitTracks = new Map<string, CellCommitTrack>();
 
   constructor(container: HTMLElement, options: TableOptions) {
     this.container = container;
@@ -725,45 +731,27 @@ export class PallattuTable {
   }
 
   getState(): TableState {
-    const columnFilters: Record<string, TableColumnFilter> = {};
-    for (const [k, v] of this.columnFilterValues.entries()) {
-      columnFilters[k] = v;
-    }
-    const columnWidths: Record<string, number> = {};
-    for (const [k, v] of this.columnWidths.entries()) {
-      columnWidths[k] = v;
-    }
-    const pinnedColumns: Record<string, 'left' | 'right'> = {};
-    for (const [k, v] of this.pinnedColumns.entries()) {
-      pinnedColumns[k] = v;
-    }
-    return {
-      version: 1,
-      sorts: this.sorts.map((s) => ({ ...s })),
+    return buildTableStateSnapshot({
+      sorts: this.sorts,
       searchQuery: this.searchQuery,
-      columnFilters,
-      filterExpression: structuredClone(this.filterExpression),
-      columnOrder: [...this.columnOrder],
-      columnWidths,
-      hiddenColumns: [...this.hiddenColumns],
-      pinnedColumns,
-      pinnedRowKeys: [...this.pinnedRowKeys],
-      rowOrder: [...this.rowOrder],
-      selectedRowKeys: [...this.selectedRowKeys],
-      ...(this.calculatedColumns.length || this.options.editableCalculatedColumns || this.options.calculatedColumns
-        ? { calculatedColumns: this.getCalculatedColumns() }
-        : {}),
-      ...(this.selectionMode === 'allMatching'
-        ? {
-            selectionMode: 'allMatching' as const,
-            excludedRowKeys: [...this.excludedRowKeys],
-          }
-        : {}),
+      columnFilterValues: this.columnFilterValues,
+      filterExpression: this.filterExpression,
+      columnOrder: this.columnOrder,
+      columnWidths: this.columnWidths,
+      hiddenColumns: this.hiddenColumns,
+      pinnedColumns: this.pinnedColumns,
+      pinnedRowKeys: this.pinnedRowKeys,
+      rowOrder: this.rowOrder,
+      selectedRowKeys: this.selectedRowKeys,
+      calculatedColumns: this.calculatedColumns,
+      options: this.options,
+      selectionMode: this.selectionMode,
+      excludedRowKeys: this.excludedRowKeys,
       focusedRowKey: this.focusedRowKey,
-      collapsedGroups: [...this.collapsedGroups],
-      ...(this.groupBy !== undefined ? { groupBy: this.groupBy } : {}),
-      ...(this.pivotConfig ? { pivot: normalizePivotConfig(this.pivotConfig) } : {}),
-    };
+      collapsedGroups: this.collapsedGroups,
+      groupBy: this.groupBy,
+      pivotConfig: this.pivotConfig,
+    });
   }
 
   getPivotConfig(): TablePivotConfig | null {
@@ -903,12 +891,7 @@ export class PallattuTable {
   }
 
   setColumnOrder(order: string[]): void {
-    const valid = new Set(this.columns.map((c) => c.key));
-    const next = order.filter((k) => valid.has(k));
-    for (const col of this.columns) {
-      if (!next.includes(col.key)) next.push(col.key);
-    }
-    this.columnOrder = next;
+    this.columnOrder = mergeColumnOrderKeys(this.columns, order);
     this.buildControls();
     this.renderHeader();
     this.renderVisibleRows();
@@ -976,27 +959,16 @@ export class PallattuTable {
 
   moveRow(rowKey: string, direction: 'up' | 'down'): boolean {
     if (!this.canMoveRows()) return false;
-    const ordered = this.getOrderedLocalRows();
-    const sourceIndices = new Map(this.options.rows.map((row, index) => [row, index]));
-    const keys = ordered.map(row => {
-      const index = sourceIndices.get(row)!;
-      const field = this.options.rowKey;
-      if (typeof field !== 'function') {
-        const value = row[field ?? 'id'];
-        if (value === undefined || value === null || value === '') return null;
-      }
-      return getTableRowKey(this.options, row, index);
-    });
-    if (new Set(keys).size !== keys.length || keys.includes(null)) return false;
-    const visible = this.processedRows.map(row => getTableRowKey(this.options, row, sourceIndices.get(row)!));
-    const position = visible.indexOf(rowKey);
-    if (position < 0) return false;
-    const neighbor = visible[position + (direction === 'up' ? -1 : 1)];
-    if (neighbor === undefined) return false;
-    const from = keys.indexOf(rowKey);
-    const to = keys.indexOf(neighbor);
-    [keys[from], keys[to]] = [keys[to]!, keys[from]!];
-    this.rowOrder = keys.filter((key): key is string => key !== null);
+    const nextOrder = computeDirectionalRowMove(
+      this.options.rows,
+      this.getOrderedLocalRows(),
+      this.processedRows,
+      rowKey,
+      direction,
+      this.options
+    );
+    if (!nextOrder) return false;
+    this.rowOrder = nextOrder;
     this.recomputeRows();
     this.renderHeader();
     this.renderVisibleRows();
@@ -1006,15 +978,15 @@ export class PallattuTable {
 
   moveRowTo(sourceRowKey: string, targetRowKey: string): boolean {
     if (!this.canMoveRows() || sourceRowKey === targetRowKey) return false;
-    const ordered = this.getOrderedLocalRows();
-    const sourceIndices = new Map(this.options.rows.map((row, index) => [row, index]));
-    const keys = ordered.map((row) => getTableRowKey(this.options, row, sourceIndices.get(row)!));
-    const fromIdx = keys.indexOf(sourceRowKey);
-    const toIdx = keys.indexOf(targetRowKey);
-    if (fromIdx === -1 || toIdx === -1) return false;
-    const [moved] = keys.splice(fromIdx, 1);
-    keys.splice(toIdx, 0, moved!);
-    this.rowOrder = keys;
+    const nextOrder = computeTargetRowMove(
+      this.options.rows,
+      this.getOrderedLocalRows(),
+      sourceRowKey,
+      targetRowKey,
+      this.options
+    );
+    if (!nextOrder) return false;
+    this.rowOrder = nextOrder;
     this.recomputeRows();
     this.renderHeader();
     this.renderVisibleRows();
@@ -1027,14 +999,7 @@ export class PallattuTable {
   }
 
   private getOrderedLocalRows(): TableRow[] {
-    if (!this.rowOrder.length) return this.options.rows;
-    const rank = new Map(this.rowOrder.map((key, index) => [key, index]));
-    const ranked = this.options.rows.map((row, index) => ({
-      row,
-      rank: rank.get(getTableRowKey(this.options, row, index)) ?? Infinity,
-    }));
-    ranked.sort((a, b) => a.rank === b.rank ? 0 : a.rank - b.rank);
-    return ranked.map(entry => entry.row);
+    return orderLocalRowsByKeys(this.options.rows, this.rowOrder, this.options);
   }
 
   private renderPinnedRecords(): void {
@@ -1544,20 +1509,6 @@ export class PallattuTable {
     return targetRows.length;
   }
 
-  private getEffectiveCellValue(track: {
-    acceptedValue: unknown;
-    acceptedCommitId: number;
-    pending: Array<{ commitId: number; nextValue: unknown }>;
-  }): unknown {
-    for (let i = track.pending.length - 1; i >= 0; i--) {
-      const entry = track.pending[i]!;
-      if (entry.commitId > track.acceptedCommitId) {
-        return entry.nextValue;
-      }
-    }
-    return track.acceptedValue;
-  }
-
   async commitCellChanges(
     changes: TableCellChange[],
     recordHistory = true
@@ -1607,36 +1558,16 @@ export class PallattuTable {
           return false;
         }
         const error = err instanceof Error ? err : new Error(String(err));
-        const reconciliationChanges: TableCellChange[] = [];
-
-        for (const ch of changes) {
-          const key = `${ch.rowKey}\0${ch.columnKey}`;
-          const track = this.cellCommitTracks.get(key);
-          if (!track) continue;
-          track.pending = track.pending.filter((p) => p.commitId !== commitId);
-          const desiredValue = this.getEffectiveCellValue(track);
-          if (track.pending.length === 0) {
-            this.cellCommitTracks.delete(key);
-          }
-          const currentEntry = this.findDataRowByKey(ch.rowKey);
-          const currentVal = currentEntry ? currentEntry.row[ch.columnKey] : ch.nextValue;
-          if (currentVal !== desiredValue) {
-            reconciliationChanges.push({
-              ...ch,
-              previousValue: currentVal,
-              nextValue: desiredValue,
-            });
-          }
-        }
-
-        if (reconciliationChanges.length > 0) {
-          const rolledBack = applyChangesToRows(
-            this.options.rows,
-            this.options,
-            reconciliationChanges,
-            mutate,
-            colByKey
-          );
+        const rolledBack = reconcileRejectedCommitBatch(
+          changes,
+          commitId,
+          this.cellCommitTracks,
+          this.options.rows,
+          this.options,
+          colByKey,
+          (rk) => this.findDataRowByKey(rk)
+        );
+        if (rolledBack !== this.options.rows) {
           this.options = { ...this.options, rows: rolledBack };
         }
         this.lastFailedBatch = changes;
@@ -1674,7 +1605,7 @@ export class PallattuTable {
           nextValue: ch.nextValue,
         });
       }
-      const desiredValue = this.getEffectiveCellValue(track);
+      const desiredValue = resolveEffectiveTrackedValue(track);
       if (track.pending.length === 0) {
         this.cellCommitTracks.delete(key);
       }
@@ -1816,38 +1747,13 @@ export class PallattuTable {
     if (this.isPivotActive()) return false;
     const coords = this.getSelectedCellRange();
     if (coords.length === 0) return false;
-    const colByKey = new Map(this.columns.map((c) => [c.key, c]));
-    const changes: TableCellChange[] = [];
-    for (const c of coords) {
-      const col = colByKey.get(c.columnKey);
-      const entry = this.findDataRowByKey(c.rowKey);
-      if (!col || !entry || !isColumnEditable(this.options, col, entry.row)) continue;
-      const curVal = getTableCellValue(entry.row, col);
-      const editorType = resolveEditorType(col, curVal);
-      const nextVal = editorType === 'number' ? null : editorType === 'boolean' ? false : editorType === 'multiselect' ? [] : '';
-      if (curVal === nextVal || (curVal === null && nextVal === '') || (curVal === undefined && nextVal === '')) {
-        continue;
-      }
-      const err = col.validate?.(nextVal, {
-        value: nextVal,
-        row: entry.row,
-        rowKey: c.rowKey,
-        column: col,
-        rowIndex: entry.index,
-      });
-      if (err) continue;
-      if (this.options.editMode === 'batch') {
-        this.stageDraftChange(c.rowKey, c.columnKey, nextVal);
-      } else {
-        changes.push({
-          rowKey: c.rowKey,
-          columnKey: c.columnKey,
-          previousValue: curVal,
-          nextValue: nextVal,
-          row: entry.row,
-        });
-      }
-    }
+    const changes = collectClearedCellChanges(
+      coords,
+      this.columns,
+      this.options,
+      (rk) => this.findDataRowByKey(rk),
+      (rk, ck, nextVal) => this.stageDraftChange(rk, ck, nextVal)
+    );
     if (changes.length === 0) return this.options.editMode === 'batch';
     return this.commitCellChanges(changes, true);
   }
@@ -2081,39 +1987,28 @@ export class PallattuTable {
     const removed = new Set(previousKeys.filter((key) => !keys.has(key) && !previousBaseKeys.has(key)));
     if (!removed.size) return;
 
-    this.sorts = this.sorts.filter((sort) => !removed.has(sort.key));
-    for (const key of removed) {
-      this.columnFilterValues.delete(key);
-      this.columnWidths.delete(key);
-      this.hiddenColumns.delete(key);
-      this.pinnedColumns.delete(key);
-    }
-    const prune = (expression: TableFilterExpression): TableFilterExpression | null => {
-      if (!('join' in expression)) return removed.has(expression.field) ? null : expression;
-      const conditions = expression.conditions.map(prune).filter((condition) => condition !== null);
-      return conditions.length ? { ...expression, conditions } : null;
-    };
-    if (this.filterExpression) this.filterExpression = prune(this.filterExpression);
-    if (this.activeCell && removed.has(this.activeCell.columnKey)) this.activeCell = null;
-    if (this.rangeAnchor && removed.has(this.rangeAnchor.columnKey)) this.rangeAnchor = null;
-    this.cellRanges = this.cellRanges.filter((range) => !removed.has(range.start.columnKey) && !removed.has(range.end.columnKey));
-    if (this.pivotConfig) {
-      this.pivotConfig = {
-        ...this.pivotConfig,
-        rowFields: this.pivotConfig.rowFields.filter((key) => !removed.has(key)),
-        columnFields: this.pivotConfig.columnFields.filter((key) => !removed.has(key)),
-        values: this.pivotConfig.values.filter((v) => !removed.has(v.field)),
-      };
-    }
+    const nextState = pruneRemovedColumnsFromState(removed, {
+      sorts: this.sorts,
+      columnFilterValues: this.columnFilterValues,
+      columnWidths: this.columnWidths,
+      hiddenColumns: this.hiddenColumns,
+      pinnedColumns: this.pinnedColumns,
+      filterExpression: this.filterExpression,
+      activeCell: this.activeCell,
+      rangeAnchor: this.rangeAnchor,
+      cellRanges: this.cellRanges,
+      pivotConfig: this.pivotConfig,
+    });
+    this.sorts = nextState.sorts;
+    this.filterExpression = nextState.filterExpression;
+    this.activeCell = nextState.activeCell;
+    this.rangeAnchor = nextState.rangeAnchor;
+    this.cellRanges = nextState.cellRanges;
+    this.pivotConfig = nextState.pivotConfig;
   }
 
   private syncColumnOrderWithColumns(): void {
-    const valid = new Set(this.columns.map((c) => c.key));
-    const filtered = this.columnOrder.filter((k) => valid.has(k));
-    for (const col of this.columns) {
-      if (!filtered.includes(col.key)) filtered.push(col.key);
-    }
-    this.columnOrder = filtered;
+    this.columnOrder = mergeColumnOrderKeys(this.columns, this.columnOrder);
   }
 
   private getTotalMatchingRows(): number {

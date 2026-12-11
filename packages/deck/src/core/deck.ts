@@ -22,16 +22,21 @@ import {
   captureBookmarkSnapshot,
   computeBookmarkApplication,
   deleteBookmark,
-  sanitizeWidgetState,
   upsertBookmark,
 } from './bookmarks.js';
 import {
   computePaginatedPages,
   groupWidgetsBySection,
-  moveWidgetInNarrowLayout as moveNarrowItem,
-  resolveNarrowLayout,
   type PaginatedSheet,
 } from './composition.js';
+import {
+  buildParameterUpdates,
+  buildUpdatedBookmarkMetadata,
+  collectLiveWidgetStates,
+  computeMovedNarrowLayout,
+  computeToggledNarrowHiddenLayout,
+  seedBookmarkWidgetStates,
+} from './deck-state-helpers.js';
 import {
   evaluateVisibilityRule,
   getParameterDisplayLabel,
@@ -982,19 +987,7 @@ export class PallattuDeck {
 
   setParameterValues(values: Record<string, DeckParameterValue>): void {
     const cfg = this.store.getConfig();
-    const paramsById = new Map((cfg.parameters ?? []).map((p) => [p.id, p]));
-    const nextValues = resolveParameterValues(cfg.parameters, cfg.parameterValues);
-    for (const [id, raw] of Object.entries(values)) {
-      const param = paramsById.get(id);
-      if (!param) {
-        throw new Error(`Unknown parameter "${id}".`);
-      }
-      const check = validateParameterValue(param, raw);
-      if (!check.valid) {
-        throw new Error(check.error);
-      }
-      nextValues[id] = check.value;
-    }
+    const nextValues = buildParameterUpdates(cfg.parameters, cfg.parameterValues, values);
     this.store.setParameterValues(nextValues);
     const payload = { values: cloneConfig(nextValues) };
     this.events.emit('parameterChange', payload);
@@ -1108,15 +1101,7 @@ export class PallattuDeck {
 
   moveWidgetInNarrowLayout(widgetId: string, delta: -1 | 1): DeckNarrowLayoutItem[] {
     const cfg = this.store.getConfig();
-    const activePageId = this.getActivePageId();
-    const defaultPageId = cfg.pages?.[0]?.id ?? null;
-    const pageWidgets = activePageId
-      ? cfg.widgets.filter((w) => (w.pageId ?? defaultPageId) === activePageId)
-      : cfg.widgets;
-    const pageIds = new Set(pageWidgets.map((w) => w.id));
-    const reorderedPageItems = moveNarrowItem(pageWidgets, cfg.narrowLayout, widgetId, delta);
-    const otherPageItems = (cfg.narrowLayout ?? []).filter((item) => !pageIds.has(item.widgetId));
-    const merged = [...reorderedPageItems, ...cloneConfig(otherPageItems)];
+    const merged = computeMovedNarrowLayout(cfg, this.getActivePageId(), widgetId, delta);
     this.store.setNarrowLayout(merged);
     const widget = cfg.widgets.find((w) => w.id === widgetId);
     if (widget) {
@@ -1128,25 +1113,7 @@ export class PallattuDeck {
 
   toggleWidgetNarrowHidden(widgetId: string): DeckNarrowLayoutItem[] {
     const cfg = this.store.getConfig();
-    const activePageId = this.getActivePageId();
-    const defaultPageId = cfg.pages?.[0]?.id ?? null;
-    const pageWidgets = activePageId
-      ? cfg.widgets.filter((w) => (w.pageId ?? defaultPageId) === activePageId)
-      : cfg.widgets;
-    const resolved = resolveNarrowLayout(pageWidgets, cfg.narrowLayout);
-    const pageIds = new Set(pageWidgets.map((w) => w.id));
-    const updatedPageItems: DeckNarrowLayoutItem[] = resolved.map((item, idx) => {
-      const nextHidden =
-        item.widget.id === widgetId ? !item.hiddenOnNarrow : item.hiddenOnNarrow;
-      return {
-        widgetId: item.widget.id,
-        order: idx,
-        ...(item.h !== item.widget.position.h ? { h: item.h } : {}),
-        ...(nextHidden ? { hidden: true } : {}),
-      };
-    });
-    const otherPageItems = (cfg.narrowLayout ?? []).filter((item) => !pageIds.has(item.widgetId));
-    const merged = [...updatedPageItems, ...cloneConfig(otherPageItems)];
+    const merged = computeToggledNarrowHiddenLayout(cfg, this.getActivePageId(), widgetId);
     this.store.setNarrowLayout(merged);
     this.events.emit('change', { config: this.store.getConfig() });
     return cloneConfig(merged);
@@ -1409,33 +1376,11 @@ export class PallattuDeck {
   }
 
   private collectAllWidgetStates(): Record<string, Record<string, unknown>> {
-    const result: Record<string, Record<string, unknown>> = {};
-    for (const [id, st] of this.widgetStates.entries()) {
-      const clean = sanitizeWidgetState(st);
-      if (clean) result[id] = clean;
-    }
-    for (const [id, mounted] of this.mountedWidgets.entries()) {
-      const liveState = mounted.instance?.getState?.();
-      const clean = sanitizeWidgetState(liveState);
-      if (clean) {
-        this.widgetStates.set(id, clean);
-        result[id] = clean;
-      }
-    }
-    return result;
+    return collectLiveWidgetStates(this.widgetStates, this.mountedWidgets);
   }
 
   private seedWidgetStatesFromConfig(config: DeckConfig): void {
-    this.widgetStates.clear();
-    if (!config.activeBookmarkId || !config.bookmarks) return;
-    const activeBm = config.bookmarks.find((b) => b.id === config.activeBookmarkId);
-    if (!activeBm?.widgetStates) return;
-    for (const [widgetId, rawState] of Object.entries(activeBm.widgetStates)) {
-      const clean = sanitizeWidgetState(rawState);
-      if (clean) {
-        this.widgetStates.set(widgetId, clean);
-      }
-    }
+    seedBookmarkWidgetStates(config, this.widgetStates);
   }
 
   saveBookmark(input: {
@@ -1550,12 +1495,7 @@ export class PallattuDeck {
         scope: existing.scope,
       });
     }
-    const updated: DeckBookmarkConfig = {
-      ...cloneConfig(existing),
-      ...(patch.name !== undefined && patch.name.trim() ? { name: patch.name.trim() } : {}),
-      ...(patch.description !== undefined ? { description: patch.description } : {}),
-      updatedAt: new Date().toISOString(),
-    };
+    const updated = buildUpdatedBookmarkMetadata(existing, patch);
     const nextBookmarks = upsertBookmark(cfg.bookmarks, updated);
     this.store.setBookmarks(nextBookmarks, cfg.activeBookmarkId);
     const bmEvent = {
