@@ -9,9 +9,6 @@ import {
   type LayoutItem,
 } from '@pallattu/layout';
 import {
-  applyBackResetBehavior,
-} from './actions.js';
-import {
   buildDefaultWidgetInput,
   computeKeyboardNudgeLayout,
   executeDeckAction,
@@ -19,20 +16,23 @@ import {
   type ActionExecutionDeps,
 } from './action-executor.js';
 import {
-  captureBookmarkSnapshot,
-  computeBookmarkApplication,
-  deleteBookmark,
-  upsertBookmark,
-} from './bookmarks.js';
-import {
   computePaginatedPages,
   groupWidgetsBySection,
   type PaginatedSheet,
 } from './composition.js';
 import {
+  executeApplyBookmark,
+  executeNavigateBack,
+  executeRemoveBookmark,
+  executeResetNavigationPath,
+  executeSaveBookmark,
+  executeUpdateBookmark,
+  type DeckBookmarksDeps,
+  type DeckNavigationDeps,
+} from './deck-bookmarks-nav.js';
+import { DeckDataFacade } from './deck-data-facade.js';
+import {
   buildParameterUpdates,
-  buildUpdatedBookmarkMetadata,
-  collectLiveWidgetStates,
   computeMovedNarrowLayout,
   computeToggledNarrowHiddenLayout,
   seedBookmarkWidgetStates,
@@ -41,7 +41,6 @@ import {
   evaluateVisibilityRule,
   getParameterDisplayLabel,
   resolveParameterValues,
-  resolveQueryWithParameters,
   resolveWidgetWithParameters,
   validateParameterValue,
 } from './parameters.js';
@@ -108,7 +107,6 @@ import type {
   WidgetDefinition,
 } from './types.js';
 import { WidgetRegistry } from '../widgets/registry.js';
-import { renderCompositionBar } from '../ui/composition-bar.js';
 import {
   renderDeckBookmarkBar,
   renderDeckDrillBar,
@@ -116,11 +114,9 @@ import {
   renderDeckToolbar,
   saveStatusText,
 } from '../ui/deck-chrome.js';
-import { renderFilterBar } from '../ui/filter-bar.js';
-import { renderDeckFormulaBar } from '../ui/formula-bar.js';
+import { createDeckDomScaffold } from '../ui/deck-dom-scaffold.js';
+import { renderDeckWorkspace } from '../ui/deck-render-pipeline.js';
 import { renderDeckGrid, type ResolvedWidgetRenderEntry } from '../ui/grid-renderer.js';
-import { renderInspector } from '../ui/inspector.js';
-import { renderParameterBar } from '../ui/parameter-bar.js';
 import {
   applyWidgetCardDecorations,
   mountWidgetCard,
@@ -133,10 +129,7 @@ export class PallattuDeck {
   private events = new EventEmitter<DeckEventMap>();
   private registry = new WidgetRegistry();
   private dataEngine = new DataEngine();
-  private asyncSourcesMeta = new Map<string, AsyncDatasetDefinition>();
-  private asyncDistinctCache = new Map<string, unknown[]>();
-  private asyncDistinctInFlight = new Set<string>();
-  private asyncQueryCache = new Map<string, { expiresAt: number; result: QueryResult }>();
+  private dataFacade: DeckDataFacade;
   private mountedWidgets = new Map<string, MountedWidget>();
 
   private hostEl: HTMLElement | null = null;
@@ -149,7 +142,6 @@ export class PallattuDeck {
   private paramBarEl: HTMLElement | null = null;
   private filterBarEl: HTMLElement | null = null;
   private formulaBarEl: HTMLElement | null = null;
-  private workspaceEl: HTMLElement | null = null;
   private gridEl: HTMLElement | null = null;
   private inspectorEl: HTMLElement | null = null;
   private liveRegionEl: HTMLElement | null = null;
@@ -198,6 +190,13 @@ export class PallattuDeck {
     const initialMode =
       options.capabilities?.allowEdit === false ? 'view' : (options.mode ?? 'view');
     this.store = new DeckStore(initialConfig, initialMode, options.maxHistory ?? 50);
+    this.dataFacade = new DeckDataFacade({
+      dataEngine: this.dataEngine,
+      getConfig: () => this.store.getConfig(),
+      getParameterValues: () => this.getParameterValues(),
+      isMounted: () => Boolean(this.rootEl),
+      onAsyncDistinctLoaded: () => this.render(),
+    });
     this.seedWidgetStatesFromConfig(initialConfig);
     this.showToolbar = options.showToolbar ?? true;
     this.showFormulaBar = options.showFormulaBar ?? true;
@@ -299,106 +298,22 @@ export class PallattuDeck {
     this.saveCoordinator.resume();
 
     this.hostEl = container;
-    this.rootEl = document.createElement('div');
-    this.rootEl.className = 'pd-root';
+    const scaffold = createDeckDomScaffold(this.showToolbar, () => this.closeExplainDrawer());
+    this.rootEl = scaffold.rootEl;
+    this.toolbarEl = scaffold.toolbarEl;
+    this.bookmarkBarEl = scaffold.bookmarkBarEl;
+    this.pageTabsEl = scaffold.pageTabsEl;
+    this.compositionBarEl = scaffold.compositionBarEl;
+    this.drillBarEl = scaffold.drillBarEl;
+    this.paramBarEl = scaffold.paramBarEl;
+    this.filterBarEl = scaffold.filterBarEl;
+    this.formulaBarEl = scaffold.formulaBarEl;
+    this.gridEl = scaffold.gridEl;
+    this.inspectorEl = scaffold.inspectorEl;
+    this.liveRegionEl = scaffold.liveRegionEl;
     this.applyTheme(this.store.getConfig());
-
-    if (this.showToolbar) {
-      this.toolbarEl = document.createElement('header');
-      this.toolbarEl.className = 'pd-toolbar';
-      this.rootEl.appendChild(this.toolbarEl);
-    }
-
-    this.bookmarkBarEl = document.createElement('div');
-    this.bookmarkBarEl.className = 'pd-bookmark-bar';
-    this.bookmarkBarEl.setAttribute('role', 'region');
-    this.bookmarkBarEl.setAttribute('aria-label', 'Saved views and bookmarks');
-    this.bookmarkBarEl.setAttribute('data-pd-bookmark-bar', 'true');
-    this.bookmarkBarEl.style.display = 'none';
-    this.rootEl.appendChild(this.bookmarkBarEl);
-
-    this.pageTabsEl = document.createElement('nav');
-    this.pageTabsEl.className = 'pd-page-tabs';
-    this.pageTabsEl.setAttribute('role', 'tablist');
-    this.pageTabsEl.setAttribute('aria-label', 'Report pages');
-    this.pageTabsEl.setAttribute('data-pd-page-tabs', 'true');
-    this.pageTabsEl.style.display = 'none';
-    this.rootEl.appendChild(this.pageTabsEl);
-
-    this.compositionBarEl = document.createElement('div');
-    this.compositionBarEl.className = 'pd-composition-bar';
-    this.compositionBarEl.setAttribute('role', 'region');
-    this.compositionBarEl.setAttribute('aria-label', 'Page composition and layout');
-    this.compositionBarEl.setAttribute('data-pd-composition-bar', 'true');
-    this.compositionBarEl.style.display = 'none';
-    this.rootEl.appendChild(this.compositionBarEl);
-
-    this.drillBarEl = document.createElement('div');
-    this.drillBarEl.className = 'pd-drill-bar';
-    this.drillBarEl.setAttribute('role', 'navigation');
-    this.drillBarEl.setAttribute('aria-label', 'Drill path navigation');
-    this.drillBarEl.setAttribute('data-pd-drill-bar', 'true');
-    this.drillBarEl.style.display = 'none';
-    this.rootEl.appendChild(this.drillBarEl);
-
-    this.paramBarEl = document.createElement('div');
-    this.paramBarEl.className = 'pd-param-bar';
-    this.paramBarEl.setAttribute('role', 'region');
-    this.paramBarEl.setAttribute('aria-label', 'Dashboard parameters');
-    this.paramBarEl.setAttribute('data-pd-param-bar', 'true');
-    this.paramBarEl.style.display = 'none';
-    this.rootEl.appendChild(this.paramBarEl);
-
-    this.filterBarEl = document.createElement('div');
-    this.filterBarEl.className = 'pd-filter-bar';
-    this.rootEl.appendChild(this.filterBarEl);
-
-    this.formulaBarEl = document.createElement('div');
-    this.formulaBarEl.className = 'pd-formula-bar';
-    this.formulaBarEl.setAttribute('role', 'region');
-    this.formulaBarEl.setAttribute('aria-label', 'Formula bar');
-    this.formulaBarEl.setAttribute('data-pd-formula-bar', 'true');
-    this.formulaBarEl.style.display = 'none';
-    this.rootEl.appendChild(this.formulaBarEl);
-
-    this.workspaceEl = document.createElement('div');
-    this.workspaceEl.className = 'pd-workspace';
-
-    this.gridEl = document.createElement('div');
-    this.gridEl.className = 'pd-grid';
-
-    this.inspectorEl = document.createElement('aside');
-    this.inspectorEl.className = 'pd-inspector';
-
-    this.liveRegionEl = document.createElement('div');
-    this.liveRegionEl.className = 'pd-sr-only';
-    this.liveRegionEl.setAttribute('role', 'status');
-    this.liveRegionEl.setAttribute('aria-live', 'polite');
-    this.liveRegionEl.setAttribute('aria-atomic', 'true');
-
     this.rootEl.addEventListener('keydown', this.handleRootKeyDown);
-    this.workspaceEl.append(this.gridEl, this.inspectorEl);
-
-    const explainBackdropEl = document.createElement('div');
-    explainBackdropEl.className = 'pd-explain-backdrop';
-    explainBackdropEl.hidden = true;
-    explainBackdropEl.style.display = 'none';
-    explainBackdropEl.addEventListener('click', (ev) => {
-      if (ev.target === explainBackdropEl) {
-        this.closeExplainDrawer();
-      }
-    });
-    const explainDrawerEl = document.createElement('div');
-    explainDrawerEl.className = 'pd-explain-drawer';
-    explainDrawerEl.setAttribute('role', 'dialog');
-    explainDrawerEl.setAttribute('aria-modal', 'true');
-    explainDrawerEl.setAttribute('aria-label', 'Explain this number');
-    explainDrawerEl.setAttribute('data-pd-explain-drawer', 'true');
-    explainBackdropEl.appendChild(explainDrawerEl);
-    this.explainController.attachElements(explainBackdropEl, explainDrawerEl);
-
-    this.rootEl.append(this.workspaceEl, explainBackdropEl, this.liveRegionEl);
-
+    this.explainController.attachElements(scaffold.explainBackdropEl, scaffold.explainDrawerEl);
     this.hostEl.appendChild(this.rootEl);
 
     if (typeof ResizeObserver !== 'undefined') {
@@ -499,7 +414,6 @@ export class PallattuDeck {
     this.drillBarEl = null;
     this.paramBarEl = null;
     this.filterBarEl = null;
-    this.workspaceEl = null;
     this.gridEl = null;
     this.inspectorEl = null;
     this.liveRegionEl = null;
@@ -577,16 +491,7 @@ export class PallattuDeck {
    * Returns field schemas for all registered in-memory and async datasets.
    */
   getDatasetSchemas(): Record<string, FieldSchema[]> {
-    const datasetSchemas: Record<string, FieldSchema[]> = {};
-    for (const ds of this.dataEngine.listDatasets()) {
-      datasetSchemas[ds.id] = ds.schema;
-    }
-    for (const [id, meta] of this.asyncSourcesMeta.entries()) {
-      if (meta.schema && meta.schema.length > 0) {
-        datasetSchemas[id] = meta.schema;
-      }
-    }
-    return datasetSchemas;
+    return this.dataFacade.getDatasetSchemas();
   }
 
   /**
@@ -635,7 +540,7 @@ export class PallattuDeck {
   diagnose(): DeckDiagnostic[] {
     const datasetIds = [
       ...this.dataEngine.listDatasets().map((d) => d.id),
-      ...Array.from(this.asyncSourcesMeta.keys()),
+      ...this.dataFacade.listAsyncIds(),
     ];
     return diagnoseDeckConfig(this.store.getConfig(), {
       datasetIds,
@@ -644,9 +549,7 @@ export class PallattuDeck {
   }
 
   registerDataset(dataset: DatasetDefinition): RegisteredDataset {
-    this.asyncSourcesMeta.delete(dataset.id);
-    this.clearAsyncDistinctCache(dataset.id);
-    const registered = this.dataEngine.registerDataset(dataset);
+    const registered = this.dataFacade.registerDataset(dataset);
     if (this.rootEl) {
       this.render();
     }
@@ -654,25 +557,14 @@ export class PallattuDeck {
   }
 
   registerAsyncSource(source: AsyncDatasetDefinition): void {
-    if (!source.id || source.id.trim() === '') {
-      throw new Error('Async source must have a non-empty "id".');
-    }
-    this.asyncSourcesMeta.set(source.id, {
-      ...source,
-      name: source.name ?? source.id,
-      schema: source.schema ? [...source.schema] : [],
-    });
-    this.clearAsyncDistinctCache(source.id);
-    this.dataEngine.registerAsyncSource(source.id, source.query);
+    this.dataFacade.registerAsyncSource(source);
     if (this.rootEl) {
       this.render();
     }
   }
 
   removeDataset(id: string): boolean {
-    const hadMeta = this.asyncSourcesMeta.delete(id);
-    this.clearAsyncDistinctCache(id);
-    const removed = this.dataEngine.removeDataset(id) || hadMeta;
+    const removed = this.dataFacade.removeDataset(id);
     if (removed && this.rootEl) {
       this.render();
     }
@@ -680,7 +572,7 @@ export class PallattuDeck {
   }
 
   isAsyncDataset(datasetId: string): boolean {
-    return this.dataEngine.hasAsyncSource(datasetId);
+    return this.dataFacade.isAsyncDataset(datasetId);
   }
 
   registerRelationship(relationship: DatasetRelationship): void {
@@ -712,17 +604,7 @@ export class PallattuDeck {
   }
 
   invalidateAsyncCache(datasetId?: string): void {
-    this.clearAsyncDistinctCache(datasetId);
-    if (!datasetId) {
-      this.asyncQueryCache.clear();
-      return;
-    }
-    const prefix = `${datasetId}::`;
-    for (const key of [...this.asyncQueryCache.keys()]) {
-      if (key.startsWith(prefix)) {
-        this.asyncQueryCache.delete(key);
-      }
-    }
+    this.dataFacade.invalidateAsyncCache(datasetId);
   }
 
   refreshData(datasetId?: string): void {
@@ -733,7 +615,7 @@ export class PallattuDeck {
   }
 
   updateDatasetRows(id: string, rows: DatasetRow[], schema?: FieldSchema[]): RegisteredDataset {
-    const updated = this.dataEngine.updateDatasetRows(id, rows, schema);
+    const updated = this.dataFacade.updateDatasetRows(id, rows, schema);
     if (this.rootEl) {
       this.render();
     }
@@ -741,67 +623,11 @@ export class PallattuDeck {
   }
 
   getDataset(datasetId: string): RegisteredDataset | undefined {
-    const syncDs = this.dataEngine.getDataset(datasetId);
-    if (syncDs) return syncDs;
-    const asyncMeta = this.asyncSourcesMeta.get(datasetId);
-    if (!asyncMeta) return undefined;
-    return {
-      id: asyncMeta.id,
-      name: asyncMeta.name ?? asyncMeta.id,
-      rows: [],
-      schema: asyncMeta.schema ?? [],
-    };
+    return this.dataFacade.getDataset(datasetId);
   }
 
-  private listAllDatasets(): RegisteredDataset[] {
-    const byId = new Map<string, RegisteredDataset>();
-    for (const ds of this.dataEngine.listDatasets()) {
-      byId.set(ds.id, ds);
-    }
-    for (const meta of this.asyncSourcesMeta.values()) {
-      if (!byId.has(meta.id)) {
-        byId.set(meta.id, {
-          id: meta.id,
-          name: meta.name ?? meta.id,
-          rows: [],
-          schema: meta.schema ?? [],
-        });
-      }
-    }
-    return [...byId.values()];
-  }
-
-  private clearAsyncDistinctCache(datasetId?: string): void {
-    if (!datasetId) {
-      this.asyncDistinctCache.clear();
-      this.asyncDistinctInFlight.clear();
-      return;
-    }
-    const prefix = `${datasetId}::`;
-    for (const key of [...this.asyncDistinctCache.keys()]) {
-      if (key.startsWith(prefix)) this.asyncDistinctCache.delete(key);
-    }
-    for (const key of [...this.asyncDistinctInFlight.keys()]) {
-      if (key.startsWith(prefix)) this.asyncDistinctInFlight.delete(key);
-    }
-  }
-
-  private filterRulesForWidget(
-    datasetId: string,
-    widgetId?: string
-  ): FilterRule[] {
-    return this.store.getConfig().filters.filter((rule) => {
-      if (widgetId && rule.id === widgetId) return false;
-      if (rule.scope === 'widget') {
-        if (!widgetId) return false;
-        return Array.isArray(rule.targetWidgetIds) && rule.targetWidgetIds.includes(widgetId);
-      }
-      if (rule.scope === 'dataset') {
-        const targetDs = rule.targetDatasetId ?? rule.datasetId;
-        return !targetDs || targetDs === datasetId;
-      }
-      return true;
-    });
+  private filterRulesForWidget(datasetId: string, widgetId?: string): FilterRule[] {
+    return this.dataFacade.filterRulesForWidget(datasetId, widgetId);
   }
 
   async queryAsync(
@@ -809,33 +635,7 @@ export class PallattuDeck {
     widgetId?: string,
     signal?: AbortSignal
   ): Promise<QueryResult> {
-    const resolvedSpec = resolveQueryWithParameters(spec, this.getParameterValues());
-    const globalFilters = this.filterRulesForWidget(resolvedSpec.datasetId, widgetId);
-    const meta = this.asyncSourcesMeta.get(resolvedSpec.datasetId);
-    const ttl = meta?.cacheTtlMs ?? 0;
-    const cacheKey =
-      ttl > 0
-        ? `${resolvedSpec.datasetId}::${JSON.stringify(resolvedSpec)}::${JSON.stringify(globalFilters)}`
-        : null;
-
-    if (cacheKey) {
-      const cached = this.asyncQueryCache.get(cacheKey);
-      if (cached && cached.expiresAt > Date.now()) {
-        return cached.result;
-      }
-    }
-
-    const result = await this.dataEngine.queryAsync(resolvedSpec, globalFilters, { signal });
-    if (cacheKey) {
-      this.asyncQueryCache.set(cacheKey, {
-        expiresAt: Date.now() + ttl,
-        result,
-      });
-    }
-    if (meta && (!meta.schema || meta.schema.length === 0) && result.schema.length > 0) {
-      meta.schema = [...result.schema];
-    }
-    return result;
+    return this.dataFacade.queryAsync(spec, widgetId, signal);
   }
 
   getDataEngine(): DataEngine {
@@ -843,13 +643,11 @@ export class PallattuDeck {
   }
 
   query(spec: QuerySpec, widgetId?: string): QueryResult {
-    const resolvedSpec = resolveQueryWithParameters(spec, this.getParameterValues());
-    const activeFilters = this.filterRulesForWidget(resolvedSpec.datasetId, widgetId);
-    return this.dataEngine.query(resolvedSpec, activeFilters);
+    return this.dataFacade.query(spec, widgetId);
   }
 
   getDistinctValues(datasetId: string, field: string): unknown[] {
-    return this.dataEngine.getDistinctValues(datasetId, field, this.store.getConfig().filters);
+    return this.dataFacade.getDistinctValues(datasetId, field);
   }
 
   registerWidget(definition: WidgetDefinition): void {
@@ -903,12 +701,8 @@ export class PallattuDeck {
     const mounted = this.mountedWidgets.get(id);
     if (!widget || !mounted) return;
     const dsId = widget.query?.datasetId ?? widget.datasetId;
-    if (dsId && this.asyncSourcesMeta.has(dsId)) {
-      for (const key of Array.from(this.asyncQueryCache.keys())) {
-        if (key.startsWith(`${dsId}:`)) {
-          this.asyncQueryCache.delete(key);
-        }
-      }
+    if (dsId) {
+      this.dataFacade.invalidateDatasetQueryCacheForWidget(dsId);
     }
     mounted.instance?.update?.(widget, this.store.getMode());
     this.announce(`Refreshed ${widget.title} widget.`);
@@ -1398,12 +1192,65 @@ export class PallattuDeck {
     return cfg.activeBookmarkId;
   }
 
-  private collectAllWidgetStates(): Record<string, Record<string, unknown>> {
-    return collectLiveWidgetStates(this.widgetStates, this.mountedWidgets);
-  }
-
   private seedWidgetStatesFromConfig(config: DeckConfig): void {
     seedBookmarkWidgetStates(config, this.widgetStates);
+  }
+
+  private getBookmarksDeps(): DeckBookmarksDeps {
+    return {
+      getConfig: () => this.store.getConfig(),
+      getActivePageId: () => this.getActivePageId(),
+      getParameterValues: () => this.getParameterValues(),
+      getBookmarks: () => this.getBookmarks(),
+      getActiveBookmarkId: () => this.getActiveBookmarkId(),
+      getWidgetStatesMap: () => this.widgetStates,
+      getMountedWidgets: () => this.mountedWidgets,
+      closeBookmarkForm: () => {
+        this.bookmarkFormOpen = false;
+      },
+      setBookmarksStore: (bookmarks, activeId) => this.store.setBookmarks(bookmarks, activeId),
+      applyBookmarkStoreState: (pageId, filters, bookmarkId, parameterValues) =>
+        this.store.applyBookmarkState(pageId, filters, bookmarkId, parameterValues),
+      clearNavigationStack: () => {
+        this.navigationStack = [];
+      },
+      emitBookmarkChange: (bmEvent) => {
+        this.events.emit('bookmarkChange', bmEvent);
+        this.onBookmarkChange?.(bmEvent);
+      },
+      emitFilterChange: (filters) => this.events.emit('filterChange', { filters }),
+      emitParameterChange: (values) => {
+        const paramPayload = { values };
+        this.events.emit('parameterChange', paramPayload);
+        this.onParameterChange?.(paramPayload);
+      },
+      emitNavigationChange: (stack, activePageId) =>
+        this.events.emit('navigationChange', { stack, activePageId }),
+      emitChange: () => this.events.emit('change', { config: this.store.getConfig() }),
+      announce: (message) => this.announce(message),
+    };
+  }
+
+  private getNavigationDeps(): DeckNavigationDeps {
+    return {
+      getConfig: () => this.store.getConfig(),
+      getActivePageId: () => this.getActivePageId(),
+      getNavigationStack: () => this.getNavigationStack(),
+      popNavigationEntry: () => this.navigationStack.pop(),
+      clearNavigationStack: () => {
+        this.navigationStack = [];
+      },
+      peekFirstNavigationEntry: () => this.navigationStack[0],
+      setActivePageStore: (pageId, filters) => this.store.setActivePage(pageId, filters),
+      getDrillBarEl: () => this.drillBarEl,
+      getPageTabsEl: () => this.pageTabsEl,
+      getMountedWidgets: () => this.mountedWidgets,
+      emitFilterChange: (filters) => this.events.emit('filterChange', { filters }),
+      emitNavigationChange: (stack, activePageId) =>
+        this.events.emit('navigationChange', { stack, activePageId }),
+      emitChange: () => this.events.emit('change', { config: this.store.getConfig() }),
+      announce: (message) => this.announce(message),
+    };
   }
 
   saveBookmark(input: {
@@ -1412,142 +1259,22 @@ export class PallattuDeck {
     description?: string;
     scope?: DeckBookmarkScope;
   }): DeckBookmarkConfig {
-    const trimmed = input.name.trim();
-    if (!trimmed) {
-      throw new Error('Bookmark name must be a non-empty string.');
-    }
-    const cfg = this.store.getConfig();
-    const id =
-      input.id?.trim() ||
-      `view-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`;
-    const existing = cfg.bookmarks?.find((b) => b.id === id);
-    const snapshot = captureBookmarkSnapshot({
-      id,
-      name: trimmed,
-      description: input.description ?? existing?.description,
-      activePageId: this.getActivePageId(),
-      filters: cfg.filters,
-      widgetStates: this.collectAllWidgetStates(),
-      ...(cfg.parameters && cfg.parameters.length > 0
-        ? { parameterValues: this.getParameterValues() }
-        : {}),
-      scope: input.scope ?? existing?.scope,
-      existingCreatedAt: existing?.createdAt,
-    });
-    const nextBookmarks = upsertBookmark(cfg.bookmarks, snapshot);
-    this.bookmarkFormOpen = false;
-    this.store.setBookmarks(nextBookmarks, snapshot.id);
-    const bmEvent = {
-      bookmarks: this.getBookmarks(),
-      activeBookmarkId: snapshot.id,
-    };
-    this.events.emit('bookmarkChange', bmEvent);
-    this.onBookmarkChange?.(bmEvent);
-    this.events.emit('change', { config: this.store.getConfig() });
-    this.announce(`Saved view ${snapshot.name}.`);
-    return cloneConfig(snapshot);
+    return executeSaveBookmark(input, this.getBookmarksDeps());
   }
 
   applyBookmark(bookmarkId: string): DeckBookmarkConfig | null {
-    const cfg = this.store.getConfig();
-    const bookmark = cfg.bookmarks?.find((b) => b.id === bookmarkId);
-    if (!bookmark) return null;
-
-    this.navigationStack = [];
-    const { nextActivePageId, nextFilters, nextWidgetStates, nextParameterValues } =
-      computeBookmarkApplication(cfg, bookmark);
-
-    if (nextWidgetStates !== null) {
-      this.widgetStates.clear();
-      for (const [wId, st] of Object.entries(nextWidgetStates)) {
-        this.widgetStates.set(wId, cloneConfig(st));
-      }
-    }
-
-    this.store.applyBookmarkState(
-      nextActivePageId,
-      nextFilters,
-      bookmark.id,
-      nextParameterValues
-    );
-
-    if (nextWidgetStates !== null) {
-      for (const [wId, mounted] of this.mountedWidgets.entries()) {
-        const targetState = nextWidgetStates[wId];
-        if (targetState) {
-          mounted.instance?.setState?.(cloneConfig(targetState));
-        } else {
-          mounted.instance?.resetState?.();
-        }
-      }
-    }
-
-    this.events.emit('filterChange', { filters: cloneConfig(nextFilters) });
-    if (nextParameterValues) {
-      const paramPayload = { values: this.getParameterValues() };
-      this.events.emit('parameterChange', paramPayload);
-      this.onParameterChange?.(paramPayload);
-    }
-    this.events.emit('navigationChange', {
-      stack: [],
-      activePageId: this.getActivePageId(),
-    });
-    const bmEvent = {
-      bookmarks: this.getBookmarks(),
-      activeBookmarkId: bookmark.id,
-    };
-    this.events.emit('bookmarkChange', bmEvent);
-    this.onBookmarkChange?.(bmEvent);
-    this.events.emit('change', { config: this.store.getConfig() });
-    this.announce(`Switched to view ${bookmark.name}.`);
-    return cloneConfig(bookmark);
+    return executeApplyBookmark(bookmarkId, this.getBookmarksDeps());
   }
 
   updateBookmark(
     bookmarkId: string,
     patch: { name?: string; description?: string; captureCurrent?: boolean } = {}
   ): DeckBookmarkConfig | null {
-    const cfg = this.store.getConfig();
-    const existing = cfg.bookmarks?.find((b) => b.id === bookmarkId);
-    if (!existing) return null;
-    if (patch.captureCurrent !== false) {
-      return this.saveBookmark({
-        id: existing.id,
-        name: patch.name?.trim() || existing.name,
-        description: patch.description ?? existing.description,
-        scope: existing.scope,
-      });
-    }
-    const updated = buildUpdatedBookmarkMetadata(existing, patch);
-    const nextBookmarks = upsertBookmark(cfg.bookmarks, updated);
-    this.store.setBookmarks(nextBookmarks, cfg.activeBookmarkId);
-    const bmEvent = {
-      bookmarks: this.getBookmarks(),
-      activeBookmarkId: this.getActiveBookmarkId(),
-    };
-    this.events.emit('bookmarkChange', bmEvent);
-    this.onBookmarkChange?.(bmEvent);
-    const paramPayload = { values: this.getParameterValues() };
-    this.events.emit('parameterChange', paramPayload);
-    this.onParameterChange?.(paramPayload);
-    this.events.emit('change', { config: this.store.getConfig() });
-    return cloneConfig(updated);
+    return executeUpdateBookmark(bookmarkId, patch, this.getBookmarksDeps());
   }
 
   removeBookmark(bookmarkId: string): boolean {
-    const cfg = this.store.getConfig();
-    const { nextBookmarks, removed } = deleteBookmark(cfg.bookmarks, bookmarkId);
-    if (!removed) return false;
-    const nextActive = cfg.activeBookmarkId === bookmarkId ? undefined : cfg.activeBookmarkId;
-    this.store.setBookmarks(nextBookmarks, nextActive);
-    const bmEvent = {
-      bookmarks: this.getBookmarks(),
-      activeBookmarkId: nextActive ?? null,
-    };
-    this.events.emit('bookmarkChange', bmEvent);
-    this.onBookmarkChange?.(bmEvent);
-    this.events.emit('change', { config: this.store.getConfig() });
-    return true;
+    return executeRemoveBookmark(bookmarkId, this.getBookmarksDeps());
   }
 
   exportConfig(): DeckConfig {
@@ -1598,56 +1325,11 @@ export class PallattuDeck {
   }
 
   navigateBack(overrideResetBehavior?: DeckActionResetBehavior): DeckNavigationEntry | null {
-    const entry = this.navigationStack.pop();
-    if (!entry) return null;
-
-    const cfg = this.store.getConfig();
-    const nextFilters = applyBackResetBehavior(cfg.filters, entry, overrideResetBehavior);
-    const hasOriginPage =
-      entry.fromPageId !== null && Boolean(cfg.pages?.some((p) => p.id === entry.fromPageId));
-    const targetPageId = hasOriginPage ? entry.fromPageId! : '';
-
-    this.store.setActivePage(targetPageId, nextFilters);
-    const nextActiveId = this.getActivePageId();
-    this.events.emit('filterChange', { filters: nextFilters });
-    this.events.emit('navigationChange', {
-      stack: this.getNavigationStack(),
-      activePageId: nextActiveId,
-    });
-    this.events.emit('change', { config: this.store.getConfig() });
-
-    const fromPageTitle =
-      cfg.pages?.find((p) => p.id === nextActiveId)?.title ?? 'origin page';
-    this.announce(`Returned to ${fromPageTitle}.`);
-
-    if (this.navigationStack.length > 0) {
-      this.drillBarEl?.querySelector<HTMLElement>('[data-pd-drill-back="true"]')?.focus();
-    } else if (entry.sourceWidgetId && this.mountedWidgets.has(entry.sourceWidgetId)) {
-      this.mountedWidgets.get(entry.sourceWidgetId)?.cardEl.focus();
-    } else if (nextActiveId) {
-      this.pageTabsEl?.querySelector<HTMLElement>(`[data-pd-page-id="${nextActiveId}"]`)?.focus();
-    }
-
-    return cloneConfig(entry);
+    return executeNavigateBack(overrideResetBehavior, this.getNavigationDeps());
   }
 
   resetNavigationPath(): void {
-    if (this.navigationStack.length === 0) return;
-    const rootEntry = this.navigationStack[0]!;
-    this.navigationStack = [];
-    const cfg = this.store.getConfig();
-    const nextFilters = cloneConfig(rootEntry.originFilters);
-    const hasRootPage =
-      rootEntry.fromPageId !== null && Boolean(cfg.pages?.some((p) => p.id === rootEntry.fromPageId));
-    this.store.setActivePage(hasRootPage ? rootEntry.fromPageId! : '', nextFilters);
-    const nextActiveId = this.getActivePageId();
-    this.events.emit('filterChange', { filters: nextFilters });
-    this.events.emit('navigationChange', {
-      stack: [],
-      activePageId: nextActiveId,
-    });
-    this.events.emit('change', { config: this.store.getConfig() });
-    this.announce('Reset drill path and restored original context.');
+    executeResetNavigationPath(this.getNavigationDeps());
   }
 
   private getActionExecutionDeps(): ActionExecutionDeps {
@@ -1834,254 +1516,77 @@ export class PallattuDeck {
   }
 
   private render(options?: { skipInspector?: boolean }): void {
-    if (!this.rootEl || !this.gridEl) return;
-
-    const { config, mode, selectedWidgetId } = this.store.getState();
-    this.rootEl.dataset.mode = mode;
-    this.applyTheme(config);
-
-    const autoColumns = computeResponsiveColumns(this.gridEl.clientWidth, config.layout.columns);
-    const effectiveColumns =
-      this.layoutViewport === 'narrow'
-        ? 1
-        : this.layoutViewport === 'desktop'
-          ? config.layout.columns
-          : autoColumns;
-    this.activeColumns = effectiveColumns;
-
-    if (
-      this.layoutViewport === 'narrow' ||
-      (this.layoutViewport === 'auto' && effectiveColumns === 1)
-    ) {
-      this.rootEl.dataset.pdViewport = 'narrow';
-    } else if (this.layoutViewport === 'desktop') {
-      this.rootEl.dataset.pdViewport = 'desktop';
-    } else {
-      delete this.rootEl.dataset.pdViewport;
-    }
-
-    if (this.printPreview) {
-      this.rootEl.dataset.pdPrintPreview = 'true';
-    } else {
-      delete this.rootEl.dataset.pdPrintPreview;
-    }
-
-    this.gridEl.style.setProperty('--pd-columns', String(effectiveColumns));
-    this.gridEl.style.setProperty('--pd-row-height', `${config.layout.rowHeight}px`);
-    this.gridEl.style.setProperty('--pd-gap', `${config.layout.gap}px`);
-
-    const resolvedParams = resolveParameterValues(config.parameters, config.parameterValues);
-    const activePageId = this.getActivePageId();
-    const defaultPageId = config.pages?.[0]?.id ?? null;
-    const pageSections = (config.sections ?? []).filter(
-      (s) => !activePageId || (s.pageId ?? defaultPageId) === activePageId
-    );
-    const hasPageSections = pageSections.length > 0;
-
-    this.layoutController?.setMetrics({ ...config.layout, columns: effectiveColumns });
-    this.layoutController?.setEnabled(
-      mode === 'edit' && effectiveColumns > 1 && !this.printPreview && !hasPageSections
-    );
-
-    if (this.toolbarEl) {
-      this.renderToolbar(config, mode);
-    }
-
-    if (this.bookmarkBarEl) {
-      this.renderBookmarkBar(config, mode);
-    }
-
-    if (this.pageTabsEl) {
-      this.renderPageTabs(config, mode);
-    }
-
-    const pageWidgets = activePageId
-      ? config.widgets.filter((w) => (w.pageId ?? defaultPageId) === activePageId)
-      : config.widgets;
-    const resolvedWidgets = pageWidgets
-      .map((w) => resolveWidgetWithParameters(w, config.parameters, resolvedParams))
-      .filter((entry) => mode === 'edit' || entry.visible);
-
-    const visibleGroups = groupWidgetsBySection(
-      resolvedWidgets.map((r) => r.widget),
-      config.sections,
-      activePageId,
-      defaultPageId
-    ).filter(
-      (group) =>
-        !group.section ||
-        mode === 'edit' ||
-        evaluateVisibilityRule(group.section.visibleWhen, resolvedParams)
-    );
-
-    const previewSheets =
-      this.printPreview || config.pagination
-        ? computePaginatedPages({
-            title: config.title,
-            sections: visibleGroups,
-            pagination: config.pagination,
-          })
-        : [];
-
-    if (this.compositionBarEl) {
-      renderCompositionBar(this.compositionBarEl, config, {
-        mode,
-        viewport: this.layoutViewport,
-        printPreview: this.printPreview,
-        pageCount: previewSheets.length || 1,
-        onViewportChange: (vp) => this.setLayoutViewport(vp),
-        onTogglePrintPreview: () => this.setPrintPreview(!this.printPreview),
-        onPrint: () => {
-          if (typeof window !== 'undefined' && typeof window.print === 'function') {
-            window.print();
-          }
-        },
-        onAddSection: () => {
-          const count = (this.store.getConfig().sections ?? []).length + 1;
-          this.addSection({
-            id: `sec-${Date.now().toString(36)}-${count}`,
-            title: `Section ${count}`,
-            ...(activePageId ? { pageId: activePageId } : {}),
-            collapsible: true,
-          });
-        },
-      });
-    }
-
-    if (this.drillBarEl) {
-      this.renderDrillBar(config);
-    }
-
-    if (this.paramBarEl) {
-      renderParameterBar(this.paramBarEl, config.parameters ?? [], resolvedParams, {
-        mode,
-        onParameterChange: (paramId, value) => this.setParameterValue(paramId, value),
-        onResetParameters: () => this.resetParameters(),
-        onAddParameter: (param) => this.addParameter(param),
-        onRemoveParameter: (paramId) => this.removeParameter(paramId),
-      });
-    }
-
-    if (this.filterBarEl) {
-      renderFilterBar(
-        this.filterBarEl,
-        config.filterControls ?? [],
-        config.filters,
-        {
-          mode,
-          datasets: this.listAllDatasets(),
-          getDistinctValues: (datasetId, field) => {
-            if (!this.isAsyncDataset(datasetId)) {
-              return this.dataEngine.getDistinctValues(datasetId, field);
-            }
-            const cacheKey = `${datasetId}::${field}`;
-            const cached = this.asyncDistinctCache.get(cacheKey);
-            if (cached) return cached;
-            const meta = this.asyncSourcesMeta.get(datasetId);
-            if (meta?.getDistinctValues && !this.asyncDistinctInFlight.has(cacheKey)) {
-              this.asyncDistinctInFlight.add(cacheKey);
-              void Promise.resolve(meta.getDistinctValues(field, config.filters))
-                .then((values) => {
-                  this.asyncDistinctInFlight.delete(cacheKey);
-                  if (!this.rootEl || !this.asyncSourcesMeta.has(datasetId)) return;
-                  this.asyncDistinctCache.set(cacheKey, values);
-                  this.render();
-                })
-                .catch(() => {
-                  this.asyncDistinctInFlight.delete(cacheKey);
-                });
-            }
-            return [];
-          },
-          onFilterChange: (controlId, rule) => {
-            const next = this.store.getConfig().filters.filter((f) => f.id !== controlId);
-            if (rule) {
-              next.push({
-                ...rule,
-                provenance: rule.provenance ?? { source: 'filter-bar' },
-              });
-            }
-            this.setFilters(next);
-          },
-          onRemoveActiveFilter: (rule) => {
-            const next = this.store
-              .getConfig()
-              .filters.filter((f) => f !== rule && (!rule.id || f.id !== rule.id));
-            this.setFilters(next);
-          },
-          onClearAllFilters: () => this.clearFilters(),
-          onAddFilterControl: (control) => this.addFilterControl(control),
-          onRemoveFilterControl: (controlId) => this.removeFilterControl(controlId),
+    renderDeckWorkspace({
+      rootEl: this.rootEl,
+      gridEl: this.gridEl,
+      toolbarEl: this.toolbarEl,
+      bookmarkBarEl: this.bookmarkBarEl,
+      pageTabsEl: this.pageTabsEl,
+      compositionBarEl: this.compositionBarEl,
+      drillBarEl: this.drillBarEl,
+      paramBarEl: this.paramBarEl,
+      filterBarEl: this.filterBarEl,
+      formulaBarEl: this.formulaBarEl,
+      inspectorEl: this.inspectorEl,
+      state: this.store.getState(),
+      layoutViewport: this.layoutViewport,
+      printPreview: this.printPreview,
+      showFormulaBar: this.showFormulaBar,
+      skipInspector: Boolean(options?.skipInspector),
+      dataFacade: this.dataFacade,
+      layoutController: this.layoutController,
+      mountedWidgets: this.mountedWidgets,
+      setActiveColumns: (columns) => {
+        this.activeColumns = columns;
+      },
+      applyTheme: (cfg) => this.applyTheme(cfg),
+      getActivePageId: () => this.getActivePageId(),
+      getConfig: () => this.store.getConfig(),
+      getRelationships: () => this.getRelationships(),
+      renderToolbar: (cfg, mode) => this.renderToolbar(cfg, mode),
+      renderBookmarkBar: (cfg, mode) => this.renderBookmarkBar(cfg, mode),
+      renderPageTabs: (cfg, mode) => this.renderPageTabs(cfg, mode),
+      renderDrillBar: (cfg) => this.renderDrillBar(cfg),
+      renderWidgets: (resolved, mode, selId, cols, groups, sheets) =>
+        this.renderWidgets(resolved, mode, selId, cols, groups, sheets),
+      onViewportChange: (vp) => this.setLayoutViewport(vp),
+      onTogglePrintPreview: () => this.setPrintPreview(!this.printPreview),
+      onAddSection: (sec) => this.addSection(sec),
+      onParameterChange: (paramId, value) => this.setParameterValue(paramId, value),
+      onResetParameters: () => this.resetParameters(),
+      onAddParameter: (param) => this.addParameter(param),
+      onRemoveParameter: (paramId) => this.removeParameter(paramId),
+      onSetFilters: (filters) => this.setFilters(filters),
+      onClearFilters: () => this.clearFilters(),
+      onAddFilterControl: (control) => this.addFilterControl(control),
+      onRemoveFilterControl: (controlId) => this.removeFilterControl(controlId),
+      onUpdateWidget: (widgetId, patch) => this.updateWidget(widgetId, patch),
+      onAddAction: (action) => this.addAction(action),
+      onRemoveAction: (actionId) => this.removeAction(actionId),
+      onAddRelationship: (rel) => this.addConfigRelationship(rel),
+      previewQuery: (spec) => {
+        try {
+          return { ok: true as const, result: this.dataEngine.query(spec) };
+        } catch (err) {
+          return {
+            ok: false as const,
+            error: err instanceof Error ? err.message : String(err),
+          };
         }
-      );
-    }
-
-    const selectedWidget =
-      mode === 'edit' && selectedWidgetId
-        ? config.widgets.find((w) => w.id === selectedWidgetId) ?? null
-        : null;
-
-    if (this.formulaBarEl && !options?.skipInspector) {
-      renderDeckFormulaBar(
-        this.formulaBarEl,
-        {
-          enabled: this.showFormulaBar,
-          mode,
-          widget: selectedWidget,
-          datasets: this.listAllDatasets(),
-          relationships: this.getRelationships(),
-        },
-        {
-          onUpdateWidget: (widgetId, patch) => this.updateWidget(widgetId, patch),
+      },
+      onDuplicateWidget: (widgetId) => {
+        this.duplicateWidget(widgetId);
+      },
+      onRemoveWidgetWithFocusRestore: (widgetId) => this.removeWidgetWithFocusRestore(widgetId),
+      onCloseInspector: () => {
+        const prevId = this.store.getState().selectedWidgetId;
+        this.store.selectWidget(null);
+        this.events.emit('widgetSelect', { widgetId: null });
+        if (prevId) {
+          this.mountedWidgets.get(prevId)?.cardEl.focus();
         }
-      );
-    }
-
-    this.renderWidgets(
-      resolvedWidgets,
-      mode,
-      selectedWidgetId,
-      effectiveColumns,
-      visibleGroups,
-      previewSheets
-    );
-
-    if (this.inspectorEl && !options?.skipInspector) {
-      renderInspector(this.inspectorEl, selectedWidget, {
-        datasets: this.listAllDatasets(),
-        relationships: this.getRelationships(),
-        pages: config.pages ?? [],
-        sections: pageSections,
-        parameters: config.parameters ?? [],
-        actions: config.actions ?? [],
-        onAddAction: (action) => this.addAction(action),
-        onRemoveAction: (actionId) => this.removeAction(actionId),
-        onAddRelationship: (rel) => this.addConfigRelationship(rel),
-        previewQuery: (spec) => {
-          try {
-            return { ok: true as const, result: this.dataEngine.query(spec) };
-          } catch (err) {
-            return {
-              ok: false as const,
-              error: err instanceof Error ? err.message : String(err),
-            };
-          }
-        },
-        onUpdate: (widgetId, patch) => this.updateWidget(widgetId, patch),
-        onDuplicate: (widgetId) => {
-          this.duplicateWidget(widgetId);
-        },
-        onRemove: (widgetId) => this.removeWidgetWithFocusRestore(widgetId),
-        onClose: () => {
-          const prevId = this.store.getState().selectedWidgetId;
-          this.store.selectWidget(null);
-          this.events.emit('widgetSelect', { widgetId: null });
-          if (prevId) {
-            this.mountedWidgets.get(prevId)?.cardEl.focus();
-          }
-        },
-      });
-    }
+      },
+    });
   }
 
   private renderPageTabs(config: DeckConfig, mode: DeckMode): void {
@@ -2191,7 +1696,7 @@ export class PallattuDeck {
       const dsId = widget.query?.datasetId ?? widget.datasetId;
       updateWidgetCardChrome(mounted.cardEl, widget, mode, selectedWidgetId, {
         explainable: this.isWidgetExplainable(widget),
-        isAsync: Boolean(dsId && this.asyncSourcesMeta.has(dsId)),
+        isAsync: Boolean(dsId && this.dataFacade.hasAsyncMeta(dsId)),
       });
       mounted.instance?.update?.(widget, mode);
     }
