@@ -9,7 +9,13 @@ export {
   type EvaluatedIconBadge,
 } from './conditional-format.js';
 export { buildTablePrintHtml, toCsv, type ToCsvOptions } from './csv.js';
-export { toXlsx } from './xlsx.js';
+export { toMultiSheetXlsx, toXlsx } from './xlsx.js';
+export {
+  resolveDetailTableColumns,
+  resolveDetailTableRows,
+  renderDetailTablePanel,
+  type DetailTableInstanceLike,
+} from './detail-table.js';
 export {
   EditHistoryStack,
   applyChangesToRows,
@@ -92,6 +98,7 @@ export type {
   TableCustomAggFunc,
   TableDensity,
   TableDetailRenderer,
+  TableDetailTableOptions,
   TableFilterExpression,
   TableDirection,
   TableDraftCellChange,
@@ -133,4 +140,5 @@ export type {
   TableValueFormat,
   TableValueGetter,
   TableXlsxExportOptions,
+  TableXlsxSheetInput,
 } from './types.js';

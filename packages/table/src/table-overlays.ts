@@ -167,7 +167,7 @@ export function openTableContextMenu(
             }
           },
         },
-        ...(params.options.detailRenderer
+        ...(params.options.detailRenderer || params.options.detailTable
           ? [
               {
                 id: 'toggle-detail',

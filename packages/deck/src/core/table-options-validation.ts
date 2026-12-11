@@ -349,5 +349,18 @@ export function validateTableWidgetOptions(
     }
   }
 
+  if (options.detailTable !== undefined) {
+    if (!isPlainObj(options.detailTable)) {
+      errors.push(`${path}.detailTable: must be an object.`);
+    } else if (
+      options.detailTable.height !== undefined &&
+      (typeof options.detailTable.height !== 'number' ||
+        !Number.isFinite(options.detailTable.height) ||
+        options.detailTable.height <= 0)
+    ) {
+      errors.push(`${path}.detailTable.height: must be a positive number.`);
+    }
+  }
+
   validateConditionalFormatsOption(options.conditionalFormats, path, errors);
 }

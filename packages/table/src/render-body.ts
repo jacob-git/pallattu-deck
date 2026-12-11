@@ -62,6 +62,12 @@ export interface TableViewportContext {
   getColumnWidth: (col: TableColumn) => number;
   getRowKey: (row: TableRow, fallbackIndex: number) => string;
   registerCleanup: (fn: () => void) => void;
+  expandedDetailKeys?: ReadonlySet<string>;
+  onToggleRowDetail?: (rowKey: string) => void;
+  renderDetailTable?: (
+    row: TableRow,
+    rowKey: string
+  ) => { element: HTMLElement; destroy: () => void } | null;
   onToggleGroup: (groupKey: string) => void;
   onToggleRowSelect: (rowKey: string, checked: boolean) => void;
   onRowActivate: (displayIndex: number, row: TableRow, dataIndex: number) => void;
@@ -224,6 +230,12 @@ export function renderTableViewport(ctx: TableViewportContext): void {
         } else {
           rowEl.appendChild(rendered.element);
           if (rendered.destroy) ctx.registerCleanup(rendered.destroy);
+        }
+      } else if (ctx.renderDetailTable) {
+        const rendered = ctx.renderDetailTable(entry.row, entry.rowKey);
+        if (rendered) {
+          rowEl.appendChild(rendered.element);
+          ctx.registerCleanup(rendered.destroy);
         }
       }
       fragment.appendChild(rowEl);
@@ -687,6 +699,37 @@ export function renderTableViewport(ctx: TableViewportContext): void {
             window.addEventListener('pointerup', onUp);
           });
           cell.appendChild(handle);
+        }
+
+        if (
+          colIdx === 0 &&
+          !isPivotSubtotal &&
+          ctx.options.detailTable &&
+          ctx.options.detailTable.showToggleButton !== false &&
+          ctx.onToggleRowDetail
+        ) {
+          const isExpanded = Boolean(ctx.expandedDetailKeys?.has(rowKey));
+          const detailBtn = document.createElement('button');
+          detailBtn.type = 'button';
+          detailBtn.className = 'pt-detail-toggle';
+          detailBtn.textContent = isExpanded ? '▾' : '▸';
+          detailBtn.setAttribute('aria-expanded', String(isExpanded));
+          detailBtn.setAttribute(
+            'aria-label',
+            `${isExpanded ? 'Collapse' : 'Expand'} details for ${rowKey}`
+          );
+          detailBtn.setAttribute('data-pt-detail-toggle', rowKey);
+          detailBtn.style.border = 'none';
+          detailBtn.style.background = 'transparent';
+          detailBtn.style.cursor = 'pointer';
+          detailBtn.style.marginInlineEnd = '6px';
+          detailBtn.style.padding = '0 3px';
+          detailBtn.style.color = 'inherit';
+          detailBtn.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            ctx.onToggleRowDetail?.(rowKey);
+          });
+          cell.appendChild(detailBtn);
         }
 
         if (colIdx === 0 && entry.treeDepth !== undefined) {

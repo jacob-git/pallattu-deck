@@ -103,6 +103,12 @@ export interface TableBodyRenderDeps {
   getColumnWidth: (col: TableColumn) => number;
   getDisplayRowKey: (row: TableRow, idx: number) => string;
   registerCleanup: (fn: () => void) => void;
+  expandedDetailKeys?: ReadonlySet<string>;
+  onToggleRowDetail?: (rowKey: string) => void;
+  renderDetailTable?: (
+    row: TableRow,
+    rowKey: string
+  ) => { element: HTMLElement; destroy: () => void } | null;
   onToggleGroup: (groupKey: string) => void;
   onToggleRowSelect: (rowKey: string, checked: boolean) => void;
   onMoveRowTo: (sourceRowKey: string, targetRowKey: string) => void;
@@ -366,6 +372,9 @@ export function renderTableBodySection(deps: TableBodyRenderDeps): void {
     getColumnWidth: deps.getColumnWidth,
     getRowKey: deps.getDisplayRowKey,
     registerCleanup: deps.registerCleanup,
+    expandedDetailKeys: deps.expandedDetailKeys,
+    onToggleRowDetail: deps.onToggleRowDetail,
+    renderDetailTable: deps.renderDetailTable,
     onToggleGroup: deps.onToggleGroup,
     onToggleRowSelect: deps.onToggleRowSelect,
     onMoveRowTo: deps.onMoveRowTo,

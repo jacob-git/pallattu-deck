@@ -14,6 +14,7 @@ import {
   prepareConditionalFormatContext,
   type ConditionalFormatContext,
 } from './conditional-format.js';
+import { renderDetailTablePanel } from './detail-table.js';
 import { withTableLocale } from './format.js';
 import { resolveTableMessages, type ResolvedTableMessages } from './messages.js';
 import {
@@ -2212,7 +2213,9 @@ export class PallattuTable {
       getColumnWidth: (col) => this.getColumnWidth(col),
       baseRowHeight: this.rowHeight,
       autoRowHeight: this.options.autoRowHeight,
-      detailRowHeight: this.options.detailRowHeight,
+      detailRowHeight:
+        this.options.detailRowHeight ??
+        (this.options.detailTable ? Math.max(80, Math.round(this.options.detailTable.height ?? 180)) + 14 : undefined),
       getRowHeight: this.options.getRowHeight,
     });
     this.spacerEl.style.height = `${this.rowLayout.totalHeight}px`;
@@ -2766,6 +2769,20 @@ export class PallattuTable {
       getColumnWidth: (col) => this.getColumnWidth(col),
       getDisplayRowKey: (row, idx) => this.getDisplayRowKey(row, idx),
       registerCleanup: (fn) => this.activeCellCleanups.push(fn),
+      expandedDetailKeys: this.expandedDetailKeys,
+      onToggleRowDetail: (rk) => this.toggleRowDetail(rk),
+      renderDetailTable: this.options.detailTable
+        ? (row, rowKey) =>
+            renderDetailTablePanel({
+              parentRow: row,
+              parentRowKey: rowKey,
+              config: this.options.detailTable!,
+              theme: this.options.theme,
+              dir: this.options.dir,
+              locale: this.options.locale,
+              createChildTable: (container, opts) => new PallattuTable(container, opts),
+            })
+        : undefined,
       onToggleGroup: (groupKey) => this.toggleGroup(groupKey),
       onToggleRowSelect: (rowKey, checked) => this.toggleRowSelectionByKey(rowKey, checked),
       onMoveRowTo: (sourceRowKey, targetRowKey) => this.moveRowTo(sourceRowKey, targetRowKey),

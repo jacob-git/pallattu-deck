@@ -55,6 +55,12 @@ export {
   type DiagnoseDeckOptions,
 } from './core/diagnostics.js';
 export {
+  exportDeckToXlsx,
+  downloadDeckXlsxBytes,
+  type DeckXlsxExportInput,
+  type DeckXlsxExportOptions,
+} from './core/deck-xlsx-export.js';
+export {
   createNaturalLanguageAuthoringAdapter,
   summarizeConfigDiff,
   type NaturalLanguageAuthoringAdapterOptions,

@@ -61,6 +61,11 @@ import {
   serializeDeckConfig,
   validateDeckConfig,
 } from './config.js';
+import {
+  downloadDeckXlsxBytes,
+  exportDeckToXlsx,
+  type DeckXlsxExportOptions,
+} from './deck-xlsx-export.js';
 import { diagnoseDeckConfig, type DeckDiagnostic } from './diagnostics.js';
 import {
   type DeckExplainDetailProvider,
@@ -1293,6 +1298,33 @@ export class PallattuDeck {
 
   exportConfigJSON(pretty = true): string {
     return serializeDeckConfig(this.store.getConfig(), pretty);
+  }
+
+  exportXlsx(options: DeckXlsxExportOptions = {}): Uint8Array {
+    const config = this.store.getConfig();
+    return exportDeckToXlsx(
+      {
+        config,
+        activePageId: this.getActivePageId(),
+        filters: config.filters,
+        parameters: this.getParameterValues(),
+        queryWidget: (widget) => {
+          if (widget.query) {
+            return this.query(widget.query, widget.id).rows;
+          }
+          if (widget.datasetId) {
+            return this.getDataset(widget.datasetId)?.rows ?? [];
+          }
+          return [];
+        },
+      },
+      options
+    );
+  }
+
+  downloadXlsx(filename?: string, options: DeckXlsxExportOptions = {}): Uint8Array {
+    const bytes = this.exportXlsx(options);
+    return downloadDeckXlsxBytes(bytes, filename ?? options.filename ?? 'pallattu-dashboard.xlsx');
   }
 
   getSaveStatus(): DeckSaveStatus {

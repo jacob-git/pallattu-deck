@@ -1232,12 +1232,17 @@ if (
   type TableOptions,
 } from '@pallattu/table';
 import {
+  toMultiSheetXlsx,
   toXlsx,
   buildXlsxConditionalFormatting,
   type TableXlsxExportOptions,
+  type TableXlsxSheetInput,
 } from '@pallattu/table/xlsx';
 const csv: string = toCsv([{ a: 1 }], [{ key: 'a', label: 'A' }]);
 const xlsxBytes: Uint8Array = toXlsx([{ a: 1 }], [{ key: 'a', label: 'A' }]);
+const multiBytes: Uint8Array = toMultiSheetXlsx([
+  { name: 'Orders', rows: [{ a: 1 }], columns: [{ key: 'a', label: 'A' }] },
+]);
 const formatted: string = formatTableCellValue(42, 'currency');
 const checkTag = (doc: Document): PallattuTableElement => {
   const el = doc.createElement('pallattu-table');
@@ -1247,7 +1252,8 @@ const checkTag = (doc: Document): PallattuTableElement => {
 const checkType = (
   opts: TableOptions,
   attrs: PallattuTableElementAttributes,
-  xlsxOpts: TableXlsxExportOptions
+  xlsxOpts: TableXlsxExportOptions,
+  sheetInput: TableXlsxSheetInput
 ) => [
   PallattuTable,
   PallattuTableElement,
@@ -1256,10 +1262,12 @@ const checkType = (
   checkTag,
   csv,
   xlsxBytes,
+  multiBytes,
   formatted,
   opts,
   attrs,
   xlsxOpts,
+  sheetInput,
 ];
 void checkType;
 `
@@ -1268,11 +1276,13 @@ void checkType;
   writeFileSync(
     join(tableDir, 'consumer-esm.mjs'),
     `import { PallattuTable, toCsv } from '@pallattu/table';
-import { toXlsx } from '@pallattu/table/xlsx';
+import { toMultiSheetXlsx, toXlsx } from '@pallattu/table/xlsx';
 if (typeof PallattuTable !== 'function') throw new Error('ESM missing PallattuTable');
 if (!toCsv([{ a: 1 }], [{ key: 'a', label: 'A' }]).includes('A')) throw new Error('ESM toCsv failed');
 const xlsx = toXlsx([{ a: 1 }], [{ key: 'a', label: 'A' }]);
 if (xlsx[0] !== 0x50 || xlsx[1] !== 0x4b) throw new Error('Subpath table/xlsx invalid zip');
+const multi = toMultiSheetXlsx([{ name: 'SheetA', rows: [{ a: 1 }], columns: [{ key: 'a', label: 'A' }] }]);
+if (multi[0] !== 0x50 || multi[1] !== 0x4b) throw new Error('Subpath table/xlsx multi-sheet invalid zip');
 `
   );
   writeFileSync(
@@ -1395,6 +1405,7 @@ if (typeof PallattuChart !== 'function') throw new Error('CJS/UMD missing Pallat
   createDefaultConfig,
   decodeConfigFromHash,
   encodeConfigToHash,
+  exportDeckToXlsx,
   parseDeckConfig,
   registerPallattuDeckElement,
   serializeDeckConfig,
@@ -1404,11 +1415,13 @@ if (typeof PallattuChart !== 'function') throw new Error('CJS/UMD missing Pallat
 
 const cfg: DeckConfig = createDefaultConfig({ title: 'Consumer' });
 const custom: WidgetDefinition = { type: 'x', label: 'X', mount: () => ({}) };
+const xlsxBook: Uint8Array = exportDeckToXlsx({ config: cfg, queryWidget: () => [] });
 const checkType = () => [
   PallattuDeck,
   PallattuDeckElement,
   cfg,
   custom,
+  xlsxBook,
   serializeDeckConfig,
   parseDeckConfig,
   encodeConfigToHash,
@@ -1435,9 +1448,12 @@ if (typeof PallattuDeck !== 'function') throw new Error('CJS/UMD missing Pallatt
   PallattuDeck,
   PallattuDeckElement,
   createDefaultConfig,
+  exportDeckToXlsx,
   parseDeckConfig,
   serializeDeckConfig,
 } from '@pallattu/deck';
+const wb = exportDeckToXlsx({ config: createDefaultConfig({ title: 'ESM' }), queryWidget: () => [] });
+if (wb[0] !== 0x50 || wb[1] !== 0x4b) throw new Error('exportDeckToXlsx failed in ESM consumer');
 
 if (typeof PallattuDeck !== 'function') throw new Error('ESM missing PallattuDeck');
 if (typeof PallattuDeckElement !== 'function') throw new Error('ESM missing PallattuDeckElement');

@@ -17,6 +17,7 @@ import {
   type TableColumn,
   type TableConditionalFormatRule,
   type TableDensity,
+  type TableDetailTableOptions,
   type TableEditMode,
   type TableGroupDisplayType,
   type TablePaginationOptions,
@@ -521,6 +522,10 @@ export const tableWidgetDefinition: WidgetDefinition = {
           typeof opts.editableCalculatedColumns === 'boolean'
             ? opts.editableCalculatedColumns
             : false,
+        detailTable:
+          opts.detailTable && typeof opts.detailTable === 'object'
+            ? (opts.detailTable as TableDetailTableOptions)
+            : undefined,
         ...(ctx.onExplainSubtotal
           ? {
               onExplainSubtotal: (subCtx: {

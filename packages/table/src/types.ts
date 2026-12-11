@@ -59,6 +59,34 @@ export interface TableXlsxExportOptions {
   conditionalFormats?: TableConditionalFormatRule[];
 }
 
+export interface TableXlsxSheetInput {
+  name: string;
+  rows: TableRow[];
+  columns: TableColumn[];
+  options?: Omit<TableXlsxExportOptions, 'sheetName'>;
+}
+
+export interface TableDetailTableOptions {
+  /** Row property containing nested detail records (e.g. 'items' or 'orders'). */
+  rowsField?: string;
+  /** Custom resolver returning detail records for an expanded parent row. */
+  getRows?: (parentRow: TableRow, parentRowKey: string) => TableRow[];
+  /** Explicit detail sub-grid columns (auto-inferred from detail rows when omitted). */
+  columns?: TableColumn[] | ((parentRow: TableRow, parentRowKey: string) => TableColumn[]);
+  /** Pixel height of the mounted detail sub-grid (default 180). */
+  height?: number;
+  /** Additional TableOptions forwarded to the nested child grid (default compact density). */
+  tableOptions?:
+    | Partial<Omit<TableOptions, 'rows' | 'columns'>>
+    | ((parentRow: TableRow, parentRowKey: string) => Partial<Omit<TableOptions, 'rows' | 'columns'>>);
+  /** Accessible empty state text when a parent row has 0 detail records. */
+  emptyMessage?: string;
+  /** Render a built-in expand/collapse toggle button in the first visible column (default true). */
+  showToggleButton?: boolean;
+  /** Callback invoked when cells in the nested detail grid are edited. */
+  onChildCellEdit?: (parentRow: TableRow, parentRowKey: string, changes: TableCellChange[]) => void;
+}
+
 export interface TableSparklineOptions {
   type?: 'line' | 'bar' | 'area';
   color?: string;
@@ -548,6 +576,8 @@ export interface TableOptions {
   treeData?: TableTreeDataOptions;
   /** Optional expandable master/detail row renderer. */
   detailRenderer?: TableDetailRenderer;
+  /** Optional declarative master/detail sub-grid configuration (renders a nested PallattuTable on row expand). */
+  detailTable?: TableDetailTableOptions;
   /** Show sticky totals footer row across filtered rows. */
   pinnedTotals?: boolean;
   /** Optional custom context menu items on cell right-click. */

@@ -107,10 +107,10 @@ Call `table.destroy()` when the host removes the grid.
 
 ### Export Subpath (`@pallattu/table/xlsx`)
 
-Import the zero-dependency OpenXML workbook writer directly without bundling the full grid controller:
+Import single-sheet (`toXlsx`) or multi-sheet (`toMultiSheetXlsx`) OpenXML workbook writers directly without bundling the full grid controller:
 
 ```ts
-import { toXlsx } from '@pallattu/table/xlsx';
+import { toMultiSheetXlsx, toXlsx } from '@pallattu/table/xlsx';
 
 const bytes = toXlsx(rows, columns, {
   sheetName: 'Orders',
@@ -118,6 +118,11 @@ const bytes = toXlsx(rows, columns, {
   autoFilter: true,
   conditionalFormats: rules,
 });
+
+const workbook = toMultiSheetXlsx([
+  { name: 'Orders', rows, columns, options: { freezeHeader: true, autoFilter: true } },
+  { name: 'Summary', rows: summaryRows, columns: summaryCols },
+]);
 ```
 
 ## Editing and failed saves
@@ -294,7 +299,7 @@ void table.applyTransactionAsync({ update: [{ id: 'W-101', mrr: 15250 }] });
 - Public state API (`getState`, `setState`, `subscribeState`, `onStateChange`), multi-view/cross-tab state sync (`createTableStateSync`, `createMemoryTableSyncHub`, `createBroadcastChannelTableTransport`), and stable row-ID selection/focus (`rowKey` or `id`)
 - Global quick search (`searchable`), typed column filters (`text`, `number`, `date`, `set`), searchable Set Filter popovers (`filterPopovers`), and dismissible active filter chips
 - Multi-level row grouping (`groupBy`, `groupPanel`, `groupDisplayType`, `groupIncludeFooter`, `groupDefaultExpanded`) with configurable `aggFunc` (`sum`, `avg`, `min`, `max`, `count`, `countDistinct`)
-- Hierarchical tree data (`treeData` via `parentField` or `getDataPath`), expandable master/detail panels (`detailRenderer`), pinned bottom reference rows (`pinnedBottomRows`), and pinned totals footers (`pinnedTotals`)
+- Hierarchical tree data (`treeData` via `parentField` or `getDataPath`), expandable master/detail panels (`detailRenderer`), declarative nested master/detail sub-grids (`detailTable`), pinned bottom reference rows (`pinnedBottomRows`), and pinned totals footers (`pinnedTotals`)
 - Dockable Side Bar (`sideBar`: Columns, Filters, Pivot panels) and bottom Status Bar (`statusBar`) with row/filtered/selected counts and live range aggregations
 - Inline SVG sparklines (`sparkline`: line, bar, area), inline data bars, declarative conditional formatting rules (`conditionalFormats`: highlight operators including `topN`/`bottomN` and `applyToRow`/`stopIfTrue`, 2- and 3-stop `colorScale` gradients with automatic WCAG contrast text, and `iconSet` indicators persisted in `TableState` and exported to `.xlsx`), conditional `getRowClass`/`getRowStyle`, `cellClass`/`cellStyle`, and custom empty/loading overlays (`emptyOverlayRenderer`, `loadingOverlayRenderer`)
 - Spreadsheet editing (`immediate`, `batch`, and full-row `editMode: 'row'`) with `singleClickEdit`, `typeToEdit`, `enterNavigatesVertically`, inline row add/delete (`allowRowAdd`, `allowRowDelete`), and row drag reorder (`rowDragReorder`)

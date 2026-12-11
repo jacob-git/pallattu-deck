@@ -96,15 +96,17 @@ export function buildXlsxConditionalFormatting(opts: {
   columns: TableColumn[];
   firstDataRow: number;
   lastDataRow: number;
-}): { worksheetXml: string; dxfsXml: string } {
+  dxfStartIndex?: number;
+}): { worksheetXml: string; dxfsXml: string; dxfs: string[]; dxfCount: number } {
   const rules = opts.rules ?? [];
   if (rules.length === 0 || opts.columns.length === 0 || opts.lastDataRow < opts.firstDataRow) {
-    return { worksheetXml: '', dxfsXml: '' };
+    return { worksheetXml: '', dxfsXml: '', dxfs: [], dxfCount: 0 };
   }
 
   const colIndexByKey = new Map(opts.columns.map((c, idx) => [c.key, idx]));
   const lastColLetter = colIndexToLetter(opts.columns.length - 1);
   const dxfs: string[] = [];
+  const dxfStart = opts.dxfStartIndex ?? 0;
   const cfBlocks: string[] = [];
   let priority = 1;
 
@@ -129,7 +131,7 @@ export function buildXlsxConditionalFormatting(opts: {
           `<fill><patternFill patternType="solid"><bgColor rgb="${toArgbHex(rule.style.backgroundColor)}"/></patternFill></fill>`
         );
       }
-      const dxfId = dxfs.length;
+      const dxfId = dxfStart + dxfs.length;
       dxfs.push(`<dxf>${dxfParts.join('')}</dxf>`);
 
       if (rule.applyToRow) {
@@ -217,5 +219,5 @@ export function buildXlsxConditionalFormatting(opts: {
   }
 
   const dxfsXml = dxfs.length > 0 ? `<dxfs count="${dxfs.length}">${dxfs.join('')}</dxfs>` : '';
-  return { worksheetXml: cfBlocks.join(''), dxfsXml };
+  return { worksheetXml: cfBlocks.join(''), dxfsXml, dxfs, dxfCount: dxfs.length };
 }
