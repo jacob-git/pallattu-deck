@@ -30,6 +30,7 @@ const PACKAGES = [
   { dir: 'packages/flow', name: '@pallattu/flow', foundation: true },
   { dir: 'packages/query', name: '@pallattu/query', foundation: true },
   { dir: 'packages/diff', name: '@pallattu/diff', foundation: true },
+  { dir: 'packages/forms', name: '@pallattu/forms', foundation: true },
   { dir: 'packages/charts', name: '@pallattu/charts', foundation: true },
   { dir: 'packages/table', name: '@pallattu/table', foundation: true },
   { dir: 'packages/deck', name: '@pallattu/deck', foundation: false },
@@ -2401,6 +2402,82 @@ if (diffText('a', 'b').summary.added !== 1 || diffJson({ x: 1 }, { x: 2 }).summa
   );
   run(process.execPath, ['consumer-esm.mjs'], diffDir);
   run(process.execPath, ['consumer-cjs.cjs'], diffDir);
+
+  console.log('[6d/13] Verifying forms-only packed consumer...');
+  const formsDir = join(consumersDir, 'forms-only');
+  mkdirSync(formsDir, { recursive: true });
+  writeFileSync(
+    join(formsDir, 'package.json'),
+    JSON.stringify({ name: 'consumer-forms-only', private: true, type: 'module' }, null, 2)
+  );
+  run('npm', ['install', '--no-audit', '--no-fund', packed['@pallattu/forms']], formsDir);
+  for (const forbidden of ['data', 'layout', 'transport', 'ingest', 'export', 'schedule', 'flow', 'query', 'diff', 'charts', 'table', 'deck']) {
+    assert(
+      !existsSync(join(formsDir, 'node_modules', '@pallattu', forbidden)),
+      `forms-only consumer must not install @pallattu/${forbidden}`
+    );
+  }
+  writeConsumerTsConfig(formsDir);
+  writeFileSync(
+    join(formsDir, 'consumer.ts'),
+    `import {
+  FORMS_SCHEMA_VERSION,
+  addArrayItem,
+  createInitialValues,
+  evaluateCondition,
+  formatLocalizedCurrency,
+  getDirtyFields,
+  isFormDirty,
+  parseFormDraft,
+  parseLocalizedNumber,
+  resolveFieldStates,
+  serializeFormDraft,
+  validateFormSync,
+  type FormSchema,
+} from '@pallattu/forms';
+
+const schema: FormSchema = {
+  schemaVersion: FORMS_SCHEMA_VERSION,
+  fields: [
+    { name: 'accountType', label: 'Account', type: 'select', defaultValue: 'personal' },
+    { name: 'company', label: 'Company', type: 'text', required: true, visibleWhen: { field: 'accountType', op: 'eq', value: 'business' } },
+    { name: 'members', label: 'Members', type: 'array', items: [{ name: 'email', label: 'Email', type: 'email' }] },
+  ],
+};
+const init = createInitialValues(schema);
+const next = addArrayItem({ ...init, accountType: 'business' }, 'members', [{ name: 'email', label: 'Email', type: 'email' }]);
+const dirty = getDirtyFields(init, next);
+const dirtyFlag = isFormDirty(init, next);
+const states = resolveFieldStates(schema, next);
+const cond = evaluateCondition({ field: 'accountType', op: 'eq', value: 'business' }, next);
+const valRes = validateFormSync(schema, next);
+const num = parseLocalizedNumber('1,234.50', 'en-US');
+const cur = formatLocalizedCurrency(num, 'USD', 'en-US');
+const restored = parseFormDraft(serializeFormDraft({ schemaVersion: 1, stepIndex: 0, values: next, updatedAt: Date.now() }));
+void [dirty, dirtyFlag, states, cond, valRes, cur, restored];
+`
+  );
+  run(TSC_BIN, ['-p', join(formsDir, 'tsconfig.json')], formsDir);
+  writeFileSync(
+    join(formsDir, 'consumer-esm.mjs'),
+    `import { FORMS_SCHEMA_VERSION, createInitialValues, validateFormSync, serializeFormDraft, parseFormDraft } from '@pallattu/forms';
+const schema = { schemaVersion: FORMS_SCHEMA_VERSION, fields: [{ name: 'name', label: 'Name', type: 'text', required: true }] };
+const init = createInitialValues(schema);
+if (validateFormSync(schema, init).valid) throw new Error('ESM required check failed');
+const restored = parseFormDraft(serializeFormDraft({ schemaVersion: 1, stepIndex: 0, values: { name: 'Ada' }, updatedAt: 1 }));
+if (restored.values.name !== 'Ada') throw new Error('ESM forms draft failed');
+`
+  );
+  writeFileSync(
+    join(formsDir, 'consumer-cjs.cjs'),
+    `const { createInitialValues, validateFormSync } = require('@pallattu/forms');
+const schema = { schemaVersion: 1, fields: [{ name: 'email', label: 'Email', type: 'email', required: true }] };
+const init = createInitialValues(schema);
+if (validateFormSync(schema, init).valid) throw new Error('CJS/UMD @pallattu/forms validation failed');
+`
+  );
+  run(process.execPath, ['consumer-esm.mjs'], formsDir);
+  run(process.execPath, ['consumer-cjs.cjs'], formsDir);
 
   // 6. Table-only isolated consumer
   console.log('[7/13] Verifying table-only packed consumer...');

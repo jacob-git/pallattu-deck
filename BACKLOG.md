@@ -451,7 +451,7 @@ Each new product keeps `"dependencies": {}`, zero imports from sibling `@pallatt
 
 ### Priority 5: Schema-Driven Enterprise Forms & Wizards (`@pallattu/forms`)
 
-- [ ] **FM1: Package foundation, schema state & validation engine.** Zero-dependency declarative JSON form schema, conditional visibility/disabled expressions, repeatable field arrays, locale-aware parsers/formatters, sync/async & cross-field validation, dirty tracking, and draft serialization.
+- [x] **FM1: Package foundation, schema state & validation engine.** Created `packages/forms/` (`@pallattu/forms`, `"dependencies": {}`, zero sibling imports, `10.46 kB` / `3.18 kB` gzip ESM, `8.26 kB` / `2.97 kB` gzip UMD, `.d.ts` declarations) with declarative JSON form/wizard schema & structured `visibleWhen`/`disabledWhen` evaluator (`conditions.ts`), locale-aware number/currency parsing (`format.ts`), repeatable field arrays & dirty tracking (`state.ts`), sync/async & cross-field validation (`validate.ts`), and prototype-safe draft serialization (`serialize.ts`). Verified via `npm run build` & `npm run typecheck` (17/17 packages), `npm test` (4 forms test files / 5 tests; 122 total files / 414 tests), `npm run verify:packages` (`forms-only` isolated consumer), and `npm run verify:starters` (`6/6`).
 - [ ] **FM2: Accessible form & multi-step wizard renderer (`PallattuForm`).** Accessible field controls, focus-managed error summary, step navigation, autosave draft hooks, i18n/RTL, light/dark `--pd-*` theming, and Playwright E2E + WCAG 2.2 AA tests.
 - [ ] **FM3: `<pallattu-form>` Web Component, framework adapters & Docs Portal.** SSR-safe Custom Element, framework adapters, Docs Portal showcase & API reference, and packed-consumer verification.
 
