@@ -34,7 +34,7 @@ const initialRows: SalesRow[] = [
 // Host transport client with retries and timeout for remote dataset or config endpoints.
 const apiTransport = createTransport({
   timeoutMs: 8000,
-  retry: { retries: 2 },
+  retry: { maxRetries: 2 },
 });
 
 const defaultConfig = createDefaultConfig({
@@ -121,8 +121,8 @@ function buildSnapshotExport() {
   const totalRevenue = currentRows.reduce((sum, row) => sum + row.revenue, 0);
 
   return buildExportDocumentFromDeckSnapshot({
-    id: deck.getConfig().id,
-    title: deck.getConfig().title,
+    id: deck.exportConfig().id,
+    title: deck.exportConfig().title,
     widgets: [
       {
         id: 'kpi-total',

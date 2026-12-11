@@ -16,7 +16,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
-    "verify:packages": "node scripts/verify-packed-consumer.mjs"
+    "verify:packages": "node scripts/verify-packed-consumer.mjs",
+    "verify:starters": "node scripts/verify-starters.mjs"
   },
   "devDependencies": {
     "@angular/compiler": "^20.3.16",

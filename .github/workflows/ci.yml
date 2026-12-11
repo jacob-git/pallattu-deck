@@ -20,6 +20,7 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run verify:packages
+      - run: npm run verify:starters
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
 

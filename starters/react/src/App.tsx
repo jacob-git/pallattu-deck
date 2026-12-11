@@ -102,7 +102,7 @@ export function App() {
               fields: [
                 { key: 'id', label: 'Order ID', type: 'string', required: true },
                 { key: 'region', label: 'Region', type: 'string', required: true },
-                { key: 'revenue', label: 'Revenue', type: 'currency', required: true },
+                { key: 'revenue', label: 'Revenue', type: 'number', required: true },
                 { key: 'orders', label: 'Orders', type: 'number', required: true },
               ],
             }}

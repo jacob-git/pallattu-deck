@@ -16,7 +16,7 @@ import { PallattuChartView } from '@pallattu/react/charts';
 import { PallattuDeckView } from '@pallattu/react/deck';
 import { PallattuIngestView } from '@pallattu/react/ingest';
 import { PallattuTableView } from '@pallattu/react/table';
-import { fetchOrdersWithFallback } from '../lib/transport';
+import { fetchOrdersFromApi } from '../lib/transport';
 
 const STORAGE_KEY = 'pallattu-nextjs-starter-config';
 
@@ -196,11 +196,17 @@ export function AnalyticsWorkspace() {
           <button
             type="button"
             onClick={async () => {
-              const res = await fetchOrdersWithFallback(rows);
-              setRows(res.rows);
-              setSavedNotice(
-                res.fromRemote ? 'Loaded rows from /api/orders.' : 'Synced using local starter dataset.'
-              );
+              try {
+                const remoteRows = await fetchOrdersFromApi('/api/orders');
+                if (remoteRows.length > 0) {
+                  setRows(remoteRows);
+                  setSavedNotice('Loaded rows from /api/orders.');
+                  return;
+                }
+              } catch {
+                // Local fallback when running without an /api/orders route
+              }
+              setSavedNotice('Synced using local starter dataset.');
             }}
             className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"
           >
@@ -269,7 +275,7 @@ export function AnalyticsWorkspace() {
               }));
               setRows((prev) => [...prev, ...imported]);
               setSavedNotice(`Imported ${imported.length} validated rows.`);
-              return { acceptedCount: imported.length };
+              return { acceptedRowIndexes: payload.rowIndexes };
             }}
             onComplete={() => setActiveTab('standalone')}
           />

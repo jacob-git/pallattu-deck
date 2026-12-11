@@ -92,7 +92,7 @@
             orders: Number(row.orders ?? 1),
           }));
           rows = [...rows, ...imported];
-          return { acceptedCount: imported.length };
+          return { acceptedRowIndexes: payload.rowIndexes };
         },
         onComplete: () => {
           showIngest = false;
