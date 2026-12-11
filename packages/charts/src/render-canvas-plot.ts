@@ -1,10 +1,7 @@
-import {
-  buildSpatialIndex,
-  findNearestPoint,
-  sampleKeyboardPoints,
-  type CanvasHitPoint,
-} from './canvas-plot-math.js';
+import { attachCanvasPlotInteractions } from './canvas-interactions.js';
+import { buildSpatialIndex, type CanvasHitPoint } from './canvas-plot-math.js';
 import { sliceDataByViewport } from './exploration.js';
+import { resolveDatumPointKey, resolvePointSelectionConfig } from './point-selection.js';
 import { createHybridCanvasScaffold, renderCanvasHeatmap } from './render-canvas-heatmap.js';
 import { computeLinearScale, parseNumericOrNull } from './scales.js';
 import { resolveSeriesStyle } from './series-style.js';
@@ -131,7 +128,7 @@ export function renderCanvasPlotChart(
 
   const titleText = `${ctx.options.type} chart`;
   const descText = `${rows.length.toLocaleString()} points across ${seriesToDraw.length} series rendered on high-density canvas layer.`;
-  const { canvas2d, g, hoverGroup, hitbox } = createHybridCanvasScaffold(
+  const { canvas2d, svg, g, hoverGroup, hitbox } = createHybridCanvasScaffold(
     ctx,
     width,
     height,
@@ -197,7 +194,11 @@ export function renderCanvasPlotChart(
     mapY,
   });
 
+  const pointSelCfg = resolvePointSelectionConfig(ctx.options.pointSelection);
+  const selectedKeys = ctx.getSelectedPointKeys();
+  const hasSelection = pointSelCfg.enabled && selectedKeys.size > 0;
   const hitPoints: CanvasHitPoint[] = [];
+  const selectedOverlayPts: CanvasHitPoint[] = [];
   const denseScatter = isScatter && rows.length * seriesToDraw.length > 20_000;
 
   if (canvas2d) {
@@ -206,6 +207,8 @@ export function renderCanvasPlotChart(
       const st = resolveSeriesStyle(s);
 
       if (isScatter) {
+        canvas2d.save();
+        canvas2d.globalAlpha = hasSelection ? 0.24 : 1;
         canvas2d.fillStyle = color;
         for (let i = 0; i < rows.length; i++) {
           const row = rows[i]!;
@@ -213,6 +216,7 @@ export function renderCanvasPlotChart(
           if (nv === null) continue;
           const px = mapRowX(row, i);
           const py = mapY(nv);
+          const pointKey = resolveDatumPointKey(row, sliced.startIndex + i, pointSelCfg.keyField);
           if (denseScatter) {
             canvas2d.fillRect(px - 1.25, py - 1.25, 2.5, 2.5);
           } else {
@@ -220,7 +224,7 @@ export function renderCanvasPlotChart(
             canvas2d.arc(px, py, 3.5, 0, Math.PI * 2);
             canvas2d.fill();
           }
-          hitPoints.push({
+          const hp: CanvasHitPoint = {
             px,
             py,
             index: sliced.startIndex + i,
@@ -230,9 +234,14 @@ export function renderCanvasPlotChart(
             xValue: row[xField],
             yValue: nv,
             row,
-            key: `${s.key}:${sliced.startIndex + i}`,
-          });
+            key: pointKey,
+          };
+          hitPoints.push(hp);
+          if (hasSelection && selectedKeys.has(pointKey)) {
+            selectedOverlayPts.push(hp);
+          }
         }
+        canvas2d.restore();
         return;
       }
 
@@ -243,8 +252,9 @@ export function renderCanvasPlotChart(
         if (nv === null) continue;
         const px = mapRowX(row, i);
         const py = mapY(nv);
+        const pointKey = resolveDatumPointKey(row, sliced.startIndex + i, pointSelCfg.keyField);
         linePts.push({ px, py });
-        hitPoints.push({
+        const hp: CanvasHitPoint = {
           px,
           py,
           index: sliced.startIndex + i,
@@ -254,14 +264,18 @@ export function renderCanvasPlotChart(
           xValue: row[xField],
           yValue: nv,
           row,
-          key: `${s.key}:${sliced.startIndex + i}`,
-        });
+          key: pointKey,
+        };
+        hitPoints.push(hp);
+        if (hasSelection && selectedKeys.has(pointKey)) {
+          selectedOverlayPts.push(hp);
+        }
       }
       if (linePts.length === 0) return;
 
       if (ctx.options.type === 'area' && linePts.length > 1) {
         canvas2d.save();
-        canvas2d.globalAlpha = s.areaOpacity ?? 0.22;
+        canvas2d.globalAlpha = (s.areaOpacity ?? 0.22) * (hasSelection ? 0.5 : 1);
         canvas2d.fillStyle = color;
         canvas2d.beginPath();
         canvas2d.moveTo(linePts[0]!.px, plotH);
@@ -273,6 +287,7 @@ export function renderCanvasPlotChart(
       }
 
       canvas2d.save();
+      canvas2d.globalAlpha = hasSelection ? 0.35 : 1;
       canvas2d.strokeStyle = color;
       canvas2d.lineWidth = st.strokeWidth || 1.75;
       canvas2d.lineJoin = 'round';
@@ -284,67 +299,41 @@ export function renderCanvasPlotChart(
       canvas2d.stroke();
       canvas2d.restore();
     });
+
+    if (selectedOverlayPts.length > 0) {
+      canvas2d.save();
+      canvas2d.globalAlpha = 1;
+      const drawStroke = selectedOverlayPts.length <= 2500;
+      canvas2d.strokeStyle = '#ffffff';
+      canvas2d.lineWidth = 1.25;
+      for (const pt of selectedOverlayPts) {
+        canvas2d.fillStyle = pt.color;
+        canvas2d.beginPath();
+        canvas2d.arc(pt.px, pt.py, denseScatter ? 3 : 4.2, 0, Math.PI * 2);
+        canvas2d.fill();
+        if (drawStroke) canvas2d.stroke();
+      }
+      canvas2d.restore();
+    }
   }
 
   const spatialIndex = buildSpatialIndex(hitPoints, plotW, plotH, 24);
-  const highlightPoint = (pt: CanvasHitPoint | null): void => {
-    hoverGroup.replaceChildren();
-    if (!pt) {
-      ctx.hideTooltip();
-      return;
-    }
-    hoverGroup.appendChild(
-      createSvgEl('circle', {
-        cx: pt.px,
-        cy: pt.py,
-        r: 5.5,
-        fill: pt.color,
-        stroke: 'var(--pd-surface, #ffffff)',
-        'stroke-width': 2,
-      })
-    );
-    const box = hitbox.getBoundingClientRect();
-    ctx.showHtmlTooltip(box.left + pt.px, box.top + pt.py, [
-      { label: pt.label, value: ctx.formatVal(pt.yValue), color: pt.color },
-    ]);
-  };
-
-  hitbox.addEventListener('pointermove', (ev) => {
-    const rect = hitbox.getBoundingClientRect();
-    highlightPoint(findNearestPoint(spatialIndex, ev.clientX - rect.left, ev.clientY - rect.top, 16));
-  });
-  hitbox.addEventListener('pointerleave', () => highlightPoint(null));
-  hitbox.addEventListener('click', (ev) => {
-    const rect = hitbox.getBoundingClientRect();
-    const hit = findNearestPoint(spatialIndex, ev.clientX - rect.left, ev.clientY - rect.top, 16);
-    if (hit) {
-      const series = seriesToDraw[hit.seriesIndex];
-      ctx.emitSelect({ field: xField, value: hit.xValue, seriesKey: series?.key, datum: hit.row });
-    }
-  });
-
-  const kbPoints = sampleKeyboardPoints(hitPoints, 28);
-  let kbIndex = -1;
-  hitbox.addEventListener('keydown', (ev) => {
-    if (kbPoints.length === 0) return;
-    if (ev.key === 'Escape') {
-      kbIndex = -1;
-      highlightPoint(null);
-      return;
-    }
-    if (ev.key === 'ArrowRight') kbIndex = Math.min(kbPoints.length - 1, kbIndex + 1);
-    else if (ev.key === 'ArrowLeft') kbIndex = Math.max(0, kbIndex <= 0 ? 0 : kbIndex - 1);
-    else if (ev.key === 'Home') kbIndex = 0;
-    else if (ev.key === 'End') kbIndex = kbPoints.length - 1;
-    else if (ev.key === 'Enter' && kbIndex >= 0) {
-      const pt = kbPoints[kbIndex]!;
-      const series = seriesToDraw[pt.seriesIndex];
-      ctx.emitSelect({ field: xField, value: pt.xValue, seriesKey: series?.key, datum: pt.row });
-      return;
-    } else return;
-
-    ev.preventDefault();
-    highlightPoint(kbPoints[kbIndex]!);
+  attachCanvasPlotInteractions({
+    ctx,
+    svg,
+    g,
+    hoverGroup,
+    hitbox,
+    plotW,
+    plotH,
+    xField,
+    rows,
+    startIndex: sliced.startIndex,
+    seriesToDraw,
+    hitPoints,
+    spatialIndex,
+    pointSelection: pointSelCfg,
+    selectedKeys,
   });
 
   return { renderedCount: rows.length };

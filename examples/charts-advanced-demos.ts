@@ -29,6 +29,21 @@ function mountCanvasHighDensityDemo(): void {
     }
   }
 
+  let selectedCount = 0;
+  let lastRenderMs = 1;
+
+  const updateStatus = (t0?: number): void => {
+    const meta = canvasChart.getRenderMeta();
+    const svgNodes = host.querySelectorAll('svg *').length;
+    if (typeof t0 === 'number') {
+      lastRenderMs = Math.max(1, Math.round(performance.now() - t0));
+    }
+    const selNote = selectedCount > 0 ? ` | ${selectedCount.toLocaleString()} selected` : '';
+    if (statusEl) {
+      statusEl.textContent = `${meta.renderer ?? 'svg'} | ${meta.renderedCount.toLocaleString()} pts | ${svgNodes} SVG nodes | ${lastRenderMs} ms${selNote}`;
+    }
+  };
+
   const buildOptions = (): { opts: ChartOptions; t0: number } => {
     const type = (typeSel?.value as 'scatter' | 'line' | 'heatmap') || 'scatter';
     const renderer = (rendererSel?.value as ChartRendererMode) || 'canvas';
@@ -53,6 +68,9 @@ function mountCanvasHighDensityDemo(): void {
         type,
         renderer,
         canvasThreshold: 5000,
+        interactiveZoom: true,
+        showZoomControls: true,
+        pointSelection: { enabled: true, mode: 'both' },
         xField: 'x',
         series: [
           { key: 'signal', label: 'Sensor A', color: '#2563eb' },
@@ -60,29 +78,33 @@ function mountCanvasHighDensityDemo(): void {
         ],
         data: renderer === 'svg' ? denseSeriesRows.slice(0, 2000) : denseSeriesRows,
         showLegend: true,
+        onPointSelectionChange: (ev) => {
+          selectedCount = ev.count;
+          updateStatus();
+        },
       },
     };
   };
 
   const initial = buildOptions();
   const canvasChart = new PallattuChart(host, initial.opts);
-  const updateStatus = (t0: number): void => {
-    const meta = canvasChart.getRenderMeta();
-    const svgNodes = host.querySelectorAll('svg *').length;
-    const ms = Math.max(1, Math.round(performance.now() - t0));
-    if (statusEl) {
-      statusEl.textContent = `${meta.renderer ?? 'svg'} | ${meta.renderedCount.toLocaleString()} pts | ${svgNodes} SVG nodes | ${ms} ms`;
-    }
-  };
   updateStatus(initial.t0);
 
   const rerender = (): void => {
+    selectedCount = 0;
     const next = buildOptions();
     canvasChart.update(next.opts);
     updateStatus(next.t0);
   };
   typeSel?.addEventListener('change', rerender);
   rendererSel?.addEventListener('change', rerender);
+
+  document.getElementById('btn-canvas-reset')?.addEventListener('click', () => {
+    canvasChart.resetZoom();
+    canvasChart.clearSelection();
+    selectedCount = 0;
+    updateStatus();
+  });
 
   document.getElementById('btn-canvas-export-svg')?.addEventListener('click', () => {
     canvasChart.downloadSvg('high-density-canvas.svg');

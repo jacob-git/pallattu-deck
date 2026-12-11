@@ -4,6 +4,7 @@ export {
   findNearestPoint,
   interpolateCanvasHeatmapColor,
   sampleKeyboardPoints,
+  selectCanvasPointsInLasso,
   shouldUseCanvasRenderer,
   type CanvasHitPoint,
   type CanvasSpatialIndex,

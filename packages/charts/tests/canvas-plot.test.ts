@@ -5,6 +5,7 @@ import {
   findNearestPoint,
   interpolateCanvasHeatmapColor,
   sampleKeyboardPoints,
+  selectCanvasPointsInLasso,
   shouldUseCanvasRenderer,
   type CanvasHitPoint,
 } from '../src/index.js';
@@ -58,5 +59,35 @@ describe('@pallattu/charts high-density canvas plot math & spatial index', () =>
     expect(findHeatmapCell(-5, 10, 400, 200, 100, 100)).toBeNull();
     expect(interpolateCanvasHeatmapColor(0)).toBe('rgb(239, 246, 255)');
     expect(interpolateCanvasHeatmapColor(1)).toBe('rgb(30, 58, 138)');
+  });
+
+  it('filters and deduplicates 100,000 canvas points inside a lasso polygon quickly', () => {
+    const points: CanvasHitPoint[] = Array.from({ length: 100_000 }, (_, i) => ({
+      px: (i % 500) * 1.2,
+      py: Math.floor(i / 500) * 1.5,
+      index: i,
+      seriesIndex: 0,
+      label: `P${i}`,
+      color: '#2563eb',
+      xValue: i,
+      yValue: i,
+      row: { x: i, y: i },
+      key: String(i % 90_000),
+    }));
+
+    const polygon = [
+      { x: 10, y: 10 },
+      { x: 90, y: 10 },
+      { x: 90, y: 70 },
+      { x: 10, y: 70 },
+    ];
+    const t0 = performance.now();
+    const keys = selectCanvasPointsInLasso(points, polygon);
+    const elapsedMs = performance.now() - t0;
+
+    expect(keys.length).toBeGreaterThan(2000);
+    expect(new Set(keys).size).toBe(keys.length);
+    expect(selectCanvasPointsInLasso(points, [{ x: 0, y: 0 }, { x: 10, y: 10 }])).toEqual([]);
+    expect(elapsedMs).toBeLessThan(250);
   });
 });

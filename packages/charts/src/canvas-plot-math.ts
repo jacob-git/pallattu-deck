@@ -1,3 +1,4 @@
+import { isPointInPolygon, type Point2D } from './point-selection.js';
 import type { ChartDatum, ChartRendererMode, ChartType } from './types.js';
 
 export const DEFAULT_CANVAS_THRESHOLD = 5000;
@@ -167,4 +168,34 @@ export function sampleKeyboardPoints(points: CanvasHitPoint[], maxCount = 24): C
   return Array.from(selected)
     .sort((a, b) => a - b)
     .map((idx) => points[idx]!);
+}
+
+/**
+ * Selects deduplicated Canvas point keys contained inside a lasso polygon,
+ * pre-filtering by polygon bounding box so 100K+ point checks stay fast.
+ */
+export function selectCanvasPointsInLasso(
+  points: CanvasHitPoint[],
+  polygon: Point2D[]
+): string[] {
+  if (polygon.length < 3 || points.length === 0) return [];
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (const v of polygon) {
+    if (v.x < minX) minX = v.x;
+    if (v.x > maxX) maxX = v.x;
+    if (v.y < minY) minY = v.y;
+    if (v.y > maxY) maxY = v.y;
+  }
+
+  const matched = new Set<string>();
+  for (const pt of points) {
+    if (pt.px < minX || pt.px > maxX || pt.py < minY || pt.py > maxY) continue;
+    if (isPointInPolygon({ x: pt.px, y: pt.py }, polygon)) {
+      matched.add(pt.key);
+    }
+  }
+  return Array.from(matched);
 }

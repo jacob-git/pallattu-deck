@@ -150,22 +150,37 @@ export function createChartDomScaffold(callbacks: ChartDomCallbacks): ChartDomSc
     }
     const opts = callbacks.getOptions();
     if (!opts.interactiveZoom && !opts.showNavigator) return;
+    const wasHitbox =
+      ev.target instanceof Element && ev.target.getAttribute('data-pc-canvas-hitbox') === 'true';
+    const restoreCanvasFocus = (): void => {
+      if (wasHitbox) {
+        const nextHitbox = canvasEl.querySelector<SVGElement>('[data-pc-canvas-hitbox="true"]');
+        if (nextHitbox && typeof nextHitbox.focus === 'function') {
+          nextHitbox.focus();
+        }
+      }
+    };
     if (ev.key === '+' || ev.key === '=') {
       ev.preventDefault();
       callbacks.onZoomIn(0.75);
+      restoreCanvasFocus();
     } else if (ev.key === '-' || ev.key === '_') {
       ev.preventDefault();
       callbacks.onZoomOut(1.33);
+      restoreCanvasFocus();
     } else if (ev.key === 'ArrowLeft') {
       ev.preventDefault();
       callbacks.onPan(-0.12);
+      restoreCanvasFocus();
     } else if (ev.key === 'ArrowRight') {
       ev.preventDefault();
       callbacks.onPan(0.12);
+      restoreCanvasFocus();
     } else if (ev.key === '0' || ev.key === 'Escape') {
       if (!isFullViewport(callbacks.getViewport())) {
         ev.preventDefault();
         callbacks.onResetZoom();
+        restoreCanvasFocus();
       }
     }
   });
