@@ -1,3 +1,20 @@
+import {
+  applyChartThemeOverrides,
+  createChartDomScaffold,
+} from './chart-dom-scaffold.js';
+import {
+  downloadChartPngDataUrl,
+  downloadChartSvgMarkup,
+  exportChartPngDataUrlAsync,
+  exportChartSvgMarkup,
+  positionChartHtmlTooltip,
+  positionChartTextTooltip,
+} from './chart-export-actions.js';
+import {
+  executeChartAppendPoints,
+  executeChartPatchLatestPoint,
+  type ChartStreamingDeps,
+} from './chart-streaming.js';
 import { downsampleChartData } from './downsample.js';
 import {
   DEFAULT_VIEWPORT,
@@ -7,14 +24,7 @@ import {
   panViewport,
   zoomViewport,
 } from './exploration.js';
-import { buildSelfContainedSvg } from './export-svg.js';
 import { formatChartValue } from './format.js';
-import {
-  appendBoundedPoints,
-  patchLatestDatum,
-  reconcileSelectionOnAppend,
-  reconcileViewportOnAppend,
-} from './incremental.js';
 import type { CartesianIncrementalHandle } from './incremental-svg.js';
 import { renderNavigatorStrip } from './navigator.js';
 import {
@@ -131,172 +141,29 @@ export class PallattuChart {
     this.selectedPointKeys = new Set(initial.selectedPointKeys ?? []);
     this.hiddenSeries = new Set(initial.hiddenSeries);
 
-    this.rootEl = document.createElement('div');
-    this.rootEl.className = 'pc-chart-root';
-    this.rootEl.style.position = 'relative';
-    this.rootEl.style.width = '100%';
-    this.rootEl.style.height = '100%';
-    this.rootEl.style.display = 'flex';
-    this.rootEl.style.flexDirection = 'column';
-    this.rootEl.style.minHeight = '0';
-    this.rootEl.style.fontFamily = 'var(--pd-font-family, inherit)';
-    this.rootEl.style.color = 'var(--pd-text, #0f172a)';
-
-    this.canvasEl = document.createElement('div');
-    this.canvasEl.className = 'pc-chart-canvas';
-    this.canvasEl.style.flex = '1';
-    this.canvasEl.style.minHeight = '0';
-    this.canvasEl.style.position = 'relative';
-
-    this.navigatorEl = document.createElement('div');
-    this.navigatorEl.className = 'pc-chart-navigator-slot';
-    this.navigatorEl.style.display = 'none';
-    this.navigatorEl.style.flexShrink = '0';
-
-    this.legendEl = document.createElement('div');
-    this.legendEl.className = 'pc-chart-legend';
-    this.legendEl.style.display = 'flex';
-    this.legendEl.style.flexWrap = 'wrap';
-    this.legendEl.style.justifyContent = 'center';
-    this.legendEl.style.gap = '12px';
-    this.legendEl.style.paddingTop = '6px';
-    this.legendEl.style.fontSize = '12px';
-
-    this.tooltipEl = document.createElement('div');
-    this.tooltipEl.className = 'pc-chart-tooltip';
-    this.tooltipEl.style.position = 'absolute';
-    this.tooltipEl.style.pointerEvents = 'none';
-    this.tooltipEl.style.display = 'none';
-    this.tooltipEl.style.zIndex = '30';
-    this.tooltipEl.style.padding = '6px 10px';
-    this.tooltipEl.style.borderRadius = '6px';
-    this.tooltipEl.style.background = 'rgba(15, 23, 42, 0.92)';
-    this.tooltipEl.style.color = '#f8fafc';
-    this.tooltipEl.style.fontSize = '12px';
-    this.tooltipEl.style.lineHeight = '1.4';
-    this.tooltipEl.style.maxWidth = 'calc(100% - 16px)';
-    this.tooltipEl.style.boxSizing = 'border-box';
-    this.tooltipEl.style.overflowWrap = 'anywhere';
-    this.tooltipEl.style.boxShadow = '0 4px 12px rgba(0,0,0,0.2)';
-
-    this.resetZoomBtn = document.createElement('button');
-    this.resetZoomBtn.type = 'button';
-    this.resetZoomBtn.textContent = 'Reset zoom';
-    this.resetZoomBtn.setAttribute('data-pc-reset-zoom', 'true');
-    this.resetZoomBtn.setAttribute('aria-label', 'Reset chart zoom');
-    this.resetZoomBtn.style.position = 'absolute';
-    this.resetZoomBtn.style.top = '6px';
-    this.resetZoomBtn.style.right = '8px';
-    this.resetZoomBtn.style.zIndex = '25';
-    this.resetZoomBtn.style.display = 'none';
-    this.resetZoomBtn.style.padding = '2px 8px';
-    this.resetZoomBtn.style.fontSize = '11px';
-    this.resetZoomBtn.style.fontWeight = '600';
-    this.resetZoomBtn.style.borderRadius = '4px';
-    this.resetZoomBtn.style.border = '1px solid var(--pd-border, #cbd5e1)';
-    this.resetZoomBtn.style.background = 'var(--pd-surface, #ffffff)';
-    this.resetZoomBtn.style.color = 'var(--pd-text, #0f172a)';
-    this.resetZoomBtn.style.cursor = 'pointer';
-    this.resetZoomBtn.addEventListener('click', () => this.resetZoom());
-
-    this.clearSelectionBtn = document.createElement('button');
-    this.clearSelectionBtn.type = 'button';
-    this.clearSelectionBtn.textContent = 'Clear selection';
-    this.clearSelectionBtn.setAttribute('data-pc-clear-selection', 'true');
-    this.clearSelectionBtn.setAttribute('aria-label', 'Clear point selection');
-    this.clearSelectionBtn.style.position = 'absolute';
-    this.clearSelectionBtn.style.top = '6px';
-    this.clearSelectionBtn.style.right = '8px';
-    this.clearSelectionBtn.style.zIndex = '25';
-    this.clearSelectionBtn.style.display = 'none';
-    this.clearSelectionBtn.style.padding = '2px 8px';
-    this.clearSelectionBtn.style.fontSize = '11px';
-    this.clearSelectionBtn.style.fontWeight = '600';
-    this.clearSelectionBtn.style.borderRadius = '4px';
-    this.clearSelectionBtn.style.border = '1px solid var(--pd-border, #cbd5e1)';
-    this.clearSelectionBtn.style.background = 'var(--pd-surface, #ffffff)';
-    this.clearSelectionBtn.style.color = 'var(--pd-text, #0f172a)';
-    this.clearSelectionBtn.style.cursor = 'pointer';
-    this.clearSelectionBtn.addEventListener('click', () => this.clearSelection());
-
-    this.selectionLiveEl = document.createElement('div');
-    this.selectionLiveEl.setAttribute('data-pc-selection-status', 'true');
-    this.selectionLiveEl.style.position = 'absolute';
-    this.selectionLiveEl.style.width = '1px';
-    this.selectionLiveEl.style.height = '1px';
-    this.selectionLiveEl.style.overflow = 'hidden';
-    this.selectionLiveEl.style.clip = 'rect(0 0 0 0)';
-    this.selectionLiveEl.style.whiteSpace = 'nowrap';
-
-    this.canvasEl.addEventListener('focusin', (event) => {
-      const mark = event.target;
-      if (!(mark instanceof SVGElement) || mark.getAttribute('role') !== 'button') return;
-      const label = mark.getAttribute('aria-label');
-      if (!label) return;
-      const bounds = mark.getBoundingClientRect();
-      this.showTextTooltip(bounds.left + bounds.width / 2, bounds.top, label);
+    const scaffold = createChartDomScaffold({
+      getOptions: () => this.options,
+      getViewport: () => this.viewport,
+      hasPointSelection: () => this.selectedPointKeys.size > 0,
+      onShowMarkTooltip: (bounds, label) => {
+        this.showTextTooltip(bounds.left + bounds.width / 2, bounds.top, label);
+      },
+      onHideTooltip: () => this.hideTooltip(),
+      onClearSelection: () => this.clearSelection(),
+      onZoomIn: (factor) => this.zoomIn(factor),
+      onZoomOut: (factor) => this.zoomOut(factor),
+      onPan: (delta) => this.pan(delta),
+      onResetZoom: () => this.resetZoom(),
     });
-    this.canvasEl.addEventListener('focusout', (event) => {
-      if (event.target instanceof SVGElement) this.hideTooltip();
-    });
-    this.canvasEl.addEventListener('keydown', (ev) => {
-      if (ev.key === 'Escape' && this.tooltipEl.style.display !== 'none') {
-        ev.preventDefault();
-        this.hideTooltip();
-        return;
-      }
-      if (ev.key === 'Escape' && this.selectedPointKeys.size > 0) {
-        ev.preventDefault();
-        this.clearSelection();
-        return;
-      }
-      if (!this.options.interactiveZoom && !this.options.showNavigator) return;
-      if (ev.key === '+' || ev.key === '=') {
-        ev.preventDefault();
-        this.zoomIn(0.75);
-      } else if (ev.key === '-' || ev.key === '_') {
-        ev.preventDefault();
-        this.zoomOut(1.33);
-      } else if (ev.key === 'ArrowLeft') {
-        ev.preventDefault();
-        this.pan(-0.12);
-      } else if (ev.key === 'ArrowRight') {
-        ev.preventDefault();
-        this.pan(0.12);
-      } else if (ev.key === '0' || ev.key === 'Escape') {
-        if (!isFullViewport(this.viewport)) {
-          ev.preventDefault();
-          this.resetZoom();
-        }
-      }
-    });
-
-    this.downsampleBadgeEl = document.createElement('div');
-    this.downsampleBadgeEl.setAttribute('data-pc-downsample-badge', 'true');
-    this.downsampleBadgeEl.style.position = 'absolute';
-    this.downsampleBadgeEl.style.top = '6px';
-    this.downsampleBadgeEl.style.left = '8px';
-    this.downsampleBadgeEl.style.zIndex = '24';
-    this.downsampleBadgeEl.style.display = 'none';
-    this.downsampleBadgeEl.style.padding = '2px 7px';
-    this.downsampleBadgeEl.style.fontSize = '10px';
-    this.downsampleBadgeEl.style.fontWeight = '600';
-    this.downsampleBadgeEl.style.borderRadius = '4px';
-    this.downsampleBadgeEl.style.border = '1px solid var(--pd-border, #cbd5e1)';
-    this.downsampleBadgeEl.style.background = 'var(--pd-surface-subtle, #f8fafc)';
-    this.downsampleBadgeEl.style.color = 'var(--pd-text-muted, #64748b)';
-    this.downsampleBadgeEl.style.pointerEvents = 'none';
-
-    this.rootEl.append(
-      this.canvasEl,
-      this.navigatorEl,
-      this.legendEl,
-      this.downsampleBadgeEl,
-      this.clearSelectionBtn,
-      this.resetZoomBtn,
-      this.selectionLiveEl,
-      this.tooltipEl
-    );
+    this.rootEl = scaffold.rootEl;
+    this.canvasEl = scaffold.canvasEl;
+    this.navigatorEl = scaffold.navigatorEl;
+    this.legendEl = scaffold.legendEl;
+    this.tooltipEl = scaffold.tooltipEl;
+    this.resetZoomBtn = scaffold.resetZoomBtn;
+    this.clearSelectionBtn = scaffold.clearSelectionBtn;
+    this.selectionLiveEl = scaffold.selectionLiveEl;
+    this.downsampleBadgeEl = scaffold.downsampleBadgeEl;
     this.container.appendChild(this.rootEl);
     this.applyThemeOverrides();
 
@@ -481,180 +348,52 @@ export class PallattuChart {
     return this.options.data ?? [];
   }
 
+  private getStreamingDeps(): ChartStreamingDeps {
+    return {
+      getOptions: () => this.options,
+      setOptions: (next) => {
+        this.options = next;
+      },
+      getViewport: () => this.viewport,
+      setViewportValue: (next) => {
+        this.viewport = next;
+      },
+      getSelectedCategory: () => this.selectedCategory,
+      setSelectedCategory: (next) => {
+        this.selectedCategory = next;
+      },
+      getSelectedRange: () => this.selectedRange,
+      setSelectedRange: (next) => {
+        this.selectedRange = next;
+      },
+      getSelectedPointKeys: () => this.selectedPointKeys,
+      setSelectedPointKeys: (next) => {
+        this.selectedPointKeys = next;
+      },
+      getRenderMeta: () => this.renderMeta,
+      setRenderMeta: (next) => {
+        this.renderMeta = next;
+      },
+      getIncrementalHandle: () => this.incrementalHandle,
+      selectionLiveEl: this.selectionLiveEl,
+      resetZoomBtn: this.resetZoomBtn,
+      emitStateChange: () => this.emitStateChange(),
+      render: () => this.render(),
+    };
+  }
+
   appendPoints(
     points: ChartDatum | ChartDatum[],
     options?: ChartAppendOptions
   ): ChartIncrementalUpdateResult {
-    const currentData = this.options.data ?? [];
-    const maxPoints = options?.maxPoints ?? this.options.streaming?.maxPoints;
-    const appendRes = appendBoundedPoints(currentData, points, maxPoints);
-    if (appendRes.appendedCount === 0 && appendRes.evictedCount === 0) {
-      return {
-        mode: 'noop',
-        appendedCount: 0,
-        evictedCount: 0,
-        updatedLatest: false,
-        totalPoints: currentData.length,
-        viewportAdjusted: false,
-        selectionChanged: false,
-      };
-    }
-
-    const prevLen = currentData.length;
-    const nextData = appendRes.data;
-    const policy =
-      options?.viewportPolicy ?? this.options.streaming?.viewportPolicy ?? 'follow';
-    const vpRes = reconcileViewportOnAppend(
-      this.viewport,
-      prevLen,
-      appendRes.appendedCount,
-      appendRes.evictedCount,
-      policy
-    );
-
-    const psCfg = resolvePointSelectionConfig(this.options.pointSelection);
-    const keyField = this.options.streaming?.keyField ?? psCfg.keyField;
-    const selRes = reconcileSelectionOnAppend({
-      nextData,
-      evictedCount: appendRes.evictedCount,
-      xField: this.options.xField,
-      keyField,
-      selectedCategory: this.selectedCategory,
-      selectedRange: this.selectedRange,
-      selectedPointKeys: this.selectedPointKeys,
-    });
-
-    this.options = {
-      ...this.options,
-      data: nextData,
-    };
-
-    if (vpRes.adjusted) {
-      this.viewport = vpRes.viewport;
-      this.options.onViewportChange?.({ ...this.viewport });
-    }
-    if (selRes.categoryChanged) {
-      this.selectedCategory = selRes.selectedCategory;
-    }
-    if (selRes.rangeChanged) {
-      this.selectedRange = selRes.selectedRange;
-      this.options.onRangeSelect?.(null);
-    }
-    if (selRes.pointSelectionChanged) {
-      this.selectedPointKeys = selRes.selectedPointKeys;
-      if (psCfg.enabled) {
-        const event = buildPointSelectionEvent(
-          nextData,
-          this.selectedPointKeys,
-          keyField,
-          'api'
-        );
-        this.selectionLiveEl.textContent =
-          event.count === 0
-            ? 'Selection cleared'
-            : `${event.count} ${event.count === 1 ? 'point' : 'points'} selected`;
-        this.options.onPointSelectionChange?.(event);
-      }
-    }
-    if (vpRes.adjusted || selRes.selectionChanged) {
-      this.emitStateChange();
-    }
-
-    const canFastPatch =
-      !selRes.selectionChanged &&
-      !this.options.showNavigator &&
-      !this.options.facet?.field &&
-      !this.renderMeta.downsampled &&
-      this.incrementalHandle !== null;
-
-    if (canFastPatch && this.incrementalHandle!.tryUpdate(nextData, this.viewport, false)) {
-      this.renderMeta = {
-        originalCount: nextData.length,
-        renderedCount: nextData.length,
-        downsampled: false,
-      };
-      const isZoomed =
-        (this.options.interactiveZoom || this.options.showNavigator) &&
-        !isFullViewport(this.viewport);
-      this.resetZoomBtn.style.display = isZoomed ? 'inline-block' : 'none';
-      return {
-        mode: 'incremental',
-        appendedCount: appendRes.appendedCount,
-        evictedCount: appendRes.evictedCount,
-        updatedLatest: false,
-        totalPoints: nextData.length,
-        viewportAdjusted: vpRes.adjusted,
-        selectionChanged: selRes.selectionChanged,
-      };
-    }
-
-    this.render();
-    return {
-      mode: 'full',
-      appendedCount: appendRes.appendedCount,
-      evictedCount: appendRes.evictedCount,
-      updatedLatest: false,
-      totalPoints: nextData.length,
-      viewportAdjusted: vpRes.adjusted,
-      selectionChanged: selRes.selectionChanged,
-    };
+    return executeChartAppendPoints(points, options, this.getStreamingDeps());
   }
 
   patchLatestPoint(
     patch: Partial<ChartDatum> | ((latest: ChartDatum) => ChartDatum),
     options?: ChartPatchLatestOptions
   ): ChartIncrementalUpdateResult {
-    const currentData = this.options.data ?? [];
-    const patchRes = patchLatestDatum(currentData, patch, {
-      xField: this.options.xField,
-      matchX: options?.matchX,
-    });
-    if (!patchRes.updated) {
-      return {
-        mode: 'noop',
-        appendedCount: 0,
-        evictedCount: 0,
-        updatedLatest: false,
-        totalPoints: currentData.length,
-        viewportAdjusted: false,
-        selectionChanged: false,
-      };
-    }
-
-    const nextData = patchRes.data;
-    this.options = {
-      ...this.options,
-      data: nextData,
-    };
-
-    const canFastPatch =
-      !this.options.showNavigator &&
-      !this.options.facet?.field &&
-      !this.renderMeta.downsampled &&
-      this.incrementalHandle !== null;
-
-    if (canFastPatch && this.incrementalHandle!.tryUpdate(nextData, this.viewport, true)) {
-      return {
-        mode: 'incremental',
-        appendedCount: 0,
-        evictedCount: 0,
-        updatedLatest: true,
-        totalPoints: nextData.length,
-        viewportAdjusted: false,
-        selectionChanged: false,
-      };
-    }
-
-    this.render();
-    return {
-      mode: 'full',
-      appendedCount: 0,
-      evictedCount: 0,
-      updatedLatest: true,
-      totalPoints: nextData.length,
-      viewportAdjusted: false,
-      selectionChanged: false,
-    };
+    return executeChartPatchLatestPoint(patch, options, this.getStreamingDeps());
   }
 
   clearSelection(): void {
@@ -691,73 +430,24 @@ export class PallattuChart {
   }
 
   exportSvg(exportOptions?: ChartExportOptions): string | null {
-    const svg = this.canvasEl.querySelector('svg');
-    if (!svg) return null;
     const allSeries = this.resolveSeries();
-    const showLegend = this.options.showLegend ?? allSeries.length > 1;
-    const legendItems = showLegend
-      ? allSeries.map((s, idx) => ({
-          label: s.label ?? s.key,
-          color: this.getSeriesColor(s, idx),
-          hidden: this.hiddenSeries.has(s.key),
-          lineStyle: s.lineStyle,
-          strokeDasharray: s.strokeDasharray,
-          marker: s.marker,
-        }))
-      : [];
-    return buildSelfContainedSvg({
+    return exportChartSvgMarkup({
       rootEl: this.rootEl,
-      svg,
-      legendItems,
-      includeLegend: exportOptions?.includeLegend ?? showLegend,
-      background: exportOptions?.background,
+      canvasEl: this.canvasEl,
+      allSeries,
+      showLegend: this.options.showLegend ?? allSeries.length > 1,
+      hiddenSeries: this.hiddenSeries,
+      getSeriesColor: (s, idx) => this.getSeriesColor(s, idx),
+      exportOptions,
     });
   }
 
   downloadSvg(filename = 'pallattu-chart.svg', exportOptions?: ChartExportOptions): boolean {
-    const markup = this.exportSvg(exportOptions);
-    if (!markup) return false;
-    const blob = new Blob([markup], { type: 'image/svg+xml;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = filename;
-    link.click();
-    URL.revokeObjectURL(url);
-    return true;
+    return downloadChartSvgMarkup(this.exportSvg(exportOptions), filename);
   }
 
   async exportPngDataUrl(scale = 2, exportOptions?: ChartExportOptions): Promise<string | null> {
-    const markup = this.exportSvg(exportOptions);
-    if (!markup) return null;
-    const parser = new DOMParser();
-    const doc = parser.parseFromString(markup, 'image/svg+xml');
-    const parsedSvg = doc.querySelector('svg');
-    const width = Number(parsedSvg?.getAttribute('width')) || 600;
-    const height = Number(parsedSvg?.getAttribute('height')) || 360;
-
-    const blob = new Blob([markup], { type: 'image/svg+xml;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-
-    try {
-      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
-        const el = new Image();
-        el.onload = () => resolve(el);
-        el.onerror = reject;
-        el.src = url;
-      });
-
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.round(width * scale);
-      canvas.height = Math.round(height * scale);
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return null;
-
-      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-      return canvas.toDataURL('image/png');
-    } finally {
-      URL.revokeObjectURL(url);
-    }
+    return exportChartPngDataUrlAsync(this.exportSvg(exportOptions), scale);
   }
 
   async downloadPng(
@@ -765,13 +455,7 @@ export class PallattuChart {
     scale = 2,
     exportOptions?: ChartExportOptions
   ): Promise<boolean> {
-    const pngUrl = await this.exportPngDataUrl(scale, exportOptions);
-    if (!pngUrl) return false;
-    const link = document.createElement('a');
-    link.href = pngUrl;
-    link.download = filename;
-    link.click();
-    return true;
+    return downloadChartPngDataUrl(await this.exportPngDataUrl(scale, exportOptions), filename);
   }
 
   destroy(): void {
@@ -824,13 +508,7 @@ export class PallattuChart {
   }
 
   private showTextTooltip(clientX: number, clientY: number, text: string): void {
-    const rect = this.rootEl.getBoundingClientRect();
-    this.tooltipEl.textContent = text;
-    this.tooltipEl.style.display = 'block';
-    const x = Math.max(8, Math.min(rect.width - this.tooltipEl.offsetWidth - 8, clientX - rect.left + 10));
-    const y = Math.max(8, clientY - rect.top - this.tooltipEl.offsetHeight - 8);
-    this.tooltipEl.style.left = `${x}px`;
-    this.tooltipEl.style.top = `${y}px`;
+    positionChartTextTooltip(this.rootEl, this.tooltipEl, clientX, clientY, text);
   }
 
   private showHtmlTooltip(
@@ -838,50 +516,7 @@ export class PallattuChart {
     clientY: number,
     lines: { label: string; value?: string; color?: string; isHeader?: boolean }[]
   ): void {
-    const rect = this.rootEl.getBoundingClientRect();
-    this.tooltipEl.innerHTML = '';
-    for (const line of lines) {
-      const row = document.createElement('div');
-      row.style.display = 'flex';
-      row.style.alignItems = 'center';
-      row.style.justifyContent = 'space-between';
-      row.style.gap = '10px';
-      if (line.isHeader) {
-        row.style.fontWeight = '600';
-        row.style.marginBottom = '3px';
-        row.style.paddingBottom = '3px';
-        row.style.borderBottom = '1px solid rgba(255,255,255,0.16)';
-      }
-      const left = document.createElement('span');
-      left.style.display = 'inline-flex';
-      left.style.alignItems = 'center';
-      left.style.gap = '6px';
-      if (line.color) {
-        const dot = document.createElement('span');
-        dot.style.width = '8px';
-        dot.style.height = '8px';
-        dot.style.borderRadius = '2px';
-        dot.style.background = line.color;
-        left.appendChild(dot);
-      }
-      const lbl = document.createElement('span');
-      lbl.textContent = line.label;
-      left.appendChild(lbl);
-      row.appendChild(left);
-
-      if (line.value !== undefined) {
-        const val = document.createElement('span');
-        val.style.fontWeight = '600';
-        val.textContent = line.value;
-        row.appendChild(val);
-      }
-      this.tooltipEl.appendChild(row);
-    }
-    this.tooltipEl.style.display = 'block';
-    const x = Math.min(Math.max(8, rect.width - 180), Math.max(8, clientX - rect.left + 12));
-    const y = Math.max(8, clientY - rect.top - 16);
-    this.tooltipEl.style.left = `${x}px`;
-    this.tooltipEl.style.top = `${y}px`;
+    positionChartHtmlTooltip(this.rootEl, this.tooltipEl, clientX, clientY, lines);
   }
 
   private hideTooltip(): void {
@@ -889,44 +524,12 @@ export class PallattuChart {
   }
 
   private applyThemeOverrides(): void {
-    for (const prop of this.appliedThemeProps) {
-      this.rootEl.style.removeProperty(prop);
-    }
-    this.appliedThemeProps = [];
-
-    if (this.options.dir) {
-      this.rootEl.setAttribute('dir', this.options.dir);
-    } else {
-      this.rootEl.removeAttribute('dir');
-    }
-    this.resetZoomBtn.textContent = this.options.messages?.resetZoom ?? 'Reset Zoom';
-
-    const t = this.options.theme;
-    if (!t) return;
-
-    const setProp = (prop: string, value: string | undefined): void => {
-      if (!value) return;
-      this.rootEl.style.setProperty(prop, value);
-      this.appliedThemeProps.push(prop);
-    };
-
-    setProp('--pd-font-family', t.fontFamily);
-    setProp('--pd-bg', t.bg);
-    setProp('--pd-surface', t.surface ?? t.background);
-    setProp('--pd-surface-subtle', t.surfaceSubtle);
-    setProp('--pd-text', t.text);
-    setProp('--pd-text-muted', t.textMuted);
-    setProp('--pd-border', t.border);
-    setProp('--pd-accent', t.accent);
-    setProp('--pd-accent-hover', t.accentHover);
-    setProp('--pd-accent-text', t.accentText);
-    setProp('--pd-radius', t.radius);
-    setProp('--pd-shadow', t.shadow);
-    if (t.colors && t.colors.length > 0) {
-      t.colors.forEach((c, idx) => {
-        setProp(`--pd-chart-${idx + 1}`, c);
-      });
-    }
+    this.appliedThemeProps = applyChartThemeOverrides(
+      this.rootEl,
+      this.resetZoomBtn,
+      this.options,
+      this.appliedThemeProps
+    );
   }
 
   private getSeriesColor(series: ChartSeries, _fallbackIndex: number): string {
