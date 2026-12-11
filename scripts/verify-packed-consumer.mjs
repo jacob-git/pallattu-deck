@@ -26,6 +26,7 @@ const PACKAGES = [
   { dir: 'packages/transport', name: '@pallattu/transport', foundation: true },
   { dir: 'packages/ingest', name: '@pallattu/ingest', foundation: true },
   { dir: 'packages/export', name: '@pallattu/export', foundation: true },
+  { dir: 'packages/schedule', name: '@pallattu/schedule', foundation: true },
   { dir: 'packages/charts', name: '@pallattu/charts', foundation: true },
   { dir: 'packages/table', name: '@pallattu/table', foundation: true },
   { dir: 'packages/deck', name: '@pallattu/deck', foundation: false },
@@ -466,7 +467,7 @@ async function main() {
   mkdirSync(tarballsDir, { recursive: true });
   mkdirSync(consumersDir, { recursive: true });
 
-  console.log(`\n[1/11] Packing all ${PACKAGES.length} workspaces into ${tarballsDir}`);
+  console.log(`\n[1/12] Packing all ${PACKAGES.length} workspaces into ${tarballsDir}`);
   const packed = {};
   const bundleBaseline = [];
 
@@ -605,7 +606,7 @@ async function main() {
   console.table(bundleBaseline);
 
   // 2. Transport-only isolated consumer
-  console.log('[2/11] Verifying transport-only packed consumer...');
+  console.log('[2/12] Verifying transport-only packed consumer...');
   const transportDir = join(consumersDir, 'transport-only');
   mkdirSync(transportDir, { recursive: true });
   writeFileSync(
@@ -764,7 +765,7 @@ if (typeof createTransport !== 'function' || typeof fetchJson !== 'function') {
   run(process.execPath, ['consumer-cjs.cjs'], transportDir);
 
   // 3. Ingest-only isolated consumer
-  console.log('[3/11] Verifying ingest-only packed consumer...');
+  console.log('[3/12] Verifying ingest-only packed consumer...');
   const ingestDir = join(consumersDir, 'ingest-only');
   mkdirSync(ingestDir, { recursive: true });
   writeFileSync(
@@ -912,7 +913,7 @@ if (typeof parseDelimitedText !== 'function' || detectDelimiter('a;b\\n1;2') !==
   run(process.execPath, ['consumer-cjs.cjs'], ingestDir);
 
   // 4. Export-only isolated consumer
-  console.log('[4/11] Verifying export-only packed consumer...');
+  console.log('[4/12] Verifying export-only packed consumer...');
   const exportDir = join(consumersDir, 'export-only');
   mkdirSync(exportDir, { recursive: true });
   writeFileSync(
@@ -1206,8 +1207,120 @@ if (
   run(process.execPath, ['consumer-esm.mjs'], exportDir);
   run(process.execPath, ['consumer-cjs.cjs'], exportDir);
 
+  console.log('[5/12] Verifying schedule-only packed consumer...');
+  const scheduleDir = join(consumersDir, 'schedule-only');
+  mkdirSync(scheduleDir, { recursive: true });
+  writeFileSync(
+    join(scheduleDir, 'package.json'),
+    JSON.stringify({ name: 'consumer-schedule-only', private: true, type: 'module' }, null, 2)
+  );
+  run('npm', ['install', '--no-audit', '--no-fund', packed['@pallattu/schedule']], scheduleDir);
+  for (const forbidden of ['data', 'layout', 'transport', 'ingest', 'export', 'charts', 'table', 'deck']) {
+    assert(
+      !existsSync(join(scheduleDir, 'node_modules', '@pallattu', forbidden)),
+      `schedule-only consumer must not install @pallattu/${forbidden}`
+    );
+  }
+  writeConsumerTsConfig(scheduleDir);
+  writeFileSync(
+    join(scheduleDir, 'consumer.ts'),
+    `import {
+  SCHEDULE_SCHEMA_VERSION,
+  ZOOM_PRESETS,
+  cascadeTaskMove,
+  cloneScheduleConfig,
+  computeCriticalPath,
+  computeDependencyConnectors,
+  computeNonWorkingRanges,
+  computeScheduleLayout,
+  detectResourceConflicts,
+  generateTimeTicks,
+  parseScheduleConfig,
+  serializeScheduleConfig,
+  validateScheduleData,
+  type ScheduleConfig,
+  type ScheduleLayoutResult,
+} from '@pallattu/schedule';
+
+const config: ScheduleConfig = {
+  schemaVersion: SCHEDULE_SCHEMA_VERSION,
+  zoom: 'day',
+  resources: [{ id: 'r1', label: 'Platform' }],
+  tasks: [
+    { id: 't1', resourceId: 'r1', title: 'Spec', start: '2026-03-02T00:00:00Z', end: '2026-03-04T00:00:00Z' },
+    { id: 't2', resourceId: 'r1', title: 'Build', start: '2026-03-04T00:00:00Z', end: '2026-03-07T00:00:00Z' },
+  ],
+  dependencies: [{ id: 'd1', fromTaskId: 't1', toTaskId: 't2', type: 'FS' }],
+};
+
+const validation = validateScheduleData(config);
+const cpm = computeCriticalPath(config.tasks, config.dependencies ?? []);
+const layout: ScheduleLayoutResult = computeScheduleLayout({
+  resources: config.resources,
+  tasks: config.tasks,
+  zoom: config.zoom,
+  criticalTaskIds: new Set(cpm.criticalTaskIds),
+});
+const ticks = generateTimeTicks(layout.range, 'day', layout.pxPerMs);
+const nonWorking = computeNonWorkingRanges(layout.range, { workDays: [1, 2, 3, 4, 5] }, layout.pxPerMs);
+const connectors = computeDependencyConnectors(config.dependencies ?? [], layout.barByTaskId);
+const conflicts = detectResourceConflicts(config.tasks);
+const cascaded = cascadeTaskMove(config.tasks, config.dependencies ?? [], 't1', Date.UTC(2026, 2, 3), Date.UTC(2026, 2, 5));
+const restored = parseScheduleConfig(serializeScheduleConfig(cloneScheduleConfig(config)));
+void [ZOOM_PRESETS, validation, ticks, nonWorking, connectors, conflicts, cascaded, restored];
+`
+  );
+  run(TSC_BIN, ['-p', join(scheduleDir, 'tsconfig.json')], scheduleDir);
+  writeFileSync(
+    join(scheduleDir, 'consumer-esm.mjs'),
+    `import {
+  cascadeTaskMove,
+  computeCriticalPath,
+  computeDependencyConnectors,
+  computeScheduleLayout,
+  generateTimeTicks,
+  parseScheduleConfig,
+  serializeScheduleConfig,
+} from '@pallattu/schedule';
+const config = {
+  schemaVersion: 1,
+  zoom: 'day',
+  resources: [{ id: 'r1', label: 'Platform' }],
+  tasks: [
+    { id: 't1', resourceId: 'r1', title: 'Spec', start: '2026-03-02T00:00:00Z', end: '2026-03-04T00:00:00Z' },
+    { id: 't2', resourceId: 'r1', title: 'Build', start: '2026-03-04T00:00:00Z', end: '2026-03-07T00:00:00Z' },
+  ],
+  dependencies: [{ id: 'd1', fromTaskId: 't1', toTaskId: 't2', type: 'FS' }],
+};
+const cpm = computeCriticalPath(config.tasks, config.dependencies);
+if (cpm.criticalTaskIds.length !== 2) throw new Error('ESM critical path failed');
+const layout = computeScheduleLayout({ resources: config.resources, tasks: config.tasks, zoom: 'day' });
+const ticks = generateTimeTicks(layout.range, 'day', layout.pxPerMs);
+const connectors = computeDependencyConnectors(config.dependencies, layout.barByTaskId);
+if (ticks.minor.length === 0 || connectors.length !== 1) throw new Error('ESM schedule geometry failed');
+const moved = cascadeTaskMove(config.tasks, config.dependencies, 't1', Date.UTC(2026, 2, 3), Date.UTC(2026, 2, 5));
+if (moved.movedTaskIds.length !== 2) throw new Error('ESM cascadeTaskMove failed');
+const restored = parseScheduleConfig(serializeScheduleConfig(config));
+if (restored.tasks.length !== 2) throw new Error('ESM serializeScheduleConfig failed');
+`
+  );
+  writeFileSync(
+    join(scheduleDir, 'consumer-cjs.cjs'),
+    `const { computeCriticalPath, computeScheduleLayout, serializeScheduleConfig } = require('@pallattu/schedule');
+const tasks = [{ id: 't1', resourceId: 'r1', title: 'A', start: 0, end: 86400000 }];
+const layout = computeScheduleLayout({ resources: [{ id: 'r1', label: 'R1' }], tasks });
+const cpm = computeCriticalPath(tasks, []);
+const json = serializeScheduleConfig({ schemaVersion: 1, resources: [{ id: 'r1', label: 'R1' }], tasks });
+if (layout.bars.length !== 1 || cpm.criticalTaskIds[0] !== 't1' || !json.includes('t1')) {
+  throw new Error('CJS/UMD @pallattu/schedule verification failed');
+}
+`
+  );
+  run(process.execPath, ['consumer-esm.mjs'], scheduleDir);
+  run(process.execPath, ['consumer-cjs.cjs'], scheduleDir);
+
   // 5. Table-only isolated consumer
-  console.log('[5/11] Verifying table-only packed consumer...');
+  console.log('[6/12] Verifying table-only packed consumer...');
   const tableDir = join(consumersDir, 'table-only');
   mkdirSync(tableDir, { recursive: true });
   writeFileSync(
@@ -1295,7 +1408,7 @@ if (typeof PallattuTable !== 'function') throw new Error('CJS/UMD missing Pallat
   run(process.execPath, ['consumer-cjs.cjs'], tableDir);
 
   // 5. Charts-only isolated consumer
-  console.log('[6/11] Verifying charts-only packed consumer...');
+  console.log('[7/12] Verifying charts-only packed consumer...');
   const chartsDir = join(consumersDir, 'charts-only');
   mkdirSync(chartsDir, { recursive: true });
   writeFileSync(
@@ -1375,7 +1488,7 @@ if (typeof PallattuChart !== 'function') throw new Error('CJS/UMD missing Pallat
   run(process.execPath, ['consumer-cjs.cjs'], chartsDir);
 
   // 6. Full Studio isolated consumer
-  console.log('[7/11] Verifying full studio packed consumer...');
+  console.log('[8/12] Verifying full studio packed consumer...');
   const studioDir = join(consumersDir, 'studio');
   mkdirSync(studioDir, { recursive: true });
   writeFileSync(
@@ -1510,7 +1623,7 @@ if (deck.query({ datasetId: 'sales' }).totalRows !== 2) throw new Error('Dataset
   run(process.execPath, ['consumer-esm.mjs'], studioDir);
 
   // 7. Independent React adapter packed consumers (table-only, charts-only, ingest-only, and full studio)
-  console.log('[8/11] Verifying independent @pallattu/react packed consumers (table-only, charts-only, ingest-only, studio)...');
+  console.log('[9/12] Verifying independent @pallattu/react packed consumers (table-only, charts-only, ingest-only, studio)...');
 
   const linkReactPeers = (dir) => {
     for (const peer of ['react', 'react-dom']) {
@@ -1652,7 +1765,7 @@ if (typeof PallattuTableView !== 'object' || typeof PallattuChartView !== 'objec
   run(process.execPath, ['consumer-esm.mjs'], reactDir);
 
   // 8. Independent @pallattu/vue and @pallattu/angular packed consumers
-  console.log('[9/11] Verifying independent @pallattu/vue packed consumers (table-only, charts-only, ingest-only, studio)...');
+  console.log('[10/12] Verifying independent @pallattu/vue packed consumers (table-only, charts-only, ingest-only, studio)...');
 
   const linkVuePeers = (dir) => {
     for (const peer of ['vue', '@vue']) {
@@ -1788,7 +1901,7 @@ if (!PallattuTableView || !PallattuChartView || !PallattuIngestView) throw new E
   );
   run(process.execPath, ['consumer.mjs'], vueStudioDir);
 
-  console.log('[10/11] Verifying independent @pallattu/angular packed consumers (table-only, charts-only, ingest-only, studio)...');
+  console.log('[11/12] Verifying independent @pallattu/angular packed consumers (table-only, charts-only, ingest-only, studio)...');
 
   const linkAngularPeers = (dir) => {
     for (const peer of ['@angular', 'rxjs', 'zone.js']) {
@@ -1961,7 +2074,7 @@ for (const cmp of [PallattuDeckComponent, PallattuTableComponent, PallattuChartC
   );
   run(process.execPath, ['consumer.mjs'], ngStudioDir);
 
-  console.log('[11/11] Verifying independent @pallattu/svelte packed consumers (table-only, charts-only, ingest-only, export-only, studio)...');
+  console.log('[12/12] Verifying independent @pallattu/svelte packed consumers (table-only, charts-only, ingest-only, export-only, studio)...');
 
   const svelteSubpathChecks = [
     {

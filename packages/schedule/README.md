@@ -1,0 +1,97 @@
+# @pallattu/schedule
+
+Zero-dependency TypeScript scheduling and Gantt layout engine with UTC-safe time scales, overlap-aware resource lane packing, conflict detection, critical-path calculation, dependency cascading, and orthogonal connector geometry.
+
+## Install
+
+```bash
+npm install @pallattu/schedule
+```
+
+Runs in modern browsers, Node, Bun, and edge runtimes with `"dependencies": {}` and zero sibling `@pallattu/*` imports.
+
+## Quick Start
+
+```ts
+import {
+  cascadeTaskMove,
+  computeCriticalPath,
+  computeDependencyConnectors,
+  computeScheduleLayout,
+  detectResourceConflicts,
+  generateTimeTicks,
+  parseScheduleConfig,
+  serializeScheduleConfig,
+  type ScheduleConfig,
+} from '@pallattu/schedule';
+
+const config: ScheduleConfig = {
+  schemaVersion: 1,
+  zoom: 'day',
+  resources: [
+    { id: 'eng-1', label: 'Platform Team' },
+    { id: 'eng-2', label: 'QA Team' },
+  ],
+  tasks: [
+    {
+      id: 't1',
+      resourceId: 'eng-1',
+      title: 'API Schema',
+      start: '2026-03-02T00:00:00Z',
+      end: '2026-03-05T00:00:00Z',
+    },
+    {
+      id: 't2',
+      resourceId: 'eng-2',
+      title: 'Integration Suite',
+      start: '2026-03-05T00:00:00Z',
+      end: '2026-03-07T00:00:00Z',
+    },
+  ],
+  dependencies: [
+    { id: 'd1', fromTaskId: 't1', toTaskId: 't2', type: 'FS' },
+  ],
+};
+
+// 1. Validate & compute critical path
+const cpm = computeCriticalPath(config.tasks, config.dependencies ?? []);
+
+// 2. Compute virtualizable row/lane/bar geometry & dependency connectors
+const layout = computeScheduleLayout({
+  resources: config.resources,
+  tasks: config.tasks,
+  zoom: config.zoom,
+  criticalTaskIds: new Set(cpm.criticalTaskIds),
+});
+const ticks = generateTimeTicks(layout.range, 'day', layout.pxPerMs);
+const connectors = computeDependencyConnectors(
+  config.dependencies ?? [],
+  layout.barByTaskId,
+  new Set(cpm.criticalTaskIds)
+);
+const conflicts = detectResourceConflicts(config.tasks);
+
+// 3. Cascade a schedule move to dependent tasks
+const shifted = cascadeTaskMove(
+  config.tasks,
+  config.dependencies ?? [],
+  't1',
+  Date.UTC(2026, 2, 3),
+  Date.UTC(2026, 2, 6)
+);
+
+// 4. Persist & restore JSON config
+const json = serializeScheduleConfig(config);
+const restored = parseScheduleConfig(json);
+```
+
+## Key Exports (`SC1`)
+
+- **Scale & Calendars (`scale.ts`)**: `ZOOM_PRESETS`, `toTimestampMs`, `formatUtcDateKey`, `computeTimeRange`, `getPxPerMs`, `timeToX`, `xToTime`, `snapTime`, `generateTimeTicks`, `computeNonWorkingRanges`.
+- **Layout & Conflicts (`layout.ts`)**: `packResourceLanes`, `computeScheduleLayout`, `getVisibleResourceRange`, `detectResourceConflicts`.
+- **Dependencies & CPM (`dependencies.ts`)**: `validateScheduleData`, `detectDependencyCycles`, `computeCriticalPath`, `cascadeTaskMove`, `computeDependencyConnectors`.
+- **Serialization (`serialize.ts`)**: `SCHEDULE_SCHEMA_VERSION`, `ScheduleConfigError`, `cloneScheduleConfig`, `serializeScheduleConfig`, `parseScheduleConfig`.
+
+## Host Integration Boundary
+
+`@pallattu/schedule` runs 100% client-side or in server-side Node runtimes with zero network calls. The host application owns persistence, authentication, and authorization for saved schedules.
