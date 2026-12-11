@@ -336,6 +336,7 @@
       body[data-product="transport"] .sidebar-product-panel[data-sidebar-product="transport"],
       body[data-product="ingest"] .sidebar-product-panel[data-sidebar-product="ingest"],
       body[data-product="schedule"] .sidebar-product-panel[data-sidebar-product="schedule"],
+      body[data-product="flow"] .sidebar-product-panel[data-sidebar-product="flow"],
       body[data-product="export"] .sidebar-product-panel[data-sidebar-product="export"],
       body[data-product="layout"] .sidebar-product-panel[data-sidebar-product="layout"] {
         display: flex;
@@ -513,6 +514,7 @@
       body[data-product="transport"] .hero-product-panel[data-hero-product="transport"],
       body[data-product="ingest"] .hero-product-panel[data-hero-product="ingest"],
       body[data-product="schedule"] .hero-product-panel[data-hero-product="schedule"],
+      body[data-product="flow"] .hero-product-panel[data-hero-product="flow"],
       body[data-product="export"] .hero-product-panel[data-hero-product="export"],
       body[data-product="layout"] .hero-product-panel[data-hero-product="layout"] {
         display: block;
@@ -1723,6 +1725,13 @@
                   </span>
                   <span class="nav-dropdown-item-desc">Interactive Gantt timeline, CPM &amp; resource lanes</span>
                 </button>
+                <button type="button" role="menuitem" class="nav-dropdown-item" data-product-nav="flow" data-tab="flow">
+                  <span class="nav-dropdown-item-row">
+                    <span class="nav-dropdown-item-title">Flow</span>
+                    <span class="nav-dropdown-item-pkg">@pallattu/flow</span>
+                  </span>
+                  <span class="nav-dropdown-item-desc">Visual node canvas, auto-layout &amp; port routing</span>
+                </button>
                 <button type="button" role="menuitem" class="nav-dropdown-item" data-product-nav="export" data-tab="export">
                   <span class="nav-dropdown-item-row">
                     <span class="nav-dropdown-item-title">Export</span>
@@ -1797,6 +1806,12 @@
                   <span class="nav-dropdown-item-row">
                     <span class="nav-dropdown-item-title">Schedule &amp; Gantt API</span>
                     <span class="nav-dropdown-item-pkg">@pallattu/schedule</span>
+                  </span>
+                </button>
+                <button type="button" role="menuitem" class="nav-dropdown-item" data-top-doc="flow-api">
+                  <span class="nav-dropdown-item-row">
+                    <span class="nav-dropdown-item-title">Flow &amp; Graph API</span>
+                    <span class="nav-dropdown-item-pkg">@pallattu/flow</span>
                   </span>
                 </button>
                 <button type="button" role="menuitem" class="nav-dropdown-item" data-top-doc="export-api">
@@ -2034,6 +2049,28 @@
             <button type="button" class="sidebar-item" data-doc="schedule-angular">Angular</button>
             <button type="button" class="sidebar-item" data-doc="schedule-svelte">Svelte</button>
             <button type="button" class="sidebar-item" data-doc="schedule-web-component">Web Component</button>
+          </div>
+
+          <!-- Flow Scoped Sidebar -->
+          <div class="sidebar-product-panel" data-sidebar-product="flow">
+            <div class="sidebar-heading"><span>Pallattu Flow</span><code>@pallattu/flow</code></div>
+            <button type="button" class="sidebar-item" data-product-home="flow">Flow Overview</button>
+
+            <div class="sidebar-heading" style="margin-top:10px;"><span>Interactive Examples</span><code>Zero Deps</code></div>
+            <button type="button" class="sidebar-item" data-tab-jump="flow" data-scroll-target="standalone-flow-canvas">Visual Pipeline Canvas</button>
+            <button type="button" class="sidebar-item" data-tab-jump="flow" data-scroll-target="standalone-flow-wc">&lt;pallattu-flow&gt; Element</button>
+
+            <div class="sidebar-heading" style="margin-top:12px;"><span>Documentation</span><code>Flow API</code></div>
+            <button type="button" class="sidebar-item" data-doc="flow-api">Flow API Overview</button>
+            <button type="button" class="sidebar-item" data-doc="flow-layout-routing-api">Auto-Layout &amp; Routing</button>
+            <button type="button" class="sidebar-item" data-doc="flow-ui-wc-api">Canvas &amp; Web Component</button>
+
+            <div class="sidebar-heading" style="margin-top:12px;"><span>Frameworks</span><code>Adapters</code></div>
+            <button type="button" class="sidebar-item" data-doc="flow-react">React</button>
+            <button type="button" class="sidebar-item" data-doc="flow-vue">Vue</button>
+            <button type="button" class="sidebar-item" data-doc="flow-angular">Angular</button>
+            <button type="button" class="sidebar-item" data-doc="flow-svelte">Svelte</button>
+            <button type="button" class="sidebar-item" data-doc="flow-web-component">Web Component</button>
           </div>
 
           <!-- Export Scoped Sidebar -->
@@ -2613,6 +2650,45 @@
               <div class="hero-metrics">
                 <div class="metric-chip">
                   <div class="metric-val">16.3 kB</div>
+                  <div class="metric-lbl">ESM gzipped</div>
+                </div>
+                <div class="metric-chip">
+                  <div class="metric-val">0 deps</div>
+                  <div class="metric-lbl">Zero dependencies</div>
+                </div>
+                <div class="metric-chip">
+                  <div class="metric-val">WCAG AA</div>
+                  <div class="metric-lbl">Keyboard &amp; RTL</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Flow Dedicated Homepage Hero -->
+          <div class="hero-product-panel" data-hero-product="flow">
+            <div class="home-hero-top">
+              <div class="hero-copy">
+                <span class="hero-eyebrow">Zero Runtime Dependencies · @pallattu/flow</span>
+                <h1>Visual Node &amp; Flow Canvas</h1>
+                <p>
+                  Build interactive node editors, ETL pipelines, and approval workflows with typed port compatibility, cycle-safe hierarchical auto-layout, orthogonal/Bezier edge routing, alignment guides, and standalone SVG export.
+                </p>
+                <div class="hero-frameworks">
+                  <span class="hero-fw-badge">@pallattu/flow (~19.2 kB gzip)</span>
+                  <span class="hero-fw-badge">Auto-Layout &amp; Ports</span>
+                  <span class="hero-fw-badge">PallattuFlow</span>
+                  <span class="hero-fw-badge">&lt;pallattu-flow&gt;</span>
+                </div>
+                <div class="hero-ctas">
+                  <button type="button" class="cta-primary" data-hero-scroll="standalone-flow-canvas">Try Live Canvas ↓</button>
+                  <button type="button" class="cta-secondary" data-hero-doc="flow-api">Flow API Docs</button>
+                  <button type="button" class="cta-secondary" data-hero-doc="flow-layout-routing-api">Auto-Layout &amp; Routing Docs</button>
+                  <button type="button" class="cta-secondary" data-hero-doc="flow-ui-wc-api">Canvas &amp; Web Component Docs</button>
+                </div>
+              </div>
+              <div class="hero-metrics">
+                <div class="metric-chip">
+                  <div class="metric-val">19.2 kB</div>
                   <div class="metric-lbl">ESM gzipped</div>
                 </div>
                 <div class="metric-chip">
@@ -3924,6 +4000,37 @@ const table = new PallattuTable(document.querySelector('#table')!, {
             </div>
           </div>
           <div id="standalone-schedule-wc"></div>
+        </div>
+      </section>
+
+      <!-- TAB 5A2: STANDALONE FLOW -->
+      <section id="tab-flow" class="tab-panel">
+        <div class="demo-card" style="margin-bottom:16px;">
+          <div class="demo-card-header">
+            <div>
+              <h2>Visual Pipeline &amp; Node Canvas (PallattuFlow)</h2>
+              <p class="demo-card-subtitle">Drag nodes with alignment guides, create connections between compatible typed ports, marquee multi-select with Shift+drag, navigate via minimap, undo/redo, or export SVG.</p>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="demo-btn" data-doc="flow-api">Flow API →</button>
+              <span class="badge">PallattuFlow</span>
+            </div>
+          </div>
+          <div id="standalone-flow-canvas"></div>
+        </div>
+
+        <div class="demo-card">
+          <div class="demo-card-header">
+            <div>
+              <h2>&lt;pallattu-flow&gt; Web Component</h2>
+              <p class="demo-card-subtitle">SSR-safe custom element preserving graph edits and viewport state across DOM reconnection, with pf-* custom events.</p>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="demo-btn" data-doc="flow-ui-wc-api">Element Docs →</button>
+              <span class="badge">&lt;pallattu-flow&gt;</span>
+            </div>
+          </div>
+          <div id="standalone-flow-wc"></div>
         </div>
       </section>
 

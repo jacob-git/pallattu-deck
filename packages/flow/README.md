@@ -92,9 +92,31 @@ const svg = buildFlowSvgMarkup({ nodes: laidOut.nodes, edges: config.edges });
 const restored = parseFlowConfig(serializeFlowConfig({ ...config, nodes: laidOut.nodes }));
 ```
 
+## `<pallattu-flow>` Web Component & Framework Adapters
+
+```html
+<pallattu-flow direction="LR" show-minimap="true" style="height: 360px;">
+  <script type="application/json">
+    {
+      "nodes": [
+        { "id": "n1", "label": "Source", "x": 40, "y": 80, "ports": [{ "id": "out", "direction": "out" }] },
+        { "id": "n2", "label": "Sink", "x": 300, "y": 80, "ports": [{ "id": "in", "direction": "in" }] }
+      ],
+      "edges": [{ "id": "e1", "sourceNodeId": "n1", "sourcePortId": "out", "targetNodeId": "n2", "targetPortId": "in" }]
+    }
+  </script>
+</pallattu-flow>
+<script type="module">
+  import { registerPallattuFlowElement } from '@pallattu/flow';
+  registerPallattuFlowElement();
+</script>
+```
+
+Optional thin adapters are also available from `@pallattu/react/flow`, `@pallattu/vue/flow`, `@pallattu/angular/flow`, and `@pallattu/svelte/flow`.
+
 ## Key Exports
 
-- **Interactive Canvas (`flow.ts`, `history.ts`, `render-canvas.ts`, `export-svg.ts`)**: `PallattuFlow`, `FlowHistoryStack`, `computeAlignmentGuides`, `buildFlowSvgMarkup`, `exportFlowPngDataUrl`, `ensureFlowStyles`, `defaultFlowMessages`.
+- **Interactive Canvas & Web Component (`flow.ts`, `web-component.ts`, `history.ts`, `render-canvas.ts`, `export-svg.ts`)**: `PallattuFlow`, `PallattuFlowElement`, `registerPallattuFlowElement`, `FlowHistoryStack`, `computeAlignmentGuides`, `buildFlowSvgMarkup`, `exportFlowPngDataUrl`, `ensureFlowStyles`, `defaultFlowMessages`.
 - **Validation & Ports (`validate.ts`)**: `detectFlowCycles`, `canConnectPorts`, `validateFlowGraph`.
 - **Hierarchical Layout & Bounds (`layout.ts`)**: `DEFAULT_NODE_WIDTH`, `DEFAULT_NODE_HEIGHT`, `autoLayoutFlowGraph`, `computeGroupBounds`, `computeGraphBounds`.
 - **Edge Routing (`routing.ts`)**: `resolvePortAnchor`, `routeFlowEdge`, `routeAllFlowEdges`.

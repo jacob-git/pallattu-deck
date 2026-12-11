@@ -58,6 +58,14 @@ function loadScheduleDemo(): Promise<void> {
   return scheduleDemoPromise;
 }
 
+let flowDemoPromise: Promise<void> | null = null;
+function loadFlowDemo(): Promise<void> {
+  if (!flowDemoPromise) {
+    flowDemoPromise = import('./flow-demo.js').then((m) => m.initStandaloneFlow());
+  }
+  return flowDemoPromise;
+}
+
 let exportDemoPromise: Promise<void> | null = null;
 function loadExportDemo(): Promise<void> {
   if (!exportDemoPromise) {
@@ -110,7 +118,7 @@ function showToast(message: string): void {
   }, 2400);
 }
 
-type SiteProduct = 'studio' | 'table' | 'charts' | 'transport' | 'ingest' | 'schedule' | 'export' | 'layout';
+type SiteProduct = 'studio' | 'table' | 'charts' | 'transport' | 'ingest' | 'schedule' | 'flow' | 'export' | 'layout';
 
 const PRODUCT_INSTALL_COMMANDS: Record<SiteProduct, string> = {
   studio: 'npm i @pallattu/deck',
@@ -119,6 +127,7 @@ const PRODUCT_INSTALL_COMMANDS: Record<SiteProduct, string> = {
   transport: 'npm i @pallattu/transport',
   ingest: 'npm i @pallattu/ingest',
   schedule: 'npm i @pallattu/schedule',
+  flow: 'npm i @pallattu/flow',
   export: 'npm i @pallattu/export',
   layout: 'npm i @pallattu/layout',
 };
@@ -130,6 +139,7 @@ const PRODUCT_LABELS: Record<SiteProduct, string> = {
   transport: 'Transport',
   ingest: 'Ingest',
   schedule: 'Schedule',
+  flow: 'Flow',
   export: 'Export',
   layout: 'Foundations',
 };
@@ -144,6 +154,7 @@ function getProductForDoc(docId: string): SiteProduct | null {
   if (docId.startsWith('transport-')) return 'transport';
   if (docId.startsWith('ingest-')) return 'ingest';
   if (docId.startsWith('schedule-')) return 'schedule';
+  if (docId.startsWith('flow-')) return 'flow';
   if (docId.startsWith('export-')) return 'export';
   return null;
 }
@@ -4054,6 +4065,7 @@ function activateTab(target: string, updateHash = true): void {
   if (product === 'transport') void loadTransportDemo();
   if (product === 'ingest') void loadIngestDemo();
   if (product === 'schedule') void loadScheduleDemo();
+  if (product === 'flow') void loadFlowDemo();
   if (product === 'export') void loadExportDemo();
   if (product === 'layout') initStandaloneLayout();
   if (updateHash && !window.location.hash.startsWith('#deck=')) {
@@ -4088,6 +4100,7 @@ function activateExamplePage(tab: string, targetId: string, label?: string): voi
   if (product === 'transport') void loadTransportDemo();
   if (product === 'ingest') void loadIngestDemo();
   if (product === 'schedule') void loadScheduleDemo();
+  if (product === 'flow') void loadFlowDemo();
   if (product === 'export') void loadExportDemo();
   if (product === 'layout') initStandaloneLayout();
 
@@ -4110,9 +4123,11 @@ function activateExamplePage(tab: string, targetId: string, label?: string): voi
               ? 'Ingest'
               : product === 'schedule'
                 ? 'Schedule'
-                : product === 'export'
-                  ? 'Export'
-                  : 'Layout';
+                : product === 'flow'
+                  ? 'Flow'
+                  : product === 'export'
+                    ? 'Export'
+                    : 'Layout';
     if (backToGalleryBtn) {
       backToGalleryBtn.textContent = `← All ${sectionName} Examples`;
     }
@@ -4211,6 +4226,7 @@ function syncDocFromHash(): void {
     hash === '#transport' ||
     hash === '#ingest' ||
     hash === '#schedule' ||
+    hash === '#flow' ||
     hash === '#export' ||
     hash === '#layout' ||
     hash === '#foundations'
@@ -4513,6 +4529,22 @@ if (qsDialog && qsInput && qsList) {
       kind: 'Demo',
       keywords: 'pallattu-schedule PallattuScheduleElement registerPallattuScheduleElement web component',
       onSelect: () => activateExamplePage('schedule', 'standalone-schedule-wc', '<pallattu-schedule> Element'),
+    },
+    {
+      id: 'demo-flow-canvas',
+      title: 'Visual Pipeline & Node Canvas (@pallattu/flow)',
+      subtitle: 'Alignment guides, typed port snap, auto-layout, minimap, undo/redo & standalone SVG export',
+      kind: 'Demo',
+      keywords: 'flow graph dag PallattuFlow autoLayoutFlowGraph canConnectPorts routeAllFlowEdges',
+      onSelect: () => activateExamplePage('flow', 'standalone-flow-canvas', 'Visual Pipeline Canvas'),
+    },
+    {
+      id: 'demo-flow-wc',
+      title: '<pallattu-flow> Web Component (@pallattu/flow)',
+      subtitle: 'Declarative flow canvas attributes, reconnect state restoration, and pf-* custom DOM events',
+      kind: 'Demo',
+      keywords: 'pallattu-flow PallattuFlowElement registerPallattuFlowElement web component',
+      onSelect: () => activateExamplePage('flow', 'standalone-flow-wc', '<pallattu-flow> Element'),
     },
     {
       id: 'demo-export-panel',

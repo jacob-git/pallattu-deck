@@ -4,7 +4,7 @@ const DEV_BASE = 'http://127.0.0.1:4173';
 
 async function selectProduct(
   page: Page,
-  product: 'studio' | 'table' | 'charts' | 'transport' | 'ingest' | 'schedule' | 'export' | 'layout'
+  product: 'studio' | 'table' | 'charts' | 'transport' | 'ingest' | 'schedule' | 'flow' | 'export' | 'layout'
 ): Promise<void> {
   await page.locator('#btn-products-menu').click();
   await page.locator(`#products-dropdown-menu [data-product-nav="${product}"]`).click();
@@ -428,6 +428,19 @@ test.describe('Docs Portal, Interactive Theme Builder, and Quick Search', () => 
     await page.locator('#quick-search-input').fill('computeCriticalPath');
     await page.locator('#quick-search-input').press('Enter');
     await expect(page.locator('#docs-content-root h2')).toHaveText('Schedule API (@pallattu/schedule)');
+
+    // 8. Flow product showcase & <pallattu-flow> render cleanly
+    await selectProduct(page, 'flow');
+    await expect(page.locator('[data-hero-product="flow"]')).toBeVisible();
+    await expect(page.locator('#install-pill-cmd')).toHaveText('npm i @pallattu/flow');
+    await expect(page.locator('#standalone-flow-canvas .pf-root')).toBeVisible();
+    await expect(page.locator('#standalone-flow-wc .pf-root')).toBeVisible();
+
+    // 9. Quick Search jumps to Flow API docs
+    await page.locator('#btn-quick-search').click();
+    await page.locator('#quick-search-input').fill('autoLayoutFlowGraph');
+    await page.locator('#quick-search-input').press('Enter');
+    await expect(page.locator('#docs-content-root h2')).toHaveText('Flow API (@pallattu/flow)');
 
     expect(errors).toEqual([]);
   });

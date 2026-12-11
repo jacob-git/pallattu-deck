@@ -13,6 +13,8 @@ Copy-pasteable recipes for common production workflows across `@pallattu/table`,
 - [9. Reusable Templates, Existing `.pptx` Filling & Scheduled Host Workers](#9-reusable-templates-existing-pptx-filling--scheduled-host-workers)
 - [10. Filter Popovers, Header Menus & Rich Cell Editors with Value Parsers](#10-filter-popovers-header-menus--rich-cell-editors-with-value-parsers)
 - [11. Full-Row Edit, Inline CRUD, Workspace Panels, Sparklines & Streaming](#11-full-row-edit-inline-crud-workspace-panels-sparklines--streaming)
+- [14. Interactive Gantt & Resource Timeline (`@pallattu/schedule`)](#14-interactive-gantt--resource-timeline-pallattuschedule)
+- [15. Visual Pipeline & Node Flow Canvas (`@pallattu/flow`)](#15-visual-pipeline--node-flow-canvas-pallattuflow)
 
 ---
 
@@ -972,6 +974,56 @@ console.log('Critical path:', cpm.criticalTaskIds);
 
 // Or use <pallattu-schedule> declaratively:
 registerPallattuScheduleElement();
+```
+
+---
+
+## 15. Visual Pipeline & Node Flow Canvas (`@pallattu/flow`)
+
+Build interactive workflow editors with typed port validation, hierarchical auto-layout, alignment guides, undo/redo, standalone SVG export, and `<pallattu-flow>` state persistence across DOM moves:
+
+```ts
+import {
+  FLOW_SCHEMA_VERSION,
+  PallattuFlow,
+  autoLayoutFlowGraph,
+  registerPallattuFlowElement,
+  serializeFlowConfig,
+} from '@pallattu/flow';
+
+const nodes = [
+  { id: 'ingest', label: 'CSV Stream', type: 'source', x: 0, y: 0, ports: [{ id: 'out', direction: 'out' as const, dataType: 'table' }] },
+  { id: 'agg', label: 'Aggregate', type: 'transform', x: 0, y: 0, ports: [{ id: 'in', direction: 'in' as const, dataType: 'table' }, { id: 'out', direction: 'out' as const, dataType: 'table' }] },
+  { id: 'export', label: 'Dashboard Sink', type: 'destination', x: 0, y: 0, ports: [{ id: 'in', direction: 'in' as const, dataType: 'table' }] },
+];
+const edges = [
+  { id: 'e1', sourceNodeId: 'ingest', sourcePortId: 'out', targetNodeId: 'agg', targetPortId: 'in' },
+];
+
+const laidOut = autoLayoutFlowGraph(nodes, edges, { direction: 'LR' });
+
+const flow = new PallattuFlow('#flow-host', {
+  direction: 'LR',
+  snapToGrid: true,
+  showMinimap: true,
+  nodes: laidOut.nodes,
+  edges,
+  onChange: (ev) => {
+    const json = serializeFlowConfig({
+      schemaVersion: FLOW_SCHEMA_VERSION,
+      direction: 'LR',
+      nodes: ev.nodes,
+      edges: ev.edges,
+      groups: ev.groups,
+    });
+    localStorage.setItem('pipeline-flow', json);
+  },
+});
+
+const svgMarkup = flow.exportSvg();
+
+// Or use <pallattu-flow> declaratively:
+registerPallattuFlowElement();
 ```
 
 

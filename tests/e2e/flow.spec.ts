@@ -236,6 +236,21 @@ test.describe('Standalone PallattuFlow E2E & WCAG 2.2 AA (@pallattu/flow)', () =
     const metricsRemount = JSON.parse((await page.locator('#metrics').textContent()) || '{}');
     expect(metricsRemount.remountCycles).toBe(3);
 
+    // <pallattu-flow> Web Component mounts, handles keyboard nudge (pf-change) and preserves state across reconnect
+    const wcHost = page.locator('#flow-wc');
+    await expect(wcHost.locator('.pf-root')).toHaveCount(1);
+    const wcNode1 = wcHost.locator('.pf-node[data-node-id="wn1"]');
+    await wcNode1.click();
+    await page.keyboard.press('ArrowRight');
+    const wcBefore = JSON.parse((await page.locator('#wc-metrics').textContent()) || '{}');
+    expect(wcBefore.wcMounted).toBe(true);
+    expect(wcBefore.wcEvents).toBeGreaterThanOrEqual(1);
+
+    await page.locator('#btn-wc-reconnect').click();
+    const wcAfter = JSON.parse((await page.locator('#wc-metrics').textContent()) || '{}');
+    expect(wcAfter.wcMounted).toBe(true);
+    expect(wcAfter.wcReconnectX).toBeGreaterThan(40);
+
     expect(consoleErrors).toEqual([]);
   });
 });

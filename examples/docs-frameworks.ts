@@ -1,7 +1,7 @@
 import type { DocApiRow, DocPage } from './docs-types.js';
 
 interface FrameworkProductMeta {
-  prefix: 'studio' | 'table' | 'charts' | 'ingest' | 'schedule';
+  prefix: 'studio' | 'table' | 'charts' | 'ingest' | 'schedule' | 'flow';
   productTitle: string;
   pkg: string;
   parentTitle: string;
@@ -517,6 +517,120 @@ export class RoadmapTimelineComponent {
 <script type="module">
   import { registerPallattuScheduleElement } from '@pallattu/schedule';
   registerPallattuScheduleElement();
+</script>`,
+  },
+  {
+    prefix: 'flow',
+    productTitle: 'Flow',
+    pkg: '@pallattu/flow',
+    parentTitle: 'Flow API',
+    reactComponent: 'PallattuFlowView',
+    reactSubpath: '@pallattu/react/flow',
+    reactExample: `import { useRef } from 'react';
+import { PallattuFlowView } from '@pallattu/react/flow';
+import type { PallattuFlow } from '@pallattu/flow';
+
+export function PipelineEditor() {
+  const flowRef = useRef<PallattuFlow | null>(null);
+  return (
+    <div style={{ height: 380 }}>
+      <PallattuFlowView
+        ref={flowRef}
+        direction="LR"
+        showMinimap
+        nodes={[
+          { id: 'n1', label: 'Source', x: 40, y: 80, ports: [{ id: 'out', direction: 'out', dataType: 'table' }] },
+          { id: 'n2', label: 'Sink', x: 300, y: 80, ports: [{ id: 'in', direction: 'in', dataType: 'table' }] },
+        ]}
+        edges={[{ id: 'e1', sourceNodeId: 'n1', sourcePortId: 'out', targetNodeId: 'n2', targetPortId: 'in' }]}
+      />
+    </div>
+  );
+}`,
+    vueComponent: 'PallattuFlowView',
+    vueSubpath: '@pallattu/vue/flow',
+    vueExample: `<script setup lang="ts">
+import { ref } from 'vue';
+import { PallattuFlowView } from '@pallattu/vue/flow';
+
+const flowView = ref<InstanceType<typeof PallattuFlowView> | null>(null);
+</script>
+
+<template>
+  <div style="height: 380px">
+    <PallattuFlowView
+      ref="flowView"
+      :options="{
+        direction: 'LR',
+        nodes: [
+          { id: 'n1', label: 'Source', x: 40, y: 80, ports: [{ id: 'out', direction: 'out' }] },
+          { id: 'n2', label: 'Sink', x: 300, y: 80, ports: [{ id: 'in', direction: 'in' }] },
+        ],
+        edges: [{ id: 'e1', sourceNodeId: 'n1', sourcePortId: 'out', targetNodeId: 'n2', targetPortId: 'in' }],
+      }"
+    />
+  </div>
+</template>`,
+    angularComponent: 'PallattuFlowComponent',
+    angularSelector: '<pallattu-flow-view>',
+    angularSubpath: '@pallattu/angular/flow',
+    angularExample: `import { Component, ViewChild } from '@angular/core';
+import type { PallattuFlowOptions } from '@pallattu/flow';
+import { PallattuFlowComponent } from '@pallattu/angular/flow';
+
+@Component({
+  selector: 'app-pipeline-editor',
+  standalone: true,
+  imports: [PallattuFlowComponent],
+  template: '<div style="height:380px"><pallattu-flow-view #flowCmp [options]="flowOptions" /></div>',
+})
+export class PipelineEditorComponent {
+  @ViewChild('flowCmp') flowCmp?: PallattuFlowComponent;
+  flowOptions: PallattuFlowOptions = {
+    direction: 'LR',
+    nodes: [
+      { id: 'n1', label: 'Source', x: 40, y: 80 },
+      { id: 'n2', label: 'Sink', x: 300, y: 80 },
+    ],
+    edges: [{ id: 'e1', sourceNodeId: 'n1', targetNodeId: 'n2' }],
+  };
+}`,
+    svelteAction: 'pallattuFlow',
+    svelteSubpath: '@pallattu/svelte/flow',
+    svelteExample: `<script lang="ts">
+  import { pallattuFlow } from '@pallattu/svelte/flow';
+</script>
+
+<div
+  style="height: 380px"
+  use:pallattuFlow={{
+    direction: 'LR',
+    nodes: [
+      { id: 'n1', label: 'Source', x: 40, y: 80 },
+      { id: 'n2', label: 'Sink', x: 300, y: 80 },
+    ],
+    edges: [{ id: 'e1', sourceNodeId: 'n1', targetNodeId: 'n2' }],
+  }}
+></div>`,
+    wcTag: 'pallattu-flow',
+    wcClass: 'PallattuFlowElement',
+    wcRegister: 'registerPallattuFlowElement',
+    wcEvents: 'pf-select, pf-change, pf-connect, pf-viewport',
+    wcExample: `<pallattu-flow theme="light" direction="LR" show-minimap="true" style="height: 380px">
+  <script type="application/json">
+    {
+      "nodes": [
+        { "id": "n1", "label": "Source", "x": 40, "y": 80, "ports": [{ "id": "out", "direction": "out" }] },
+        { "id": "n2", "label": "Sink", "x": 300, "y": 80, "ports": [{ "id": "in", "direction": "in" }] }
+      ],
+      "edges": [{ "id": "e1", "sourceNodeId": "n1", "sourcePortId": "out", "targetNodeId": "n2", "targetPortId": "in" }]
+    }
+  </script>
+</pallattu-flow>
+
+<script type="module">
+  import { registerPallattuFlowElement } from '@pallattu/flow';
+  registerPallattuFlowElement();
 </script>`,
   },
 ];

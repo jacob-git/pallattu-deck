@@ -660,12 +660,28 @@ function buildBrowserHarness(consumersDir) {
     <button id="btn-rtl" type="button">Toggle RTL</button>
     <button id="btn-export" type="button">Export SVG</button>
     <button id="btn-remount" type="button">Remount Cycle (3x)</button>
+    <button id="btn-wc-reconnect" type="button">Reconnect &lt;pallattu-flow&gt;</button>
   </div>
   <pre id="metrics"></pre>
   <pre id="svg-preview" style="max-height: 80px; overflow: hidden;"></pre>
   <div id="mount"></div>
+  <div id="wc-slot" style="margin-top: 16px;">
+    <pallattu-flow id="flow-wc" theme="light" direction="LR" style="height: 220px; width: 920px;">
+      <script type="application/json">
+        {
+          "nodes": [
+            { "id": "wn1", "label": "WC Start", "x": 40, "y": 50, "ports": [{ "id": "o", "direction": "out" }] },
+            { "id": "wn2", "label": "WC End", "x": 280, "y": 50, "ports": [{ "id": "i", "direction": "in" }] }
+          ],
+          "edges": [{ "id": "we1", "sourceNodeId": "wn1", "sourcePortId": "o", "targetNodeId": "wn2", "targetPortId": "i" }]
+        }
+      </script>
+    </pallattu-flow>
+  </div>
+  <pre id="wc-metrics"></pre>
   <script type="module">
-    import { PallattuFlow } from '@pallattu/flow';
+    import { PallattuFlow, registerPallattuFlowElement } from '@pallattu/flow';
+    registerPallattuFlowElement();
 
     const baseGroups = [{ id: 'g1', label: 'Ingestion & Compute' }];
     const baseNodes = [
@@ -807,6 +823,30 @@ function buildBrowserHarness(consumersDir) {
         remountCycles += 1;
       }
       report();
+    });
+
+    const wcEl = document.getElementById('flow-wc');
+    const wcMetricsEl = document.getElementById('wc-metrics');
+    let wcEvents = 0;
+    let wcReconnectX = null;
+    function reportWc() {
+      wcMetricsEl.textContent = JSON.stringify({
+        wcMounted: Boolean(wcEl.flow),
+        wcEvents,
+        wcReconnectX,
+      });
+    }
+    wcEl.addEventListener('pf-change', () => { wcEvents += 1; reportWc(); });
+    wcEl.addEventListener('pf-connect', () => { wcEvents += 1; reportWc(); });
+    wcEl.addEventListener('pf-viewport', () => { wcEvents += 1; reportWc(); });
+    reportWc();
+
+    document.getElementById('btn-wc-reconnect').addEventListener('click', () => {
+      const parent = wcEl.parentElement;
+      wcEl.remove();
+      parent.appendChild(wcEl);
+      wcReconnectX = wcEl.flow?.getState().nodes[0]?.x ?? null;
+      reportWc();
     });
   </script>
 </body>
@@ -1738,6 +1778,7 @@ if (typeof PallattuSchedule !== 'function' || typeof PallattuScheduleElement !==
   FLOW_SCHEMA_VERSION,
   FlowHistoryStack,
   PallattuFlow,
+  PallattuFlowElement,
   autoLayoutFlowGraph,
   buildFlowSvgMarkup,
   canConnectPorts,
@@ -1746,6 +1787,7 @@ if (typeof PallattuSchedule !== 'function' || typeof PallattuScheduleElement !==
   computeGraphBounds,
   detectFlowCycles,
   parseFlowConfig,
+  registerPallattuFlowElement,
   routeAllFlowEdges,
   serializeFlowConfig,
   validateFlowGraph,
@@ -1774,7 +1816,9 @@ const history = new FlowHistoryStack(10);
 const guides = computeAlignmentGuides(new Set(['n2']), layout.nodes, 6);
 const svgMarkup = buildFlowSvgMarkup({ nodes: layout.nodes, edges: config.edges });
 const _FlowCtor: typeof PallattuFlow = PallattuFlow;
-void [validation, compat, routed, bounds, cycles, restored, history, guides, svgMarkup, _FlowCtor];
+const _FlowElCtor: typeof PallattuFlowElement = PallattuFlowElement;
+registerPallattuFlowElement();
+void [validation, compat, routed, bounds, cycles, restored, history, guides, svgMarkup, _FlowCtor, _FlowElCtor];
 `
   );
   run(TSC_BIN, ['-p', join(flowDir, 'tsconfig.json')], flowDir);
@@ -2259,6 +2303,36 @@ if (!html.includes('isolated-react-schedule')) throw new Error('Isolated @pallat
   );
   run(process.execPath, ['consumer.mjs'], reactScheduleDir);
 
+  // 5b-4. Flow-only React consumer: ONLY @pallattu/flow + @pallattu/react
+  const reactFlowDir = join(consumersDir, 'react-flow-only');
+  mkdirSync(reactFlowDir, { recursive: true });
+  writeFileSync(
+    join(reactFlowDir, 'package.json'),
+    JSON.stringify({ name: 'react-flow-only', private: true, type: 'module' }, null, 2)
+  );
+  run(
+    'npm',
+    ['install', '--no-audit', '--no-fund', '--legacy-peer-deps', packed['@pallattu/flow'], packed['@pallattu/react']],
+    reactFlowDir
+  );
+  for (const forbidden of ['deck', 'table', 'charts', 'data', 'layout', 'transport', 'ingest', 'schedule']) {
+    assert(
+      !existsSync(join(reactFlowDir, 'node_modules', '@pallattu', forbidden)),
+      `Flow-only React consumer must not install @pallattu/${forbidden}`
+    );
+  }
+  linkReactPeers(reactFlowDir);
+  writeFileSync(
+    join(reactFlowDir, 'consumer.mjs'),
+    `import { createElement } from 'react';
+import { renderToString } from 'react-dom/server';
+import { PallattuFlowView } from '@pallattu/react/flow';
+const html = renderToString(createElement(PallattuFlowView, { nodes: [{ id: 'n1', label: 'A', x: 0, y: 0 }], edges: [], className: 'isolated-react-flow' }));
+if (!html.includes('isolated-react-flow')) throw new Error('Isolated @pallattu/react/flow SSR failed');
+`
+  );
+  run(process.execPath, ['consumer.mjs'], reactFlowDir);
+
   // 5c. Full Studio React consumer: verifies @pallattu/react/deck and root @pallattu/react imports
   const reactDir = join(consumersDir, 'react-consumer');
   mkdirSync(reactDir, { recursive: true });
@@ -2279,6 +2353,7 @@ if (!html.includes('isolated-react-schedule')) throw new Error('Isolated @pallat
       packed['@pallattu/table'],
       packed['@pallattu/ingest'],
       packed['@pallattu/schedule'],
+      packed['@pallattu/flow'],
       packed['@pallattu/deck'],
       packed['@pallattu/react'],
     ],
@@ -2290,10 +2365,10 @@ if (!html.includes('isolated-react-schedule')) throw new Error('Isolated @pallat
     `import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { PallattuDeckView } from '@pallattu/react/deck';
-import { PallattuTableView, PallattuChartView, PallattuIngestView, PallattuScheduleView } from '@pallattu/react';
+import { PallattuTableView, PallattuChartView, PallattuIngestView, PallattuScheduleView, PallattuFlowView } from '@pallattu/react';
 const html = renderToString(createElement(PallattuDeckView, { mode: 'view', theme: 'light', className: 'packed-react-deck' }));
 if (!html.includes('packed-react-deck')) throw new Error('Packed @pallattu/react/deck SSR failed');
-if (typeof PallattuTableView !== 'object' || typeof PallattuChartView !== 'object' || typeof PallattuIngestView !== 'object' || typeof PallattuScheduleView !== 'object') {
+if (typeof PallattuTableView !== 'object' || typeof PallattuChartView !== 'object' || typeof PallattuIngestView !== 'object' || typeof PallattuScheduleView !== 'object' || typeof PallattuFlowView !== 'object') {
   throw new Error('Root @pallattu/react exports missing');
 }
 `
@@ -2429,6 +2504,35 @@ if (!html.includes('isolated-vue-schedule')) throw new Error('Isolated @pallattu
   );
   run(process.execPath, ['consumer.mjs'], vueScheduleDir);
 
+  const vueFlowDir = join(consumersDir, 'vue-flow-only');
+  mkdirSync(vueFlowDir, { recursive: true });
+  writeFileSync(
+    join(vueFlowDir, 'package.json'),
+    JSON.stringify({ name: 'vue-flow-only', private: true, type: 'module' }, null, 2)
+  );
+  run(
+    'npm',
+    ['install', '--no-audit', '--no-fund', '--legacy-peer-deps', packed['@pallattu/flow'], packed['@pallattu/vue']],
+    vueFlowDir
+  );
+  for (const forbidden of ['deck', 'table', 'charts', 'data', 'layout', 'transport', 'ingest', 'schedule']) {
+    assert(
+      !existsSync(join(vueFlowDir, 'node_modules', '@pallattu', forbidden)),
+      `Flow-only Vue consumer must not install @pallattu/${forbidden}`
+    );
+  }
+  linkVuePeers(vueFlowDir);
+  writeFileSync(
+    join(vueFlowDir, 'consumer.mjs'),
+    `import { createSSRApp, h } from 'vue';
+import { renderToString } from 'vue/server-renderer';
+import { PallattuFlowView } from '@pallattu/vue/flow';
+const html = await renderToString(createSSRApp({ render: () => h(PallattuFlowView, { options: { nodes: [{ id: 'n1', label: 'A', x: 0, y: 0 }], edges: [] }, className: 'isolated-vue-flow' }) }));
+if (!html.includes('isolated-vue-flow')) throw new Error('Isolated @pallattu/vue/flow SSR failed');
+`
+  );
+  run(process.execPath, ['consumer.mjs'], vueFlowDir);
+
   const vueStudioDir = join(consumersDir, 'vue-consumer');
   mkdirSync(vueStudioDir, { recursive: true });
   writeFileSync(
@@ -2448,6 +2552,7 @@ if (!html.includes('isolated-vue-schedule')) throw new Error('Isolated @pallattu
       packed['@pallattu/table'],
       packed['@pallattu/ingest'],
       packed['@pallattu/schedule'],
+      packed['@pallattu/flow'],
       packed['@pallattu/deck'],
       packed['@pallattu/vue'],
     ],
@@ -2459,10 +2564,10 @@ if (!html.includes('isolated-vue-schedule')) throw new Error('Isolated @pallattu
     `import { createSSRApp, h } from 'vue';
 import { renderToString } from 'vue/server-renderer';
 import { PallattuDeckView } from '@pallattu/vue/deck';
-import { PallattuTableView, PallattuChartView, PallattuIngestView, PallattuScheduleView } from '@pallattu/vue';
+import { PallattuTableView, PallattuChartView, PallattuIngestView, PallattuScheduleView, PallattuFlowView } from '@pallattu/vue';
 const html = await renderToString(createSSRApp({ render: () => h(PallattuDeckView, { mode: 'view', theme: 'light', className: 'packed-vue-deck' }) }));
 if (!html.includes('packed-vue-deck')) throw new Error('Packed @pallattu/vue/deck SSR failed');
-if (!PallattuTableView || !PallattuChartView || !PallattuIngestView || !PallattuScheduleView) throw new Error('Root @pallattu/vue exports missing');
+if (!PallattuTableView || !PallattuChartView || !PallattuIngestView || !PallattuScheduleView || !PallattuFlowView) throw new Error('Root @pallattu/vue exports missing');
 `
   );
   run(process.execPath, ['consumer.mjs'], vueStudioDir);
@@ -2631,6 +2736,44 @@ if (!PallattuScheduleComponent || !('ɵcmp' in PallattuScheduleComponent)) {
   );
   run(process.execPath, ['consumer.mjs'], ngScheduleDir);
 
+  const ngFlowDir = join(consumersDir, 'angular-flow-only');
+  mkdirSync(ngFlowDir, { recursive: true });
+  writeFileSync(
+    join(ngFlowDir, 'package.json'),
+    JSON.stringify({ name: 'angular-flow-only', private: true, type: 'module' }, null, 2)
+  );
+  run(
+    'npm',
+    ['install', '--no-audit', '--no-fund', '--legacy-peer-deps', packed['@pallattu/flow'], packed['@pallattu/angular']],
+    ngFlowDir
+  );
+  for (const forbidden of ['deck', 'table', 'charts', 'data', 'layout', 'transport', 'ingest', 'schedule']) {
+    assert(
+      !existsSync(join(ngFlowDir, 'node_modules', '@pallattu', forbidden)),
+      `Flow-only Angular consumer must not install @pallattu/${forbidden}`
+    );
+  }
+  linkAngularPeers(ngFlowDir);
+  writeConsumerTsConfig(ngFlowDir);
+  writeFileSync(
+    join(ngFlowDir, 'consumer.ts'),
+    `import { PallattuFlowComponent } from '@pallattu/angular/flow';
+const check = PallattuFlowComponent;
+void check;
+`
+  );
+  run(TSC_BIN, ['-p', join(ngFlowDir, 'tsconfig.json')], ngFlowDir);
+  writeFileSync(
+    join(ngFlowDir, 'consumer.mjs'),
+    `import '@angular/compiler';
+import { PallattuFlowComponent } from '@pallattu/angular/flow';
+if (!PallattuFlowComponent || !('ɵcmp' in PallattuFlowComponent)) {
+  throw new Error('Isolated @pallattu/angular/flow missing Ivy ɵcmp definition');
+}
+`
+  );
+  run(process.execPath, ['consumer.mjs'], ngFlowDir);
+
   const ngStudioDir = join(consumersDir, 'angular-consumer');
   mkdirSync(ngStudioDir, { recursive: true });
   writeFileSync(
@@ -2650,6 +2793,7 @@ if (!PallattuScheduleComponent || !('ɵcmp' in PallattuScheduleComponent)) {
       packed['@pallattu/table'],
       packed['@pallattu/ingest'],
       packed['@pallattu/schedule'],
+      packed['@pallattu/flow'],
       packed['@pallattu/deck'],
       packed['@pallattu/angular'],
     ],
@@ -2660,8 +2804,8 @@ if (!PallattuScheduleComponent || !('ɵcmp' in PallattuScheduleComponent)) {
   writeFileSync(
     join(ngStudioDir, 'consumer.ts'),
     `import { PallattuDeckComponent } from '@pallattu/angular/deck';
-import { PallattuTableComponent, PallattuChartComponent, PallattuIngestComponent, PallattuScheduleComponent } from '@pallattu/angular';
-void [PallattuDeckComponent, PallattuTableComponent, PallattuChartComponent, PallattuIngestComponent, PallattuScheduleComponent];
+import { PallattuTableComponent, PallattuChartComponent, PallattuIngestComponent, PallattuScheduleComponent, PallattuFlowComponent } from '@pallattu/angular';
+void [PallattuDeckComponent, PallattuTableComponent, PallattuChartComponent, PallattuIngestComponent, PallattuScheduleComponent, PallattuFlowComponent];
 `
   );
   run(TSC_BIN, ['-p', join(ngStudioDir, 'tsconfig.json')], ngStudioDir);
@@ -2669,8 +2813,8 @@ void [PallattuDeckComponent, PallattuTableComponent, PallattuChartComponent, Pal
     join(ngStudioDir, 'consumer.mjs'),
     `import '@angular/compiler';
 import { PallattuDeckComponent } from '@pallattu/angular/deck';
-import { PallattuTableComponent, PallattuChartComponent, PallattuIngestComponent, PallattuScheduleComponent } from '@pallattu/angular';
-for (const cmp of [PallattuDeckComponent, PallattuTableComponent, PallattuChartComponent, PallattuIngestComponent, PallattuScheduleComponent]) {
+import { PallattuTableComponent, PallattuChartComponent, PallattuIngestComponent, PallattuScheduleComponent, PallattuFlowComponent } from '@pallattu/angular';
+for (const cmp of [PallattuDeckComponent, PallattuTableComponent, PallattuChartComponent, PallattuIngestComponent, PallattuScheduleComponent, PallattuFlowComponent]) {
   if (!cmp || !('ɵcmp' in cmp) || !('ɵfac' in cmp)) {
     throw new Error('Packed @pallattu/angular component missing Ivy metadata');
   }
@@ -2723,9 +2867,18 @@ for (const cmp of [PallattuDeckComponent, PallattuTableComponent, PallattuChartC
       pkg: '@pallattu/schedule',
       subpath: '@pallattu/svelte/schedule',
       fn: 'pallattuSchedule',
-      forbidden: ['deck', 'table', 'charts', 'data', 'layout', 'transport', 'ingest', 'export'],
+      forbidden: ['deck', 'table', 'charts', 'data', 'layout', 'transport', 'ingest', 'export', 'flow'],
       typeSample: `const res = pallattuSchedule(null as unknown as HTMLElement, { resources: [], tasks: [] });`,
       runtimeCall: `pallattuSchedule({}, { resources: [], tasks: [] })`,
+    },
+    {
+      name: 'svelte-flow-only',
+      pkg: '@pallattu/flow',
+      subpath: '@pallattu/svelte/flow',
+      fn: 'pallattuFlow',
+      forbidden: ['deck', 'table', 'charts', 'data', 'layout', 'transport', 'ingest', 'export', 'schedule'],
+      typeSample: `const res = pallattuFlow(null as unknown as HTMLElement, { nodes: [], edges: [] });`,
+      runtimeCall: `pallattuFlow({}, { nodes: [], edges: [] })`,
     },
   ];
 
@@ -2788,6 +2941,7 @@ if (!hook || typeof hook !== 'object') {
       packed['@pallattu/ingest'],
       packed['@pallattu/export'],
       packed['@pallattu/schedule'],
+      packed['@pallattu/flow'],
       packed['@pallattu/deck'],
       packed['@pallattu/svelte'],
     ],
@@ -2797,16 +2951,16 @@ if (!hook || typeof hook !== 'object') {
   writeFileSync(
     join(svelteStudioDir, 'consumer.ts'),
     `import { pallattuDeck } from '@pallattu/svelte/deck';
-import { pallattuTable, pallattuChart, pallattuIngest, pallattuExport, pallattuSchedule } from '@pallattu/svelte';
-void [pallattuDeck, pallattuTable, pallattuChart, pallattuIngest, pallattuExport, pallattuSchedule];
+import { pallattuTable, pallattuChart, pallattuIngest, pallattuExport, pallattuSchedule, pallattuFlow } from '@pallattu/svelte';
+void [pallattuDeck, pallattuTable, pallattuChart, pallattuIngest, pallattuExport, pallattuSchedule, pallattuFlow];
 `
   );
   run(TSC_BIN, ['-p', join(svelteStudioDir, 'tsconfig.json')], svelteStudioDir);
   writeFileSync(
     join(svelteStudioDir, 'consumer.mjs'),
     `import { pallattuDeck } from '@pallattu/svelte/deck';
-import { pallattuTable, pallattuChart, pallattuIngest, pallattuExport, pallattuSchedule } from '@pallattu/svelte';
-for (const fn of [pallattuDeck, pallattuTable, pallattuChart, pallattuIngest, pallattuExport, pallattuSchedule]) {
+import { pallattuTable, pallattuChart, pallattuIngest, pallattuExport, pallattuSchedule, pallattuFlow } from '@pallattu/svelte';
+for (const fn of [pallattuDeck, pallattuTable, pallattuChart, pallattuIngest, pallattuExport, pallattuSchedule, pallattuFlow]) {
   if (typeof fn !== 'function') {
     throw new Error('Packed @pallattu/svelte export missing action function');
   }

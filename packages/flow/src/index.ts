@@ -70,3 +70,8 @@ export { FLOW_STYLE_ID, ensureFlowStyles } from './ui-styles.js';
 export { computeAlignmentGuides } from './render-canvas.js';
 export { buildFlowSvgMarkup, exportFlowPngDataUrl, type BuildFlowSvgOptions } from './export-svg.js';
 export { PallattuFlow } from './flow.js';
+export {
+  PallattuFlowElement,
+  registerPallattuFlowElement,
+  type PallattuFlowElementAttributes,
+} from './web-component.js';
