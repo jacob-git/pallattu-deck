@@ -1,15 +1,15 @@
 # Pallattu Release Evidence & Benchmark Report
 
-Generated at: `2026-12-11T17:13:50.974Z`
-Git revision: `24b3c10`
+Generated at: `2026-12-11T19:43:09.302Z`
+Git revision: `368723e`
 Runtime: Node `v22.23.2` on `darwin-arm64`
 
 Repeat this verification locally with `npm run verify:bench` (or regenerate this report with `node scripts/verify-bench.mjs --write`). Include `PW_CROSS_BROWSER=1` when Firefox and WebKit Playwright binaries are installed.
 
 ## 1. Foundation Policy & Bundle Measurements
 
-- All 8 foundation packages (`@pallattu/data`, `@pallattu/layout`, `@pallattu/transport`, `@pallattu/ingest`, `@pallattu/export`, `@pallattu/schedule`, `@pallattu/charts`, `@pallattu/table`) verified with `"dependencies": {}` (zero external runtime dependencies).
-- Demo production build (`dist-demo`): max JS chunk `pallattu-deck-D0J3kq49.js` at `289.38 kB` raw (`73.15 kB` gzip), under the 500 kB Vite warning limit.
+- All 12 foundation packages (`@pallattu/data`, `@pallattu/layout`, `@pallattu/transport`, `@pallattu/ingest`, `@pallattu/export`, `@pallattu/schedule`, `@pallattu/flow`, `@pallattu/query`, `@pallattu/diff`, `@pallattu/forms`, `@pallattu/charts`, `@pallattu/table`) verified with `"dependencies": {}` (zero external runtime dependencies).
+- Demo production build (`dist-demo`): max JS chunk `pallattu-deck-CvUARf_t.js` at `291.30 kB` raw (`73.52 kB` gzip), under the 500 kB Vite warning limit.
 
 | Artifact | Raw Size | Gzip Size |
 | --- | ---: | ---: |
@@ -21,34 +21,38 @@ Repeat this verification locally with `npm run verify:bench` (or regenerate this
 | `@pallattu/export/pdf` | 69.11 kB | 20.39 kB |
 | `@pallattu/export/pptx` | 99.19 kB | 25.21 kB |
 | `@pallattu/export (shared zip chunk)` | 38.74 kB | 11.68 kB |
-| `@pallattu/schedule` | 25.57 kB | 7.54 kB |
-| `@pallattu/charts` | 336.32 kB | 90.29 kB |
+| `@pallattu/schedule` | 67.33 kB | 17.61 kB |
+| `@pallattu/flow` | 77.55 kB | 20.53 kB |
+| `@pallattu/query` | 64.67 kB | 15.83 kB |
+| `@pallattu/diff` | 44.64 kB | 11.26 kB |
+| `@pallattu/forms` | 46.24 kB | 11.71 kB |
+| `@pallattu/charts` | 347.81 kB | 93.07 kB |
 | `@pallattu/charts/canvas` | 16.04 kB | 5.25 kB |
 | `@pallattu/charts/geo-presets` | 12.58 kB | 4.21 kB |
 | `@pallattu/table` | 364.75 kB | 90.25 kB |
 | `@pallattu/table/xlsx` | 20.22 kB | 6.10 kB |
-| `@pallattu/deck` | 379.29 kB | 85.30 kB |
+| `@pallattu/deck` | 381.68 kB | 85.72 kB |
 | `@pallattu/deck/style.css` | 25.19 kB | 4.58 kB |
-| `@pallattu/react` | 0.37 kB | 0.18 kB |
-| `@pallattu/vue` | 0.37 kB | 0.18 kB |
-| `@pallattu/angular` | 0.24 kB | 0.14 kB |
-| `@pallattu/svelte` | 0.41 kB | 0.19 kB |
+| `@pallattu/react` | 0.77 kB | 0.27 kB |
+| `@pallattu/vue` | 0.77 kB | 0.27 kB |
+| `@pallattu/angular` | 0.50 kB | 0.19 kB |
+| `@pallattu/svelte` | 0.77 kB | 0.28 kB |
 
 ## 2. Browser Performance Benchmarks (Chromium 159.0.8154.6, 3 Measured Trials)
 
 | Workload | Metric | Median | P95 | Result |
 | --- | --- | ---: | ---: | --- |
-| 100K-Point Canvas Scatter (`@pallattu/charts`) | Initial render | 83.2 ms | 100 ms | 1 canvas layer, 22 SVG axis nodes |
-| 100K-Point Canvas Scatter (`@pallattu/charts`) | Pointer hit-test hover | 33.4 ms | 33.5 ms | 0 console errors |
-| 100K-Point Canvas Scatter (`@pallattu/charts`) | Zoom rerender | 33.3 ms | 33.3 ms | Frame budget passed |
-| 100K-Row x 8-Col Grid (`@pallattu/table`) | Initial mount | 33.4 ms | 33.4 ms | Max 29 rendered DOM rows |
-| 100K-Row x 8-Col Grid (`@pallattu/table`) | 10 full-height scroll jumps | 33.3 ms | 33.4 ms | Virtualized window bounded |
-| 100K-Row x 8-Col Grid (`@pallattu/table`) | Numeric descending sort | 66 ms | 66.7 ms | Passed |
-| 100K-Row x 8-Col Grid (`@pallattu/table`) | Search filter | 34 ms | 34.3 ms | Passed |
-| 120-Column x 2K-Row Virtual Grid | Initial mount | 33 ms | 33.2 ms | Max 16 DOM header cells |
-| 120-Column x 2K-Row Virtual Grid | 5 horizontal scroll jumps | 33.3 ms | 33.4 ms | Column virtualization active |
-| 6-Widget Studio Deck (2K rows) | Initial mount | 32.5 ms | 33.1 ms | 0 leaked roots over 4 remounts |
-| 6-Widget Studio Deck (2K rows) | Cross-filter propagation | 33.6 ms | 34 ms | Passed |
+| 100K-Point Canvas Scatter (`@pallattu/charts`) | Initial render | 66.5 ms | 82.5 ms | 1 canvas layer, 22 SVG axis nodes |
+| 100K-Point Canvas Scatter (`@pallattu/charts`) | Pointer hit-test hover | 33.4 ms | 33.9 ms | 0 console errors |
+| 100K-Point Canvas Scatter (`@pallattu/charts`) | Zoom rerender | 33.4 ms | 50 ms | Frame budget passed |
+| 100K-Row x 8-Col Grid (`@pallattu/table`) | Initial mount | 33 ms | 33.2 ms | Max 29 rendered DOM rows |
+| 100K-Row x 8-Col Grid (`@pallattu/table`) | 10 full-height scroll jumps | 33.2 ms | 33.6 ms | Virtualized window bounded |
+| 100K-Row x 8-Col Grid (`@pallattu/table`) | Numeric descending sort | 50 ms | 65.8 ms | Passed |
+| 100K-Row x 8-Col Grid (`@pallattu/table`) | Search filter | 34.1 ms | 34.2 ms | Passed |
+| 120-Column x 2K-Row Virtual Grid | Initial mount | 33.1 ms | 33.1 ms | Max 16 DOM header cells |
+| 120-Column x 2K-Row Virtual Grid | 5 horizontal scroll jumps | 33.4 ms | 33.5 ms | Column virtualization active |
+| 6-Widget Studio Deck (2K rows) | Initial mount | 33 ms | 33.1 ms | 0 leaked roots over 4 remounts |
+| 6-Widget Studio Deck (2K rows) | Cross-filter propagation | 33.3 ms | 33.4 ms | Passed |
 
 ## 3. Accessibility & Theme Contrast Verification Matrix
 

@@ -1,6 +1,6 @@
 # Pallattu Deck
 
-Embed user-editable dashboards, a virtualized pivot and editing data grid, and 23 native SVG charts in any web app with zero third-party runtime dependencies.
+Embed user-editable dashboards, a virtualized pivot and editing data grid, and 24 native SVG charts in any web app with zero third-party runtime dependencies.
 
 **MIT License | v1.4.0 | Zero Runtime Dependencies on Foundations | Strict TypeScript | React, Vue, Angular, Svelte & Web Components**
 
@@ -15,8 +15,8 @@ The standalone Table includes pinned records, manual row ordering, column fittin
 ## Why Pallattu?
 
 - **Adopt one piece or the full studio:** Install `@pallattu/table`, `@pallattu/charts`, or `@pallattu/deck` independently. Foundation packages keep `"dependencies": {}` and never force a framework or studio bundle.
-- **Measured bundle sizes (ESM gzip, [release evidence](docs/release-evidence.md)):** `@pallattu/data` `11.90 kB`, `@pallattu/layout` `2.85 kB`, `@pallattu/transport` `9.53 kB`, `@pallattu/ingest` `21.76 kB`, `@pallattu/export` `7.67 kB` root (`pdf` `20.39 kB`, `pptx` `25.21 kB`, shared `zip` `11.68 kB`), `@pallattu/table` `90.25 kB` (`@pallattu/table/xlsx` `6.10 kB`), `@pallattu/charts` `90.29 kB` (`@pallattu/charts/canvas` `5.25 kB`, `@pallattu/charts/geo-presets` `4.21 kB`), `@pallattu/deck` `85.30 kB` (+ `4.58 kB` CSS), and thin React/Vue/Angular/Svelte entry points under `0.25 kB`.
-- **Measured browser performance (`npm run verify:bench`):** 100K-point canvas scatter renders in `66.8 ms` median (`33.2 ms` pointer hover, `33.3 ms` zoom), 100K-row x 8-col Table mounts in `33.2 ms` median (bounded to `29` DOM rows, `33.4 ms` across 10 scroll jumps, `65.9 ms` numeric sort, `34 ms` search filter), 120-column x 2K-row grid mounts in `33 ms` (`16` rendered headers), and 6-widget Studio decks propagate cross-filters in `33.4 ms` with `0` leaked roots across remounts. See [docs/release-evidence.md](docs/release-evidence.md).
+- **Measured bundle sizes (ESM gzip, [release evidence](docs/release-evidence.md)):** `@pallattu/data` `11.90 kB`, `@pallattu/layout` `2.85 kB`, `@pallattu/transport` `9.53 kB`, `@pallattu/ingest` `21.76 kB`, `@pallattu/export` `7.67 kB` root (`pdf` `20.39 kB`, `pptx` `25.21 kB`, shared `zip` `11.68 kB`), `@pallattu/schedule` `17.61 kB`, `@pallattu/flow` `20.53 kB`, `@pallattu/query` `15.83 kB`, `@pallattu/diff` `11.26 kB`, `@pallattu/forms` `11.71 kB`, `@pallattu/table` `90.25 kB` (`@pallattu/table/xlsx` `6.10 kB`), `@pallattu/charts` `93.07 kB` (`@pallattu/charts/canvas` `5.25 kB`, `@pallattu/charts/geo-presets` `4.21 kB`), `@pallattu/deck` `85.72 kB` (+ `4.58 kB` CSS), and thin React/Vue/Angular/Svelte entry points under `0.28 kB`.
+- **Measured browser performance (`npm run verify:bench`):** 100K-point canvas scatter renders in `66.5 ms` median (`33.4 ms` pointer hover, `33.4 ms` zoom), 100K-row x 8-col Table mounts in `33 ms` median (bounded to `29` DOM rows, `33.2 ms` across 10 scroll jumps, `50 ms` numeric sort, `34.1 ms` search filter), 120-column x 2K-row grid mounts in `33.1 ms` (`16` rendered headers), and 6-widget Studio decks propagate cross-filters in `33.3 ms` with `0` leaked roots across remounts. See [docs/release-evidence.md](docs/release-evidence.md).
 - **Host-owned data and strict CSP safety:** Runs 100% client-side with zero telemetry or `eval`/`new Function()`. JSON config serialization validates schema and separates layout from tenant data and credentials.
 - **Keyboard and accessibility baseline:** Verified ARIA grid semantics, keyboard focus restoration, accessible SVG summaries, and light/dark theme contrast across Chromium, Firefox, and WebKit.
 
@@ -25,17 +25,22 @@ The standalone Table includes pinned records, manual row ordering, column fittin
 | Package | Purpose | Runtime Dependencies |
 | --- | --- | --- |
 | `@pallattu/table` | Standalone virtualized interactive data table (row/column virtualization, Set & operator filter popovers, header menus, cell/batch/full-row editing & CRUD, pivot mode, drag-to-group panel, dockable side bar, status bar, inline sparklines, streaming transactions & flash, remote row model, CSV/XLSX/Print export) | None (`{}`) |
-| `@pallattu/charts` | Standalone native SVG charts (23 chart families including combo, stacked area, funnel, treemap, bullet, sankey, geographic maps, waterfall, heatmap, box plot, histogram, bubble, scatter, KPI cards; zoom/pan, range navigator, downsampling, annotations, SVG/PNG export) | None (`{}`) |
+| `@pallattu/charts` | Standalone native SVG charts (24 chart families including combo, stacked area, funnel, treemap, bullet, gantt, sankey, geographic maps, waterfall, heatmap, box plot, histogram, bubble, scatter, KPI cards; zoom/pan, range navigator, downsampling, annotations, SVG/PNG export) | None (`{}`) |
 | `@pallattu/deck` | Embeddable dashboard studio composing tables, charts, multi-page reports, templates, semantic joins, scoped cross-filters, custom themes, diagnostics, comments, NL authoring adapter, async sources, and `<pallattu-deck>` Web Component | `@pallattu/*` workspace packages only |
-| `@pallattu/react` | Optional thin React wrappers (`PallattuTableView`, `PallattuChartView`, `PallattuIngestView`, `PallattuDeckView`) with forwarded instance refs, Strict Mode cleanup, and SSR support | `@pallattu/*` + `react >= 18` peer |
-| `@pallattu/vue` | Optional thin Vue 3 wrappers (`PallattuTableView`, `PallattuChartView`, `PallattuIngestView`, `PallattuDeckView`) with independent subpath imports, instance access, and SSR support | `@pallattu/*` + `vue >= 3.3` peer |
-| `@pallattu/angular` | Optional thin standalone Angular wrappers (`PallattuTableComponent`, `PallattuChartComponent`, `PallattuIngestComponent`, `PallattuDeckComponent`) with `NgZone.runOutsideAngular` isolation and independent subpath imports | `@pallattu/*` + `@angular/core >= 17` peer |
-| `@pallattu/svelte` | Optional zero-dependency Svelte actions (`pallattuTable`, `pallattuChart`, `pallattuIngest`, `pallattuExport`, `pallattuDeck`) compatible with Svelte 4, Svelte 5, and SvelteKit SSR | `@pallattu/*` + `svelte >= 4` peer |
+| `@pallattu/react` | Optional thin React wrappers (`PallattuTableView`, `PallattuChartView`, `PallattuIngestView`, `PallattuScheduleView`, `PallattuFlowView`, `PallattuQueryView`, `PallattuDiffView`, `PallattuFormView`, `PallattuDeckView`) with forwarded instance refs, Strict Mode cleanup, and SSR support | `@pallattu/*` + `react >= 18` peer |
+| `@pallattu/vue` | Optional thin Vue 3 wrappers (`PallattuTableView`, `PallattuChartView`, `PallattuIngestView`, `PallattuScheduleView`, `PallattuFlowView`, `PallattuQueryView`, `PallattuDiffView`, `PallattuFormView`, `PallattuDeckView`) with independent subpath imports, instance access, and SSR support | `@pallattu/*` + `vue >= 3.3` peer |
+| `@pallattu/angular` | Optional thin standalone Angular wrappers (`PallattuTableComponent`, `PallattuChartComponent`, `PallattuIngestComponent`, `PallattuScheduleComponent`, `PallattuFlowComponent`, `PallattuQueryComponent`, `PallattuDiffComponent`, `PallattuFormComponent`, `PallattuDeckComponent`) with `NgZone.runOutsideAngular` isolation and independent subpath imports | `@pallattu/*` + `@angular/core >= 17` peer |
+| `@pallattu/svelte` | Optional zero-dependency Svelte actions (`pallattuTable`, `pallattuChart`, `pallattuIngest`, `pallattuExport`, `pallattuSchedule`, `pallattuFlow`, `pallattuQuery`, `pallattuDiff`, `pallattuForm`, `pallattuDeck`) compatible with Svelte 4, Svelte 5, and SvelteKit SSR | `@pallattu/*` + `svelte >= 4` peer |
 | `@pallattu/data` | Standalone data engine (schema inference, filtering, grouping, aggregations, sorting, pivoting, calculated expressions, relationships, measures, CSV parser, async adapter) | None (`{}`) |
 | `@pallattu/layout` | Standalone responsive grid layout math (collision resolution, vertical compaction, breakpoints) and Pointer Events drag/resize controller | None (`{}`) |
 | `@pallattu/transport` | Standalone composable `fetch` middleware (TTL/SWR response caching with LRU eviction, deduplication, concurrency limits, retries with `Retry-After`, timeouts), `POST` SSE and NDJSON streaming readers, and structural adapters for remote Table, async Deck, and live Charts | None (`{}`) |
 | `@pallattu/ingest` | Standalone client-side CSV, TSV, and native XLSX ingestion engine (streaming parser, ZIP/OpenXML reader, column auto-mapper & presets, locale-aware validation, failed-row CSV export, chunked upload, `PallattuIngest` wizard UI, and `<pallattu-ingest>`) | None (`{}`) |
 | `@pallattu/export` | Standalone isomorphic PPTX (ECMA-376, with native editable `<c:chart>` charts and `.xlsx` backing data) and PDF (ISO 32000, with vector charts and optional TrueType Unicode font subsetting) export SDK with `/pptx` and `/pdf` subpaths, print-ready HTML composer, structural `@pallattu/deck` snapshot adapter, `PallattuExport` UI, and `<pallattu-export>` Web Component | None (`{}`) |
+| `@pallattu/schedule` | Standalone interactive Gantt chart and resource timeline scheduler (UTC time scales, lane packing, conflict detection, CPM critical path, dependency cascading, virtualized rows, pointer drag/resize, keyboard editing, undo/redo, `PallattuSchedule`, and `<pallattu-schedule>`) | None (`{}`) |
+| `@pallattu/flow` | Standalone visual node and pipeline flow canvas (cycle-safe DAG auto-layout, orthogonal/Bezier port routing, alignment guides, port snap, minimap, marquee select, undo/redo, standalone SVG export, `PallattuFlow`, and `<pallattu-flow>`) | None (`{}`) |
+| `@pallattu/query` | Standalone visual query and filter rule builder (typed AST validation, in-memory evaluator, parameterized SQL & REST/URL compilers, async option loading, compact rule chips, zero-import Table/Data adapters, `PallattuQuery`, and `<pallattu-query>`) | None (`{}`) |
+| `@pallattu/diff` | Standalone structured diff and approval viewer (Myers text diff, nested JSON path diff, keyed tabular cell deltas, selective patch merge, side-by-side & unified modes, keyboard navigation, undo/redo, `PallattuDiff`, and `<pallattu-diff>`) | None (`{}`) |
+| `@pallattu/forms` | Standalone schema-driven enterprise form and multi-step wizard toolkit (conditional visibility/disabled rules, repeatable field arrays, locale-aware numeric/currency formatting, sync/async & cross-field validation, focusable error summary, draft serialization, `PallattuForm`, and `<pallattu-form>`) | None (`{}`) |
 
 For Java 17+ / Spring Boot backends, see the zero-dependency companion [`pallattu-export-java` (`v0.1.0`)](https://github.com/jacob-git/pallattu-export-java) ([Javadocs](https://jacob-git.github.io/pallattu-export-java/)) sharing the `ExportDocument` v1 schema.
 
@@ -65,6 +70,11 @@ Copy-pasteable examples verified against `v1.4.0` TypeScript APIs in [docs/recip
 - [Full-Row Edit, Inline CRUD, Workspace Panels, Sparklines & Streaming](docs/recipes.md#11-full-row-edit-inline-crud-workspace-panels-sparklines--streaming)
 - [US States / ISO-2 Maps, Native Vector PDF/PPTX, Server Pivot Transport & Live Multi-View Sync](docs/recipes.md#12-us-states--iso-2-maps-native-vector-pdfpptx-server-pivot-transport--live-multi-view-sync)
 - [Svelte 5 Actions with Table, Charts, Ingest, Export, and Studio (`@pallattu/svelte`)](docs/recipes.md#13-svelte-5-actions-with-table-charts-ingest-export-and-studio-pallattusvelte)
+- [Interactive Gantt & Resource Timeline (`@pallattu/schedule`)](docs/recipes.md#14-interactive-gantt--resource-timeline-pallattuschedule)
+- [Visual Pipeline & Node Flow Canvas (`@pallattu/flow`)](docs/recipes.md#15-visual-pipeline--node-flow-canvas-pallattuflow)
+- [Visual Query Builder, Parameterized SQL & Table Sync (`@pallattu/query`)](docs/recipes.md#16-visual-query-builder-parameterized-sql--table-sync-pallattuquery)
+- [Import Change Review & Structured Approval Diffs (`@pallattu/diff`)](docs/recipes.md#17-import-change-review--structured-approval-diffs-pallattudiff)
+- [Multi-Step Onboarding Wizard & Draft Persistence (`@pallattu/forms`)](docs/recipes.md#18-multi-step-onboarding-wizard--draft-persistence-pallattuforms)
 
 ## React Quick Start
 
@@ -276,7 +286,9 @@ npm run build           # Build ESM/UMD bundles and .d.ts declarations in depend
 npm run build:demo      # Build static demo bundle into dist-demo/
 npm run typecheck       # Run strict TypeScript checks across all packages
 npm test                # Run Vitest unit tests across packages/*/tests
-npm run verify:packages # Pack tarballs and verify isolated table, charts, and studio consumers
+npm run verify:packages # Pack tarballs and verify isolated standalone and framework consumers
+npm run verify:starters # Verify standalone starter manifests and strict TypeScript checks
+npm run verify:bench    # Run Playwright latency benchmarks, bundle audit, and WCAG checks
 ```
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for development workflow and [BACKLOG.md](BACKLOG.md) for the roadmap.

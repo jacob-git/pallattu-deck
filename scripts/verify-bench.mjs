@@ -74,9 +74,20 @@ function measurePaths(label, filePaths) {
 }
 
 function auditBundlesAndFoundations() {
-  const foundations = ['data', 'layout', 'transport', 'ingest', 'export', 'schedule', 'charts', 'table'].filter((dir) =>
-    existsSync(join(ROOT, 'packages', dir, 'package.json'))
-  );
+  const foundations = [
+    'data',
+    'layout',
+    'transport',
+    'ingest',
+    'export',
+    'schedule',
+    'flow',
+    'query',
+    'diff',
+    'forms',
+    'charts',
+    'table',
+  ].filter((dir) => existsSync(join(ROOT, 'packages', dir, 'package.json')));
   const foundationNames = [];
   for (const dir of foundations) {
     const pkgJson = JSON.parse(readFileSync(join(ROOT, 'packages', dir, 'package.json'), 'utf8'));
@@ -104,6 +115,18 @@ function auditBundlesAndFoundations() {
     ...(zipChunk ? [measurePaths('@pallattu/export (shared zip chunk)', [join(exportDist, zipChunk)])] : []),
     ...(existsSync(join(ROOT, 'packages/schedule/dist/index.es.js'))
       ? [measurePaths('@pallattu/schedule', [join(ROOT, 'packages/schedule/dist/index.es.js')])]
+      : []),
+    ...(existsSync(join(ROOT, 'packages/flow/dist/index.es.js'))
+      ? [measurePaths('@pallattu/flow', [join(ROOT, 'packages/flow/dist/index.es.js')])]
+      : []),
+    ...(existsSync(join(ROOT, 'packages/query/dist/index.es.js'))
+      ? [measurePaths('@pallattu/query', [join(ROOT, 'packages/query/dist/index.es.js')])]
+      : []),
+    ...(existsSync(join(ROOT, 'packages/diff/dist/index.es.js'))
+      ? [measurePaths('@pallattu/diff', [join(ROOT, 'packages/diff/dist/index.es.js')])]
+      : []),
+    ...(existsSync(join(ROOT, 'packages/forms/dist/index.es.js'))
+      ? [measurePaths('@pallattu/forms', [join(ROOT, 'packages/forms/dist/index.es.js')])]
       : []),
     measurePaths('@pallattu/charts', [join(ROOT, 'packages/charts/dist/index.es.js')]),
     measurePaths('@pallattu/charts/canvas', [join(ROOT, 'packages/charts/dist/canvas.es.js')]),
