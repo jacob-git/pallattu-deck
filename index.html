@@ -1879,6 +1879,7 @@
             <button type="button" class="sidebar-item" data-tab-jump="table" data-scroll-target="standalone-rich-editors-table">Spreadsheet &amp; Rich Editors</button>
             <button type="button" class="sidebar-item" data-tab-jump="table" data-scroll-target="standalone-row-crud-table">Full-Row Edit, CRUD &amp; Row Drag</button>
             <button type="button" class="sidebar-item" data-tab-jump="table" data-scroll-target="standalone-workspace-table">Panels, Sparklines &amp; Live Flash</button>
+            <button type="button" class="sidebar-item" data-tab-jump="table" data-scroll-target="standalone-conditional-format-table">Conditional Formatting &amp; XLSX</button>
             <button type="button" class="sidebar-item" data-tab-jump="table" data-scroll-target="standalone-spanning-table">Auto Height &amp; Cell Spanning</button>
             <button type="button" class="sidebar-item" data-tab-jump="table" data-scroll-target="standalone-range-chart-table">Chart from Selected Range</button>
 
@@ -1936,6 +1937,7 @@
             <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-intervals">Intervals &amp; Error Bars</button>
             <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-point-selection">Point Selection &amp; Lasso</button>
             <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-incremental">Incremental Updates</button>
+            <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-canvas-plot">100K Canvas Plot Layer</button>
 
             <div class="sidebar-heading" style="margin-top:12px;"><span>Documentation</span><code>Charts API</code></div>
             <button type="button" class="sidebar-item" data-doc="charts-api">Charts API Overview</button>
@@ -2004,6 +2006,7 @@
             <button type="button" class="sidebar-item" data-tab-jump="export" data-scroll-target="standalone-export-panel">Export Controls UI</button>
             <button type="button" class="sidebar-item" data-tab-jump="export" data-scroll-target="standalone-export-deck-adapter">Deck Snapshot Adapter</button>
             <button type="button" class="sidebar-item" data-tab-jump="export" data-scroll-target="standalone-export-wc">&lt;pallattu-export&gt; Element</button>
+            <button type="button" class="sidebar-item" data-tab-jump="export" data-scroll-target="standalone-export-native-chart">Native PPTX Chart &amp; Unicode PDF</button>
 
             <div class="sidebar-heading" style="margin-top:12px;"><span>Documentation</span><code>Export API</code></div>
             <button type="button" class="sidebar-item" data-doc="export-api">Export API Overview</button>
@@ -3054,6 +3057,32 @@
         <div class="demo-card">
           <div class="demo-card-header">
             <div>
+              <h2>100K High-Density Canvas Plot Layer</h2>
+              <p class="demo-card-subtitle">Hybrid HiDPI <code>&lt;canvas&gt;</code> plot layer under accessible SVG axes, legends, spatial-index pointer tooltips, keyboard navigation (Arrow/Enter/Escape), and composited SVG/PNG export.</p>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              <select id="canvas-demo-type" class="demo-select" aria-label="Canvas showcase chart type">
+                <option value="scatter" selected>Scatter (100,000 pts)</option>
+                <option value="line">Line (100,000 pts)</option>
+                <option value="heatmap">Heatmap (100x100 cells)</option>
+              </select>
+              <select id="canvas-demo-renderer" class="demo-select" aria-label="Canvas showcase renderer mode">
+                <option value="canvas" selected>Renderer: canvas</option>
+                <option value="auto">Renderer: auto (threshold 5k)</option>
+                <option value="svg">Renderer: svg (2k preview)</option>
+              </select>
+              <button id="btn-canvas-export-svg" class="demo-btn" type="button">Export SVG</button>
+              <button id="btn-canvas-export-png" class="demo-btn" type="button">Export PNG</button>
+              <span id="canvas-demo-status" class="badge">Initializing...</span>
+              <button type="button" class="demo-btn" data-doc="charts-interactivity-api">Canvas API →</button>
+            </div>
+          </div>
+          <div id="standalone-canvas-plot" class="demo-chart-box" style="height:320px;"></div>
+        </div>
+
+        <div class="demo-card">
+          <div class="demo-card-header">
+            <div>
               <h2>Onboarding &amp; Checkout Conversion Funnel</h2>
               <p class="demo-card-subtitle">Ordered stages from <code>Signup</code> through <code>Payment</code> with overall conversion, previous-stage conversion, drop-off, zero-count stage safety, and contributing records inspection.</p>
             </div>
@@ -3571,6 +3600,33 @@ const chart = new PallattuChart(document.querySelector('#chart')!, {
 
           <div class="demo-card">
             <div class="demo-card-header">
+              <div>
+                <h2>Declarative Conditional Formatting &amp; Native XLSX Rules</h2>
+                <p class="demo-card-subtitle">Combine threshold highlight rules, continuous 3-stop WCAG-contrasted color scales, and inline icon sets in the grid and exported Excel OpenXML <code>&lt;conditionalFormatting&gt;</code> worksheets.</p>
+              </div>
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                <label style="font-size:12px;color:var(--text-muted);display:inline-flex;align-items:center;gap:4px;cursor:pointer;">
+                  <input id="cf-toggle-highlight" type="checkbox" checked />
+                  Highlight Rules
+                </label>
+                <label style="font-size:12px;color:var(--text-muted);display:inline-flex;align-items:center;gap:4px;cursor:pointer;">
+                  <input id="cf-toggle-scale" type="checkbox" checked />
+                  3-Stop Color Scale
+                </label>
+                <label style="font-size:12px;color:var(--text-muted);display:inline-flex;align-items:center;gap:4px;cursor:pointer;">
+                  <input id="cf-toggle-icons" type="checkbox" checked />
+                  Trend Arrows
+                </label>
+                <button id="btn-cf-export-xlsx" class="demo-btn" type="button">Export Styled .xlsx</button>
+                <span id="cf-demo-status" class="badge">4 active rules</span>
+                <button type="button" class="demo-btn" data-doc="table-workspace-api">Workspace API →</button>
+              </div>
+            </div>
+            <div id="standalone-conditional-format-table" class="demo-table-box-sm" style="height:360px;"></div>
+          </div>
+
+          <div class="demo-card">
+            <div class="demo-card-header">
               <h2>Automatic Row Height, Wrapped Text, Detail Panel &amp; Cell Spanning</h2>
               <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
                 <span class="badge">autoRowHeight + colSpan/rowSpan</span>
@@ -3791,6 +3847,42 @@ const table = new PallattuTable(document.querySelector('#table')!, {
               </div>
             </div>
             <div id="export-wc-mount"></div>
+          </div>
+        </div>
+
+        <div id="standalone-export-native-chart" class="demo-card" style="margin-top:16px;">
+          <div class="demo-card-header">
+            <div>
+              <h2>Native Editable PPTX Charts &amp; TrueType Unicode PDF</h2>
+              <p class="demo-card-subtitle">Build native OpenXML <code>&lt;c:chart&gt;</code> slides backed by embedded <code>.xlsx</code> workbooks in PowerPoint and vector charts with optional TrueType Unicode font subsetting in PDF.</p>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <select id="export-chart-kind" class="demo-select" aria-label="Native chart export type">
+                <option value="column" selected>Chart: Column</option>
+                <option value="bar">Chart: Bar</option>
+                <option value="line">Chart: Line</option>
+                <option value="area">Chart: Area</option>
+                <option value="pie">Chart: Pie</option>
+                <option value="doughnut">Chart: Doughnut</option>
+                <option value="scatter">Chart: Scatter</option>
+              </select>
+              <label style="font-size:12px;color:var(--text-muted);display:inline-flex;align-items:center;gap:4px;cursor:pointer;">
+                <input id="export-chart-labels" type="checkbox" checked />
+                Show Data Labels
+              </label>
+              <label style="font-size:12px;color:var(--text-muted);display:inline-flex;align-items:center;gap:4px;">
+                Optional .ttf Font
+                <input id="export-ttf-input" type="file" accept=".ttf" style="max-width:170px;font-size:11px;" />
+              </label>
+              <button id="btn-export-native-pptx" class="demo-btn" type="button">Download Editable .pptx</button>
+              <button id="btn-export-native-pdf" class="demo-btn" type="button">Download Vector .pdf</button>
+              <button type="button" class="demo-btn" data-doc="export-pptx-pdf-api">Writers API →</button>
+            </div>
+          </div>
+          <div id="export-native-chart-mount">
+            <div id="export-native-chart-status" role="status" aria-live="polite" style="padding:10px 12px;border-radius:8px;border:1px solid var(--pd-border, #e2e8f0);background:var(--pd-surface-subtle, rgba(148,163,184,0.08));font-size:12px;color:var(--text-muted);">
+              Choose a chart type (plus an optional .ttf file for Unicode PDF subsetting) and download native editable PPTX or vector PDF output.
+            </div>
           </div>
         </div>
       </section>

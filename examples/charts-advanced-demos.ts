@@ -1,6 +1,99 @@
-import { PallattuChart, type ChartOptions, type GeoMapPreset } from '@pallattu/charts';
+import {
+  PallattuChart,
+  type ChartOptions,
+  type ChartRendererMode,
+  type GeoMapPreset,
+} from '@pallattu/charts';
+
+function mountCanvasHighDensityDemo(): void {
+  const host = document.getElementById('standalone-canvas-plot');
+  if (!host) return;
+
+  const typeSel = document.getElementById('canvas-demo-type') as HTMLSelectElement | null;
+  const rendererSel = document.getElementById('canvas-demo-renderer') as HTMLSelectElement | null;
+  const statusEl = document.getElementById('canvas-demo-status');
+
+  const denseSeriesRows = Array.from({ length: 100_000 }, (_, i) => ({
+    x: i * 0.05,
+    signal: Math.round((Math.sin(i * 0.008) * 42 + ((i % 97) - 48) * 0.65 + 100) * 100) / 100,
+    baseline: Math.round((Math.cos(i * 0.004) * 28 + 98) * 100) / 100,
+  }));
+  const heatRows: Array<{ x: string; y: string; value: number }> = [];
+  for (let xi = 0; xi < 100; xi++) {
+    for (let yi = 0; yi < 100; yi++) {
+      heatRows.push({
+        x: `C${xi}`,
+        y: `R${yi}`,
+        value: Math.round((Math.sin(xi * 0.14) * Math.cos(yi * 0.14) + 1) * 50),
+      });
+    }
+  }
+
+  const buildOptions = (): { opts: ChartOptions; t0: number } => {
+    const type = (typeSel?.value as 'scatter' | 'line' | 'heatmap') || 'scatter';
+    const renderer = (rendererSel?.value as ChartRendererMode) || 'canvas';
+    const t0 = performance.now();
+    if (type === 'heatmap') {
+      return {
+        t0,
+        opts: {
+          type: 'heatmap',
+          renderer,
+          canvasThreshold: 5000,
+          xField: 'x',
+          yField: 'y',
+          valueField: 'value',
+          data: renderer === 'svg' ? heatRows.slice(0, 900) : heatRows,
+        },
+      };
+    }
+    return {
+      t0,
+      opts: {
+        type,
+        renderer,
+        canvasThreshold: 5000,
+        xField: 'x',
+        series: [
+          { key: 'signal', label: 'Sensor A', color: '#2563eb' },
+          ...(type === 'line' ? [{ key: 'baseline', label: 'Baseline', color: '#10b981' }] : []),
+        ],
+        data: renderer === 'svg' ? denseSeriesRows.slice(0, 2000) : denseSeriesRows,
+        showLegend: true,
+      },
+    };
+  };
+
+  const initial = buildOptions();
+  const canvasChart = new PallattuChart(host, initial.opts);
+  const updateStatus = (t0: number): void => {
+    const meta = canvasChart.getRenderMeta();
+    const svgNodes = host.querySelectorAll('svg *').length;
+    const ms = Math.max(1, Math.round(performance.now() - t0));
+    if (statusEl) {
+      statusEl.textContent = `${meta.renderer ?? 'svg'} | ${meta.renderedCount.toLocaleString()} pts | ${svgNodes} SVG nodes | ${ms} ms`;
+    }
+  };
+  updateStatus(initial.t0);
+
+  const rerender = (): void => {
+    const next = buildOptions();
+    canvasChart.update(next.opts);
+    updateStatus(next.t0);
+  };
+  typeSel?.addEventListener('change', rerender);
+  rendererSel?.addEventListener('change', rerender);
+
+  document.getElementById('btn-canvas-export-svg')?.addEventListener('click', () => {
+    canvasChart.downloadSvg('high-density-canvas.svg');
+  });
+  document.getElementById('btn-canvas-export-png')?.addEventListener('click', () => {
+    void canvasChart.downloadPng('high-density-canvas.png');
+  });
+}
 
 export function mountAdvancedChartDemos(): void {
+  mountCanvasHighDensityDemo();
   const sankeyHost = document.getElementById('standalone-sankey');
   if (sankeyHost) {
     const showValuesChk = document.getElementById('sankey-show-values') as HTMLInputElement | null;

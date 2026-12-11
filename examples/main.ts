@@ -4252,6 +4252,14 @@ if (qsDialog && qsInput && qsList) {
       onSelect: () => activateExamplePage('charts', 'standalone-geo-map', 'Geographic Map'),
     },
     {
+      id: 'demo-canvas-plot',
+      title: '100K High-Density Canvas Plot Layer (@pallattu/charts)',
+      subtitle: 'HiDPI <canvas> plot layer under accessible SVG axes, tooltips, keyboard navigation, and composited exports',
+      kind: 'Demo',
+      keywords: 'canvas 100k scatter line heatmap renderer auto canvasThreshold charts',
+      onSelect: () => activateExamplePage('charts', 'standalone-canvas-plot', '100K Canvas Plot Layer'),
+    },
+    {
       id: 'demo-explorer-sync',
       title: 'Interactive Explorer & Linked Table Sync',
       subtitle: 'Brush time ranges or click bars to filter a standalone @pallattu/table via createChartTableSyncAdapter',
@@ -4332,6 +4340,14 @@ if (qsDialog && qsInput && qsList) {
       onSelect: () => activateExamplePage('table', 'standalone-workspace-table', 'Panels, Sparklines & Live Flash'),
     },
     {
+      id: 'demo-conditional-format-table',
+      title: 'Conditional Formatting & Native XLSX Rules (@pallattu/table)',
+      subtitle: 'Highlight operators, WCAG-contrasted 3-stop color scales, icon sets, and native OpenXML Excel rules',
+      kind: 'Demo',
+      keywords: 'conditionalFormats highlight colorScale iconSet xlsx conditionalFormatting table',
+      onSelect: () => activateExamplePage('table', 'standalone-conditional-format-table', 'Conditional Formatting & XLSX'),
+    },
+    {
       id: 'demo-transport-cache',
       title: 'TTL Cache, SWR & Invalidation (@pallattu/transport)',
       subtitle: 'Fresh TTL hits, stale-while-revalidate background refresh, Cache-Control, LRU eviction, and invalidation',
@@ -4410,6 +4426,14 @@ if (qsDialog && qsInput && qsList) {
       kind: 'Demo',
       keywords: 'pallattu-export PallattuExportElement registerPallattuExportElement web component',
       onSelect: () => activateExamplePage('export', 'standalone-export-wc', '<pallattu-export> Element'),
+    },
+    {
+      id: 'demo-export-native-chart',
+      title: 'Native Editable PPTX Charts & Unicode PDF (@pallattu/export)',
+      subtitle: 'OpenXML <c:chart> with embedded .xlsx workbooks and TrueType .ttf Unicode PDF font subsetting',
+      kind: 'Demo',
+      keywords: 'export pptx chart xlsx openxml pdf ttf unicode subset ExportChartBlock',
+      onSelect: () => activateExamplePage('export', 'standalone-export-native-chart', 'Native PPTX Chart & Unicode PDF'),
     },
     {
       id: 'demo-layout',

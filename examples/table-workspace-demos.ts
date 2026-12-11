@@ -1,6 +1,105 @@
-import { PallattuTable } from '@pallattu/table';
+import { PallattuTable, type TableConditionalFormatRule } from '@pallattu/table';
+
+function mountConditionalFormatDemo(): void {
+  const host = document.getElementById('standalone-conditional-format-table');
+  if (!host) return;
+
+  const chkHighlight = document.getElementById('cf-toggle-highlight') as HTMLInputElement | null;
+  const chkScale = document.getElementById('cf-toggle-scale') as HTMLInputElement | null;
+  const chkIcons = document.getElementById('cf-toggle-icons') as HTMLInputElement | null;
+  const statusEl = document.getElementById('cf-demo-status');
+
+  const rows = [
+    { id: 'CF-101', account: 'Northwind Logistics', region: 'North', revenue: 128000, margin: 42, growth: 18 },
+    { id: 'CF-102', account: 'Meridian Health', region: 'West', revenue: 94000, margin: 36, growth: 12 },
+    { id: 'CF-103', account: 'Harbor Energy', region: 'East', revenue: 32000, margin: 19, growth: -8 },
+    { id: 'CF-104', account: 'Canyon Manufacturing', region: 'South', revenue: 64500, margin: 28, growth: 4 },
+    { id: 'CF-105', account: 'Summit Retail', region: 'North', revenue: 112000, margin: 39, growth: 15 },
+    { id: 'CF-106', account: 'Beacon Telecom', region: 'West', revenue: 27500, margin: 21, growth: -5 },
+    { id: 'CF-107', account: 'Redwood Aerospace', region: 'West', revenue: 146000, margin: 48, growth: 24 },
+    { id: 'CF-108', account: 'Cascade Finance', region: 'East', revenue: 79500, margin: 31, growth: 7 },
+  ];
+
+  const buildRules = (): TableConditionalFormatRule[] => {
+    const rules: TableConditionalFormatRule[] = [];
+    if (chkHighlight?.checked ?? true) {
+      rules.push(
+        {
+          id: 'cf-high-rev',
+          kind: 'highlight',
+          columnKey: 'revenue',
+          operator: 'gte',
+          value: 80000,
+          style: { backgroundColor: '#dcfce7', textColor: '#166534', bold: true },
+        },
+        {
+          id: 'cf-low-margin',
+          kind: 'highlight',
+          columnKey: 'margin',
+          operator: 'lt',
+          value: 25,
+          style: { backgroundColor: '#fee2e2', textColor: '#991b1b', bold: true },
+        }
+      );
+    }
+    if (chkScale?.checked ?? true) {
+      rules.push({
+        id: 'cf-rev-scale',
+        kind: 'colorScale',
+        columnKey: 'revenue',
+        colors: ['#fee2e2', '#fef3c7', '#bbf7d0'],
+      });
+    }
+    if (chkIcons?.checked ?? true) {
+      rules.push({
+        id: 'cf-growth-arrows',
+        kind: 'iconSet',
+        columnKey: 'growth',
+        iconSet: 'arrows',
+        thresholds: [0, 12],
+      });
+    }
+    return rules;
+  };
+
+  const initialRules = buildRules();
+  const table = new PallattuTable(host, {
+    rows,
+    rowKey: 'id',
+    searchable: true,
+    pinnedTotals: true,
+    conditionalFormats: initialRules,
+    columns: [
+      { key: 'id', label: 'ID', width: 84, pinned: 'left' },
+      { key: 'account', label: 'Account', width: 190 },
+      { key: 'region', label: 'Region', width: 100 },
+      { key: 'revenue', label: 'Revenue', width: 130, align: 'right', valueFormat: 'currency', aggFunc: 'sum' },
+      { key: 'margin', label: 'Margin (%)', width: 110, align: 'right', aggFunc: 'avg' },
+      { key: 'growth', label: 'YoY Growth (%)', width: 130, align: 'right', aggFunc: 'avg' },
+    ],
+  });
+
+  const syncRules = (): void => {
+    const nextRules = buildRules();
+    table.setConditionalFormats(nextRules);
+    if (statusEl) {
+      statusEl.textContent = `${nextRules.length} active ${nextRules.length === 1 ? 'rule' : 'rules'}`;
+    }
+  };
+  if (statusEl) {
+    statusEl.textContent = `${initialRules.length} active rules`;
+  }
+
+  chkHighlight?.addEventListener('change', syncRules);
+  chkScale?.addEventListener('change', syncRules);
+  chkIcons?.addEventListener('change', syncRules);
+  document.getElementById('btn-cf-export-xlsx')?.addEventListener('click', () => {
+    table.downloadXlsx('conditional-formatting-demo.xlsx', { includeTotals: true });
+  });
+}
 
 export function mountTableWorkspaceDemos(): void {
+  mountConditionalFormatDemo();
   // 1. Filter Popovers & Header Menus
   const filtersHost = document.getElementById('standalone-filters-headers-table');
   if (filtersHost) {

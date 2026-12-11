@@ -7,8 +7,9 @@ import {
   type ExportDocument,
   type PallattuExportElement,
 } from '@pallattu/export';
-import { exportPdfAsync } from '@pallattu/export/pdf';
-import { exportPptx } from '@pallattu/export/pptx';
+import { exportPdfAsync, downloadPdfAsync, type PdfTrueTypeFontInput } from '@pallattu/export/pdf';
+import { exportPptx, downloadPptx } from '@pallattu/export/pptx';
+import type { ExportChartType } from '@pallattu/export';
 
 let initialized = false;
 
@@ -276,4 +277,93 @@ export function initStandaloneExport(): void {
   script.textContent = JSON.stringify(adapted);
   el.appendChild(script);
   wcMount.replaceChildren(el);
+
+  mountNativeChartExportDemo();
+}
+
+function mountNativeChartExportDemo(): void {
+  const kindSel = document.getElementById('export-chart-kind') as HTMLSelectElement | null;
+  const labelsChk = document.getElementById('export-chart-labels') as HTMLInputElement | null;
+  const fontInput = document.getElementById('export-ttf-input') as HTMLInputElement | null;
+  const statusEl = document.getElementById('export-native-chart-status');
+  if (!kindSel || !statusEl) return;
+
+  let uploadedFont: PdfTrueTypeFontInput | null = null;
+  fontInput?.addEventListener('change', async () => {
+    const file = fontInput.files?.[0];
+    if (!file) {
+      uploadedFont = null;
+      return;
+    }
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    uploadedFont = { family: file.name.replace(/\.ttf$/i, '') || 'CustomTTF', data: bytes };
+    statusEl.textContent = `Loaded TrueType font "${uploadedFont.family}" (${(bytes.byteLength / 1024).toFixed(1)} kB) for Unicode PDF subsetting.`;
+  });
+
+  const buildDoc = (): ExportDocument => {
+    const chartType = (kindSel.value as ExportChartType) || 'column';
+    const showDataLabels = labelsChk?.checked ?? true;
+    const isScatter = chartType === 'scatter';
+    const isSingleSeries = chartType === 'pie' || chartType === 'doughnut';
+
+    return createExportDocument({
+      title: 'Executive Chart & Unicode Brief',
+      subtitle: 'Q1-Q4 Revenue & Plan Analysis (EUR / JPY / USD)',
+      page: { slideAspect: '16:9', pdfSize: 'letter', showPageNumbers: true },
+      sections: [
+        {
+          title: 'Native Chart Output',
+          blocks: [
+            {
+              type: 'chart',
+              chartType,
+              title: 'Quarterly Bookings vs Plan ($K)',
+              ...(isScatter ? {} : { categories: ['Q1', 'Q2', 'Q3', 'Q4'] }),
+              series: [
+                {
+                  name: 'Bookings',
+                  values: [420, 560, 690, 840],
+                  ...(isScatter ? { xValues: [10, 20, 30, 40] } : {}),
+                  color: '#2563eb',
+                },
+                ...(!isSingleSeries
+                  ? [
+                      {
+                        name: 'Plan',
+                        values: [400, 500, 620, 760],
+                        ...(isScatter ? { xValues: [10, 20, 30, 40] } : {}),
+                        color: '#10b981',
+                      },
+                    ]
+                  : []),
+              ],
+              showDataLabels,
+              valueFormat: '$#,##0',
+              alt: 'Quarterly bookings versus plan chart',
+            },
+            {
+              type: 'text',
+              variant: 'callout',
+              tone: 'info',
+              text: 'Multi-region billing note: EUR / GBP / Tokyo / Zurich summaries support optional .ttf font embedding in PDF.',
+            },
+          ],
+        },
+      ],
+    });
+  };
+
+  document.getElementById('btn-export-native-pptx')?.addEventListener('click', () => {
+    const artifact = downloadPptx(buildDoc(), { slideAspect: '16:9', includeCoverSlide: true });
+    statusEl.textContent = `Downloaded ${artifact.fileName} (${(artifact.bytes.byteLength / 1024).toFixed(1)} kB, ${artifact.pageCount} slides) with embedded <c:chart> XML + .xlsx sheet.`;
+  });
+
+  document.getElementById('btn-export-native-pdf')?.addEventListener('click', async () => {
+    const artifact = await downloadPdfAsync(
+      buildDoc(),
+      uploadedFont ? { fonts: [uploadedFont] } : {}
+    );
+    const fontNote = uploadedFont ? `with embedded ${uploadedFont.family} TTF subset` : 'using standard Helvetica metrics';
+    statusEl.textContent = `Downloaded ${artifact.fileName} (${(artifact.bytes.byteLength / 1024).toFixed(1)} kB, ${artifact.pageCount} pages) ${fontNote}.`;
+  });
 }

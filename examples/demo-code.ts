@@ -1736,6 +1736,75 @@ const pptx = exportPptx(doc);`,
 registerPallattuExportElement();
 // <pallattu-export format="pdf"><script type="application/json">{ ... }</script></pallattu-export>`,
   },
+  'standalone-canvas-plot': {
+    ts: `// npm install @pallattu/charts
+import { PallattuChart } from '@pallattu/charts';
+
+const chart = new PallattuChart(document.getElementById('standalone-canvas-plot')!, {
+  type: 'scatter',
+  renderer: 'auto', // switches to HiDPI <canvas> above 5,000 points with accessible SVG axes & tooltips
+  canvasThreshold: 5000,
+  xField: 'x',
+  series: [{ key: 'signal', label: 'Sensor A', color: '#2563eb' }],
+  data: points100k,
+});`,
+    react: `import { PallattuChartView } from '@pallattu/react/charts';
+
+export function HighDensityPlot({ data }: { data: Record<string, unknown>[] }) {
+  return (
+    <PallattuChartView
+      type="scatter"
+      renderer="canvas"
+      xField="x"
+      series={[{ key: 'signal', label: 'Sensor A', color: '#2563eb' }]}
+      data={data}
+    />
+  );
+}`,
+  },
+  'standalone-conditional-format-table': {
+    ts: `// npm install @pallattu/table
+import { PallattuTable } from '@pallattu/table';
+
+const table = new PallattuTable(document.getElementById('standalone-conditional-format-table')!, {
+  rows,
+  rowKey: 'id',
+  conditionalFormats: [
+    { id: 'high-rev', kind: 'highlight', columnKey: 'revenue', operator: 'gte', value: 80000, style: { backgroundColor: '#dcfce7', textColor: '#166534', bold: true } },
+    { id: 'rev-scale', kind: 'colorScale', columnKey: 'revenue', colors: ['#fee2e2', '#fef3c7', '#bbf7d0'] },
+    { id: 'growth-arrows', kind: 'iconSet', columnKey: 'growth', iconSet: 'arrows', thresholds: [0, 12] },
+  ],
+  columns: [
+    { key: 'id', label: 'ID', width: 84 },
+    { key: 'account', label: 'Account', width: 190 },
+    { key: 'revenue', label: 'Revenue', align: 'right', valueFormat: 'currency' },
+    { key: 'growth', label: 'Growth (%)', align: 'right' },
+  ],
+});
+table.downloadXlsx('conditional-formatting-demo.xlsx');`,
+  },
+  'export-native-chart-mount': {
+    ts: `// npm install @pallattu/export
+import { createExportDocument } from '@pallattu/export';
+import { downloadPptx } from '@pallattu/export/pptx';
+import { downloadPdfAsync } from '@pallattu/export/pdf';
+
+const doc = createExportDocument({
+  title: 'Executive Chart & Unicode Brief',
+  sections: [{
+    title: 'Native Chart Output',
+    blocks: [{
+      type: 'chart',
+      chartType: 'column',
+      categories: ['Q1', 'Q2', 'Q3', 'Q4'],
+      series: [{ name: 'Bookings', values: [420, 560, 690, 840], color: '#2563eb' }],
+    }],
+  }],
+});
+
+downloadPptx(doc, { slideAspect: '16:9' });
+await downloadPdfAsync(doc, { fonts: [{ family: 'CustomTTF', data: ttfBytes }] });`,
+  },
   'standalone-layout': {
     ts: `import { GridInteractionController } from '@pallattu/layout';
 
