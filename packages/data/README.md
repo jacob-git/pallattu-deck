@@ -79,4 +79,5 @@ Use a new array when replacing rows. For a grid, pass `totals` as the `rows` pro
 - `parseCsv`: Parses RFC-style CSV text into typed row objects with automatic number/boolean coercion.
 - `pivotRows`: Pivots long grouped rows into multi-series rows for stacked/grouped charts.
 - `explainQueryMetric`, `reopenMetricQuestion`, `encodeQuestionToHash`, `decodeQuestionFromHash`, `serializeMetricQuestion`, `parseMetricQuestion`: Metric lineage, ratio numerator/denominator tracing, duplicate deduplication reporting, split reconciliation, and portable row-free `SavedMetricQuestion` persistence.
+- `QUERY_SPEC_JSON_SCHEMA`, `VALID_FILTER_OPERATORS`, `VALID_AGGREGATION_OPS`, `validateQuerySpecAgainstSchemas`: JSON Schema Draft 2020-12 metadata and zero-dependency `QuerySpec` validator against registered dataset schemas for host LLM / tool-calling integrations.
 - Pure helpers: `inferSchema`, `applyFilters`, `groupAndAggregate`, `sortRows`, `applyComputedFields`.

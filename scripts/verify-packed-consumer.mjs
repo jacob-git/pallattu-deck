@@ -1400,13 +1400,16 @@ if (typeof PallattuChart !== 'function') throw new Error('CJS/UMD missing Pallat
   writeFileSync(
     join(studioDir, 'consumer.ts'),
     `import {
+  DECK_PATCH_JSON_SCHEMA,
   PallattuDeck,
   PallattuDeckElement,
+  applyDeckPatch,
   createDefaultConfig,
   decodeConfigFromHash,
   encodeConfigToHash,
   exportDeckToXlsx,
   parseDeckConfig,
+  previewDeckPatch,
   registerPallattuDeckElement,
   serializeDeckConfig,
   type DeckConfig,
@@ -1416,7 +1419,14 @@ if (typeof PallattuChart !== 'function') throw new Error('CJS/UMD missing Pallat
 const cfg: DeckConfig = createDefaultConfig({ title: 'Consumer' });
 const custom: WidgetDefinition = { type: 'x', label: 'X', mount: () => ({}) };
 const xlsxBook: Uint8Array = exportDeckToXlsx({ config: cfg, queryWidget: () => [] });
+const previewRes = previewDeckPatch(cfg, {
+  version: 1,
+  operations: [{ op: 'setMetadata', title: 'Preview' }],
+});
 const checkType = () => [
+  DECK_PATCH_JSON_SCHEMA,
+  applyDeckPatch,
+  previewRes,
   PallattuDeck,
   PallattuDeckElement,
   cfg,
@@ -1445,15 +1455,24 @@ if (typeof PallattuDeck !== 'function') throw new Error('CJS/UMD missing Pallatt
   writeFileSync(
     join(studioDir, 'consumer-esm.mjs'),
     `import {
+  DECK_PATCH_JSON_SCHEMA,
   PallattuDeck,
   PallattuDeckElement,
   createDefaultConfig,
   exportDeckToXlsx,
   parseDeckConfig,
+  previewDeckPatch,
   serializeDeckConfig,
 } from '@pallattu/deck';
 const wb = exportDeckToXlsx({ config: createDefaultConfig({ title: 'ESM' }), queryWidget: () => [] });
 if (wb[0] !== 0x50 || wb[1] !== 0x4b) throw new Error('exportDeckToXlsx failed in ESM consumer');
+const patchRes = previewDeckPatch(createDefaultConfig({ title: 'ESM' }), {
+  version: 1,
+  operations: [{ op: 'setMetadata', title: 'Next' }],
+});
+if (!patchRes.valid || DECK_PATCH_JSON_SCHEMA.properties.version.const !== 1) {
+  throw new Error('previewDeckPatch failed in ESM consumer');
+}
 
 if (typeof PallattuDeck !== 'function') throw new Error('ESM missing PallattuDeck');
 if (typeof PallattuDeckElement !== 'function') throw new Error('ESM missing PallattuDeckElement');

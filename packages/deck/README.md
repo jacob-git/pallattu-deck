@@ -121,7 +121,7 @@ Add widgets in Edit mode and use **Save** in the toolbar. Reload the page to reo
 - Built-in Chart (all 23 families including Sankey & GeoMap with US states / ISO-2 country presets, pan/zoom, and interactive cross-filtering), KPI, Data Table (with `calculatedColumns`), and Text widgets plus `registerWidget()` for custom plugins
 - Global Filter Bar, edit-mode Formula Bar (`showFormulaBar`, live expression validation + field/function pills for row calculated fields, post-agg measures, and table formula columns), typed dashboard parameters (with expression bindings, `visibleWhen`, and `conditionalPresentation`), page composition (`sections`, `narrowLayout`, and `pagination` print preview), interactive cross-filtering, configurable dashboard actions / page drill paths, multi-view state sync (`createDeckStateSync`), and named views & bookmarks (persisting active page, filters, parameters, and widget component states across reloads)
 - Sticky Widget Settings inspector drawer in Edit mode with focus restoration
-- Validated JSON configuration export and import (`exportConfig`, `exportConfigJSON`, `loadConfig`) plus multi-sheet dashboard workbook export (`exportXlsx`, `downloadXlsx`, `exportDeckToXlsx`)
+- Validated JSON configuration export and import (`exportConfig`, `exportConfigJSON`, `loadConfig`), deterministic patch validation & dry-run preview (`DECK_PATCH_JSON_SCHEMA`, `validateDeckPatch`, `previewDeckPatch`, `applyDeckPatch`), plus multi-sheet dashboard workbook export (`exportXlsx`, `downloadXlsx`, `exportDeckToXlsx`)
 - Shareable URL hash helpers (`encodeConfigToHash` / `decodeConfigFromHash`) and `<pallattu-deck>` Web Component
 
 ## Events, Save Handling & Lifecycle

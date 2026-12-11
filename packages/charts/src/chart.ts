@@ -1,5 +1,6 @@
 import {
   applyChartThemeOverrides,
+  captureCanvasFocusKey, restoreCanvasFocus,
   createChartDomScaffold,
 } from './chart-dom-scaffold.js';
 import {
@@ -700,6 +701,7 @@ export class PallattuChart {
   }
 
   private render(settleLayout = true): void {
+    const focusKey = captureCanvasFocusKey(this.canvasEl);
     this.renderBody();
     if (
       settleLayout &&
@@ -711,6 +713,7 @@ export class PallattuChart {
       this.lastCanvasHeight = this.canvasEl.clientHeight;
     }
     this.finalizeRenderUi();
+    restoreCanvasFocus(this.canvasEl, focusKey);
   }
 
   private renderBody(): void {

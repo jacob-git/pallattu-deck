@@ -66,6 +66,13 @@ import {
   exportDeckToXlsx,
   type DeckXlsxExportOptions,
 } from './deck-xlsx-export.js';
+import {
+  applyDeckPatch,
+  previewDeckPatch,
+  type DeckPatchApplyResult,
+  type DeckPatchOptions,
+  type DeckPatchValidationResult,
+} from './deck-patch.js';
 import { diagnoseDeckConfig, type DeckDiagnostic } from './diagnostics.js';
 import {
   type DeckExplainDetailProvider,
@@ -516,6 +523,23 @@ export class PallattuDeck {
     const validated = this.validateAndClone(nextConfig);
     this.store.applyConfigSnapshot(validated);
     this.events.emit('change', { config: this.store.getConfig() });
+  }
+
+  previewPatch(
+    patch: unknown,
+    opts: Omit<DeckPatchOptions, 'datasetSchemas'> = {}
+  ): DeckPatchValidationResult {
+    return previewDeckPatch(this.store.getConfig(), patch, {
+      ...opts,
+      datasetSchemas: this.getDatasetSchemas(),
+    });
+  }
+
+  applyPatch(
+    patch: unknown,
+    opts: Omit<DeckPatchOptions, 'datasetSchemas'> = {}
+  ): DeckPatchApplyResult {
+    return applyDeckPatch(this, patch, opts);
   }
 
   getComments(widgetId?: string): DeckComment[] {

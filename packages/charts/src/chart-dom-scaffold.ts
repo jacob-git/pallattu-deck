@@ -272,3 +272,44 @@ export function applyChartThemeOverrides(
   }
   return nextApplied;
 }
+
+const CANVAS_FOCUS_ATTRS = [
+  'data-pc-sankey-node',
+  'data-pc-sankey-link',
+  'data-pc-geo-region',
+  'data-pc-point-key',
+  'data-pc-canvas-hitbox',
+  'aria-label',
+] as const;
+
+export interface CanvasFocusKey {
+  attr: string;
+  value: string;
+}
+
+export function captureCanvasFocusKey(canvasEl: HTMLElement): CanvasFocusKey | null {
+  if (typeof document === 'undefined') return null;
+  const active = document.activeElement;
+  if (!active || !canvasEl.contains(active)) return null;
+  for (const attr of CANVAS_FOCUS_ATTRS) {
+    const value = active.getAttribute(attr);
+    if (value) return { attr, value };
+  }
+  return null;
+}
+
+export function restoreCanvasFocus(canvasEl: HTMLElement, key: CanvasFocusKey | null): void {
+  if (typeof document === 'undefined' || !key) return;
+  const active = document.activeElement;
+  if (active && canvasEl.contains(active)) return;
+  const candidates = canvasEl.querySelectorAll(`[${key.attr}]`);
+  for (const el of candidates) {
+    if (el.getAttribute(key.attr) === key.value) {
+      const focusable = el as unknown as { focus?: (options?: { preventScroll?: boolean }) => void };
+      if (typeof focusable.focus === 'function') {
+        focusable.focus({ preventScroll: true });
+      }
+      return;
+    }
+  }
+}

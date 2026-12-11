@@ -487,6 +487,8 @@ const result = deck.query({
           { name: 'registerWidget(definition)', type: 'void', description: 'Registers a custom WidgetDefinition with mount(ctx), update(ctx), destroy(), and optional validateOptions().' },
           { name: 'WidgetDefinition.validateOptions', type: '(options) => string | null', description: 'Optional schema check returning an error string or null before mounting inside an isolated error boundary.' },
           { name: 'createNaturalLanguageAuthoringAdapter(options)', type: 'adapter', description: 'Provider-neutral preview/diff/apply adapter for host-supplied natural-language dashboard edits.' },
+          { name: 'DECK_PATCH_JSON_SCHEMA / QUERY_SPEC_JSON_SCHEMA', type: 'JSON Schema', description: 'Zero-dependency JSON Schema Draft 2020-12 definitions describing safe dashboard patches and data query specs.' },
+          { name: 'validateDeckPatch(patch) / previewDeckPatch(config, patch, opts?) / applyDeckPatch(target, patch, opts?)', type: 'patch protocol', description: 'Rejects prototype-pollution keys, executes dry-run config validation + schema/query checks, returns a diff summary, and applies changes atomically with undo support (also deck.previewPatch() / deck.applyPatch()).' },
           { name: 'summarizeConfigDiff(before, after)', type: 'string[]', description: 'Produces human-readable summaries of widget and layout changes before applying a proposal.' },
         ],
       },

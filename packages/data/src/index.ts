@@ -35,6 +35,13 @@ export {
 } from './explain.js';
 export { pivotRows, type PivotResult } from './pivot.js';
 export {
+  QUERY_SPEC_JSON_SCHEMA,
+  VALID_AGGREGATION_OPS,
+  VALID_FILTER_OPERATORS,
+  validateQuerySpecAgainstSchemas,
+  type QuerySpecValidationResult,
+} from './query-schema.js';
+export {
   defaultRoleForType,
   formatFieldLabel,
   inferSchema,

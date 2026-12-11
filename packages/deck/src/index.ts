@@ -61,6 +61,17 @@ export {
   type DeckXlsxExportOptions,
 } from './core/deck-xlsx-export.js';
 export {
+  DECK_PATCH_JSON_SCHEMA,
+  applyDeckPatch,
+  previewDeckPatch,
+  validateDeckPatch,
+  type DeckPatchApplyResult,
+  type DeckPatchDocument,
+  type DeckPatchOperation,
+  type DeckPatchOptions,
+  type DeckPatchValidationResult,
+} from './core/deck-patch.js';
+export {
   createNaturalLanguageAuthoringAdapter,
   summarizeConfigDiff,
   type NaturalLanguageAuthoringAdapterOptions,
