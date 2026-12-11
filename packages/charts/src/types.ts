@@ -19,6 +19,7 @@ export type ChartType =
   | 'funnel'
   | 'treemap'
   | 'bullet'
+  | 'gantt'
   | 'sankey'
   | 'geoMap'
   | 'kpi';
@@ -434,6 +435,29 @@ export interface ChartBulletOptions {
   targetColor?: string;
 }
 
+export interface ChartGanttOptions {
+  /** Datum field containing task start timestamp (default 'start'). */
+  startField?: string;
+  /** Datum field containing task end timestamp (default 'end'). */
+  endField?: string;
+  /** Optional numeric completion percentage field (0..100). */
+  progressField?: string;
+  /** Optional grouping/phase field coloring bars and populating the legend. */
+  groupField?: string;
+  /** Optional boolean field marking zero-duration milestones. */
+  milestoneField?: string;
+  /** Optional per-datum CSS color override field. */
+  colorField?: string;
+  /** Render a vertical marker at current time (`true`) or an explicit timestamp. */
+  todayLine?: boolean | number | string;
+  /** Render inner progress fill when `progressField` is present (default true). */
+  showProgress?: boolean;
+  /** Render duration/progress labels next to bars when space permits (default true). */
+  showDurationLabels?: boolean;
+  /** Render inline SVG group legend (default true when `groupField` produces groups). */
+  showLegend?: boolean;
+}
+
 export interface ChartSankeyOptions {
   /** Datum field holding the flow source node name (defaults to options.xField ?? 'source'). */
   sourceField?: string;
@@ -536,6 +560,8 @@ export interface ChartOptions {
   treemap?: ChartTreemapOptions;
   /** Bullet chart target, performance bands, and scale configuration. */
   bullet?: ChartBulletOptions;
+  /** Read-only Gantt timeline start/end, progress, group, and milestone options. */
+  gantt?: ChartGanttOptions;
   /** Sankey flow diagram node/link field mappings and layout options. */
   sankey?: ChartSankeyOptions;
   /** Geographic map projection, regions, and point/choropleth options. */

@@ -1941,6 +1941,7 @@
               <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-funnel">Funnel</button>
               <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-treemap">Treemap</button>
               <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-bullet">Bullet Chart</button>
+              <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-gantt">Gantt Timeline</button>
               <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-sankey">Sankey Flow</button>
               <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-geo-map">Geographic Map</button>
               <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-kpi">KPI Card</button>
@@ -2320,6 +2321,7 @@
               <button type="button" class="chart-quick-pill" data-hero-scroll="standalone-heatmap">Heatmap</button>
               <button type="button" class="chart-quick-pill" data-hero-scroll="standalone-boxplot">Box Plot</button>
               <button type="button" class="chart-quick-pill" data-hero-scroll="standalone-bullet">Bullet</button>
+              <button type="button" class="chart-quick-pill" data-hero-scroll="standalone-gantt">Gantt</button>
               <button type="button" class="chart-quick-pill" data-hero-scroll="standalone-sankey">Sankey</button>
               <button type="button" class="chart-quick-pill" data-hero-scroll="standalone-geo-map">Geo Map</button>
               <button type="button" class="chart-quick-pill" data-hero-scroll="standalone-small-multiples">Small Multiples</button>
@@ -2329,11 +2331,11 @@
               <article class="product-card">
                 <div>
                   <div class="product-card-top">
-                    <h2>23 Chart Families</h2>
+                    <h2>24 Chart Families</h2>
                     <span class="product-pkg">SVG</span>
                   </div>
                   <p style="margin-top:8px;">
-                    Bar, line, area, stacked and normalized variants, combo dual-axis, pie/donut, scatter with trendlines, bubble, histogram, box plot, heatmap, waterfall, funnel, treemap, bullet, sankey, geographic maps, and KPI cards.
+                    Bar, line, area, stacked and normalized variants, combo dual-axis, pie/donut, scatter with trendlines, bubble, histogram, box plot, heatmap, waterfall, funnel, treemap, bullet, gantt, sankey, geographic maps, and KPI cards.
                   </p>
                 </div>
                 <div class="product-card-footer">
@@ -3270,6 +3272,24 @@
           </div>
           <div id="standalone-bullet" class="demo-chart-box" style="height:310px;"></div>
           <div id="bullet-summary" style="margin-top:10px;padding:10px 12px;border-radius:8px;border:1px solid var(--pd-border, #e2e8f0);background:var(--pd-surface-subtle, rgba(148,163,184,0.08));font-size:12px;"></div>
+        </div>
+
+        <div class="demo-card" style="margin-bottom:20px;">
+          <div class="demo-card-header">
+            <div>
+              <h2>Read-Only Gantt Timeline</h2>
+              <p class="demo-card-subtitle">Analytical milestone and phase timeline chart with progress fills, UTC ticks, today marker, tooltips, and SVG/PNG export. For interactive drag/resize scheduling, use @pallattu/schedule.</p>
+            </div>
+            <div class="demo-controls-bar" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <label style="font-size:12px;color:var(--text-muted);display:inline-flex;align-items:center;gap:4px;cursor:pointer;">
+                <input id="gantt-show-progress" type="checkbox" checked />
+                Progress Fill
+              </label>
+              <span id="gantt-status" class="badge">5 tasks · 1 milestone</span>
+              <button type="button" class="demo-btn" data-doc="charts-series-api">Gantt API →</button>
+            </div>
+          </div>
+          <div id="standalone-gantt" class="demo-chart-box" style="height:290px;"></div>
         </div>
 
         <div class="demo-card" style="margin-bottom:20px;">

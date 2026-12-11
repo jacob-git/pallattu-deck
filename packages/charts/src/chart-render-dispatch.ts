@@ -18,6 +18,7 @@ import { renderScatterChart } from './render-scatter.js';
 import { renderFunnelChart } from './render-funnel.js';
 import { renderTreemapChart } from './render-treemap.js';
 import { renderBulletChart } from './render-bullet.js';
+import { renderGanttChart } from './render-gantt.js';
 import { renderSankeyChart } from './render-sankey.js';
 import { renderGeoMapChart } from './render-geo-map.js';
 import type { ChartRenderContext } from './svg-helpers.js';
@@ -194,6 +195,9 @@ export function dispatchChartBodyRender(deps: ChartRenderDispatchDeps): void {
       return;
     case 'bullet':
       renderBulletChart(ctx, data, width, height);
+      return;
+    case 'gantt':
+      renderGanttChart(ctx, data, width, height);
       return;
     case 'sankey':
       renderSankeyChart(ctx, data, width, height);

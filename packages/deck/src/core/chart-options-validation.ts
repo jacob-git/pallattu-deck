@@ -23,6 +23,7 @@ export const CHART_TYPES = new Set([
   'funnel',
   'treemap',
   'bullet',
+  'gantt',
   'sankey',
   'geoMap',
   'kpi',
@@ -174,6 +175,28 @@ function validateBulletOption(raw: unknown, path: string, errors: string[]): voi
           errors.push(`${bPath}.color: must be a non-empty string if provided.`);
         }
       });
+    }
+  }
+}
+
+function validateGanttOption(raw: unknown, path: string, errors: string[]): void {
+  if (!isPlainObject(raw)) {
+    errors.push(`${path}: must be a configuration object.`);
+    return;
+  }
+  for (const key of ['startField', 'endField', 'progressField', 'groupField', 'milestoneField', 'colorField']) {
+    if (raw[key] !== undefined && !isNonEmptyString(raw[key])) {
+      errors.push(`${path}.${key}: must be a non-empty string if provided.`);
+    }
+  }
+  for (const key of ['showProgress', 'showDurationLabels', 'showLegend']) {
+    if (raw[key] !== undefined && typeof raw[key] !== 'boolean') {
+      errors.push(`${path}.${key}: must be a boolean.`);
+    }
+  }
+  if (raw.todayLine !== undefined && typeof raw.todayLine !== 'boolean') {
+    if (!isFiniteNumber(raw.todayLine) && !isNonEmptyString(raw.todayLine)) {
+      errors.push(`${path}.todayLine: must be a boolean, timestamp number, or non-empty date string.`);
     }
   }
 }
@@ -489,6 +512,9 @@ export function validateChartWidgetOptions(
   }
   if (type === 'chart' && options.bullet !== undefined) {
     validateBulletOption(options.bullet, `${path}.bullet`, errors);
+  }
+  if (type === 'chart' && options.gantt !== undefined) {
+    validateGanttOption(options.gantt, `${path}.gantt`, errors);
   }
   if (type === 'chart' && options.sankey !== undefined) {
     validateSankeyOption(options.sankey, `${path}.sankey`, errors);

@@ -659,6 +659,44 @@ describe('DeckConfig persistence contract', () => {
     );
   });
 
+  it('validates gantt chartType and timeline options on chart widgets', () => {
+    const valid = makeRichSupportedConfig();
+    valid.widgets[0]!.options = {
+      chartType: 'gantt',
+      xField: 'task',
+      gantt: {
+        startField: 'start',
+        endField: 'end',
+        groupField: 'phase',
+        progressField: 'progress',
+        todayLine: '2026-03-08T00:00:00Z',
+        showProgress: true,
+        showDurationLabels: true,
+        showLegend: true,
+      },
+    };
+    expect(validateDeckConfig(valid)).toEqual({ valid: true, errors: [] });
+
+    const invalid = makeRichSupportedConfig();
+    invalid.widgets[0]!.options = {
+      chartType: 'gantt',
+      gantt: {
+        startField: '',
+        showProgress: 'yes',
+        todayLine: '',
+      },
+    };
+    const res = validateDeckConfig(invalid);
+    expect(res.valid).toBe(false);
+    expect(res.errors).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('widgets[0].options.gantt.startField'),
+        expect.stringContaining('widgets[0].options.gantt.showProgress'),
+        expect.stringContaining('widgets[0].options.gantt.todayLine'),
+      ])
+    );
+  });
+
   it('validates configurable dashboard actions, target pages, parameter mappings, and reset behaviors', () => {
     const valid = makeRichSupportedConfig();
     valid.pages = [

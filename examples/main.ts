@@ -2803,6 +2803,41 @@ function initStandaloneCharts(): void {
     });
   }
 
+  const ganttHost = document.getElementById('standalone-gantt');
+  if (ganttHost) {
+    const ganttProgChk = document.getElementById('gantt-show-progress') as HTMLInputElement | null;
+    const ganttStatus = document.getElementById('gantt-status');
+    const ganttRows = [
+      { task: 'Architecture Spec', phase: 'Design', start: '2026-03-01T00:00:00Z', end: '2026-03-05T00:00:00Z', progress: 100 },
+      { task: 'API Contracts', phase: 'Engineering', start: '2026-03-04T00:00:00Z', end: '2026-03-10T00:00:00Z', progress: 80 },
+      { task: 'SVG & Canvas Layer', phase: 'Engineering', start: '2026-03-07T00:00:00Z', end: '2026-03-14T00:00:00Z', progress: 55 },
+      { task: 'WCAG AA Verification', phase: 'Quality', start: '2026-03-12T00:00:00Z', end: '2026-03-17T00:00:00Z', progress: 30 },
+      { task: 'Release Gate', phase: 'Release', start: '2026-03-18T00:00:00Z', end: '2026-03-18T00:00:00Z', milestone: true },
+    ];
+    const buildGanttOptions = (): ChartOptions => ({
+      type: 'gantt',
+      caption: 'Q1 Delivery Gantt Timeline',
+      xField: 'task',
+      gantt: {
+        startField: 'start',
+        endField: 'end',
+        groupField: 'phase',
+        progressField: 'progress',
+        milestoneField: 'milestone',
+        todayLine: '2026-03-11T00:00:00Z',
+        showProgress: ganttProgChk?.checked ?? true,
+      },
+      data: ganttRows,
+      onSelect: (ev) => {
+        ganttChart.setSelectedCategory(ev.value);
+        if (ganttStatus) ganttStatus.textContent = `Selected: ${String(ev.value)}`;
+      },
+    });
+    const ganttChart = new PallattuChart(ganttHost, buildGanttOptions());
+    mountedDemoCharts.push(ganttChart);
+    ganttProgChk?.addEventListener('change', () => ganttChart.update(buildGanttOptions()));
+  }
+
   const barHost = document.getElementById('standalone-bar');
   if (barHost) {
     mountedDemoCharts.push(
@@ -4294,6 +4329,14 @@ if (qsDialog && qsInput && qsList) {
       kind: 'Demo',
       keywords: 'sankey flow ribbon stages branching source target weight charts',
       onSelect: () => activateExamplePage('charts', 'standalone-sankey', 'Sankey Flow'),
+    },
+    {
+      id: 'demo-gantt-chart',
+      title: 'Read-Only Gantt Timeline (@pallattu/charts)',
+      subtitle: 'Phase-grouped timeline bars, progress fills, milestone diamonds, UTC ticks, and today marker',
+      kind: 'Demo',
+      keywords: 'gantt timeline milestone progress todayLine ChartGanttOptions charts',
+      onSelect: () => activateExamplePage('charts', 'standalone-gantt', 'Gantt Timeline'),
     },
     {
       id: 'demo-geo-map',

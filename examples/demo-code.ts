@@ -871,6 +871,43 @@ export function RegionalBulletChart({ data }: { data: Record<string, unknown>[] 
   );
 }`,
   },
+  'standalone-gantt': {
+    ts: `// npm install @pallattu/charts
+import { PallattuChart } from '@pallattu/charts';
+
+new PallattuChart(document.getElementById('standalone-gantt')!, {
+  type: 'gantt',
+  xField: 'task',
+  gantt: {
+    startField: 'start',
+    endField: 'end',
+    groupField: 'phase',
+    progressField: 'progress',
+    milestoneField: 'milestone',
+    todayLine: '2026-03-11T00:00:00Z',
+  },
+  data: [
+    { task: 'Architecture Spec', phase: 'Design', start: '2026-03-01T00:00:00Z', end: '2026-03-05T00:00:00Z', progress: 100 },
+    { task: 'API Contracts', phase: 'Engineering', start: '2026-03-04T00:00:00Z', end: '2026-03-10T00:00:00Z', progress: 80 },
+    { task: 'Release Gate', phase: 'Release', start: '2026-03-18T00:00:00Z', end: '2026-03-18T00:00:00Z', milestone: true },
+  ],
+});`,
+    react: `// npm install @pallattu/charts @pallattu/react react react-dom
+import { PallattuChartView } from '@pallattu/react/charts';
+
+export function DeliveryGanttChart({ data }: { data: Record<string, unknown>[] }) {
+  return (
+    <div style={{ height: 290 }}>
+      <PallattuChartView
+        type="gantt"
+        xField="task"
+        gantt={{ startField: 'start', endField: 'end', groupField: 'phase', progressField: 'progress', milestoneField: 'milestone' }}
+        data={data}
+      />
+    </div>
+  );
+}`,
+  },
   'standalone-sankey': {
     ts: `// npm install @pallattu/charts
 import { PallattuChart } from '@pallattu/charts';

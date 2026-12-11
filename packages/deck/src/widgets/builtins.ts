@@ -199,6 +199,10 @@ function buildChartOptions(
       opts.bullet && typeof opts.bullet === 'object'
         ? (opts.bullet as ChartOptions['bullet'])
         : undefined,
+    gantt:
+      opts.gantt && typeof opts.gantt === 'object'
+        ? (opts.gantt as ChartOptions['gantt'])
+        : undefined,
     sankey:
       opts.sankey && typeof opts.sankey === 'object'
         ? (opts.sankey as ChartOptions['sankey'])

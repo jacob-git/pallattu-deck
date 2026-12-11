@@ -110,6 +110,14 @@ export {
   type ResolvedBulletBand,
 } from './bullet.js';
 export {
+  computeGanttLayout,
+  formatGanttDuration,
+  parseGanttTimeMs,
+  type GanttAxisTick,
+  type GanttBarItem,
+  type GanttLayoutSummary,
+} from './gantt.js';
+export {
   computeSankeyLayout,
   type SankeyLayoutResult,
   type SankeyLinkLayout,
@@ -212,6 +220,7 @@ export type {
   ChartExportOptions,
   ChartFacetConfig,
   ChartFunnelOptions,
+  ChartGanttOptions,
   ChartGeoMapOptions,
   ChartHoverEvent,
   ChartIncrementalUpdateMode,

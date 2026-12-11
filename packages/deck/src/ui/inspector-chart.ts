@@ -27,6 +27,7 @@ export const CHART_TYPES = [
   { value: 'funnel', label: 'Funnel Chart' },
   { value: 'treemap', label: 'Treemap' },
   { value: 'bullet', label: 'Bullet Chart' },
+  { value: 'gantt', label: 'Gantt Timeline' },
   { value: 'sankey', label: 'Sankey Flow' },
   { value: 'geoMap', label: 'Geographic Map' },
 ];
@@ -240,6 +241,46 @@ function appendTypeSpecificChartControls(
     );
     appendCheckbox(form, 'Show Value & Variance Labels', existing.showValueLabels !== false, 'data-pd-bullet-value-labels', (v) =>
       onUpdate(widget.id, { options: { bullet: { ...existing, showValueLabels: v } } })
+    );
+  } else if (currentType === 'gantt') {
+    const existing =
+      widget.options?.gantt && typeof widget.options.gantt === 'object'
+        ? (widget.options.gantt as Record<string, unknown>)
+        : {};
+    const startSel = createSelect(
+      [{ value: 'start', label: 'start (Default)' }, ...fieldOptions],
+      typeof existing.startField === 'string' ? existing.startField : 'start',
+      (next) => onUpdate(widget.id, { options: { gantt: { ...existing, startField: next || 'start' } } })
+    );
+    startSel.setAttribute('data-pd-gantt-start-field', 'true');
+    form.appendChild(createFieldGroup('Start Field', startSel));
+
+    const endSel = createSelect(
+      [{ value: 'end', label: 'end (Default)' }, ...fieldOptions],
+      typeof existing.endField === 'string' ? existing.endField : 'end',
+      (next) => onUpdate(widget.id, { options: { gantt: { ...existing, endField: next || 'end' } } })
+    );
+    endSel.setAttribute('data-pd-gantt-end-field', 'true');
+    form.appendChild(createFieldGroup('End Field', endSel));
+
+    const grpSel = createSelect(
+      [{ value: '', label: '(None)' }, ...fieldOptions],
+      typeof existing.groupField === 'string' ? existing.groupField : '',
+      (next) => onUpdate(widget.id, { options: { gantt: { ...existing, groupField: next || undefined } } })
+    );
+    grpSel.setAttribute('data-pd-gantt-group-field', 'true');
+    form.appendChild(createFieldGroup('Group / Phase Field', grpSel));
+
+    const progSel = createSelect(
+      [{ value: '', label: '(None)' }, ...fieldOptions],
+      typeof existing.progressField === 'string' ? existing.progressField : '',
+      (next) => onUpdate(widget.id, { options: { gantt: { ...existing, progressField: next || undefined } } })
+    );
+    progSel.setAttribute('data-pd-gantt-progress-field', 'true');
+    form.appendChild(createFieldGroup('Progress Field (%)', progSel));
+
+    appendCheckbox(form, 'Show Progress Fill', existing.showProgress !== false, 'data-pd-gantt-show-progress', (v) =>
+      onUpdate(widget.id, { options: { gantt: { ...existing, showProgress: v } } })
     );
   } else if (currentType === 'sankey' || currentType === 'geoMap') {
     appendFlowGeoInspectorControls(form, widget, currentType, fieldOptions, onUpdate, helpers);
