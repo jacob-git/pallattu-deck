@@ -4,7 +4,7 @@ const DEV_BASE = 'http://127.0.0.1:4173';
 
 async function selectProduct(
   page: Page,
-  product: 'studio' | 'table' | 'charts' | 'transport' | 'ingest' | 'schedule' | 'flow' | 'query' | 'export' | 'layout'
+  product: 'studio' | 'table' | 'charts' | 'transport' | 'ingest' | 'schedule' | 'flow' | 'query' | 'diff' | 'export' | 'layout'
 ): Promise<void> {
   await page.locator('#btn-products-menu').click();
   await page.locator(`#products-dropdown-menu [data-product-nav="${product}"]`).click();
@@ -454,6 +454,19 @@ test.describe('Docs Portal, Interactive Theme Builder, and Quick Search', () => 
     await page.locator('#quick-search-input').fill('compileToSql');
     await page.locator('#quick-search-input').press('Enter');
     await expect(page.locator('#docs-content-root h2')).toHaveText('Query API (@pallattu/query)');
+
+    // 12. Diff product showcase & <pallattu-diff> render cleanly
+    await selectProduct(page, 'diff');
+    await expect(page.locator('[data-hero-product="diff"]')).toBeVisible();
+    await expect(page.locator('#install-pill-cmd')).toHaveText('npm i @pallattu/diff');
+    await expect(page.locator('#standalone-diff-viewer .pdiff-root')).toBeVisible();
+    await expect(page.locator('#standalone-diff-wc .pdiff-root')).toBeVisible();
+
+    // 13. Quick Search jumps to Diff API docs
+    await page.locator('#btn-quick-search').click();
+    await page.locator('#quick-search-input').fill('applyTableDiffDecisions');
+    await page.locator('#quick-search-input').press('Enter');
+    await expect(page.locator('#docs-content-root h2')).toHaveText('Diff API (@pallattu/diff)');
 
     expect(errors).toEqual([]);
   });

@@ -74,6 +74,14 @@ function loadQueryDemo(): Promise<void> {
   return queryDemoPromise;
 }
 
+let diffDemoPromise: Promise<void> | null = null;
+function loadDiffDemo(): Promise<void> {
+  if (!diffDemoPromise) {
+    diffDemoPromise = import('./diff-demo.js').then((m) => m.initStandaloneDiff());
+  }
+  return diffDemoPromise;
+}
+
 let exportDemoPromise: Promise<void> | null = null;
 function loadExportDemo(): Promise<void> {
   if (!exportDemoPromise) {
@@ -126,7 +134,7 @@ function showToast(message: string): void {
   }, 2400);
 }
 
-type SiteProduct = 'studio' | 'table' | 'charts' | 'transport' | 'ingest' | 'schedule' | 'flow' | 'query' | 'export' | 'layout';
+type SiteProduct = 'studio' | 'table' | 'charts' | 'transport' | 'ingest' | 'schedule' | 'flow' | 'query' | 'diff' | 'export' | 'layout';
 
 const PRODUCT_INSTALL_COMMANDS: Record<SiteProduct, string> = {
   studio: 'npm i @pallattu/deck',
@@ -137,6 +145,7 @@ const PRODUCT_INSTALL_COMMANDS: Record<SiteProduct, string> = {
   schedule: 'npm i @pallattu/schedule',
   flow: 'npm i @pallattu/flow',
   query: 'npm i @pallattu/query',
+  diff: 'npm i @pallattu/diff',
   export: 'npm i @pallattu/export',
   layout: 'npm i @pallattu/layout',
 };
@@ -150,6 +159,7 @@ const PRODUCT_LABELS: Record<SiteProduct, string> = {
   schedule: 'Schedule',
   flow: 'Flow',
   query: 'Query',
+  diff: 'Diff',
   export: 'Export',
   layout: 'Foundations',
 };
@@ -166,6 +176,7 @@ function getProductForDoc(docId: string): SiteProduct | null {
   if (docId.startsWith('schedule-')) return 'schedule';
   if (docId.startsWith('flow-')) return 'flow';
   if (docId.startsWith('query-')) return 'query';
+  if (docId.startsWith('diff-')) return 'diff';
   if (docId.startsWith('export-')) return 'export';
   return null;
 }
@@ -4078,6 +4089,7 @@ function activateTab(target: string, updateHash = true): void {
   if (product === 'schedule') void loadScheduleDemo();
   if (product === 'flow') void loadFlowDemo();
   if (product === 'query') void loadQueryDemo();
+  if (product === 'diff') void loadDiffDemo();
   if (product === 'export') void loadExportDemo();
   if (product === 'layout') initStandaloneLayout();
   if (updateHash && !window.location.hash.startsWith('#deck=')) {
@@ -4114,6 +4126,7 @@ function activateExamplePage(tab: string, targetId: string, label?: string): voi
   if (product === 'schedule') void loadScheduleDemo();
   if (product === 'flow') void loadFlowDemo();
   if (product === 'query') void loadQueryDemo();
+  if (product === 'diff') void loadDiffDemo();
   if (product === 'export') void loadExportDemo();
   if (product === 'layout') initStandaloneLayout();
 
@@ -4140,9 +4153,11 @@ function activateExamplePage(tab: string, targetId: string, label?: string): voi
                   ? 'Flow'
                   : product === 'query'
                     ? 'Query'
-                    : product === 'export'
-                      ? 'Export'
-                      : 'Layout';
+                    : product === 'diff'
+                      ? 'Diff'
+                      : product === 'export'
+                        ? 'Export'
+                        : 'Layout';
     if (backToGalleryBtn) {
       backToGalleryBtn.textContent = `← All ${sectionName} Examples`;
     }
@@ -4243,6 +4258,7 @@ function syncDocFromHash(): void {
     hash === '#schedule' ||
     hash === '#flow' ||
     hash === '#query' ||
+    hash === '#diff' ||
     hash === '#export' ||
     hash === '#layout' ||
     hash === '#foundations'
@@ -4577,6 +4593,22 @@ if (qsDialog && qsInput && qsList) {
       kind: 'Demo',
       keywords: 'pallattu-query PallattuQueryElement registerPallattuQueryElement web component',
       onSelect: () => activateExamplePage('query', 'standalone-query-wc', '<pallattu-query> Element'),
+    },
+    {
+      id: 'demo-diff-viewer',
+      title: 'Structured Diff & Approval Viewer (@pallattu/diff)',
+      subtitle: 'Myers text diff, nested JSON diff, keyed table import deltas, and per-change Accept/Reject approvals',
+      kind: 'Demo',
+      keywords: 'diff compare myers approval PallattuDiff diffTable diffJson diffText',
+      onSelect: () => activateExamplePage('diff', 'standalone-diff-viewer', 'Import & Diff Viewer'),
+    },
+    {
+      id: 'demo-diff-wc',
+      title: '<pallattu-diff> Web Component (@pallattu/diff)',
+      subtitle: 'Declarative diff viewer attributes, reconnect approval state preservation, and pdiff-* custom events',
+      kind: 'Demo',
+      keywords: 'pallattu-diff PallattuDiffElement registerPallattuDiffElement web component',
+      onSelect: () => activateExamplePage('diff', 'standalone-diff-wc', '<pallattu-diff> Element'),
     },
     {
       id: 'demo-export-panel',

@@ -338,6 +338,7 @@
       body[data-product="schedule"] .sidebar-product-panel[data-sidebar-product="schedule"],
       body[data-product="flow"] .sidebar-product-panel[data-sidebar-product="flow"],
       body[data-product="query"] .sidebar-product-panel[data-sidebar-product="query"],
+      body[data-product="diff"] .sidebar-product-panel[data-sidebar-product="diff"],
       body[data-product="export"] .sidebar-product-panel[data-sidebar-product="export"],
       body[data-product="layout"] .sidebar-product-panel[data-sidebar-product="layout"] {
         display: flex;
@@ -517,6 +518,7 @@
       body[data-product="schedule"] .hero-product-panel[data-hero-product="schedule"],
       body[data-product="flow"] .hero-product-panel[data-hero-product="flow"],
       body[data-product="query"] .hero-product-panel[data-hero-product="query"],
+      body[data-product="diff"] .hero-product-panel[data-hero-product="diff"],
       body[data-product="export"] .hero-product-panel[data-hero-product="export"],
       body[data-product="layout"] .hero-product-panel[data-hero-product="layout"] {
         display: block;
@@ -1741,6 +1743,13 @@
                   </span>
                   <span class="nav-dropdown-item-desc">Visual rule builder, parameterized SQL &amp; filters</span>
                 </button>
+                <button type="button" role="menuitem" class="nav-dropdown-item" data-product-nav="diff" data-tab="diff">
+                  <span class="nav-dropdown-item-row">
+                    <span class="nav-dropdown-item-title">Diff</span>
+                    <span class="nav-dropdown-item-pkg">@pallattu/diff</span>
+                  </span>
+                  <span class="nav-dropdown-item-desc">Text, JSON &amp; table diffs with approval workflow</span>
+                </button>
                 <button type="button" role="menuitem" class="nav-dropdown-item" data-product-nav="export" data-tab="export">
                   <span class="nav-dropdown-item-row">
                     <span class="nav-dropdown-item-title">Export</span>
@@ -1827,6 +1836,12 @@
                   <span class="nav-dropdown-item-row">
                     <span class="nav-dropdown-item-title">Query &amp; Filter API</span>
                     <span class="nav-dropdown-item-pkg">@pallattu/query</span>
+                  </span>
+                </button>
+                <button type="button" role="menuitem" class="nav-dropdown-item" data-top-doc="diff-api">
+                  <span class="nav-dropdown-item-row">
+                    <span class="nav-dropdown-item-title">Diff &amp; Approval API</span>
+                    <span class="nav-dropdown-item-pkg">@pallattu/diff</span>
                   </span>
                 </button>
                 <button type="button" role="menuitem" class="nav-dropdown-item" data-top-doc="export-api">
@@ -2107,6 +2122,26 @@
             <button type="button" class="sidebar-item" data-doc="query-angular">Angular</button>
             <button type="button" class="sidebar-item" data-doc="query-svelte">Svelte</button>
             <button type="button" class="sidebar-item" data-doc="query-web-component">Web Component</button>
+          </div>
+
+          <!-- Diff Scoped Sidebar -->
+          <div class="sidebar-product-panel" data-sidebar-product="diff">
+            <div class="sidebar-heading"><span>Pallattu Diff</span><code>@pallattu/diff</code></div>
+            <button type="button" class="sidebar-item" data-product-home="diff">Diff Overview</button>
+
+            <div class="sidebar-heading" style="margin-top:10px;"><span>Interactive Examples</span><code>Zero Deps</code></div>
+            <button type="button" class="sidebar-item" data-tab-jump="diff" data-scroll-target="standalone-diff-viewer">Import &amp; Diff Viewer</button>
+            <button type="button" class="sidebar-item" data-tab-jump="diff" data-scroll-target="standalone-diff-wc">&lt;pallattu-diff&gt; Element</button>
+
+            <div class="sidebar-heading" style="margin-top:12px;"><span>Documentation</span><code>Diff API</code></div>
+            <button type="button" class="sidebar-item" data-doc="diff-api">Diff API Overview</button>
+
+            <div class="sidebar-heading" style="margin-top:12px;"><span>Frameworks</span><code>Adapters</code></div>
+            <button type="button" class="sidebar-item" data-doc="diff-react">React</button>
+            <button type="button" class="sidebar-item" data-doc="diff-vue">Vue</button>
+            <button type="button" class="sidebar-item" data-doc="diff-angular">Angular</button>
+            <button type="button" class="sidebar-item" data-doc="diff-svelte">Svelte</button>
+            <button type="button" class="sidebar-item" data-doc="diff-web-component">Web Component</button>
           </div>
 
           <!-- Export Scoped Sidebar -->
@@ -2763,6 +2798,43 @@
               <div class="hero-metrics">
                 <div class="metric-chip">
                   <div class="metric-val">13.8 kB</div>
+                  <div class="metric-lbl">ESM gzipped</div>
+                </div>
+                <div class="metric-chip">
+                  <div class="metric-val">0 deps</div>
+                  <div class="metric-lbl">Zero dependencies</div>
+                </div>
+                <div class="metric-chip">
+                  <div class="metric-val">WCAG AA</div>
+                  <div class="metric-lbl">Keyboard &amp; RTL</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Diff Dedicated Homepage Hero -->
+          <div class="hero-product-panel" data-hero-product="diff">
+            <div class="home-hero-top">
+              <div class="hero-copy">
+                <span class="hero-eyebrow">Zero Runtime Dependencies · @pallattu/diff</span>
+                <h1>Structured Diff &amp; Approval Viewer</h1>
+                <p>
+                  Compare line-level text (Myers O(ND)), nested JSON configs, and keyed tabular imports with cell-level deltas, side-by-side or unified views, keyboard navigation, and per-change Accept/Reject workflows.
+                </p>
+                <div class="hero-frameworks">
+                  <span class="hero-fw-badge">@pallattu/diff (~10.1 kB gzip)</span>
+                  <span class="hero-fw-badge">Text / JSON / Table</span>
+                  <span class="hero-fw-badge">PallattuDiff</span>
+                  <span class="hero-fw-badge">&lt;pallattu-diff&gt;</span>
+                </div>
+                <div class="hero-ctas">
+                  <button type="button" class="cta-primary" data-hero-scroll="standalone-diff-viewer">Try Diff Viewer ↓</button>
+                  <button type="button" class="cta-secondary" data-hero-doc="diff-api">Diff API Docs</button>
+                </div>
+              </div>
+              <div class="hero-metrics">
+                <div class="metric-chip">
+                  <div class="metric-val">10.1 kB</div>
                   <div class="metric-lbl">ESM gzipped</div>
                 </div>
                 <div class="metric-chip">
@@ -4136,6 +4208,37 @@ const table = new PallattuTable(document.querySelector('#table')!, {
             </div>
           </div>
           <div id="standalone-query-wc"></div>
+        </div>
+      </section>
+
+      <!-- TAB 5A4: STANDALONE DIFF -->
+      <section id="tab-diff" class="tab-panel">
+        <div class="demo-card" style="margin-bottom:16px;">
+          <div class="demo-card-header">
+            <div>
+              <h2>Import Change Review &amp; Approval Viewer (PallattuDiff)</h2>
+              <p class="demo-card-subtitle">Compare table imports, JSON configs, or SQL text in side-by-side or unified mode, filter changes, navigate with n/p keys, and accept/reject changes selectively.</p>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="demo-btn" data-doc="diff-api">Diff API →</button>
+              <span class="badge">PallattuDiff</span>
+            </div>
+          </div>
+          <div id="standalone-diff-viewer"></div>
+        </div>
+
+        <div class="demo-card">
+          <div class="demo-card-header">
+            <div>
+              <h2>&lt;pallattu-diff&gt; Web Component</h2>
+              <p class="demo-card-subtitle">SSR-safe custom element preserving decisions, filters, and layout across DOM reconnection, with pdiff-* custom events.</p>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="demo-btn" data-doc="diff-api">Diff Docs →</button>
+              <span class="badge">&lt;pallattu-diff&gt;</span>
+            </div>
+          </div>
+          <div id="standalone-diff-wc"></div>
         </div>
       </section>
 

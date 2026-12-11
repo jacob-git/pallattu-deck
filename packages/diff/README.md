@@ -56,9 +56,23 @@ const mergedJson = applyJsonDiffDecisions({ role: 'viewer' }, jsonDiff, {
 });
 ```
 
+## `<pallattu-diff>` Web Component & Framework Adapters
+
+```html
+<pallattu-diff layout="side-by-side" show-approvals="true"></pallattu-diff>
+<script type="module">
+  import { diffTable, registerPallattuDiffElement } from '@pallattu/diff';
+  registerPallattuDiffElement();
+  const el = document.querySelector('pallattu-diff');
+  el.diff = diffTable([{ id: 1, price: 25 }], [{ id: 1, price: 30 }], { keyField: 'id' });
+</script>
+```
+
+Optional thin adapters are also available from `@pallattu/react/diff`, `@pallattu/vue/diff`, `@pallattu/angular/diff`, and `@pallattu/svelte/diff`.
+
 ## Key Exports
 
-- **Interactive Viewer (`diff.ts`, `render-viewer.ts`, `history.ts`, `ui-styles.ts`)**: `PallattuDiff`, `DiffHistoryStack`, `ensureDiffStyles`, `defaultDiffMessages`, `getDiffChangeIds`, `getVisibleDiffChangeIds`.
+- **Interactive Viewer & Web Component (`diff.ts`, `web-component.ts`, `render-viewer.ts`, `history.ts`, `ui-styles.ts`)**: `PallattuDiff`, `PallattuDiffElement`, `registerPallattuDiffElement`, `DiffHistoryStack`, `ensureDiffStyles`, `defaultDiffMessages`, `getDiffChangeIds`, `getVisibleDiffChangeIds`.
 - **Text Diff (`text-diff.ts`)**: `diffText`, `applyTextDiffDecisions`.
 - **JSON Diff (`json-diff.ts`)**: `diffJson`, `applyJsonDiffDecisions`, `isDeepEqual`.
 - **Tabular Diff (`table-diff.ts`)**: `diffTable`, `applyTableDiffDecisions`.

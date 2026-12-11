@@ -1,7 +1,7 @@
 import type { DocApiRow, DocPage } from './docs-types.js';
 
 interface FrameworkProductMeta {
-  prefix: 'studio' | 'table' | 'charts' | 'ingest' | 'schedule' | 'flow' | 'query';
+  prefix: 'studio' | 'table' | 'charts' | 'ingest' | 'schedule' | 'flow' | 'query' | 'diff';
   productTitle: string;
   pkg: string;
   parentTitle: string;
@@ -719,6 +719,75 @@ export class FilterToolbarComponent {
 <script type="module">
   import { registerPallattuQueryElement } from '@pallattu/query';
   registerPallattuQueryElement();
+</script>`,
+  },
+  {
+    prefix: 'diff',
+    productTitle: 'Diff',
+    pkg: '@pallattu/diff',
+    parentTitle: 'Diff API',
+    reactComponent: 'PallattuDiffView',
+    reactSubpath: '@pallattu/react/diff',
+    reactExample: `import { useRef } from 'react';
+import { PallattuDiffView } from '@pallattu/react/diff';
+import { diffTable, type PallattuDiff } from '@pallattu/diff';
+
+const tableDiff = diffTable([{ id: 1, price: 25 }], [{ id: 1, price: 30 }], { keyField: 'id' });
+
+export function ImportApprovalPanel() {
+  const diffRef = useRef<PallattuDiff | null>(null);
+  return <PallattuDiffView ref={diffRef} diff={tableDiff} layout="side-by-side" showApprovals />;
+}`,
+    vueComponent: 'PallattuDiffView',
+    vueSubpath: '@pallattu/vue/diff',
+    vueExample: `<script setup lang="ts">
+import { PallattuDiffView } from '@pallattu/vue/diff';
+import { diffJson } from '@pallattu/diff';
+
+const diff = diffJson({ theme: 'light' }, { theme: 'dark' });
+</script>
+
+<template>
+  <PallattuDiffView :options="{ diff, layout: 'side-by-side', showApprovals: true }" />
+</template>`,
+    angularComponent: 'PallattuDiffComponent',
+    angularSelector: '<pallattu-diff-view>',
+    angularSubpath: '@pallattu/angular/diff',
+    angularExample: `import { Component } from '@angular/core';
+import { diffJson, type PallattuDiffOptions } from '@pallattu/diff';
+import { PallattuDiffComponent } from '@pallattu/angular/diff';
+
+@Component({
+  selector: 'app-approval-viewer',
+  standalone: true,
+  imports: [PallattuDiffComponent],
+  template: '<pallattu-diff-view [options]="diffOptions" />',
+})
+export class ApprovalViewerComponent {
+  diffOptions: PallattuDiffOptions = {
+    diff: diffJson({ theme: 'light' }, { theme: 'dark' }),
+    layout: 'side-by-side',
+    showApprovals: true,
+  };
+}`,
+    svelteAction: 'pallattuDiff',
+    svelteSubpath: '@pallattu/svelte/diff',
+    svelteExample: `<script lang="ts">
+  import { pallattuDiff } from '@pallattu/svelte/diff';
+  import { diffJson } from '@pallattu/diff';
+</script>
+
+<div use:pallattuDiff={{ diff: diffJson({ a: 1 }, { a: 2 }), showApprovals: true }}></div>`,
+    wcTag: 'pallattu-diff',
+    wcClass: 'PallattuDiffElement',
+    wcRegister: 'registerPallattuDiffElement',
+    wcEvents: 'pdiff-decision, pdiff-layout, pdiff-filter',
+    wcExample: `<pallattu-diff layout="side-by-side" show-approvals="true"></pallattu-diff>
+<script type="module">
+  import { diffTable, registerPallattuDiffElement } from '@pallattu/diff';
+  registerPallattuDiffElement();
+  const el = document.querySelector('pallattu-diff');
+  el.diff = diffTable([{ id: 1, price: 25 }], [{ id: 1, price: 30 }], { keyField: 'id' });
 </script>`,
   },
 ];

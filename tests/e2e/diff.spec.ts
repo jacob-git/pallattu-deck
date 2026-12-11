@@ -156,6 +156,19 @@ test.describe('Standalone PallattuDiff E2E & WCAG 2.2 AA (@pallattu/diff)', () =
     const mRemount = JSON.parse((await page.locator('#metrics').textContent()) || '{}');
     expect(mRemount.remountCycles).toBe(3);
 
+    // <pallattu-diff> Web Component mounts, emits pdiff-decision, and preserves decision across reconnect
+    const wcHost = page.locator('#diff-wc');
+    await expect(wcHost.locator('.pdiff-root')).toHaveCount(1);
+    await wcHost.locator('button[data-action="accept"]').first().click();
+    const wcBefore = JSON.parse((await page.locator('#wc-metrics').textContent()) || '{}');
+    expect(wcBefore.wcMounted).toBe(true);
+    expect(wcBefore.wcEvents).toBe(1);
+
+    await page.locator('#btn-wc-reconnect').click();
+    const wcAfter = JSON.parse((await page.locator('#wc-metrics').textContent()) || '{}');
+    expect(wcAfter.wcMounted).toBe(true);
+    expect(wcAfter.wcReconnectAccepted).toBe(1);
+
     expect(consoleErrors).toEqual([]);
   });
 });

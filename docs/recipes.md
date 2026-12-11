@@ -16,6 +16,7 @@ Copy-pasteable recipes for common production workflows across `@pallattu/table`,
 - [14. Interactive Gantt & Resource Timeline (`@pallattu/schedule`)](#14-interactive-gantt--resource-timeline-pallattuschedule)
 - [15. Visual Pipeline & Node Flow Canvas (`@pallattu/flow`)](#15-visual-pipeline--node-flow-canvas-pallattuflow)
 - [16. Visual Query Builder, Parameterized SQL & Table Sync (`@pallattu/query`)](#16-visual-query-builder-parameterized-sql--table-sync-pallattuquery)
+- [17. Import Change Review & Structured Approval Diffs (`@pallattu/diff`)](#17-import-change-review--structured-approval-diffs-pallattudiff)
 
 ---
 
@@ -1064,6 +1065,44 @@ const query = new PallattuQuery('#query-host', {
 });
 
 registerPallattuQueryElement();
+```
+
+---
+
+## 17. Import Change Review & Structured Approval Diffs (`@pallattu/diff`)
+
+Compare incoming import rows or config revisions against existing records, review changes side by side, and selectively merge approved updates:
+
+```ts
+import {
+  PallattuDiff,
+  applyTableDiffDecisions,
+  diffTable,
+  registerPallattuDiffElement,
+} from '@pallattu/diff';
+
+const existingRows = [
+  { id: 'SKU-101', name: 'Cloud Starter', price: 49 },
+  { id: 'SKU-102', name: 'Legacy Add-on', price: 29 },
+];
+const importedRows = [
+  { id: 'SKU-101', name: 'Cloud Starter', price: 59 },
+  { id: 'SKU-103', name: 'Enterprise SLA', price: 499 },
+];
+
+const diff = diffTable(existingRows, importedRows, { keyField: 'id' });
+
+const viewer = new PallattuDiff('#diff-host', {
+  diff,
+  layout: 'side-by-side',
+  showApprovals: true,
+  onDecisionChange: (ev) => {
+    const mergedRows = applyTableDiffDecisions(existingRows, diff, ev.decisions);
+    console.log('Merged rows after approvals:', mergedRows);
+  },
+});
+
+registerPallattuDiffElement();
 ```
 
 

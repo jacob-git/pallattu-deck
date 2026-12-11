@@ -1073,11 +1073,17 @@ function buildBrowserHarness(consumersDir) {
     <button id="btn-theme" type="button">Toggle Theme</button>
     <button id="btn-rtl" type="button">Toggle RTL</button>
     <button id="btn-remount" type="button">Remount Cycle (3x)</button>
+    <button id="btn-wc-reconnect" type="button">Reconnect &lt;pallattu-diff&gt;</button>
   </div>
   <pre id="metrics"></pre>
   <div id="mount"></div>
+  <div id="wc-slot" style="margin-top: 16px;">
+    <pallattu-diff id="diff-wc" theme="light" layout="side-by-side" show-approvals="true"></pallattu-diff>
+  </div>
+  <pre id="wc-metrics"></pre>
   <script type="module">
-    import { PallattuDiff, applyTableDiffDecisions, diffJson, diffTable, diffText } from '@pallattu/diff';
+    import { PallattuDiff, applyTableDiffDecisions, diffJson, diffTable, diffText, registerPallattuDiffElement } from '@pallattu/diff';
+    registerPallattuDiffElement();
 
     const oldRows = [
       { id: 1, sku: 'A-1', price: 25, stock: 10 },
@@ -1167,6 +1173,29 @@ function buildBrowserHarness(consumersDir) {
         remountCycles += 1;
       }
       report();
+    });
+
+    const wcEl = document.getElementById('diff-wc');
+    wcEl.diff = jsonDiff;
+    const wcMetricsEl = document.getElementById('wc-metrics');
+    let wcEvents = 0;
+    let wcReconnectAccepted = null;
+    function reportWc() {
+      wcMetricsEl.textContent = JSON.stringify({
+        wcMounted: Boolean(wcEl.viewer),
+        wcEvents,
+        wcReconnectAccepted,
+      });
+    }
+    wcEl.addEventListener('pdiff-decision', () => { wcEvents += 1; reportWc(); });
+    reportWc();
+
+    document.getElementById('btn-wc-reconnect').addEventListener('click', () => {
+      const parent = wcEl.parentElement;
+      wcEl.remove();
+      parent.appendChild(wcEl);
+      wcReconnectAccepted = wcEl.viewer?.getState().acceptedCount ?? null;
+      reportWc();
     });
   </script>
 </body>
@@ -2314,6 +2343,7 @@ if (rows.length !== 1 || sql.params[0] !== 'open') {
   DIFF_SCHEMA_VERSION,
   DiffHistoryStack,
   PallattuDiff,
+  PallattuDiffElement,
   applyJsonDiffDecisions,
   applyTableDiffDecisions,
   applyTextDiffDecisions,
@@ -2324,6 +2354,7 @@ if (rows.length !== 1 || sql.params[0] !== 'open') {
   getDiffChangeIds,
   getVisibleDiffChangeIds,
   parseDiffResult,
+  registerPallattuDiffElement,
   serializeDiffResult,
   type JsonDiffResult,
   type PallattuDiffOptions,
@@ -2339,10 +2370,12 @@ const tabd: TableDiffResult = diffTable([{ id: 1, v: 'x' }], [{ id: 1, v: 'y' }]
 const tabm = applyTableDiffDecisions([{ id: 1, v: 'x' }], tabd, { [tabd.rows[0]!.id]: 'accepted' });
 const restored = parseDiffResult(serializeDiffResult(jd));
 const _DiffCtor: typeof PallattuDiff = PallattuDiff;
+const _DiffElCtor: typeof PallattuDiffElement = PallattuDiffElement;
+registerPallattuDiffElement();
 const _hist = new DiffHistoryStack(10);
 const _opts: PallattuDiffOptions = { diff: jd };
 const _vis = getVisibleDiffChangeIds(tabd, 'all');
-void [DIFF_SCHEMA_VERSION, tm, jm, tabm, restored, _DiffCtor, _hist, _opts, _vis, defaultDiffMessages, getDiffChangeIds(jd)];
+void [DIFF_SCHEMA_VERSION, tm, jm, tabm, restored, _DiffCtor, _DiffElCtor, _hist, _opts, _vis, defaultDiffMessages, getDiffChangeIds(jd)];
 `
   );
   run(TSC_BIN, ['-p', join(diffDir, 'tsconfig.json')], diffDir);
@@ -2864,6 +2897,37 @@ if (!html.includes('isolated-react-query')) throw new Error('Isolated @pallattu/
   );
   run(process.execPath, ['consumer.mjs'], reactQueryDir);
 
+  // 5b-6. Diff-only React consumer: ONLY @pallattu/diff + @pallattu/react
+  const reactDiffDir = join(consumersDir, 'react-diff-only');
+  mkdirSync(reactDiffDir, { recursive: true });
+  writeFileSync(
+    join(reactDiffDir, 'package.json'),
+    JSON.stringify({ name: 'react-diff-only', private: true, type: 'module' }, null, 2)
+  );
+  run(
+    'npm',
+    ['install', '--no-audit', '--no-fund', '--legacy-peer-deps', packed['@pallattu/diff'], packed['@pallattu/react']],
+    reactDiffDir
+  );
+  for (const forbidden of ['deck', 'table', 'charts', 'data', 'layout', 'transport', 'ingest', 'schedule', 'flow', 'query']) {
+    assert(
+      !existsSync(join(reactDiffDir, 'node_modules', '@pallattu', forbidden)),
+      `Diff-only React consumer must not install @pallattu/${forbidden}`
+    );
+  }
+  linkReactPeers(reactDiffDir);
+  writeFileSync(
+    join(reactDiffDir, 'consumer.mjs'),
+    `import { createElement } from 'react';
+import { renderToString } from 'react-dom/server';
+import { PallattuDiffView } from '@pallattu/react/diff';
+import { diffJson } from '@pallattu/diff';
+const html = renderToString(createElement(PallattuDiffView, { diff: diffJson({ a: 1 }, { a: 2 }), className: 'isolated-react-diff' }));
+if (!html.includes('isolated-react-diff')) throw new Error('Isolated @pallattu/react/diff SSR failed');
+`
+  );
+  run(process.execPath, ['consumer.mjs'], reactDiffDir);
+
   // 5c. Full Studio React consumer: verifies @pallattu/react/deck and root @pallattu/react imports
   const reactDir = join(consumersDir, 'react-consumer');
   mkdirSync(reactDir, { recursive: true });
@@ -2886,6 +2950,7 @@ if (!html.includes('isolated-react-query')) throw new Error('Isolated @pallattu/
       packed['@pallattu/schedule'],
       packed['@pallattu/flow'],
       packed['@pallattu/query'],
+      packed['@pallattu/diff'],
       packed['@pallattu/deck'],
       packed['@pallattu/react'],
     ],
@@ -2897,10 +2962,10 @@ if (!html.includes('isolated-react-query')) throw new Error('Isolated @pallattu/
     `import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { PallattuDeckView } from '@pallattu/react/deck';
-import { PallattuTableView, PallattuChartView, PallattuIngestView, PallattuScheduleView, PallattuFlowView, PallattuQueryView } from '@pallattu/react';
+import { PallattuTableView, PallattuChartView, PallattuIngestView, PallattuScheduleView, PallattuFlowView, PallattuQueryView, PallattuDiffView } from '@pallattu/react';
 const html = renderToString(createElement(PallattuDeckView, { mode: 'view', theme: 'light', className: 'packed-react-deck' }));
 if (!html.includes('packed-react-deck')) throw new Error('Packed @pallattu/react/deck SSR failed');
-if (typeof PallattuTableView !== 'object' || typeof PallattuChartView !== 'object' || typeof PallattuIngestView !== 'object' || typeof PallattuScheduleView !== 'object' || typeof PallattuFlowView !== 'object' || typeof PallattuQueryView !== 'object') {
+if (typeof PallattuTableView !== 'object' || typeof PallattuChartView !== 'object' || typeof PallattuIngestView !== 'object' || typeof PallattuScheduleView !== 'object' || typeof PallattuFlowView !== 'object' || typeof PallattuQueryView !== 'object' || typeof PallattuDiffView !== 'object') {
   throw new Error('Root @pallattu/react exports missing');
 }
 `
@@ -3094,6 +3159,36 @@ if (!html.includes('isolated-vue-query')) throw new Error('Isolated @pallattu/vu
   );
   run(process.execPath, ['consumer.mjs'], vueQueryDir);
 
+  const vueDiffDir = join(consumersDir, 'vue-diff-only');
+  mkdirSync(vueDiffDir, { recursive: true });
+  writeFileSync(
+    join(vueDiffDir, 'package.json'),
+    JSON.stringify({ name: 'vue-diff-only', private: true, type: 'module' }, null, 2)
+  );
+  run(
+    'npm',
+    ['install', '--no-audit', '--no-fund', '--legacy-peer-deps', packed['@pallattu/diff'], packed['@pallattu/vue']],
+    vueDiffDir
+  );
+  for (const forbidden of ['deck', 'table', 'charts', 'data', 'layout', 'transport', 'ingest', 'schedule', 'flow', 'query']) {
+    assert(
+      !existsSync(join(vueDiffDir, 'node_modules', '@pallattu', forbidden)),
+      `Diff-only Vue consumer must not install @pallattu/${forbidden}`
+    );
+  }
+  linkVuePeers(vueDiffDir);
+  writeFileSync(
+    join(vueDiffDir, 'consumer.mjs'),
+    `import { createSSRApp, h } from 'vue';
+import { renderToString } from 'vue/server-renderer';
+import { PallattuDiffView } from '@pallattu/vue/diff';
+import { diffJson } from '@pallattu/diff';
+const html = await renderToString(createSSRApp({ render: () => h(PallattuDiffView, { options: { diff: diffJson({ a: 1 }, { a: 2 }) }, className: 'isolated-vue-diff' }) }));
+if (!html.includes('isolated-vue-diff')) throw new Error('Isolated @pallattu/vue/diff SSR failed');
+`
+  );
+  run(process.execPath, ['consumer.mjs'], vueDiffDir);
+
   const vueStudioDir = join(consumersDir, 'vue-consumer');
   mkdirSync(vueStudioDir, { recursive: true });
   writeFileSync(
@@ -3115,6 +3210,7 @@ if (!html.includes('isolated-vue-query')) throw new Error('Isolated @pallattu/vu
       packed['@pallattu/schedule'],
       packed['@pallattu/flow'],
       packed['@pallattu/query'],
+      packed['@pallattu/diff'],
       packed['@pallattu/deck'],
       packed['@pallattu/vue'],
     ],
@@ -3126,10 +3222,10 @@ if (!html.includes('isolated-vue-query')) throw new Error('Isolated @pallattu/vu
     `import { createSSRApp, h } from 'vue';
 import { renderToString } from 'vue/server-renderer';
 import { PallattuDeckView } from '@pallattu/vue/deck';
-import { PallattuTableView, PallattuChartView, PallattuIngestView, PallattuScheduleView, PallattuFlowView, PallattuQueryView } from '@pallattu/vue';
+import { PallattuTableView, PallattuChartView, PallattuIngestView, PallattuScheduleView, PallattuFlowView, PallattuQueryView, PallattuDiffView } from '@pallattu/vue';
 const html = await renderToString(createSSRApp({ render: () => h(PallattuDeckView, { mode: 'view', theme: 'light', className: 'packed-vue-deck' }) }));
 if (!html.includes('packed-vue-deck')) throw new Error('Packed @pallattu/vue/deck SSR failed');
-if (!PallattuTableView || !PallattuChartView || !PallattuIngestView || !PallattuScheduleView || !PallattuFlowView || !PallattuQueryView) throw new Error('Root @pallattu/vue exports missing');
+if (!PallattuTableView || !PallattuChartView || !PallattuIngestView || !PallattuScheduleView || !PallattuFlowView || !PallattuQueryView || !PallattuDiffView) throw new Error('Root @pallattu/vue exports missing');
 `
   );
   run(process.execPath, ['consumer.mjs'], vueStudioDir);
@@ -3374,6 +3470,44 @@ if (!PallattuQueryComponent || !('ɵcmp' in PallattuQueryComponent)) {
   );
   run(process.execPath, ['consumer.mjs'], ngQueryDir);
 
+  const ngDiffDir = join(consumersDir, 'angular-diff-only');
+  mkdirSync(ngDiffDir, { recursive: true });
+  writeFileSync(
+    join(ngDiffDir, 'package.json'),
+    JSON.stringify({ name: 'angular-diff-only', private: true, type: 'module' }, null, 2)
+  );
+  run(
+    'npm',
+    ['install', '--no-audit', '--no-fund', '--legacy-peer-deps', packed['@pallattu/diff'], packed['@pallattu/angular']],
+    ngDiffDir
+  );
+  for (const forbidden of ['deck', 'table', 'charts', 'data', 'layout', 'transport', 'ingest', 'schedule', 'flow', 'query']) {
+    assert(
+      !existsSync(join(ngDiffDir, 'node_modules', '@pallattu', forbidden)),
+      `Diff-only Angular consumer must not install @pallattu/${forbidden}`
+    );
+  }
+  linkAngularPeers(ngDiffDir);
+  writeConsumerTsConfig(ngDiffDir);
+  writeFileSync(
+    join(ngDiffDir, 'consumer.ts'),
+    `import { PallattuDiffComponent } from '@pallattu/angular/diff';
+const check = PallattuDiffComponent;
+void check;
+`
+  );
+  run(TSC_BIN, ['-p', join(ngDiffDir, 'tsconfig.json')], ngDiffDir);
+  writeFileSync(
+    join(ngDiffDir, 'consumer.mjs'),
+    `import '@angular/compiler';
+import { PallattuDiffComponent } from '@pallattu/angular/diff';
+if (!PallattuDiffComponent || !('ɵcmp' in PallattuDiffComponent)) {
+  throw new Error('Isolated @pallattu/angular/diff missing Ivy ɵcmp definition');
+}
+`
+  );
+  run(process.execPath, ['consumer.mjs'], ngDiffDir);
+
   const ngStudioDir = join(consumersDir, 'angular-consumer');
   mkdirSync(ngStudioDir, { recursive: true });
   writeFileSync(
@@ -3395,6 +3529,7 @@ if (!PallattuQueryComponent || !('ɵcmp' in PallattuQueryComponent)) {
       packed['@pallattu/schedule'],
       packed['@pallattu/flow'],
       packed['@pallattu/query'],
+      packed['@pallattu/diff'],
       packed['@pallattu/deck'],
       packed['@pallattu/angular'],
     ],
@@ -3405,8 +3540,8 @@ if (!PallattuQueryComponent || !('ɵcmp' in PallattuQueryComponent)) {
   writeFileSync(
     join(ngStudioDir, 'consumer.ts'),
     `import { PallattuDeckComponent } from '@pallattu/angular/deck';
-import { PallattuTableComponent, PallattuChartComponent, PallattuIngestComponent, PallattuScheduleComponent, PallattuFlowComponent, PallattuQueryComponent } from '@pallattu/angular';
-void [PallattuDeckComponent, PallattuTableComponent, PallattuChartComponent, PallattuIngestComponent, PallattuScheduleComponent, PallattuFlowComponent, PallattuQueryComponent];
+import { PallattuTableComponent, PallattuChartComponent, PallattuIngestComponent, PallattuScheduleComponent, PallattuFlowComponent, PallattuQueryComponent, PallattuDiffComponent } from '@pallattu/angular';
+void [PallattuDeckComponent, PallattuTableComponent, PallattuChartComponent, PallattuIngestComponent, PallattuScheduleComponent, PallattuFlowComponent, PallattuQueryComponent, PallattuDiffComponent];
 `
   );
   run(TSC_BIN, ['-p', join(ngStudioDir, 'tsconfig.json')], ngStudioDir);
@@ -3414,8 +3549,8 @@ void [PallattuDeckComponent, PallattuTableComponent, PallattuChartComponent, Pal
     join(ngStudioDir, 'consumer.mjs'),
     `import '@angular/compiler';
 import { PallattuDeckComponent } from '@pallattu/angular/deck';
-import { PallattuTableComponent, PallattuChartComponent, PallattuIngestComponent, PallattuScheduleComponent, PallattuFlowComponent, PallattuQueryComponent } from '@pallattu/angular';
-for (const cmp of [PallattuDeckComponent, PallattuTableComponent, PallattuChartComponent, PallattuIngestComponent, PallattuScheduleComponent, PallattuFlowComponent, PallattuQueryComponent]) {
+import { PallattuTableComponent, PallattuChartComponent, PallattuIngestComponent, PallattuScheduleComponent, PallattuFlowComponent, PallattuQueryComponent, PallattuDiffComponent } from '@pallattu/angular';
+for (const cmp of [PallattuDeckComponent, PallattuTableComponent, PallattuChartComponent, PallattuIngestComponent, PallattuScheduleComponent, PallattuFlowComponent, PallattuQueryComponent, PallattuDiffComponent]) {
   if (!cmp || !('ɵcmp' in cmp) || !('ɵfac' in cmp)) {
     throw new Error('Packed @pallattu/angular component missing Ivy metadata');
   }
@@ -3486,9 +3621,18 @@ for (const cmp of [PallattuDeckComponent, PallattuTableComponent, PallattuChartC
       pkg: '@pallattu/query',
       subpath: '@pallattu/svelte/query',
       fn: 'pallattuQuery',
-      forbidden: ['deck', 'table', 'charts', 'data', 'layout', 'transport', 'ingest', 'export', 'schedule', 'flow'],
+      forbidden: ['deck', 'table', 'charts', 'data', 'layout', 'transport', 'ingest', 'export', 'schedule', 'flow', 'diff'],
       typeSample: `const res = pallattuQuery(null as unknown as HTMLElement, { schema: [] });`,
       runtimeCall: `pallattuQuery({}, { schema: [] })`,
+    },
+    {
+      name: 'svelte-diff-only',
+      pkg: '@pallattu/diff',
+      subpath: '@pallattu/svelte/diff',
+      fn: 'pallattuDiff',
+      forbidden: ['deck', 'table', 'charts', 'data', 'layout', 'transport', 'ingest', 'export', 'schedule', 'flow', 'query'],
+      typeSample: `const res = pallattuDiff(null as unknown as HTMLElement, { diff: { schemaVersion: 1, kind: 'text', oldText: '', newText: '', hunks: [], summary: { added: 0, removed: 0, modified: 0, unchanged: 0, totalChanges: 0 } } });`,
+      runtimeCall: `pallattuDiff({}, { diff: { schemaVersion: 1, kind: 'text', oldText: '', newText: '', hunks: [], summary: { added: 0, removed: 0, modified: 0, unchanged: 0, totalChanges: 0 } } })`,
     },
   ];
 
@@ -3553,6 +3697,7 @@ if (!hook || typeof hook !== 'object') {
       packed['@pallattu/schedule'],
       packed['@pallattu/flow'],
       packed['@pallattu/query'],
+      packed['@pallattu/diff'],
       packed['@pallattu/deck'],
       packed['@pallattu/svelte'],
     ],
@@ -3562,16 +3707,16 @@ if (!hook || typeof hook !== 'object') {
   writeFileSync(
     join(svelteStudioDir, 'consumer.ts'),
     `import { pallattuDeck } from '@pallattu/svelte/deck';
-import { pallattuTable, pallattuChart, pallattuIngest, pallattuExport, pallattuSchedule, pallattuFlow, pallattuQuery } from '@pallattu/svelte';
-void [pallattuDeck, pallattuTable, pallattuChart, pallattuIngest, pallattuExport, pallattuSchedule, pallattuFlow, pallattuQuery];
+import { pallattuTable, pallattuChart, pallattuIngest, pallattuExport, pallattuSchedule, pallattuFlow, pallattuQuery, pallattuDiff } from '@pallattu/svelte';
+void [pallattuDeck, pallattuTable, pallattuChart, pallattuIngest, pallattuExport, pallattuSchedule, pallattuFlow, pallattuQuery, pallattuDiff];
 `
   );
   run(TSC_BIN, ['-p', join(svelteStudioDir, 'tsconfig.json')], svelteStudioDir);
   writeFileSync(
     join(svelteStudioDir, 'consumer.mjs'),
     `import { pallattuDeck } from '@pallattu/svelte/deck';
-import { pallattuTable, pallattuChart, pallattuIngest, pallattuExport, pallattuSchedule, pallattuFlow, pallattuQuery } from '@pallattu/svelte';
-for (const fn of [pallattuDeck, pallattuTable, pallattuChart, pallattuIngest, pallattuExport, pallattuSchedule, pallattuFlow, pallattuQuery]) {
+import { pallattuTable, pallattuChart, pallattuIngest, pallattuExport, pallattuSchedule, pallattuFlow, pallattuQuery, pallattuDiff } from '@pallattu/svelte';
+for (const fn of [pallattuDeck, pallattuTable, pallattuChart, pallattuIngest, pallattuExport, pallattuSchedule, pallattuFlow, pallattuQuery, pallattuDiff]) {
   if (typeof fn !== 'function') {
     throw new Error('Packed @pallattu/svelte export missing action function');
   }
