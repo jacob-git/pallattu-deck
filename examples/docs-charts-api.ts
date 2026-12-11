@@ -427,7 +427,11 @@ export function RevenueChart({ data }: { data: Record<string, unknown>[] }) {
       'lttb',
       'ChartState',
       'ChartViewport',
+      'createChartSync',
       'createChartTableSyncAdapter',
+      'interactiveAnnotations',
+      'onHover',
+      'onAnnotationsChange',
     ],
     sections: [
       {
@@ -528,10 +532,11 @@ const patchResult = telemetry.patchLatestPoint({ latencyMs: 59 }, { matchX: ts }
           { name: 'pointSelection', type: 'boolean | { enabled?, mode?: "click" | "lasso" | "both", keyField? }', description: 'Enables noncontiguous multi-point click/keyboard selection and freehand lasso polygon selection.' },
           { name: 'streaming', type: '{ maxPoints?: number, viewportPolicy?: "follow" | "freeze", keyField?: string }', description: 'Configures bounded sliding-window retention, zoomed viewport policy during appends, and stable selection keys.' },
           { name: 'crosshair / sharedTooltip / formatTooltip', type: 'boolean / callback', description: 'Vertical hover crosshair, multi-series tooltip, and custom tooltip text formatter.' },
+          { name: 'interactiveAnnotations', type: 'boolean | ChartInteractiveAnnotationsOptions', description: 'Allows clicking (or Alt+clicking when onSelect is set) to place persistent chart annotations and removing them by click or keyboard.' },
           { name: 'downsample', type: 'boolean | { enabled?, maxPoints?, strategy?: "minmax" | "lttb" }', description: 'Extrema-preserving minmax or LTTB data reduction (auto-enabled above 2,000 points in SVG mode).' },
           { name: 'renderer / canvasThreshold', type: "'svg' | 'canvas' | 'auto' / number", description: 'Optional HiDPI <canvas> plot layer for dense scatter, line, area, and heatmap workloads (auto threshold defaults to 5000 points) supporting wheel/keyboard (+/-/0) zoom, drag pan, Shift+drag brush zoom, freehand lasso pointSelection (selectCanvasPointsInLasso), SVG axes, legends, tooltips, and composite exports.' },
           { name: 'state / initialState / selectedCategory', type: 'Partial<ChartState> / unknown', description: 'Controlled or initial viewport, selected category/range/points, and hidden series list.' },
-          { name: 'onSelect / onDrillThrough / onViewportChange / onRangeSelect / onPointSelectionChange / onStateChange', type: 'callbacks', description: 'Event hooks for clicks, drill-through, zoom/pan viewport changes, brush ranges, and multi-point selection.' },
+          { name: 'onSelect / onDrillThrough / onHover / onAnnotationsChange / onViewportChange / onRangeSelect / onPointSelectionChange / onStateChange', type: 'callbacks', description: 'Event hooks for clicks, drill-through, synchronized hover events, annotation edits, zoom/pan viewports, brush ranges, and multi-point selection.' },
         ],
       },
       {
@@ -545,6 +550,7 @@ const patchResult = telemetry.patchLatestPoint({ latencyMs: 59 }, { matchX: ts }
           { name: 'getSelectedPoints() / setSelectedPointKeys(keys) / toggleSelectedPoint(keyOrIndex)', type: 'ChartPointSelectionEvent / void', description: 'Reads or programmatically updates noncontiguous selected points.' },
           { name: 'getData() / appendPoints(points, opts?) / patchLatestPoint(patch, opts?)', type: 'ChartDatum[] / ChartIncrementalUpdateResult', description: 'Appends samples to a bounded series or patches the latest point in place without full chart teardown when geometry and scales stay within current bounds.' },
           { name: 'getRenderMeta()', type: 'ChartRenderMeta', description: 'Returns originalCount, renderedCount, downsampled flag, strategy, and active renderer ("svg" | "canvas").' },
+          { name: 'createChartSync(options?)', type: 'ChartSyncController', description: 'Synchronizes hover crosshairs, zoom/pan viewports, and optional brush ranges across sibling SVG and canvas charts.' },
           { name: 'createChartTableSyncAdapter(target)', type: 'ChartTableSyncAdapter', description: 'Bridges standalone chart clicks and brush ranges directly to @pallattu/table filters without cross-package imports.' },
           { name: 'buildChartOptionsFromTableRange(rangeData, chartType, overrides?) / createRangeChartAdapter(opts)', type: 'ChartOptions / RangeChartAdapter', description: 'Creates a chart from @pallattu/table getSelectedRangeData() in snapshot (frozen copy) or linked (updates on grid edit/filter) mode using structural typing with zero cross-package imports.' },
         ],

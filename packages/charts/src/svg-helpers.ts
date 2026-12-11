@@ -7,6 +7,7 @@ import type { CartesianIncrementalHandle } from './incremental-svg.js';
 import type {
   ChartAnnotation,
   ChartDrillThroughEvent,
+  ChartHoverEvent,
   ChartOptions,
   ChartPointSelectionSource,
   ChartRangeSelection,
@@ -50,6 +51,11 @@ export interface ChartRenderContext {
   emitSelect: (event: ChartSelectEvent) => void;
   emitDrillThrough: (event: ChartDrillThroughEvent) => void;
   emitRangeSelect: (selection: ChartRangeSelection | null) => void;
+  emitHover?: (event: ChartHoverEvent | null) => void;
+  registerCrosshairHandle?: (
+    handle: { setPosition: (event: ChartHoverEvent | null) => void } | null
+  ) => void;
+  emitAnnotationsChange?: (next: ChartAnnotation[]) => void;
   setIncrementalHandle?: (handle: CartesianIncrementalHandle | null) => void;
   rerender: () => void;
 }
@@ -173,9 +179,37 @@ export function appendChartAnnotations(
     mapX: (val: number | string) => number | null;
     mapY: (val: number) => number;
     mapY2?: (val: number) => number;
+    onRemove?: (id: string) => void;
   }
 ): void {
   if (!annotations || annotations.length === 0) return;
+
+  const wireRemovableLabel = (
+    lbl: SVGTextElement,
+    ann: ChartAnnotation
+  ): void => {
+    const annId = ann.id;
+    const onRemove = opts.onRemove;
+    if (!onRemove || !annId) return;
+    lbl.setAttribute('tabindex', '0');
+    lbl.setAttribute('role', 'button');
+    lbl.setAttribute('aria-label', `Remove annotation ${ann.label ?? annId}`);
+    lbl.setAttribute('data-pc-annotation-remove', annId);
+    lbl.style.pointerEvents = 'auto';
+    lbl.style.cursor = 'pointer';
+    lbl.textContent = `${ann.label ?? annId} ×`;
+    lbl.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      onRemove(annId);
+    });
+    lbl.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Delete' || ev.key === 'Backspace' || ev.key === 'Enter' || ev.key === ' ') {
+        ev.preventDefault();
+        ev.stopPropagation();
+        onRemove(annId);
+      }
+    });
+  };
 
   for (const ann of annotations) {
     const color = ann.color ?? '#f59e0b';
@@ -201,7 +235,7 @@ export function appendChartAnnotations(
             'data-pc-annotation': ann.id ?? 'band-x',
           })
         );
-        if (ann.label) {
+        if (ann.label || (opts.onRemove && ann.id)) {
           const lbl = createSvgEl('text', {
             x: left + w / 2,
             y: 12,
@@ -211,7 +245,8 @@ export function appendChartAnnotations(
             'font-weight': 600,
             'pointer-events': 'none',
           });
-          lbl.textContent = ann.label;
+          lbl.textContent = ann.label ?? ann.id ?? '';
+          wireRemovableLabel(lbl, ann);
           group.appendChild(lbl);
         }
       } else {
@@ -231,7 +266,7 @@ export function appendChartAnnotations(
             'data-pc-annotation': ann.id ?? 'band-y',
           })
         );
-        if (ann.label) {
+        if (ann.label || (opts.onRemove && ann.id)) {
           const lbl = createSvgEl('text', {
             x: opts.plotW - 6,
             y: top + 12,
@@ -241,7 +276,8 @@ export function appendChartAnnotations(
             'font-weight': 600,
             'pointer-events': 'none',
           });
-          lbl.textContent = ann.label;
+          lbl.textContent = ann.label ?? ann.id ?? '';
+          wireRemovableLabel(lbl, ann);
           group.appendChild(lbl);
         }
       }
@@ -265,7 +301,7 @@ export function appendChartAnnotations(
             'data-pc-annotation': ann.id ?? 'line-x',
           })
         );
-        if (ann.label) {
+        if (ann.label || (opts.onRemove && ann.id)) {
           const lbl = createSvgEl('text', {
             x: Math.min(opts.plotW - 4, Math.max(4, x + 4)),
             y: 12,
@@ -275,7 +311,8 @@ export function appendChartAnnotations(
             'font-weight': 600,
             'pointer-events': 'none',
           });
-          lbl.textContent = ann.label;
+          lbl.textContent = ann.label ?? ann.id ?? '';
+          wireRemovableLabel(lbl, ann);
           group.appendChild(lbl);
         }
       } else {
@@ -293,7 +330,7 @@ export function appendChartAnnotations(
             'data-pc-annotation': ann.id ?? 'line-y',
           })
         );
-        if (ann.label) {
+        if (ann.label || (opts.onRemove && ann.id)) {
           const lbl = createSvgEl('text', {
             x: opts.plotW - 6,
             y: Math.max(12, y - 4),
@@ -303,7 +340,8 @@ export function appendChartAnnotations(
             'font-weight': 600,
             'pointer-events': 'none',
           });
-          lbl.textContent = ann.label;
+          lbl.textContent = ann.label ?? ann.id ?? '';
+          wireRemovableLabel(lbl, ann);
           group.appendChild(lbl);
         }
       }
@@ -326,7 +364,7 @@ export function appendChartAnnotations(
           'data-pc-annotation': ann.id ?? 'point',
         })
       );
-      if (ann.label) {
+      if (ann.label || (opts.onRemove && ann.id)) {
         const lbl = createSvgEl('text', {
           x,
           y: Math.max(12, y - 10),
@@ -336,7 +374,8 @@ export function appendChartAnnotations(
           'font-weight': 600,
           'pointer-events': 'none',
         });
-        lbl.textContent = ann.label;
+        lbl.textContent = ann.label ?? ann.id ?? '';
+        wireRemovableLabel(lbl, ann);
         group.appendChild(lbl);
       }
     }

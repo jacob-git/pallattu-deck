@@ -272,6 +272,30 @@ export interface ChartAnnotation {
   opacity?: number;
 }
 
+export interface ChartHoverEvent {
+  xValue: unknown;
+  index: number;
+  /** Normalized X position (0..1) across the plot area for cross-scale sync. */
+  fraction: number;
+  seriesKey?: string;
+  yValue?: number | null;
+  datum?: ChartDatum;
+}
+
+export interface ChartInteractiveAnnotationsOptions {
+  enabled?: boolean;
+  /** Annotation kind placed on click ('line' | 'point', default 'line'). */
+  mode?: 'line' | 'point';
+  /** Target axis for placed line annotations ('x' | 'y', default 'x'). */
+  axis?: 'x' | 'y';
+  /** Default color for placed annotations (default '#f59e0b'). */
+  color?: string;
+  /** Custom label formatter for placed annotations. */
+  formatLabel?: (info: { axis: 'x' | 'y'; value: number | string; yValue?: number }) => string;
+  /** Require Alt+click when placing annotations (defaults to true when onSelect is set, false otherwise). */
+  requireModifier?: boolean;
+}
+
 export interface ReferenceLineSpec {
   value: number;
   label?: string;
@@ -535,6 +559,8 @@ export interface ChartOptions {
   showTrendline?: boolean;
   referenceLine?: ReferenceLineSpec;
   annotations?: ChartAnnotation[];
+  /** Enable click-to-place and click/keyboard-to-remove chart annotations. */
+  interactiveAnnotations?: boolean | ChartInteractiveAnnotationsOptions;
   selectedCategory?: unknown;
   dataLabels?: DataLabelMode | DataLabelConfig;
   valueFormat?: ValueFormatSpec;
@@ -570,6 +596,8 @@ export interface ChartOptions {
   initialState?: Partial<ChartState>;
   onSelect?: (event: ChartSelectEvent) => void;
   onDrillThrough?: (event: ChartDrillThroughEvent) => void;
+  onHover?: (event: ChartHoverEvent | null) => void;
+  onAnnotationsChange?: (annotations: ChartAnnotation[]) => void;
   onViewportChange?: (viewport: ChartViewport) => void;
   onRangeSelect?: (selection: ChartRangeSelection | null) => void;
   onPointSelectionChange?: (selection: ChartPointSelectionEvent) => void;

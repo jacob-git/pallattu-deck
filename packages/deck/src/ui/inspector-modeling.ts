@@ -468,9 +468,44 @@ export function appendModelingControls(form: HTMLElement, ctx: ModelingInspector
     form.appendChild(root);
   }
 
-  // 4. Chart Annotations Editor
+  // 4. Chart Annotations & Sync Editor
   if (widget.type === 'chart') {
     const { root, body } = makeSection('Chart Annotations', 'annotations');
+    const syncGroupWrap = document.createElement('label');
+    syncGroupWrap.style.display = 'flex';
+    syncGroupWrap.style.flexDirection = 'column';
+    syncGroupWrap.style.gap = '4px';
+    syncGroupWrap.style.fontSize = '11.5px';
+    syncGroupWrap.textContent = 'Sync Group';
+    const syncGroupIn = document.createElement('input');
+    syncGroupIn.type = 'text';
+    syncGroupIn.className = 'pd-input';
+    syncGroupIn.placeholder = 'e.g. revenue-pair';
+    syncGroupIn.value = typeof widget.options?.syncGroup === 'string' ? widget.options.syncGroup : '';
+    syncGroupIn.setAttribute('data-pd-chart-sync-group', 'true');
+    syncGroupIn.addEventListener('change', () => {
+      const nextVal = syncGroupIn.value.trim();
+      onUpdate(widget.id, { options: { syncGroup: nextVal || undefined } });
+    });
+    syncGroupWrap.appendChild(syncGroupIn);
+
+    const interactiveAnnWrap = document.createElement('label');
+    interactiveAnnWrap.style.display = 'flex';
+    interactiveAnnWrap.style.alignItems = 'center';
+    interactiveAnnWrap.style.gap = '6px';
+    interactiveAnnWrap.style.fontSize = '11.5px';
+    const interactiveAnnChk = document.createElement('input');
+    interactiveAnnChk.type = 'checkbox';
+    interactiveAnnChk.checked = Boolean(widget.options?.interactiveAnnotations);
+    interactiveAnnChk.setAttribute('data-pd-interactive-annotations', 'true');
+    interactiveAnnChk.addEventListener('change', () => {
+      onUpdate(widget.id, {
+        options: { interactiveAnnotations: interactiveAnnChk.checked ? true : undefined },
+      });
+    });
+    interactiveAnnWrap.append(interactiveAnnChk, document.createTextNode('Click-to-place annotations'));
+    body.append(syncGroupWrap, interactiveAnnWrap);
+
     const annotations = Array.isArray(widget.options?.annotations)
       ? ([...(widget.options.annotations as Array<Record<string, unknown>>)])
       : [];

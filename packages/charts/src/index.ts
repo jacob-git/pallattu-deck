@@ -9,6 +9,19 @@ export {
   type CanvasHitPoint,
   type CanvasSpatialIndex,
 } from './canvas-plot-math.js';
+export {
+  createChartSync,
+  type ChartSyncController,
+  type ChartSyncOptions,
+  type ChartSyncTarget,
+} from './chart-sync.js';
+export {
+  appendOrUpdateAnnotation,
+  createAnnotationFromPlotClick,
+  removeAnnotationById,
+  resolveInteractiveAnnotationConfig,
+  type ResolvedInteractiveAnnotationsConfig,
+} from './chart-annotations-interactive.js';
 export { CHART_PALETTES, DEFAULT_CHART_PALETTE, PallattuChart } from './chart.js';
 export {
   PallattuChartElement,
@@ -200,8 +213,10 @@ export type {
   ChartFacetConfig,
   ChartFunnelOptions,
   ChartGeoMapOptions,
+  ChartHoverEvent,
   ChartIncrementalUpdateMode,
   ChartIncrementalUpdateResult,
+  ChartInteractiveAnnotationsOptions,
   ChartMessages,
   ChartOptions,
   ChartPatchLatestOptions,

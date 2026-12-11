@@ -1,4 +1,9 @@
 import type { CartesianSharedContext } from './cartesian-axes.js';
+import {
+  appendOrUpdateAnnotation,
+  createAnnotationFromPlotClick,
+  resolveInteractiveAnnotationConfig,
+} from './chart-annotations-interactive.js';
 import { clampViewport, isFullViewport } from './exploration.js';
 import { extractRowInterval } from './intervals.js';
 import { parseNumericOrNull } from './scales.js';
@@ -18,6 +23,7 @@ export function attachCartesianInteractions(shared: CartesianSharedContext): voi
     fullSliceStartIndex,
     seriesList,
     seriesColorMap,
+    yScale,
     y2Scale,
     isStackedBar,
     isStackedArea,
@@ -32,25 +38,78 @@ export function attachCartesianInteractions(shared: CartesianSharedContext): voi
   const enableSharedTooltip = Boolean(ctx.options.sharedTooltip);
   const enableZoom = Boolean(ctx.options.interactiveZoom);
   const enableBrush = Boolean(ctx.options.brushSelection);
+  const annCfg = resolveInteractiveAnnotationConfig(
+    ctx.options.interactiveAnnotations,
+    Boolean(ctx.options.onSelect)
+  );
+  const canSyncCrosshair = Boolean(ctx.registerCrosshairHandle);
+  const hasHoverListeners = Boolean(ctx.emitHover);
 
-  if (!enableCrosshair && !enableSharedTooltip && !enableZoom && !enableBrush) return;
+  if (
+    !enableCrosshair &&
+    !enableSharedTooltip &&
+    !enableZoom &&
+    !enableBrush &&
+    !canSyncCrosshair &&
+    !hasHoverListeners &&
+    !annCfg.enabled
+  ) {
+    return;
+  }
 
   const isBarLayout = isStackedBar || ctx.options.type === 'bar' || isCombo;
-  const crosshairLine = enableCrosshair
-    ? createSvgEl('line', {
-        x1: 0,
-        x2: 0,
-        y1: 0,
-        y2: plotH,
-        stroke: 'var(--pd-accent, #2563eb)',
-        'stroke-width': 1,
-        'stroke-dasharray': '3 3',
-        'pointer-events': 'none',
-        'data-pc-crosshair': 'true',
-        style: 'display:none;',
-      })
-    : null;
+  const crosshairLine =
+    enableCrosshair || canSyncCrosshair
+      ? createSvgEl('line', {
+          x1: 0,
+          x2: 0,
+          y1: 0,
+          y2: plotH,
+          stroke: 'var(--pd-accent, #2563eb)',
+          'stroke-width': 1,
+          'stroke-dasharray': '3 3',
+          'pointer-events': 'none',
+          'data-pc-crosshair': 'true',
+          style: 'display:none;',
+        })
+      : null;
   if (crosshairLine) g.appendChild(crosshairLine);
+
+  if (crosshairLine && ctx.registerCrosshairHandle) {
+    ctx.registerCrosshairHandle({
+      setPosition(event) {
+        if (!event) {
+          crosshairLine.style.display = 'none';
+          return;
+        }
+        const activeData = liveState.data;
+        let snapX: number | null = null;
+        if (event.xValue !== undefined && activeData.length > 0 && xField) {
+          const matchIdx = activeData.findIndex(
+            (r) => String(r[xField]) === String(event.xValue)
+          );
+          if (matchIdx >= 0) {
+            snapX = getRowX(activeData[matchIdx]!, matchIdx, isBarLayout);
+          }
+        }
+        if (snapX === null) {
+          const clampedFrac = Math.max(
+            0,
+            Math.min(1, Number.isFinite(event.fraction) ? event.fraction : 0.5)
+          );
+          if (activeData.length > 1) {
+            const idx = Math.round(clampedFrac * (activeData.length - 1));
+            snapX = getRowX(activeData[idx]!, idx, isBarLayout);
+          } else {
+            snapX = clampedFrac * plotW;
+          }
+        }
+        crosshairLine.setAttribute('x1', String(snapX));
+        crosshairLine.setAttribute('x2', String(snapX));
+        crosshairLine.style.display = '';
+      },
+    });
+  }
 
   const brushRect =
     enableBrush || enableZoom
@@ -85,7 +144,7 @@ export function attachCartesianInteractions(shared: CartesianSharedContext): voi
     return bestIdx;
   };
 
-  if (enableCrosshair || enableSharedTooltip) {
+  if (enableCrosshair || enableSharedTooltip || hasHoverListeners) {
     svg.addEventListener('pointermove', (ev) => {
       const rect = svg.getBoundingClientRect();
       const relX = ev.clientX - rect.left - margin.left;
@@ -93,6 +152,7 @@ export function attachCartesianInteractions(shared: CartesianSharedContext): voi
       if (relX < 0 || relX > plotW || relY < 0 || relY > plotH) {
         if (crosshairLine) crosshairLine.style.display = 'none';
         if (enableSharedTooltip) ctx.hideTooltip();
+        ctx.emitHover?.(null);
         return;
       }
       const activeData = liveState.data;
@@ -100,13 +160,23 @@ export function attachCartesianInteractions(shared: CartesianSharedContext): voi
       const row = activeData[idx];
       if (!row) return;
       const snapX = getRowX(row, idx, isBarLayout);
-      if (crosshairLine) {
+      if (crosshairLine && enableCrosshair) {
         crosshairLine.setAttribute('x1', String(snapX));
         crosshairLine.setAttribute('x2', String(snapX));
         crosshairLine.style.display = '';
       }
+      const category = xField ? row[xField] : idx;
+      const firstSeries = seriesList[0];
+      const yVal = firstSeries ? parseNumericOrNull(row[firstSeries.key]) : null;
+      ctx.emitHover?.({
+        xValue: category,
+        index: fullSliceStartIndex + idx,
+        fraction: plotW > 0 ? snapX / plotW : 0,
+        seriesKey: firstSeries?.key,
+        yValue: yVal,
+        datum: row,
+      });
       if (enableSharedTooltip) {
-        const category = xField ? row[xField] : idx;
         const lines: { label: string; value?: string; color?: string; isHeader?: boolean }[] = [
           { label: String(category), isHeader: true },
         ];
@@ -157,6 +227,42 @@ export function attachCartesianInteractions(shared: CartesianSharedContext): voi
     svg.addEventListener('pointerleave', () => {
       if (crosshairLine) crosshairLine.style.display = 'none';
       if (enableSharedTooltip) ctx.hideTooltip();
+      ctx.emitHover?.(null);
+    });
+  }
+
+  let suppressNextAnnotationClick = false;
+
+  if (annCfg.enabled) {
+    svg.addEventListener('click', (ev) => {
+      if (suppressNextAnnotationClick) {
+        suppressNextAnnotationClick = false;
+        return;
+      }
+      const target = ev.target instanceof Element ? ev.target : null;
+      if (target?.closest('[data-pc-annotation-remove]')) return;
+      if (annCfg.requireModifier && !ev.altKey) return;
+      const rect = svg.getBoundingClientRect();
+      const relX = ev.clientX - rect.left - margin.left;
+      const relY = ev.clientY - rect.top - margin.top;
+      if (relX < 0 || relX > plotW || relY < 0 || relY > plotH) return;
+
+      const activeData = liveState.data;
+      const idx = findNearestIndex(relX);
+      const row = activeData[idx];
+      const rawX = row && xField ? row[xField] : idx;
+      const xVal = typeof rawX === 'number' || typeof rawX === 'string' ? rawX : String(rawX ?? idx);
+      const tY = plotH > 0 ? (plotH - relY) / plotH : 0;
+      const yVal = yScale.domain[0] + tY * (yScale.domain[1] - yScale.domain[0]);
+
+      const existing = ctx.options.annotations ?? [];
+      const created = createAnnotationFromPlotClick({
+        config: annCfg,
+        xValue: xVal,
+        yValue: yVal,
+        existing,
+      });
+      ctx.emitAnnotationsChange?.(appendOrUpdateAnnotation(existing, created));
     });
   }
 
@@ -222,7 +328,9 @@ export function attachCartesianInteractions(shared: CartesianSharedContext): voi
         window.removeEventListener('pointercancel', onUp);
         if (brushRect) brushRect.style.display = 'none';
 
-        if (!dragged || !isBrushDrag) return;
+        if (!dragged) return;
+        suppressNextAnnotationClick = true;
+        if (!isBrushDrag) return;
         const endRelX = Math.max(0, Math.min(plotW, upEv.clientX - rect.left - margin.left));
         const leftPx = Math.min(startRelX, endRelX);
         const rightPx = Math.max(startRelX, endRelX);

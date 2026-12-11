@@ -1,5 +1,9 @@
 import { attachCanvasPlotInteractions } from './canvas-interactions.js';
 import { buildSpatialIndex, type CanvasHitPoint } from './canvas-plot-math.js';
+import {
+  removeAnnotationById,
+  resolveInteractiveAnnotationConfig,
+} from './chart-annotations-interactive.js';
 import { sliceDataByViewport } from './exploration.js';
 import { resolveDatumPointKey, resolvePointSelectionConfig } from './point-selection.js';
 import { createHybridCanvasScaffold, renderCanvasHeatmap } from './render-canvas-heatmap.js';
@@ -183,15 +187,22 @@ export function renderCanvasPlotChart(
   if (ctx.options.referenceLine) {
     appendReferenceLine(g, ctx.options.referenceLine, mapY(ctx.options.referenceLine.value), plotW, ctx.formatVal);
   }
+  const annCfg = resolveInteractiveAnnotationConfig(
+    ctx.options.interactiveAnnotations,
+    Boolean(ctx.options.onSelect)
+  );
   appendChartAnnotations(g, ctx.options.annotations, {
     plotW,
     plotH,
     mapX: (val) => {
       if (xScale && typeof val === 'number') return xScale.map(val, 0, plotW);
-      const idx = rows.findIndex((r) => r[xField] === val);
+      const idx = rows.findIndex((r) => String(r[xField]) === String(val));
       return idx >= 0 ? mapRowX(rows[idx]!, idx) : null;
     },
     mapY,
+    onRemove: annCfg.enabled
+      ? (id) => ctx.emitAnnotationsChange?.(removeAnnotationById(ctx.options.annotations ?? [], id))
+      : undefined,
   });
 
   const pointSelCfg = resolvePointSelectionConfig(ctx.options.pointSelection);
@@ -334,6 +345,7 @@ export function renderCanvasPlotChart(
     spatialIndex,
     pointSelection: pointSelCfg,
     selectedKeys,
+    yDomain: yScale.domain,
   });
 
   return { renderedCount: rows.length };

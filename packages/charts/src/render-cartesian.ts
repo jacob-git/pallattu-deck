@@ -9,6 +9,10 @@ import { attachCartesianInteractions } from './cartesian-interactions.js';
 import { renderCartesianLineOrAreaSeries } from './cartesian-lines.js';
 import { renderCartesianStackedAreas } from './cartesian-stacked-area.js';
 import { sliceDataByViewport } from './exploration.js';
+import {
+  removeAnnotationById,
+  resolveInteractiveAnnotationConfig,
+} from './chart-annotations-interactive.js';
 import { formatChartValue } from './format.js';
 import { expandRangeWithIntervals } from './intervals.js';
 import {
@@ -479,6 +483,10 @@ export function renderCartesianChart(
 
   if (ctx.options.annotations && ctx.options.annotations.length > 0) {
     const isBarLayout = isStackedBar || ctx.options.type === 'bar' || isCombo;
+    const annCfg = resolveInteractiveAnnotationConfig(
+      ctx.options.interactiveAnnotations,
+      Boolean(ctx.options.onSelect)
+    );
     appendChartAnnotations(g, ctx.options.annotations, {
       plotW,
       plotH,
@@ -498,6 +506,9 @@ export function renderCartesianChart(
       },
       mapY: (v) => yScale.map(v, plotH, 0),
       mapY2: y2Scale ? (v) => y2Scale.map(v, plotH, 0) : undefined,
+      onRemove: annCfg.enabled
+        ? (id) => ctx.emitAnnotationsChange?.(removeAnnotationById(ctx.options.annotations ?? [], id))
+        : undefined,
     });
   }
 

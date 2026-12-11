@@ -41,11 +41,14 @@ import {
 import { DEFAULT_GEO_ZOOM, type GeoMapZoomState } from './geo-zoom.js';
 import { reconcileHiddenSeries } from './series-state.js';
 import type { ChartRenderContext } from './svg-helpers.js';
+import { appendOrUpdateAnnotation, removeAnnotationById } from './chart-annotations-interactive.js';
 import type {
+  ChartAnnotation,
   ChartAppendOptions,
   ChartDatum,
   ChartDrillThroughEvent,
   ChartExportOptions,
+  ChartHoverEvent,
   ChartIncrementalUpdateResult,
   ChartOptions,
   ChartPatchLatestOptions,
@@ -109,6 +112,10 @@ export class PallattuChart {
   private lastPaletteSignature = '';
   private appliedThemeProps: string[] = [];
   private incrementalHandle: CartesianIncrementalHandle | null = null;
+  private crosshairHandle: { setPosition: (event: ChartHoverEvent | null) => void } | null = null;
+  private hoverListeners = new Set<(event: ChartHoverEvent | null) => void>();
+  private viewportListeners = new Set<(viewport: ChartViewport) => void>();
+  private rangeListeners = new Set<(selection: ChartRangeSelection | null) => void>();
 
   constructor(container: HTMLElement, options: ChartOptions) {
     this.container = container;
@@ -229,9 +236,57 @@ export class PallattuChart {
       return;
     }
     this.viewport = next;
-    this.options.onViewportChange?.({ ...next });
+    const copy = { ...next };
+    this.options.onViewportChange?.(copy);
+    for (const listener of this.viewportListeners) {
+      listener(copy);
+    }
     this.emitStateChange();
     this.render();
+  }
+
+  private addSetListener<T>(set: Set<(value: T) => void>, listener: (value: T) => void): () => void {
+    set.add(listener);
+    return () => set.delete(listener);
+  }
+
+  setExternalCrosshair(event: ChartHoverEvent | null): void {
+    this.crosshairHandle?.setPosition(event);
+  }
+
+  subscribeHover(listener: (event: ChartHoverEvent | null) => void): () => void {
+    return this.addSetListener(this.hoverListeners, listener);
+  }
+
+  subscribeViewport(listener: (viewport: ChartViewport) => void): () => void {
+    return this.addSetListener(this.viewportListeners, listener);
+  }
+
+  subscribeRange(listener: (selection: ChartRangeSelection | null) => void): () => void {
+    return this.addSetListener(this.rangeListeners, listener);
+  }
+
+  getAnnotations(): ChartAnnotation[] {
+    return [...(this.options.annotations ?? [])];
+  }
+
+  addAnnotation(annotation: ChartAnnotation): ChartAnnotation[] {
+    const next = appendOrUpdateAnnotation(this.options.annotations ?? [], annotation);
+    this.options = { ...this.options, annotations: next };
+    this.options.onAnnotationsChange?.(next);
+    this.render();
+    return next;
+  }
+
+  removeAnnotation(id: string): ChartAnnotation[] {
+    const next = removeAnnotationById(this.options.annotations ?? [], id);
+    this.options = {
+      ...this.options,
+      annotations: next.length > 0 ? next : undefined,
+    };
+    this.options.onAnnotationsChange?.(next);
+    this.render();
+    return next;
   }
 
   zoomIn(factor = 0.75, anchor = 0.5): void {
@@ -386,6 +441,9 @@ export class PallattuChart {
     this.selectedRange = null;
     this.selectedPointKeys = new Set();
     this.options.onRangeSelect?.(null);
+    for (const listener of this.rangeListeners) {
+      listener(null);
+    }
     if (psCfg.enabled || hadPointSel) {
       const event = buildPointSelectionEvent(
         this.options.data ?? [],
@@ -445,6 +503,10 @@ export class PallattuChart {
     this.resizeObserver?.disconnect();
     this.resizeObserver = null;
     this.incrementalHandle = null;
+    this.crosshairHandle = null;
+    this.hoverListeners.clear();
+    this.viewportListeners.clear();
+    this.rangeListeners.clear();
     this.rootEl.remove();
   }
 
@@ -575,7 +637,27 @@ export class PallattuChart {
           ? { start: selection.start, end: selection.end }
           : null;
         this.options.onRangeSelect?.(selection);
+        for (const listener of this.rangeListeners) {
+          listener(selection);
+        }
         this.emitStateChange();
+      },
+      emitHover: (event: ChartHoverEvent | null) => {
+        this.options.onHover?.(event);
+        for (const listener of this.hoverListeners) {
+          listener(event);
+        }
+      },
+      registerCrosshairHandle: (handle) => {
+        this.crosshairHandle = handle;
+      },
+      emitAnnotationsChange: (next) => {
+        this.options = {
+          ...this.options,
+          annotations: next.length > 0 ? next : undefined,
+        };
+        this.options.onAnnotationsChange?.(next);
+        this.render();
       },
       setIncrementalHandle: (handle: CartesianIncrementalHandle | null) => {
         this.incrementalHandle = handle;
@@ -637,6 +719,7 @@ export class PallattuChart {
     this.lastCanvasWidth = this.canvasEl.clientWidth;
     this.lastCanvasHeight = this.canvasEl.clientHeight;
     this.incrementalHandle = null;
+    this.crosshairHandle = null;
     this.canvasEl.innerHTML = '';
     this.canvasEl.style.overflow = '';
     this.legendEl.innerHTML = '';

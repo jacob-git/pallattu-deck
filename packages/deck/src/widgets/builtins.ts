@@ -1,6 +1,8 @@
 import {
   CHART_PALETTES,
   PallattuChart,
+  type ChartAnnotation,
+  type ChartInteractiveAnnotationsOptions,
   type ChartOptions,
   type ChartRendererMode,
   type ChartSeries,
@@ -221,6 +223,19 @@ function buildChartOptions(
     annotations: Array.isArray(opts.annotations)
       ? (opts.annotations as ChartOptions['annotations'])
       : undefined,
+    interactiveAnnotations:
+      typeof opts.interactiveAnnotations === 'boolean' ||
+      (opts.interactiveAnnotations && typeof opts.interactiveAnnotations === 'object')
+        ? (opts.interactiveAnnotations as boolean | ChartInteractiveAnnotationsOptions)
+        : undefined,
+    onAnnotationsChange:
+      opts.interactiveAnnotations
+        ? (nextAnnotations: ChartAnnotation[]) => {
+            ctx.updateOptions({
+              annotations: nextAnnotations.length > 0 ? nextAnnotations : undefined,
+            });
+          }
+        : undefined,
     referenceLine:
       opts.referenceLine && typeof opts.referenceLine === 'object'
         ? (opts.referenceLine as ChartOptions['referenceLine'])
@@ -301,6 +316,21 @@ export const chartWidgetDefinition: WidgetDefinition = {
     chart = new PallattuChart(ctx.container, buildChartOptions(ctx, ctx.widget, initialRows));
     const baselineState = chart.getState();
 
+    let attachedSyncGroup = '';
+    let detachSync: (() => void) | null = null;
+    const reconcileSyncGroup = (widget: WidgetConfig): void => {
+      const nextGroup =
+        typeof widget.options?.syncGroup === 'string' ? widget.options.syncGroup.trim() : '';
+      if (nextGroup === attachedSyncGroup) return;
+      detachSync?.();
+      detachSync = null;
+      attachedSyncGroup = nextGroup;
+      if (nextGroup && chart && ctx.attachChartSync) {
+        detachSync = ctx.attachChartSync(nextGroup, chart, widget.id);
+      }
+    };
+    reconcileSyncGroup(ctx.widget);
+
     const actions = document.createElement('div');
     actions.className = 'pd-chart-export-bar';
     const svgBtn = document.createElement('button');
@@ -328,6 +358,7 @@ export const chartWidgetDefinition: WidgetDefinition = {
     return {
       update(nextWidget) {
         currentWidget = nextWidget;
+        reconcileSyncGroup(nextWidget);
         const rows = loader.load(nextWidget);
         if (!ctx.isAsyncDataset(nextWidget.query?.datasetId ?? nextWidget.datasetId ?? '')) {
           chart?.update(buildChartOptions(ctx, nextWidget, rows));
@@ -346,6 +377,8 @@ export const chartWidgetDefinition: WidgetDefinition = {
         chart?.setState(baselineState);
       },
       destroy() {
+        detachSync?.();
+        detachSync = null;
         loader.destroy();
         actions.remove();
         chart?.destroy();

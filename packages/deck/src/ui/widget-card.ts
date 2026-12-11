@@ -48,6 +48,7 @@ export interface WidgetCardCallbacks {
   onSetFilters: (filters: FilterRule[]) => void;
   onEmitSelect: (widgetId: string, detail: Omit<DeckDrillThroughEvent, 'widgetId'>) => void;
   onEmitDrillThrough: (widget: WidgetConfig, detail: Omit<DeckDrillThroughEvent, 'widgetId'>) => void;
+  attachChartSync?: (group: string, target: unknown, widgetId: string) => () => void;
   announce: (message: string) => void;
 }
 
@@ -288,6 +289,7 @@ export function mountWidgetCard(
           emitSelect: (detail) => cb.onEmitSelect(widget.id, detail),
           emitDrillThrough: (detail) => cb.onEmitDrillThrough(widget, detail),
           onExplainSubtotal: (subCtx) => cb.onExplainSubtotal(widget, subCtx),
+          attachChartSync: cb.attachChartSync,
           updateOptions: (patch) => cb.onUpdateWidget(widget.id, { options: patch }),
         });
         instance = result ?? null;

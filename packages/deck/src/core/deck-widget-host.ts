@@ -67,6 +67,7 @@ export interface DeckWidgetHostDeps {
   moveWidgetInNarrowLayout: (id: string, delta: -1 | 1) => void;
   toggleWidgetNarrowHidden: (id: string) => void;
   toggleSectionCollapsed: (sectionId: string) => void;
+  attachChartSync?: (group: string, target: unknown, widgetId: string) => () => void;
   announce: (message: string) => void;
 }
 
@@ -189,6 +190,7 @@ export function createDeckMountedWidgetCard(
           });
         }
       },
+      attachChartSync: deps.attachChartSync,
       announce: (message) => deps.announce(message),
     }
   );

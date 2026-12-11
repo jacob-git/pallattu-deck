@@ -1,4 +1,9 @@
 import {
+  createChartSync,
+  type ChartSyncController,
+  type ChartSyncTarget,
+} from '@pallattu/charts';
+import {
   DataEngine,
   sanitizeMetricQuestion,
 } from '@pallattu/data';
@@ -131,6 +136,7 @@ export class PallattuDeck {
   private dataEngine = new DataEngine();
   private dataFacade: DeckDataFacade;
   private mountedWidgets = new Map<string, MountedWidget>();
+  private chartSyncGroups = new Map<string, ChartSyncController>();
 
   private hostEl: HTMLElement | null = null;
   private rootEl: HTMLElement | null = null;
@@ -402,6 +408,10 @@ export class PallattuDeck {
       mounted.instance?.destroy?.();
     }
     this.mountedWidgets.clear();
+    for (const groupCtrl of this.chartSyncGroups.values()) {
+      groupCtrl.destroy();
+    }
+    this.chartSyncGroups.clear();
 
     this.rootEl?.removeEventListener('keydown', this.handleRootKeyDown);
     this.rootEl?.remove();
@@ -1708,7 +1718,33 @@ export class PallattuDeck {
       moveWidgetInNarrowLayout: (id, delta) => this.moveWidgetInNarrowLayout(id, delta),
       toggleWidgetNarrowHidden: (id) => this.toggleWidgetNarrowHidden(id),
       toggleSectionCollapsed: (sectionId) => this.toggleSectionCollapsed(sectionId),
+      attachChartSync: (group, target, widgetId) =>
+        this.attachChartSyncToGroup(group, target as ChartSyncTarget, widgetId),
       announce: (message) => this.announce(message),
+    };
+  }
+
+  private attachChartSyncToGroup(
+    group: string,
+    target: ChartSyncTarget,
+    widgetId: string
+  ): () => void {
+    const key = group.trim();
+    if (!key) return () => {};
+    let ctrl = this.chartSyncGroups.get(key);
+    if (!ctrl) {
+      ctrl = createChartSync();
+      this.chartSyncGroups.set(key, ctrl);
+    }
+    const detach = ctrl.attach(target, widgetId);
+    return () => {
+      detach();
+      if (ctrl && ctrl.getMemberIds().length === 0) {
+        ctrl.destroy();
+        if (this.chartSyncGroups.get(key) === ctrl) {
+          this.chartSyncGroups.delete(key);
+        }
+      }
     };
   }
 

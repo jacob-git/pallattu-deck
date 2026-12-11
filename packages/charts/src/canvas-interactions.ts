@@ -5,6 +5,11 @@ import {
   type CanvasHitPoint,
   type CanvasSpatialIndex,
 } from './canvas-plot-math.js';
+import {
+  appendOrUpdateAnnotation,
+  createAnnotationFromPlotClick,
+  resolveInteractiveAnnotationConfig,
+} from './chart-annotations-interactive.js';
 import { clampViewport, isFullViewport } from './exploration.js';
 import {
   simplifyLassoPath,
@@ -30,6 +35,7 @@ export interface CanvasPlotInteractionOptions {
   spatialIndex: CanvasSpatialIndex;
   pointSelection: ResolvedPointSelectionConfig;
   selectedKeys: ReadonlySet<string>;
+  yDomain?: [number, number];
 }
 
 function restoreHitboxFocus(canvasEl: HTMLElement): void {
@@ -75,12 +81,58 @@ export function attachCanvasPlotInteractions(opts: CanvasPlotInteractionOptions)
     spatialIndex,
     pointSelection,
     selectedKeys,
+    yDomain,
   } = opts;
 
   const enableZoom = Boolean(ctx.options.interactiveZoom);
   const enableBrush = Boolean(ctx.options.brushSelection);
+  const enableCrosshair = Boolean(ctx.options.crosshair);
+  const annCfg = resolveInteractiveAnnotationConfig(
+    ctx.options.interactiveAnnotations,
+    Boolean(ctx.options.onSelect)
+  );
   const allowLasso =
     pointSelection.enabled && (pointSelection.mode === 'lasso' || pointSelection.mode === 'both');
+
+  const crosshairLine =
+    enableCrosshair || Boolean(ctx.registerCrosshairHandle)
+      ? createSvgEl('line', {
+          x1: 0,
+          x2: 0,
+          y1: 0,
+          y2: plotH,
+          stroke: 'var(--pd-accent, #2563eb)',
+          'stroke-width': 1,
+          'stroke-dasharray': '3 3',
+          'pointer-events': 'none',
+          'data-pc-crosshair': 'true',
+          style: 'display:none;',
+        })
+      : null;
+  if (crosshairLine) g.insertBefore(crosshairLine, hitbox);
+
+  if (crosshairLine && ctx.registerCrosshairHandle) {
+    ctx.registerCrosshairHandle({
+      setPosition(event) {
+        if (!event) {
+          crosshairLine.style.display = 'none';
+          return;
+        }
+        let targetX: number | null = null;
+        if (event.xValue !== undefined) {
+          const match = hitPoints.find((pt) => String(pt.xValue) === String(event.xValue));
+          if (match) targetX = match.px;
+        }
+        if (targetX === null) {
+          const frac = Math.max(0, Math.min(1, Number.isFinite(event.fraction) ? event.fraction : 0.5));
+          targetX = frac * plotW;
+        }
+        crosshairLine.setAttribute('x1', String(targetX));
+        crosshairLine.setAttribute('x2', String(targetX));
+        crosshairLine.style.display = '';
+      },
+    });
+  }
 
   const brushRect =
     enableBrush || enableZoom
@@ -144,10 +196,45 @@ export function attachCanvasPlotInteractions(opts: CanvasPlotInteractionOptions)
   hitbox.addEventListener('pointermove', (ev) => {
     if (isDragging) return;
     const rect = hitbox.getBoundingClientRect();
-    highlightPoint(findNearestPoint(spatialIndex, ev.clientX - rect.left, ev.clientY - rect.top, 16));
+    const relX = ev.clientX - rect.left;
+    const relY = ev.clientY - rect.top;
+    const hit = findNearestPoint(spatialIndex, relX, relY, 16);
+    highlightPoint(hit);
+    if (crosshairLine && enableCrosshair) {
+      const cx = hit ? hit.px : Math.max(0, Math.min(plotW, relX));
+      crosshairLine.setAttribute('x1', String(cx));
+      crosshairLine.setAttribute('x2', String(cx));
+      crosshairLine.style.display = '';
+    }
+    if (hit) {
+      ctx.emitHover?.({
+        xValue: hit.xValue,
+        index: hit.index,
+        fraction: plotW > 0 ? hit.px / plotW : 0,
+        seriesKey: seriesToDraw[hit.seriesIndex]?.key,
+        yValue: hit.yValue,
+        datum: hit.row,
+      });
+    } else {
+      const clampedX = Math.max(0, Math.min(plotW, relX));
+      const frac = plotW > 0 ? clampedX / plotW : 0;
+      const fallbackIdx =
+        rows.length > 0 ? Math.min(rows.length - 1, Math.max(0, Math.round(frac * (rows.length - 1)))) : 0;
+      const row = rows[fallbackIdx];
+      ctx.emitHover?.({
+        xValue: row && xField ? row[xField] : startIndex + fallbackIdx,
+        index: startIndex + fallbackIdx,
+        fraction: frac,
+        datum: row,
+      });
+    }
   });
   hitbox.addEventListener('pointerleave', () => {
-    if (!isDragging) highlightPoint(null);
+    if (!isDragging) {
+      highlightPoint(null);
+      if (crosshairLine) crosshairLine.style.display = 'none';
+      ctx.emitHover?.(null);
+    }
   });
 
   if (enableZoom) {
@@ -283,7 +370,32 @@ export function attachCanvasPlotInteractions(opts: CanvasPlotInteractionOptions)
       return;
     }
     const rect = hitbox.getBoundingClientRect();
-    const hit = findNearestPoint(spatialIndex, ev.clientX - rect.left, ev.clientY - rect.top, 16);
+    const relX = ev.clientX - rect.left;
+    const relY = ev.clientY - rect.top;
+    const hit = findNearestPoint(spatialIndex, relX, relY, 16);
+
+    if (annCfg.enabled && (annCfg.requireModifier ? ev.altKey : ev.altKey || (!ctx.options.onSelect && !pointSelection.enabled))) {
+      const clampedX = Math.max(0, Math.min(plotW, relX));
+      const frac = plotW > 0 ? clampedX / plotW : 0;
+      const fallbackIdx =
+        rows.length > 0 ? Math.min(rows.length - 1, Math.max(0, Math.round(frac * (rows.length - 1)))) : 0;
+      const fallbackRow = rows[fallbackIdx];
+      const rawX = hit?.xValue ?? (fallbackRow && xField ? fallbackRow[xField] : startIndex + fallbackIdx);
+      const xVal = typeof rawX === 'number' || typeof rawX === 'string' ? rawX : String(rawX ?? fallbackIdx);
+      const tY = plotH > 0 ? (plotH - Math.max(0, Math.min(plotH, relY))) / plotH : 0;
+      const yDom = yDomain ?? [0, 1];
+      const yVal = hit ? hit.yValue : yDom[0] + tY * (yDom[1] - yDom[0]);
+      const existing = ctx.options.annotations ?? [];
+      const created = createAnnotationFromPlotClick({
+        config: annCfg,
+        xValue: xVal,
+        yValue: yVal,
+        existing,
+      });
+      ctx.emitAnnotationsChange?.(appendOrUpdateAnnotation(existing, created));
+      return;
+    }
+
     if (pointSelection.enabled) {
       if (hit) {
         if (ev.ctrlKey || ev.metaKey || ev.shiftKey) {

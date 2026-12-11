@@ -436,6 +436,7 @@ export interface WidgetContext {
     value: unknown;
     rows: DatasetRow[];
   }) => void;
+  attachChartSync?: (group: string, target: unknown, widgetId: string) => () => void;
   updateOptions: (patch: Record<string, unknown>) => void;
 }
 
