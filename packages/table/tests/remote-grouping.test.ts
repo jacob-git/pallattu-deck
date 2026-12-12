@@ -214,4 +214,51 @@ describe('RemoteRowModel grouping, aggregates, caching, and cancellation', () =>
     expect(requestedPaths).toEqual(['North', 'South', 'South']);
     model.destroy();
   });
+
+  it('orders getLoadedRowEntries by tree display order even when later groups load first', async () => {
+    const model = new RemoteRowModel(
+      {
+        blockSize: 10,
+        async getRows(req) {
+          if (req.groupPath && req.groupPath.length === 1) {
+            const g = req.groupPath[0]!;
+            return {
+              totalRows: 2,
+              rows: [
+                { id: `${g}1`, group: g },
+                { id: `${g}2`, group: g },
+              ],
+            };
+          }
+          return {
+            totalRows: 4,
+            rows: [],
+            groups: [
+              { groupKey: 'A', label: 'Group A', path: ['A'], childCount: 2 },
+              { groupKey: 'B', label: 'Group B', path: ['B'], childCount: 2 },
+            ],
+          };
+        },
+      },
+      () => {}
+    );
+
+    const params = { sorts: [], searchQuery: '', columnFilters: {}, groupKeys: ['group'] };
+    model.invalidateAndReset(params);
+    await new Promise((r) => setTimeout(r, 10));
+
+    // Load group B before group A
+    model.ensureGroupChildren(['B'], params, 0, 9);
+    await new Promise((r) => setTimeout(r, 10));
+    model.ensureGroupChildren(['A'], params, 0, 9);
+    await new Promise((r) => setTimeout(r, 10));
+
+    expect(model.getLoadedRowEntries().map((e) => [e.row.id, e.index])).toEqual([
+      ['A1', 0],
+      ['A2', 1],
+      ['B1', 2],
+      ['B2', 3],
+    ]);
+    model.destroy();
+  });
 });

@@ -271,3 +271,114 @@ test('expandAllGroups progressively expands newly fetched remote child groups an
   await expect(host).toContainText('INV-1');
   await expect(host).toContainText('INV-2');
 });
+
+test('grouped remote selection aligns display-order isRowSelectable indices across UI and Select All when groups open out of order', async ({
+  page,
+}) => {
+  await page.goto(DEV_BASE);
+  await page.evaluate(async () => {
+    const { PallattuTable } = await import('/packages/table/src/index.ts');
+    const host = document.createElement('div');
+    host.id = 'remote-grouped-sel-host';
+    host.style.cssText = 'position:fixed;inset:0;height:600px;background:#fff;z-index:10000;';
+    document.body.innerHTML = '';
+    document.body.appendChild(host);
+
+    const table = new PallattuTable(host, {
+      rows: [],
+      rowKey: 'id',
+      selectable: 'multiple',
+      isRowSelectable: (_row, index) => index === 0,
+      groupBy: ['grp'],
+      searchable: false,
+      exportable: false,
+      columns: [
+        { key: 'id', label: 'ID', width: 120 },
+        { key: 'grp', label: 'Group', width: 120 },
+      ],
+      remoteRowSource: {
+        blockSize: 10,
+        async getRows(req) {
+          const path = req.groupPath ?? [];
+          if (path.length === 0) {
+            return {
+              rows: [],
+              totalRows: 4,
+              groups: [
+                { groupKey: 'grp=A', label: 'Group A', path: ['A'], childCount: 2 },
+                { groupKey: 'grp=B', label: 'Group B', path: ['B'], childCount: 2 },
+              ],
+            };
+          }
+          const g = path[0]!;
+          return {
+            rows: [
+              { id: `${g}1`, grp: g },
+              { id: `${g}2`, grp: g },
+            ],
+            totalRows: 2,
+          };
+        },
+      },
+    });
+    (window as unknown as Record<string, unknown>).__remoteGrpSel = table;
+  });
+
+  const host = page.locator('#remote-grouped-sel-host');
+  await expect(host).toContainText('Group A');
+  await expect(host).toContainText('Group B');
+
+  // Open Group B first, then Group A
+  await host.getByRole('row', { name: /Group B/ }).click();
+  await expect(host).toContainText('B1');
+  await host.getByRole('row', { name: /Group A/ }).click();
+  await expect(host).toContainText('A1');
+
+  // UI checkbox eligibility follows display order: A1 (index 0) enabled, B1 (index 2) disabled
+  await expect(host.locator('input[aria-label="Select row A1"]')).toBeEnabled();
+  await expect(host.locator('input[aria-label="Select row B1"]')).toBeDisabled();
+
+  // Select All picks A1 (display index 0), never B1 (load order 0)
+  await host.locator('input[aria-label="Select all rows"]').check();
+  const afterOpenBoth = await page.evaluate(() => {
+    const t = (window as unknown as {
+      __remoteGrpSel: {
+        getSelectedRowKeys: () => string[];
+        getSelectedRows: () => Array<{ id: string }>;
+        getSelectionDescriptor: () => { mode: string; includedRowKeys: string[]; selectedCount: number };
+      };
+    }).__remoteGrpSel;
+    return {
+      keys: t.getSelectedRowKeys(),
+      rows: t.getSelectedRows().map((r) => r.id),
+      desc: t.getSelectionDescriptor(),
+    };
+  });
+  expect(afterOpenBoth.keys).toEqual(['A1']);
+  expect(afterOpenBoth.rows).toEqual(['A1']);
+  expect(afterOpenBoth.desc).toMatchObject({
+    mode: 'explicit',
+    includedRowKeys: ['A1'],
+    selectedCount: 1,
+  });
+
+  // Collapse Group A -> B1 becomes display index 0; clearing and selecting all now targets B1
+  await host.getByRole('row', { name: /Group A/ }).click();
+  await expect(host.locator('input[aria-label="Select row B1"]')).toBeEnabled();
+  await host.locator('input[aria-label="Select all rows"]').uncheck();
+  await host.locator('input[aria-label="Select all rows"]').check();
+  const afterCollapseA = await page.evaluate(() => {
+    const t = (window as unknown as {
+      __remoteGrpSel: {
+        getSelectedRowKeys: () => string[];
+        getSelectionDescriptor: () => { includedRowKeys: string[]; selectedCount: number };
+      };
+    }).__remoteGrpSel;
+    return {
+      keys: t.getSelectedRowKeys(),
+      desc: t.getSelectionDescriptor(),
+    };
+  });
+  expect(afterCollapseA.keys).toEqual(['B1']);
+  expect(afterCollapseA.desc.includedRowKeys).toEqual(['B1']);
+});

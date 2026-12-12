@@ -36,14 +36,61 @@ function escapeSqlGlob(raw: string): string {
   return raw.replace(/[[*?]/g, (m) => `[${m}]`);
 }
 
+const ECMASCRIPT_TRIM_WHITESPACE_CPS = [
+  0x9, 0xa, 0xb, 0xc, 0xd, 0x20, 0xa0, 0x1680, 0x2000, 0x2001, 0x2002, 0x2003,
+  0x2004, 0x2005, 0x2006, 0x2007, 0x2008, 0x2009, 0x200a, 0x2028, 0x2029, 0x202f,
+  0x205f, 0x3000, 0xfeff,
+] as const;
+
+const POSTGRES_TRIM_WHITESPACE =
+  " \\t\\n\\r\\f\\v\\u00a0\\u1680\\u2000\\u2001\\u2002\\u2003\\u2004\\u2005\\u2006\\u2007\\u2008\\u2009\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff";
+
+const SQLITE_ASYMMETRIC_UPPER_FOR_LOWER: Readonly<Record<string, readonly string[]>> = {
+  ß: ['ẞ'],
+  θ: ['ϴ'],
+  ω: ['Ω'],
+  å: ['Å'],
+  ǆ: ['ǅ'],
+  ǉ: ['ǈ'],
+  ǌ: ['ǋ'],
+  ǳ: ['ǲ'],
+  ᾀ: ['ᾈ'],
+  ᾁ: ['ᾉ'],
+  ᾂ: ['ᾊ'],
+  ᾃ: ['ᾋ'],
+  ᾄ: ['ᾌ'],
+  ᾅ: ['ᾍ'],
+  ᾆ: ['ᾎ'],
+  ᾇ: ['ᾏ'],
+  ᾐ: ['ᾘ'],
+  ᾑ: ['ᾙ'],
+  ᾒ: ['ᾚ'],
+  ᾓ: ['ᾛ'],
+  ᾔ: ['ᾜ'],
+  ᾕ: ['ᾝ'],
+  ᾖ: ['ᾞ'],
+  ᾗ: ['ᾟ'],
+  ᾠ: ['ᾨ'],
+  ᾡ: ['ᾩ'],
+  ᾢ: ['ᾪ'],
+  ᾣ: ['ᾫ'],
+  ᾤ: ['ᾬ'],
+  ᾥ: ['ᾭ'],
+  ᾦ: ['ᾮ'],
+  ᾧ: ['ᾯ'],
+  ᾳ: ['ᾼ'],
+  ῃ: ['ῌ'],
+  ῳ: ['ῼ'],
+};
+
 function trimmedBlankExpr(col: string, dialect: SqlDialect): string {
   if (dialect === 'sqlite') {
-    return `TRIM(${col}, ' ' || CHAR(9) || CHAR(10) || CHAR(11) || CHAR(12) || CHAR(13) || CHAR(160))`;
+    return `TRIM(${col}, CHAR(${ECMASCRIPT_TRIM_WHITESPACE_CPS.join(',')}))`;
   }
   if (dialect === 'mysql') {
     return `TRIM(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(${col}, CHAR(9), ''), CHAR(10), ''), CHAR(11), ''), CHAR(12), ''), CHAR(13), ''))`;
   }
-  return `BTRIM(${col}, E' \\t\\n\\r\\f\\v')`;
+  return `BTRIM(${col}, E'${POSTGRES_TRIM_WHITESPACE}')`;
 }
 
 function collectSqliteNonAsciiFoldPairs(values: readonly string[]): Array<[string, string]> {
@@ -53,9 +100,23 @@ function collectSqliteNonAsciiFoldPairs(values: readonly string[]): Array<[strin
       if (ch.charCodeAt(0) <= 0x7f) continue;
       const lower = ch.toLowerCase();
       const upper = ch.toUpperCase();
-      if (lower !== upper && lower.length === 1 && upper.length === 1 && !seen.has(upper)) {
+      if (lower !== ch && !seen.has(ch)) {
+        seen.set(ch, lower);
+      }
+      if (upper !== ch && upper.length === 1 && lower.length === 1 && !seen.has(upper)) {
         seen.set(upper, lower);
       }
+      const extraUppers = SQLITE_ASYMMETRIC_UPPER_FOR_LOWER[lower];
+      if (extraUppers) {
+        for (const altUpper of extraUppers) {
+          if (!seen.has(altUpper)) {
+            seen.set(altUpper, lower);
+          }
+        }
+      }
+    }
+    if (val.toLowerCase().includes('i\u0307') && !seen.has('İ')) {
+      seen.set('İ', 'i\u0307');
     }
   }
   return [...seen.entries()];

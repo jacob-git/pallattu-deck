@@ -482,6 +482,25 @@ export function getTableTotalWidth(rt: TableRuntime): number {
   );
 }
 
+export function getTableRemoteLoadedEntries(
+  rt: TableRuntime
+): Array<{ row: TableRow; index: number }> {
+  if (!rt.remoteModel) return [];
+  if (rt.remoteModel.isGrouped()) {
+    if (rt.displayRows.length === 0) {
+      return rt.remoteModel.getLoadedRowEntries(rt.expandedRemoteGroups);
+    }
+    const entries: Array<{ row: TableRow; index: number }> = [];
+    for (const entry of rt.displayRows) {
+      if (entry.kind === 'data') {
+        entries.push({ row: entry.row, index: entry.dataIndex });
+      }
+    }
+    return entries;
+  }
+  return rt.remoteModel.getLoadedRowEntries();
+}
+
 export function findTableDataRowByKey(rt: TableRuntime, rowKey: string): { row: TableRow; index: number } | null {
   if (!rt.remoteModel) {
     for (let i = 0; i < rt.options.rows.length; i++) {
@@ -490,7 +509,7 @@ export function findTableDataRowByKey(rt: TableRuntime, rowKey: string): { row: 
     }
     return null;
   }
-  for (const entry of rt.remoteModel.getLoadedRowEntries()) {
+  for (const entry of getTableRemoteLoadedEntries(rt)) {
     if (getTableRowKey(rt.options, entry.row, entry.index) === rowKey) return entry;
   }
   return null;

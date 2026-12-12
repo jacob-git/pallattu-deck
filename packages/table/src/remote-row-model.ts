@@ -478,17 +478,45 @@ export class RemoteRowModel {
     return block.rows[offset] ?? null;
   }
 
-  getLoadedRowEntries(): Array<{ row: TableRow; index: number }> {
+  getLoadedRowEntries(expandedGroups?: ReadonlySet<string>): Array<{ row: TableRow; index: number }> {
     const entries: Array<{ row: TableRow; index: number }> = [];
     if (this.isGrouped()) {
-      let idx = 0;
-      for (const blocks of this.groupChildBlocks.values()) {
-        const sorted = Array.from(blocks.values()).sort((a, b) => a.blockIndex - b.blockIndex);
-        for (const block of sorted) {
-          for (const row of block.rows) {
-            entries.push({ row, index: idx++ });
+      let dataIdx = 0;
+      const appendGroup = (group: TableRemoteGroupRow): void => {
+        const isSubgrouped = this.isGroupSubgrouped(group.path);
+        const hasLoaded = this.hasLoadedGroupChildren(group.path);
+        const isGroupLoading = this.isGroupLoading(group.path);
+        const isExpanded = expandedGroups
+          ? expandedGroups.has(group.groupKey)
+          : isSubgrouped || hasLoaded || isGroupLoading;
+        if (!isExpanded) return;
+
+        const childCount = isSubgrouped
+          ? this.getGroupSubgroupCount(group.path)
+          : this.getGroupChildCount(group.path, group.childCount);
+        const slotCount = childCount > 0 ? childCount : isGroupLoading && !hasLoaded ? 1 : 0;
+        if (slotCount <= 0) return;
+
+        for (let childIndex = 0; childIndex < slotCount; childIndex++) {
+          if (isSubgrouped) {
+            const subgroup = this.getGroupSubgroupAt(group.path, childIndex);
+            if (subgroup) {
+              appendGroup(subgroup);
+              continue;
+            }
+          } else {
+            const row = this.getGroupChildRowAt(group.path, childIndex);
+            if (row) {
+              entries.push({ row, index: dataIdx++ });
+              continue;
+            }
           }
+          dataIdx += 1;
         }
+      };
+
+      for (const group of this.getRootGroups()) {
+        appendGroup(group);
       }
       return entries;
     }

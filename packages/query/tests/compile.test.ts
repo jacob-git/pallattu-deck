@@ -114,6 +114,8 @@ describe('@pallattu/query safe compilers', () => {
     };
     expect(compileToSql(emptyAst, schema, { dialect: 'postgres' }).sql).toContain('BTRIM("orders"."note"');
     expect(compileToSql(emptyAst, schema, { dialect: 'mysql' }).sql).toContain('CHAR(9)');
-    expect(compileToSql(emptyAst, schema, { dialect: 'sqlite' }).sql).toContain('CHAR(9)');
+    const sqliteSql = compileToSql(emptyAst, schema, { dialect: 'sqlite' }).sql;
+    expect(sqliteSql).toContain('CHAR(9,10');
+    expect(sqliteSql).toContain('8195');
   });
 });

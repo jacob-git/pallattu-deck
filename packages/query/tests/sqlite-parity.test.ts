@@ -30,6 +30,9 @@ const ROWS: TestRow[] = [
   { id: 8, name: 'éclair', code: 'café', status: 'Open', amount: 15, active: 0, createdAt: '2026-03-14T15:00:00.000Z' },
   { id: 9, name: '\t', code: 'tabs', status: 'Pending', amount: null, active: 1, createdAt: '2026-03-12T09:00:00.000Z' },
   { id: 10, name: '\r\n', code: 'crlf', status: 'Closed', amount: 0, active: 0, createdAt: '2026-03-12T10:00:00.000Z' },
+  { id: 11, name: 'STRAẞE', code: 'de-up', status: 'open', amount: 12, active: 1, createdAt: '2026-03-13T10:00:00.000Z' },
+  { id: 12, name: 'straße', code: 'de-low', status: 'open', amount: 18, active: 1, createdAt: '2026-03-13T11:00:00.000Z' },
+  { id: 13, name: '\u2003', code: 'emspace', status: 'Pending', amount: 5, active: 0, createdAt: '2026-03-13T12:00:00.000Z' },
 ];
 
 const SCHEMA_INSENSITIVE: QueryFieldSchema[] = [
@@ -106,7 +109,7 @@ describe('@pallattu/query JS evaluator vs SQLite parity', () => {
       ).toEqual([1, 2]);
       expect(
         assertMatchesSqlite(db, { id: '2', kind: 'rule', field: 'name', operator: 'neq', value: 'north' })
-      ).toEqual([3, 4, 5, 6, 7, 8, 9, 10]);
+      ).toEqual([3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
       expect(
         assertMatchesSqlite(db, { id: '3', kind: 'rule', field: 'code', operator: 'contains', value: 'A_B' })
       ).toEqual([1]);
@@ -121,13 +124,13 @@ describe('@pallattu/query JS evaluator vs SQLite parity', () => {
       ).toEqual([1]);
       expect(
         assertMatchesSqlite(db, { id: '7', kind: 'rule', field: 'code', operator: 'notContains', value: 'a_b' })
-      ).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10]);
+      ).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
       expect(
         assertMatchesSqlite(db, { id: '8', kind: 'rule', field: 'status', operator: 'in', value: ['OPEN', null] })
-      ).toEqual([1, 2, 5, 6, 7, 8]);
+      ).toEqual([1, 2, 5, 6, 7, 8, 11, 12]);
       expect(
         assertMatchesSqlite(db, { id: '9', kind: 'rule', field: 'status', operator: 'notIn', value: ['open'] })
-      ).toEqual([3, 4, 5, 9, 10]);
+      ).toEqual([3, 4, 5, 9, 10, 13]);
     } finally {
       db.close();
     }
@@ -163,7 +166,7 @@ describe('@pallattu/query JS evaluator vs SQLite parity', () => {
           { id: '4', kind: 'rule', field: 'code', operator: 'notContains', value: 'star*q?br[k]' },
           SCHEMA_SENSITIVE
         )
-      ).toEqual([1, 2, 3, 4, 6, 7, 8, 9, 10]);
+      ).toEqual([1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13]);
     } finally {
       db.close();
     }
@@ -187,7 +190,27 @@ describe('@pallattu/query JS evaluator vs SQLite parity', () => {
       ).toEqual([7, 8]);
       expect(
         assertMatchesSqlite(db, { id: 'u5', kind: 'rule', field: 'name', operator: 'neq', value: 'Éclair' })
-      ).toEqual([1, 2, 3, 4, 5, 6, 9, 10]);
+      ).toEqual([1, 2, 3, 4, 5, 6, 9, 10, 11, 12, 13]);
+      // Asymmetric Unicode case folding: STRAẞE / straße
+      expect(
+        assertMatchesSqlite(db, { id: 'u5b', kind: 'rule', field: 'name', operator: 'eq', value: 'straße' })
+      ).toEqual([11, 12]);
+      expect(
+        assertMatchesSqlite(db, { id: 'u5c', kind: 'rule', field: 'name', operator: 'eq', value: 'STRAẞE' })
+      ).toEqual([11, 12]);
+      expect(
+        assertMatchesSqlite(db, { id: 'u5d', kind: 'rule', field: 'name', operator: 'contains', value: 'aß' })
+      ).toEqual([11, 12]);
+      expect(
+        assertMatchesSqlite(db, { id: 'u5e', kind: 'rule', field: 'name', operator: 'startsWith', value: 'straẞ' })
+      ).toEqual([11, 12]);
+      expect(
+        assertMatchesSqlite(
+          db,
+          { id: 'u5f', kind: 'rule', field: 'name', operator: 'eq', value: 'straße' },
+          SCHEMA_SENSITIVE
+        )
+      ).toEqual([12]);
       // Case-sensitive Unicode remains exact
       expect(
         assertMatchesSqlite(
@@ -210,21 +233,21 @@ describe('@pallattu/query JS evaluator vs SQLite parity', () => {
       ).toEqual([4, 7, 10]);
       expect(
         assertMatchesSqlite(db, { id: 'n2', kind: 'rule', field: 'amount', operator: 'lt', value: 10 })
-      ).toEqual([4, 7, 10]);
+      ).toEqual([4, 7, 10, 13]);
       expect(
         assertMatchesSqlite(db, { id: 'n3', kind: 'rule', field: 'amount', operator: 'gte', value: 0 })
-      ).toEqual([1, 2, 3, 4, 6, 8, 10]);
+      ).toEqual([1, 2, 3, 4, 6, 8, 10, 11, 12, 13]);
       expect(
         assertMatchesSqlite(db, { id: 'n4', kind: 'rule', field: 'amount', operator: 'between', value: [-10, 10] })
-      ).toEqual([4, 7, 10]);
+      ).toEqual([4, 7, 10, 13]);
 
-      // Whitespace-only strings (\t, \r\n, spaces, empty string, null)
+      // Whitespace-only strings (\t, \r\n, spaces, em-space \u2003, empty string, null)
       expect(
         assertMatchesSqlite(db, { id: 'e1', kind: 'rule', field: 'name', operator: 'isEmpty' })
-      ).toEqual([4, 5, 6, 9, 10]);
+      ).toEqual([4, 5, 6, 9, 10, 13]);
       expect(
         assertMatchesSqlite(db, { id: 'e2', kind: 'rule', field: 'name', operator: 'isNotEmpty' })
-      ).toEqual([1, 2, 3, 7, 8]);
+      ).toEqual([1, 2, 3, 7, 8, 11, 12]);
     } finally {
       db.close();
     }
@@ -235,25 +258,25 @@ describe('@pallattu/query JS evaluator vs SQLite parity', () => {
     try {
       expect(
         assertMatchesSqlite(db, { id: '1', kind: 'rule', field: 'name', operator: 'isEmpty' })
-      ).toEqual([4, 5, 6, 9, 10]);
+      ).toEqual([4, 5, 6, 9, 10, 13]);
       expect(
         assertMatchesSqlite(db, { id: '2', kind: 'rule', field: 'name', operator: 'isNotEmpty' })
-      ).toEqual([1, 2, 3, 7, 8]);
+      ).toEqual([1, 2, 3, 7, 8, 11, 12]);
       expect(
         assertMatchesSqlite(db, { id: '3', kind: 'rule', field: 'amount', operator: 'isEmpty' })
       ).toEqual([5, 9]);
       expect(
         assertMatchesSqlite(db, { id: '4', kind: 'rule', field: 'active', operator: 'eq', value: true })
-      ).toEqual([1, 3, 6, 7, 9]);
+      ).toEqual([1, 3, 6, 7, 9, 11, 12]);
       expect(
         assertMatchesSqlite(db, { id: '5', kind: 'rule', field: 'amount', operator: 'between', value: [75, 250] })
       ).toEqual([1, 2, 6]);
       expect(
         assertMatchesSqlite(db, { id: '6', kind: 'rule', field: 'createdAt', operator: 'relativeDate', value: 'last_7_days' })
-      ).toEqual([1, 2, 4, 6, 7, 8, 9, 10]);
+      ).toEqual([1, 2, 4, 6, 7, 8, 9, 10, 11, 12, 13]);
       expect(
         assertMatchesSqlite(db, { id: '7', kind: 'rule', field: 'amount', operator: 'gt', value: 100, not: true })
-      ).toEqual([1, 4, 5, 6, 7, 8, 9, 10]);
+      ).toEqual([1, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
       expect(
         assertMatchesSqlite(db, {
           id: 'g1',
@@ -265,7 +288,7 @@ describe('@pallattu/query JS evaluator vs SQLite parity', () => {
             { id: 'r2', kind: 'rule', field: 'name', operator: 'eq', value: 'north' },
           ],
         })
-      ).toEqual([4, 5, 6, 7, 8, 9, 10]);
+      ).toEqual([4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
     } finally {
       db.close();
     }

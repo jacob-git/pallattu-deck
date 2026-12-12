@@ -15,6 +15,7 @@ import { computeTableFindMatches, syncTableFindStatusText } from './table-find.j
 import {
   findTableDataRowByKey,
   formatTableCount,
+  getTableRemoteLoadedEntries,
   getTableRowSelectionMode,
   getTableTotalMatchingRows,
   getTableVisibleColumns,
@@ -65,7 +66,7 @@ function buildRowByKeyIndex(rt: TableRuntime): Map<string, { row: TableRow; inde
     }
     return byKey;
   }
-  for (const entry of rt.remoteModel.getLoadedRowEntries()) {
+  for (const entry of getTableRemoteLoadedEntries(rt)) {
     const rk = getTableRowKey(rt.options, entry.row, entry.index);
     if (!byKey.has(rk)) byKey.set(rk, entry);
   }
@@ -88,7 +89,7 @@ function resolveMatchingRowIndex(
 function countLoadedSelectableNonExcluded(rt: TableRuntime): number {
   if (!rt.remoteModel) return 0;
   let count = 0;
-  for (const entry of rt.remoteModel.getLoadedRowEntries()) {
+  for (const entry of getTableRemoteLoadedEntries(rt)) {
     if (!isTableRowSelectable(rt, entry.row, entry.index)) continue;
     if (!rt.excludedRowKeys.has(getTableRowKey(rt.options, entry.row, entry.index))) {
       count += 1;
@@ -161,7 +162,7 @@ export function enforceTableSelectionRules(rt: TableRuntime): void {
       rt.selectionMode = 'explicit';
       rt.selectedRowKeys.clear();
       rt.excludedRowKeys.clear();
-      for (const entry of rt.remoteModel.getLoadedRowEntries()) {
+      for (const entry of getTableRemoteLoadedEntries(rt)) {
         if (!isTableRowSelectable(rt, entry.row, entry.index)) continue;
         const rk = getTableRowKey(rt.options, entry.row, entry.index);
         if (!priorExclusions.has(rk)) {
@@ -345,7 +346,7 @@ export function selectAllTableMatching(rt: TableRuntime, hooks: TableCoordinator
   rt.selectedRowKeys.clear();
   if (hasUnsafeRemoteEligibility(rt) && rt.remoteModel) {
     rt.selectionMode = 'explicit';
-    for (const entry of rt.remoteModel.getLoadedRowEntries()) {
+    for (const entry of getTableRemoteLoadedEntries(rt)) {
       if (!isTableRowSelectable(rt, entry.row, entry.index)) continue;
       rt.selectedRowKeys.add(getTableRowKey(rt.options, entry.row, entry.index));
     }
@@ -479,7 +480,7 @@ export function getTableSelectedRows(rt: TableRuntime, enforce = true): TableRow
   if (rt.selectionMode === 'allMatching') {
     if (rt.remoteModel) {
       const selected: TableRow[] = [];
-      for (const entry of rt.remoteModel.getLoadedRowEntries()) {
+      for (const entry of getTableRemoteLoadedEntries(rt)) {
         if (!isTableRowSelectable(rt, entry.row, entry.index)) continue;
         if (!rt.excludedRowKeys.has(getTableRowKey(rt.options, entry.row, entry.index))) {
           selected.push(entry.row);
@@ -497,7 +498,7 @@ export function getTableSelectedRows(rt: TableRuntime, enforce = true): TableRow
   if (rt.selectedRowKeys.size === 0) return [];
   if (rt.remoteModel) {
     const selected: TableRow[] = [];
-    for (const entry of rt.remoteModel.getLoadedRowEntries()) {
+    for (const entry of getTableRemoteLoadedEntries(rt)) {
       if (!isTableRowSelectable(rt, entry.row, entry.index)) continue;
       if (rt.selectedRowKeys.has(getTableRowKey(rt.options, entry.row, entry.index))) {
         selected.push(entry.row);

@@ -18,6 +18,7 @@ import {
   getTableDragColWidth,
   getTableLayoutPins,
   getTableOverscan,
+  getTableRemoteLoadedEntries,
   getTableRowHeight,
   getTableRowSelectionMode,
   getTableSelectColWidth,
@@ -277,9 +278,12 @@ export function renderTableHeaderUi(rt: TableRuntime, hooks: TableCoordinatorHoo
   rt.lastObservedHeight = rt.dom.scrollerEl.clientHeight;
   const visibleCols = getTableVisibleColumns(rt);
   const pins = getTableLayoutPins(rt);
-  const sourceIndexMap = rt.remoteModel
-    ? null
-    : new Map(rt.options.rows.map((row, idx) => [row, idx] as const));
+  let sourceIndexMap: Map<TableRow, number> | null = null;
+  if (rt.options.selectable) {
+    sourceIndexMap = rt.remoteModel
+      ? new Map(getTableRemoteLoadedEntries(rt).map((entry) => [entry.row, entry.index] as const))
+      : new Map(rt.options.rows.map((row, idx) => [row, idx] as const));
+  }
   renderTableHeaderSection({
     options: rt.options,
     messages: rt.messages,
