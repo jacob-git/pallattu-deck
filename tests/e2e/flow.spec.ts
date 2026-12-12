@@ -513,7 +513,39 @@ test.describe('Standalone PallattuFlow E2E & WCAG 2.2 AA (@pallattu/flow)', () =
       4.5
     );
 
-    // 5. Split Flow API documentation sidebar entries
+    // 5. Dedicated Class Diagram page (stereotypes, members, UML markers, dark contrast)
+    await page.goto('http://127.0.0.1:4173/#example/standalone-flow-class');
+    const classCard = page.locator('#standalone-flow-class');
+    await classCard.locator('#flow-dsl-canvas-class .pf-root').waitFor();
+    await expect(classCard.locator('.pf-node[data-shape="class"]')).toHaveCount(4);
+    await expect(classCard.locator('.pf-class-stereotype').first()).toContainText('<<');
+    await expect(classCard.locator('.pf-class-member[data-static="true"]')).toHaveCount(1);
+    await expect(classCard.locator('.pf-edge-group[data-marker-start="openTriangle"]')).toHaveCount(1);
+    await expect(classCard.locator('.pf-edge-group[data-marker-end="openTriangle"]')).toHaveCount(1);
+    await expect(classCard.locator('.pf-edge-group[data-marker-start="diamond"]')).toHaveCount(1);
+    await expectContrastAtLeast(
+      classCard.locator('.pf-node[data-shape="class"] .pf-class-member-name').first(),
+      4.5
+    );
+
+    // 6. Dedicated System Architecture page (subtitles & groups)
+    await page.goto('http://127.0.0.1:4173/#example/standalone-flow-architecture');
+    const archCard = page.locator('#standalone-flow-architecture');
+    await archCard.locator('#flow-dsl-canvas-architecture .pf-root').waitFor();
+    await expect(archCard.locator('.pf-group')).toHaveCount(2);
+    await expect(archCard.locator('.pf-node-subtitle')).toHaveCount(4);
+    await expect(archCard.locator('#flow-dsl-status-architecture')).toContainText('Parsed architecture diagram');
+
+    // 7. Dedicated Mindmap Tree page (DSL & JSON round-trip)
+    await page.goto('http://127.0.0.1:4173/#example/standalone-flow-mindmap');
+    const mindCard = page.locator('#standalone-flow-mindmap');
+    await mindCard.locator('#flow-dsl-canvas-mindmap .pf-root').waitFor();
+    await expect(mindCard.locator('.pf-node')).toHaveCount(9);
+    await expect(mindCard.locator('.pf-edge-group[data-marker-end="none"]')).toHaveCount(8);
+    await mindCard.locator('#btn-flow-tab-json-mindmap').click();
+    expect(await mindCard.locator('#flow-dsl-input-mindmap').inputValue()).toContain('"schemaVersion": 1');
+
+    // 8. Split Flow API documentation sidebar entries
     const flowSidebar = page.locator('.sidebar-product-panel[data-sidebar-product="flow"]');
     await flowSidebar.locator('button[data-doc="flow-shapes-edges-api"]').click();
     await expect(page.locator('#docs-content-root h2')).toHaveText('Diagram Shapes & Edge Markers');

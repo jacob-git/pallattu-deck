@@ -664,6 +664,49 @@ export function renderFlowCanvas(dom: FlowDomHandles, ctx: FlowRenderContext): v
         fieldsList.appendChild(row);
       }
       card.appendChild(fieldsList);
+    } else if (shape === 'class') {
+      const header = doc.createElement('div');
+      header.className = 'pf-class-header';
+      if (node.stereotype) {
+        const stereoEl = doc.createElement('div');
+        stereoEl.className = 'pf-class-stereotype';
+        stereoEl.textContent = `<<${node.stereotype}>>`;
+        header.appendChild(stereoEl);
+      }
+      const titleEl = doc.createElement('div');
+      titleEl.className = 'pf-node-title';
+      titleEl.textContent = node.label;
+      header.appendChild(titleEl);
+      card.appendChild(header);
+
+      const renderMemberList = (
+        members: NonNullable<FlowNode['attributes']>,
+        isMethod: boolean
+      ): void => {
+        if (members.length === 0) return;
+        const section = doc.createElement('div');
+        section.className = 'pf-class-section';
+        for (const mem of members) {
+          const row = doc.createElement('div');
+          row.className = 'pf-class-member';
+          if (mem.static) row.dataset.static = 'true';
+          const vis = doc.createElement('span');
+          vis.className = 'pf-class-vis';
+          vis.textContent = mem.visibility ?? '+';
+          row.appendChild(vis);
+
+          const nameSpan = doc.createElement('span');
+          nameSpan.className = 'pf-class-member-name';
+          const sig = isMethod ? `${mem.name}(${mem.params ?? ''})` : mem.name;
+          nameSpan.textContent = mem.type ? `${sig}: ${mem.type}` : sig;
+          row.appendChild(nameSpan);
+          section.appendChild(row);
+        }
+        card.appendChild(section);
+      };
+
+      renderMemberList(node.attributes ?? [], false);
+      renderMemberList(node.methods ?? [], true);
     } else {
       const content = doc.createElement('div');
       content.className = 'pf-node-content';
@@ -672,6 +715,13 @@ export function renderFlowCanvas(dom: FlowDomHandles, ctx: FlowRenderContext): v
       titleEl.className = 'pf-node-title';
       titleEl.textContent = node.label;
       content.appendChild(titleEl);
+
+      if (node.subtitle) {
+        const subEl = doc.createElement('div');
+        subEl.className = 'pf-node-subtitle';
+        subEl.textContent = node.subtitle;
+        content.appendChild(subEl);
+      }
 
       if (node.type || node.locked) {
         const metaEl = doc.createElement('div');

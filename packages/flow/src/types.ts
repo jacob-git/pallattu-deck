@@ -14,13 +14,24 @@ export type FlowNodeShape =
   | 'cylinder'
   | 'hexagon'
   | 'circle'
-  | 'entity';
+  | 'entity'
+  | 'class';
 
 export interface FlowEntityField {
   name: string;
   type?: string;
   key?: 'PK' | 'FK' | 'UK';
   nullable?: boolean;
+}
+
+export type FlowClassVisibility = '+' | '-' | '#' | '~';
+
+export interface FlowClassMember {
+  name: string;
+  type?: string;
+  params?: string;
+  visibility?: FlowClassVisibility;
+  static?: boolean;
 }
 
 export type FlowEdgeLineStyle = 'solid' | 'dashed' | 'dotted';
@@ -31,7 +42,9 @@ export type FlowEdgeMarker =
   | 'none'
   | 'arrow'
   | 'openArrow'
+  | 'openTriangle'
   | 'diamond'
+  | 'openDiamond'
   | 'circle'
   | 'one'
   | 'many'
@@ -50,9 +63,13 @@ export interface FlowPort {
 export interface FlowNode {
   id: string;
   label: string;
+  subtitle?: string;
   type?: string;
   shape?: FlowNodeShape;
+  stereotype?: string;
   fields?: FlowEntityField[];
+  attributes?: FlowClassMember[];
+  methods?: FlowClassMember[];
   color?: string;
   x: number;
   y: number;

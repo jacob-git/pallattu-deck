@@ -402,12 +402,14 @@ const FLOW_CSS = `
 .pf-node[data-shape="stadium"] .pf-node-content {
   align-items: center;
 }
-.pf-node[data-shape="entity"] {
+.pf-node[data-shape="entity"],
+.pf-node[data-shape="class"] {
   padding: 0;
   justify-content: flex-start;
   overflow: visible;
 }
-.pf-entity-header {
+.pf-entity-header,
+.pf-class-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -417,6 +419,58 @@ const FLOW_CSS = `
   border-bottom: 1px solid var(--pf-border);
   border-radius: 7px 7px 0 0;
   min-height: 32px;
+}
+.pf-class-header {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 2px;
+}
+.pf-class-stereotype {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--pf-text-muted);
+  letter-spacing: 0.01em;
+}
+.pf-class-section {
+  display: flex;
+  flex-direction: column;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--pf-border);
+}
+.pf-class-section:last-of-type {
+  border-bottom: none;
+}
+.pf-class-member {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 10px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11px;
+  line-height: 1.4;
+  min-height: 20px;
+  color: var(--pf-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pf-class-member[data-static="true"] .pf-class-member-name {
+  text-decoration: underline;
+}
+.pf-class-vis {
+  font-weight: 700;
+  color: var(--pf-text-muted);
+  min-width: 10px;
+  text-align: center;
+}
+.pf-node-subtitle {
+  font-size: 11px;
+  color: var(--pf-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .pf-entity-fields {
   display: flex;

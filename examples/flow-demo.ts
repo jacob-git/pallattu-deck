@@ -275,6 +275,55 @@ entity payments "Payments" {
 customers ||--o{ invoices : places
 invoices ||--o| payments : settles`;
 
+const CLASS_DSL = `class LR
+class OrderRepo <<interface>> {
+  + findById(id: uuid): Order
+  + save(order: Order): void
+}
+class BaseService <<abstract>> {
+  # logger: Logger
+  + health(): boolean
+}
+class OrderService <<service>> {
+  - repo: OrderRepo
+  + static version: string
+  + submit(orderId: uuid): boolean
+}
+class LineItem {
+  + sku: string
+  + quantity: number
+}
+
+BaseService <|-- OrderService : extends
+OrderService ..|> OrderRepo : implements
+OrderService *-- LineItem : owns`;
+
+const ARCHITECTURE_DSL = `architecture LR
+group edge "Edge & API" {
+  cdn([CDN | Edge Cache])::network
+  api[API Gateway | Node.js / REST]::service
+}
+group core "Core Services" {
+  worker{{Worker Pool | Queue Consumers}}::compute
+  pg[(Primary DB | PostgreSQL 16)]::storage
+}
+
+cdn --> api
+api -->|SQL| pg
+api -.->|jobs| worker
+worker --> pg`;
+
+const MINDMAP_DSL = `mindmap LR
+root([Pallattu Platform])
+  Data & Query
+    Filtering
+    Aggregations
+    SQL Compiler
+  Visual Canvas
+    Flowcharts
+    Class & ER
+    Architecture`;
+
 interface DualFormatCardSpec {
   hostId: string;
   key: string;
@@ -583,6 +632,36 @@ export function initStandaloneFlow(): void {
       label: 'ER Schema Diagram',
       kind: 'er',
       initialDsl: ER_DSL,
+    },
+    allFlows
+  );
+  mountDualFormatFlowCard(
+    {
+      hostId: 'standalone-flow-class',
+      key: 'class',
+      label: 'Class Diagram',
+      kind: 'class',
+      initialDsl: CLASS_DSL,
+    },
+    allFlows
+  );
+  mountDualFormatFlowCard(
+    {
+      hostId: 'standalone-flow-architecture',
+      key: 'architecture',
+      label: 'System Architecture',
+      kind: 'architecture',
+      initialDsl: ARCHITECTURE_DSL,
+    },
+    allFlows
+  );
+  mountDualFormatFlowCard(
+    {
+      hostId: 'standalone-flow-mindmap',
+      key: 'mindmap',
+      label: 'Mindmap Tree',
+      kind: 'mindmap',
+      initialDsl: MINDMAP_DSL,
     },
     allFlows
   );

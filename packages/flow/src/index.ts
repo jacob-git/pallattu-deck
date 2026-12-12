@@ -1,6 +1,8 @@
 export type {
   FlowAutoLayoutOptions,
   FlowAutoLayoutResult,
+  FlowClassMember,
+  FlowClassVisibility,
   FlowEdge,
   FlowEdgeLineStyle,
   FlowEdgeMarker,
@@ -56,7 +58,7 @@ export {
   computeGroupBounds,
 } from './layout.js';
 
-export { resolveNodeSize, sanitizeFlowColor } from './shapes.js';
+export { resolveClassNodeLayout, resolveNodeSize, sanitizeFlowColor } from './shapes.js';
 
 export {
   resolvePortAnchor,

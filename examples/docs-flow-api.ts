@@ -116,10 +116,12 @@ const restored = parseFlowConfig(json);`,
     category: 'API Reference',
     parentTitle: 'Flow API',
     summary:
-      'Configure 8 node shapes (including structured ER entity cards with PK/FK/UK fields), sanitized accent colors, edge line styles, stroke widths, 9 endpoint markers, and cardinality labels.',
+      'Configure 9 node shapes (including ER entity cards and UML class cards with stereotypes, attributes, and methods), subtitles, sanitized accent colors, edge line styles, stroke widths, 11 endpoint markers, and cardinality labels.',
     keywords: [
       'FlowNodeShape',
       'FlowEntityField',
+      'FlowClassMember',
+      'FlowClassVisibility',
       'FlowEdgeLineStyle',
       'FlowEdgeStrokeWidth',
       'FlowEdgeMarker',
@@ -129,6 +131,9 @@ const restored = parseFlowConfig(json);`,
       'cylinder',
       'hexagon',
       'entity',
+      'class',
+      'openTriangle',
+      'openDiamond',
     ],
     sections: [
       {
@@ -178,11 +183,12 @@ const flow = new PallattuFlow(document.getElementById('flow')!, {
           },
         ],
         apiRows: [
-          { name: 'shape', type: "'rect' | 'rounded' | 'stadium' | 'diamond' | 'cylinder' | 'hexagon' | 'circle' | 'entity'", description: 'Selects node geometry in both interactive DOM/SVG canvas and standalone SVG export.' },
-          { name: 'fields / color', type: 'FlowEntityField[] / string', description: 'Renders PK/FK/UK badges and nullable field types inside entity nodes, plus sanitized hex/rgb/hsl/CSS-var stroke accents.' },
-          { name: 'resolveNodeSize() / sanitizeFlowColor()', type: 'Functions', description: 'Computes field-aware bounds for entity cards and validates CSS/SVG color strings safely.' },
+          { name: 'shape', type: "'rect' | 'rounded' | 'stadium' | 'diamond' | 'cylinder' | 'hexagon' | 'circle' | 'entity' | 'class'", description: 'Selects node geometry in both interactive DOM/SVG canvas and standalone SVG export.' },
+          { name: 'fields / subtitle / color', type: 'FlowEntityField[] / string', description: 'Renders PK/FK/UK badges inside entity nodes, secondary subtitles under node labels, and sanitized hex/rgb/hsl/CSS-var stroke accents.' },
+          { name: 'stereotype / attributes / methods', type: 'string / FlowClassMember[]', description: 'Renders UML class compartments with visibility (+, -, #, ~), parameters, return types, and static underlining.' },
+          { name: 'resolveNodeSize() / sanitizeFlowColor()', type: 'Functions', description: 'Computes field- and member-aware bounds for entity/class cards and validates CSS/SVG color strings safely.' },
           { name: 'lineStyle / strokeWidth', type: "'solid' | 'dashed' | 'dotted' / 'normal' | 'thick'", description: 'Controls SVG dash pattern and stroke weight per edge.' },
-          { name: 'markerStart / markerEnd / sourceLabel / targetLabel', type: 'FlowEdgeMarker / string', description: 'Supports none, arrow, openArrow, diamond, circle, one, many, zeroOrOne, and zeroOrMany markers plus endpoint labels.' },
+          { name: 'markerStart / markerEnd / sourceLabel / targetLabel', type: 'FlowEdgeMarker / string', description: 'Supports none, arrow, openArrow, openTriangle, diamond, openDiamond, circle, one, many, zeroOrOne, and zeroOrMany markers plus endpoint labels.' },
         ],
       },
     ],
@@ -227,8 +233,8 @@ const flow = new PallattuFlow(document.getElementById('flow')!, {
     category: 'API Reference',
     parentTitle: 'Flow API',
     summary:
-      'Optional zero-dependency declarative text-to-graph parser and serializer for flowcharts, state machines, and ER schemas, tree-shaken into its own subpath.',
-    keywords: ['dsl', 'parseFlowDsl', 'serializeFlowDsl', 'FlowDslError', 'flowchart', 'state', 'er', 'entity'],
+      'Optional zero-dependency declarative text-to-graph parser and serializer for flowcharts, state machines, ER schemas, UML class diagrams, system architectures, and mindmaps, tree-shaken into its own subpath.',
+    keywords: ['dsl', 'parseFlowDsl', 'serializeFlowDsl', 'FlowDslError', 'flowchart', 'state', 'er', 'entity', 'class', 'architecture', 'mindmap'],
     sections: [
       {
         id: 'flow-dsl-quickstart',
@@ -293,16 +299,49 @@ const state = parseFlowDsl(\`
   approved --> [*]
 \`);`,
           },
+          {
+            label: 'Class, Arch & Mindmap',
+            language: 'ts',
+            content: `import { parseFlowDsl } from '@pallattu/flow/dsl';
+
+const cls = parseFlowDsl(\`
+  class LR
+  class OrderService <<service>> {
+    - repo: OrderRepo
+    + submit(orderId: uuid): boolean
+  }
+  class BaseService
+  BaseService <|-- OrderService : extends
+\`);
+
+const arch = parseFlowDsl(\`
+  architecture LR
+  group core "Core" {
+    api[API Gateway | Node.js / REST]
+    db[(Primary DB | PostgreSQL)]
+  }
+  api -->|SQL| db
+\`);
+
+const mind = parseFlowDsl(\`
+  mindmap LR
+  root([Product Roadmap])
+    Data Engine
+      Filtering
+    Visual Canvas
+      Class Diagrams
+\`);`,
+          },
         ],
       },
       {
         id: 'flow-dsl-exports',
         heading: 'DSL Exports & Supported Subset',
         paragraphs: [
-          'Supports flow/flowchart/graph, state, and er headers (LR, RL, TB, TD, BT), comments (%%, #, //), brace groups and subgraph...end blocks, node shapes ([] rect, () rounded, ([]) stadium, {} diamond, [()] cylinder, {{}} hexagon, (()) circle, entity blocks), chained edges (-->, ---, -.->, -.-, ==>, ===, ..>, ..., <--> , <==>, <-.->, --o, --*), inline pipe/arrow/colon labels, and ER cardinality connectors (||, |o, }|, }o).',
+          'Supports flow/flowchart/graph, state, er, class, arch/architecture, and mindmap headers (LR, RL, TB, TD, BT), comments (%%, #, //), brace groups and subgraph...end blocks, node shapes ([] rect, () rounded, ([]) stadium, {} diamond, [()] cylinder, {{}} hexagon, (()) circle, entity blocks, class blocks with stereotypes and visibility), Title | Subtitle splits, chained edges (-->, ---, -.->, -.-, ==>, ===, ..>, ..., <-->, <==>, <-.->, --o, --*, --|>, <|.., ..|>, <|--, *--, o--), inline pipe/arrow/colon labels, ER cardinality connectors (||, |o, }|, }o), and indented mindmap trees.',
         ],
         apiRows: [
-          { name: 'parseFlowDsl(source, options?)', type: 'Function', description: 'Parses flow, state, or ER DSL text into a validated FlowGraphConfig and runs group-aware auto-layout by default.' },
+          { name: 'parseFlowDsl(source, options?)', type: 'Function', description: 'Parses flow, state, er, class, architecture, or mindmap DSL text into a validated FlowGraphConfig and runs group-aware auto-layout by default.' },
           { name: 'serializeFlowDsl(config, options?)', type: 'Function', description: 'Serializes a FlowGraphConfig back into canonical Pallattu Flow DSL text with round-trip fidelity.' },
           { name: 'FlowDslError', type: 'Error Class', description: 'Typed parse error exposing line, column, and machine-readable code (UNCLOSED_BLOCK, SELF_LOOP, DUPLICATE_EDGE, etc.).' },
         ],

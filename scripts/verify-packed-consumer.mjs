@@ -2519,7 +2519,14 @@ if (laidOut.layers.length !== 2 || routed.length !== 1 || restored.nodes.length 
 }
 const dslParsed = parseFlowDsl('flow LR\\na([Start]) --> b{Check}');
 const dslOut = serializeFlowDsl(dslParsed.config);
-if (dslParsed.config.nodes.length !== 2 || !dslOut.includes('-->')) {
+const classParsed = parseFlowDsl('class LR\\nclass Svc <<service>> {\\n  + run(): void\\n}\\nclass Base {\\n}\\nSvc --|> Base');
+const mindParsed = parseFlowDsl('mindmap LR\\nRoot\\n  Branch A\\n  Branch B');
+if (
+  dslParsed.config.nodes.length !== 2 ||
+  !dslOut.includes('-->') ||
+  classParsed.kind !== 'class' ||
+  mindParsed.config.edges.length !== 2
+) {
   throw new Error('ESM @pallattu/flow/dsl round-trip failed');
 }
 `

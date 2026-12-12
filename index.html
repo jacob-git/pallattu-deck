@@ -2121,6 +2121,9 @@
             <button type="button" class="sidebar-item" data-tab-jump="flow" data-scroll-target="standalone-flow-dsl-flowchart">Flowchart Diagram</button>
             <button type="button" class="sidebar-item" data-tab-jump="flow" data-scroll-target="standalone-flow-dsl-state">State Machine Diagram</button>
             <button type="button" class="sidebar-item" data-tab-jump="flow" data-scroll-target="standalone-flow-dsl-er">ER Schema Diagram</button>
+            <button type="button" class="sidebar-item" data-tab-jump="flow" data-scroll-target="standalone-flow-class">Class Diagram</button>
+            <button type="button" class="sidebar-item" data-tab-jump="flow" data-scroll-target="standalone-flow-architecture">System Architecture</button>
+            <button type="button" class="sidebar-item" data-tab-jump="flow" data-scroll-target="standalone-flow-mindmap">Mindmap Tree</button>
             <button type="button" class="sidebar-item" data-tab-jump="flow" data-scroll-target="standalone-flow-wc">&lt;pallattu-flow&gt; Element</button>
 
             <div class="sidebar-heading" style="margin-top:12px;"><span>Documentation</span><code>Flow API</code></div>
@@ -2807,12 +2810,12 @@
                 <span class="hero-eyebrow">Zero Runtime Dependencies · @pallattu/flow</span>
                 <h1>Visual Node &amp; Flow Canvas</h1>
                 <p>
-                  Build interactive node editors, ETL pipelines, state machines, and ER schema diagrams with 8 node shapes, typed port compatibility, group-aware hierarchical auto-layout, orthogonal/Bezier routing, and optional two-way text parsing via <code>@pallattu/flow/dsl</code>.
+                  Build interactive node editors, ETL pipelines, state machines, ER schemas, UML class diagrams, system architectures, and mindmaps with 9 node shapes, typed port compatibility, group-aware hierarchical auto-layout, and optional two-way text parsing via <code>@pallattu/flow/dsl</code>.
                 </p>
                 <div class="hero-frameworks">
-                  <span class="hero-fw-badge">@pallattu/flow (26.5 kB gzip)</span>
-                  <span class="hero-fw-badge">@pallattu/flow/dsl (10.1 kB gzip)</span>
-                  <span class="hero-fw-badge">8 Shapes &amp; ER Fields</span>
+                  <span class="hero-fw-badge">@pallattu/flow (27.9 kB gzip)</span>
+                  <span class="hero-fw-badge">@pallattu/flow/dsl (12.4 kB gzip)</span>
+                  <span class="hero-fw-badge">9 Shapes, Class &amp; ER</span>
                   <span class="hero-fw-badge">&lt;pallattu-flow&gt;</span>
                 </div>
                 <div class="hero-ctas">
@@ -2824,11 +2827,11 @@
               </div>
               <div class="hero-metrics">
                 <div class="metric-chip">
-                  <div class="metric-val">26.5 kB</div>
+                  <div class="metric-val">27.9 kB</div>
                   <div class="metric-lbl">Core ESM gzipped</div>
                 </div>
                 <div class="metric-chip">
-                  <div class="metric-val">10.1 kB</div>
+                  <div class="metric-val">12.4 kB</div>
                   <div class="metric-lbl">Optional /dsl subpath</div>
                 </div>
                 <div class="metric-chip">
@@ -4486,6 +4489,48 @@ const table = new PallattuTable(document.querySelector('#table')!, {
             </div>
           </div>
           <div id="standalone-flow-dsl-er"></div>
+        </div>
+
+        <div class="demo-card" style="margin-bottom:16px;">
+          <div class="demo-card-header">
+            <div>
+              <h2>Class Diagram</h2>
+              <p class="demo-card-subtitle">UML class cards with stereotypes, visibility (+, -, #, ~), static members, and inheritance/realization/composition/aggregation markers editable in Flow DSL or JSON.</p>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="demo-btn" data-doc="flow-shapes-edges-api">Class &amp; Shapes Docs →</button>
+              <span class="badge">Flow DSL | JSON</span>
+            </div>
+          </div>
+          <div id="standalone-flow-class"></div>
+        </div>
+
+        <div class="demo-card" style="margin-bottom:16px;">
+          <div class="demo-card-header">
+            <div>
+              <h2>System Architecture</h2>
+              <p class="demo-card-subtitle">Multi-tier service and container topology with technology subtitles, group boundaries, and typed routing editable in Flow DSL or JSON.</p>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="demo-btn" data-doc="flow-dsl-api">Flow DSL Docs →</button>
+              <span class="badge">Flow DSL | JSON</span>
+            </div>
+          </div>
+          <div id="standalone-flow-architecture"></div>
+        </div>
+
+        <div class="demo-card" style="margin-bottom:16px;">
+          <div class="demo-card-header">
+            <div>
+              <h2>Mindmap Tree</h2>
+              <p class="demo-card-subtitle">Indented hierarchy parsing and branch layout for product roadmaps and topic trees editable in Flow DSL or JSON.</p>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="demo-btn" data-doc="flow-dsl-api">Flow DSL Docs →</button>
+              <span class="badge">Flow DSL | JSON</span>
+            </div>
+          </div>
+          <div id="standalone-flow-mindmap"></div>
         </div>
 
         <div class="demo-card">

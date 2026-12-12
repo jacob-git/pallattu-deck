@@ -19,6 +19,7 @@ const EDGE_LINE_STYLE_SET = new Set<string>(VALID_FLOW_EDGE_LINE_STYLES);
 const EDGE_STROKE_WIDTH_SET = new Set<string>(VALID_FLOW_EDGE_STROKE_WIDTHS);
 const EDGE_MARKER_SET = new Set<string>(VALID_FLOW_EDGE_MARKERS);
 const ENTITY_KEY_SET = new Set<string>(['PK', 'FK', 'UK']);
+const CLASS_VIS_SET = new Set<string>(['+', '-', '#', '~']);
 
 export function detectFlowCycles(
   nodes: readonly FlowNode[],
@@ -203,6 +204,39 @@ export function validateFlowGraph(
           if (field.nullable !== undefined && typeof field.nullable !== 'boolean') {
             issues.push({ path: `nodes[${i}].fields[${f}].nullable`, code: 'INVALID_FIELD', message: `Field "${field.name}" nullable must be a boolean.` });
           }
+        }
+      }
+    }
+    if (node.subtitle !== undefined && typeof node.subtitle !== 'string') {
+      issues.push({ path: `nodes[${i}].subtitle`, code: 'INVALID_FIELD', message: `Node "${node.id}" subtitle must be a string.` });
+    }
+    if (node.stereotype !== undefined && typeof node.stereotype !== 'string') {
+      issues.push({ path: `nodes[${i}].stereotype`, code: 'INVALID_FIELD', message: `Node "${node.id}" stereotype must be a string.` });
+    }
+    for (const memberKind of ['attributes', 'methods'] as const) {
+      const members = node[memberKind];
+      if (members === undefined) continue;
+      if (!Array.isArray(members)) {
+        issues.push({ path: `nodes[${i}].${memberKind}`, code: 'INVALID_MEMBER', message: `Node "${node.id}" ${memberKind} must be an array.` });
+        continue;
+      }
+      for (let m = 0; m < members.length; m++) {
+        const mem = members[m];
+        if (!mem || typeof mem !== 'object' || typeof mem.name !== 'string' || !mem.name.trim()) {
+          issues.push({ path: `nodes[${i}].${memberKind}[${m}].name`, code: 'INVALID_MEMBER', message: `Member at index ${m} requires a non-empty name.` });
+          continue;
+        }
+        if (mem.visibility !== undefined && !CLASS_VIS_SET.has(mem.visibility)) {
+          issues.push({ path: `nodes[${i}].${memberKind}[${m}].visibility`, code: 'INVALID_MEMBER', message: `Member "${mem.name}" visibility must be +, -, #, or ~.` });
+        }
+        if (mem.type !== undefined && typeof mem.type !== 'string') {
+          issues.push({ path: `nodes[${i}].${memberKind}[${m}].type`, code: 'INVALID_MEMBER', message: `Member "${mem.name}" type must be a string.` });
+        }
+        if (mem.params !== undefined && typeof mem.params !== 'string') {
+          issues.push({ path: `nodes[${i}].${memberKind}[${m}].params`, code: 'INVALID_MEMBER', message: `Member "${mem.name}" params must be a string.` });
+        }
+        if (mem.static !== undefined && typeof mem.static !== 'boolean') {
+          issues.push({ path: `nodes[${i}].${memberKind}[${m}].static`, code: 'INVALID_MEMBER', message: `Member "${mem.name}" static must be a boolean.` });
         }
       }
     }

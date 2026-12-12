@@ -3,6 +3,7 @@ import { resolvePortAnchor, routeAllFlowEdges } from './routing.js';
 import {
   buildEdgeMarkerSvgDefs,
   buildNodeShapeSvgElements,
+  resolveClassNodeLayout,
   resolveNodeSize,
   sanitizeFlowColor,
   strokeDashArrayForLineStyle,
@@ -155,9 +156,29 @@ export function buildFlowSvgMarkup(
     const strokeColor = sanitizeFlowColor(node.color) ?? colors.nodeBorder;
     const dashAttr = node.locked ? '5 3' : undefined;
 
+    let dividerOffsets: number[] | undefined;
+    if (shape === 'class') {
+      const clsLayout = resolveClassNodeLayout(node);
+      dividerOffsets = [clsLayout.headerHeight];
+      if (clsLayout.attrHeight > 0 && clsLayout.methodHeight > 0) {
+        dividerOffsets.push(clsLayout.headerHeight + clsLayout.attrHeight);
+      }
+    }
+
     parts.push(
       `<g data-node-id="${escapeXml(node.id)}" data-shape="${escapeXml(shape)}">` +
-        buildNodeShapeSvgElements(shape, node.x, node.y, nw, nh, colors.nodeBg, strokeColor, 1.5, dashAttr)
+        buildNodeShapeSvgElements(
+          shape,
+          node.x,
+          node.y,
+          nw,
+          nh,
+          colors.nodeBg,
+          strokeColor,
+          1.5,
+          dashAttr,
+          dividerOffsets
+        )
     );
 
     if (shape === 'entity') {
@@ -179,12 +200,49 @@ export function buildFlowSvgMarkup(
           );
         }
       }
+    } else if (shape === 'class') {
+      const clsLayout = resolveClassNodeLayout(node);
+      if (node.stereotype) {
+        parts.push(
+          `<text x="${node.x + nw / 2}" y="${node.y + 17}" fill="${colors.textMuted}" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" font-weight="600">&lt;&lt;${escapeXml(node.stereotype)}&gt;&gt;</text>`
+        );
+        parts.push(
+          `<text x="${node.x + nw / 2}" y="${node.y + 35}" fill="${colors.text}" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12.5" font-weight="700">${escapeXml(node.label)}</text>`
+        );
+      } else {
+        parts.push(
+          `<text x="${node.x + nw / 2}" y="${node.y + 22}" fill="${colors.text}" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12.5" font-weight="700">${escapeXml(node.label)}</text>`
+        );
+      }
+      const attrs = node.attributes ?? [];
+      for (let i = 0; i < attrs.length; i++) {
+        const mem = attrs[i]!;
+        const my = node.y + clsLayout.headerHeight + 18 + i * 20;
+        const text = `${mem.visibility ?? '+'} ${mem.name}${mem.type ? `: ${mem.type}` : ''}`;
+        parts.push(
+          `<text x="${node.x + 10}" y="${my}" fill="${colors.text}" font-family="monospace" font-size="10.5"${mem.static ? ' text-decoration="underline"' : ''}>${escapeXml(text)}</text>`
+        );
+      }
+      const methods = node.methods ?? [];
+      for (let i = 0; i < methods.length; i++) {
+        const mem = methods[i]!;
+        const my = node.y + clsLayout.headerHeight + clsLayout.attrHeight + 18 + i * 20;
+        const text = `${mem.visibility ?? '+'} ${mem.name}(${mem.params ?? ''})${mem.type ? `: ${mem.type}` : ''}`;
+        parts.push(
+          `<text x="${node.x + 10}" y="${my}" fill="${colors.text}" font-family="monospace" font-size="10.5"${mem.static ? ' text-decoration="underline"' : ''}>${escapeXml(text)}</text>`
+        );
+      }
     } else if (shape === 'diamond' || shape === 'hexagon' || shape === 'circle' || shape === 'stadium' || shape === 'cylinder') {
-      const textY = shape === 'cylinder' ? node.y + nh / 2 + 4 : node.y + nh / 2 + (node.type ? -2 : 4);
+      const hasMeta = Boolean(node.subtitle || node.type);
+      const textY = shape === 'cylinder' ? node.y + nh / 2 + 4 : node.y + nh / 2 + (hasMeta ? -2 : 4);
       parts.push(
         `<text x="${node.x + nw / 2}" y="${textY}" fill="${colors.text}" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12.5" font-weight="600">${escapeXml(node.label)}</text>`
       );
-      if (node.type) {
+      if (node.subtitle) {
+        parts.push(
+          `<text x="${node.x + nw / 2}" y="${textY + 15}" fill="${colors.textMuted}" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5">${escapeXml(node.subtitle)}</text>`
+        );
+      } else if (node.type) {
         parts.push(
           `<text x="${node.x + nw / 2}" y="${textY + 15}" fill="${colors.textMuted}" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5">${escapeXml(node.type)}</text>`
         );
@@ -193,7 +251,11 @@ export function buildFlowSvgMarkup(
       parts.push(
         `<text x="${node.x + 12}" y="${node.y + 24}" fill="${colors.text}" font-family="system-ui, sans-serif" font-size="13" font-weight="600">${escapeXml(node.label)}</text>`
       );
-      if (node.type) {
+      if (node.subtitle) {
+        parts.push(
+          `<text x="${node.x + 12}" y="${node.y + 42}" fill="${colors.textMuted}" font-family="system-ui, sans-serif" font-size="11">${escapeXml(node.subtitle)}</text>`
+        );
+      } else if (node.type) {
         parts.push(
           `<text x="${node.x + 12}" y="${node.y + 44}" fill="${colors.textMuted}" font-family="system-ui, sans-serif" font-size="11">${escapeXml(node.type)}</text>`
         );

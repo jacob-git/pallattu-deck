@@ -15,11 +15,24 @@ export interface SerializeFlowDslOptions {
 const ER_MARKERS = new Set<FlowEdgeMarker>(['one', 'many', 'zeroOrOne', 'zeroOrMany']);
 
 function inferDiagramKind(config: FlowGraphConfig): FlowDiagramKind {
+  if (
+    config.nodes.some(
+      (n) =>
+        n.shape === 'class' ||
+        (n.attributes && n.attributes.length > 0) ||
+        (n.methods && n.methods.length > 0)
+    )
+  ) {
+    return 'class';
+  }
   if (config.nodes.some((n) => n.shape === 'entity' || (n.fields && n.fields.length > 0))) {
     return 'er';
   }
   if (config.nodes.some((n) => n.id === '__start__' || n.id === '__end__')) {
     return 'state';
+  }
+  if (config.nodes.some((n) => Boolean(n.subtitle))) {
+    return 'architecture';
   }
   return 'flow';
 }
@@ -33,7 +46,8 @@ function formatDslText(text: string, forceQuote = false): string {
 
 function formatNodeToken(node: FlowNode): string {
   const shape: FlowNodeShape = node.shape ?? 'rounded';
-  const label = formatDslText(node.label);
+  const combined = node.subtitle ? `${node.label} | ${node.subtitle}` : node.label;
+  const label = formatDslText(combined);
   const typeSuffix = node.type ? `::${node.type}` : '';
   switch (shape) {
     case 'rect':
@@ -52,6 +66,27 @@ function formatNodeToken(node: FlowNode): string {
     default:
       return `${node.id}(${label})${typeSuffix}`;
   }
+}
+
+function formatClassBlock(node: FlowNode, indent: string): string[] {
+  const lines: string[] = [];
+  const headerLabel = node.label !== node.id ? ` ${formatDslText(node.label, true)}` : '';
+  const stereo = node.stereotype ? ` <<${node.stereotype}>>` : '';
+  lines.push(`${indent}class ${node.id}${headerLabel}${stereo} {`);
+  for (const attr of node.attributes ?? []) {
+    const vis = attr.visibility ?? '+';
+    const stat = attr.static ? 'static ' : '';
+    const typePart = attr.type ? `: ${attr.type}` : '';
+    lines.push(`${indent}  ${vis} ${stat}${attr.name}${typePart}`);
+  }
+  for (const method of node.methods ?? []) {
+    const vis = method.visibility ?? '+';
+    const stat = method.static ? 'static ' : '';
+    const typePart = method.type ? `: ${method.type}` : '';
+    lines.push(`${indent}  ${vis} ${stat}${method.name}(${method.params ?? ''})${typePart}`);
+  }
+  lines.push(`${indent}}`);
+  return lines;
 }
 
 function formatEntityBlock(node: FlowNode, indent: string): string[] {
@@ -121,6 +156,19 @@ function formatEdgeOperator(edge: FlowEdge): string {
     return '<-->';
   }
 
+  if (start === 'openTriangle' && end === 'none') {
+    return style === 'dashed' ? '<|..' : '<|--';
+  }
+  if (start === 'none' && end === 'openTriangle') {
+    return style === 'dashed' ? '..|>' : '--|>';
+  }
+  if (start === 'diamond' && end === 'none') {
+    return '*--';
+  }
+  if (start === 'openDiamond' && end === 'none') {
+    return 'o--';
+  }
+
   if (thick) {
     return end === 'none' ? '===' : '==>';
   }
@@ -136,22 +184,81 @@ function formatEdgeOperator(edge: FlowEdge): string {
   return '-->';
 }
 
+function trySerializeMindmapDsl(
+  config: FlowGraphConfig,
+  includeHeader: boolean
+): string | null {
+  if (config.groups && config.groups.length > 0) return null;
+  if (config.nodes.length === 0) return includeHeader ? `mindmap ${config.direction ?? 'LR'}` : '';
+
+  const nodeMap = new Map(config.nodes.map((n) => [n.id, n]));
+  const inDegree = new Map<string, number>();
+  const children = new Map<string, string[]>();
+  for (const n of config.nodes) {
+    inDegree.set(n.id, 0);
+    children.set(n.id, []);
+  }
+  for (const edge of config.edges) {
+    if (!nodeMap.has(edge.sourceNodeId) || !nodeMap.has(edge.targetNodeId)) return null;
+    if ((edge.label && edge.label.length > 0) || (edge.markerEnd && edge.markerEnd !== 'none')) {
+      return null;
+    }
+    const nextIn = (inDegree.get(edge.targetNodeId) ?? 0) + 1;
+    if (nextIn > 1) return null;
+    inDegree.set(edge.targetNodeId, nextIn);
+    children.get(edge.sourceNodeId)!.push(edge.targetNodeId);
+  }
+
+  const roots = config.nodes.filter((n) => (inDegree.get(n.id) ?? 0) === 0);
+  if (roots.length === 0) return null;
+
+  const lines: string[] = [];
+  if (includeHeader) lines.push(`mindmap ${config.direction ?? 'LR'}`);
+  const visited = new Set<string>();
+  const visit = (id: string, depth: number): boolean => {
+    if (visited.has(id)) return false;
+    visited.add(id);
+    const node = nodeMap.get(id);
+    if (!node) return false;
+    lines.push(`${'  '.repeat(depth)}${formatNodeToken(node)}`);
+    for (const childId of children.get(id) ?? []) {
+      if (!visit(childId, depth + 1)) return false;
+    }
+    return true;
+  };
+
+  for (const root of roots) {
+    if (!visit(root.id, 0)) return null;
+  }
+  if (visited.size !== config.nodes.length) return null;
+  return lines.join('\n');
+}
+
 export function serializeFlowDsl(
   config: FlowGraphConfig,
   options: SerializeFlowDslOptions = {}
 ): string {
   const kind = options.kind ?? inferDiagramKind(config);
   const direction = config.direction ?? 'LR';
+
+  if (kind === 'mindmap') {
+    const mindmapText = trySerializeMindmapDsl(config, options.includeHeader !== false);
+    if (mindmapText !== null) return mindmapText;
+  }
+
+  const effectiveKind: FlowDiagramKind = kind === 'mindmap' ? 'flow' : kind;
   const lines: string[] = [];
 
   if (options.includeHeader !== false) {
-    lines.push(`${kind} ${direction}`);
+    lines.push(`${effectiveKind} ${direction}`);
   }
 
   const emitNode = (node: FlowNode, indent: string): void => {
     if (node.id === '__start__' || node.id === '__end__') return;
     if (node.shape === 'entity') {
       lines.push(...formatEntityBlock(node, indent));
+    } else if (node.shape === 'class') {
+      lines.push(...formatClassBlock(node, indent));
     } else {
       lines.push(`${indent}${formatNodeToken(node)}`);
     }

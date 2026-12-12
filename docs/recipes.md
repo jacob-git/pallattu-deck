@@ -1299,9 +1299,9 @@ const gauge = new PallattuChartCore(
 
 ---
 
-## 21. Declarative Flow DSL, Diagram Shapes & ER Schemas (`@pallattu/flow/dsl`)
+## 21. Declarative Flow DSL, Diagram Shapes & Class/ER Schemas (`@pallattu/flow/dsl`)
 
-Parse declarative text diagrams into a validated, group-laid-out `FlowGraphConfig` and round-trip visual edits back into DSL text (`@pallattu/flow/dsl` is an optional `10.13 kB` ESM gzip subpath excluded from the root `@pallattu/flow` bundle):
+Parse declarative text diagrams (flowcharts, state machines, ER schemas, UML class diagrams, architectures, and mindmaps) into a validated, group-laid-out `FlowGraphConfig` and round-trip visual edits back into DSL text or JSON (`@pallattu/flow/dsl` is an optional subpath excluded from the root `@pallattu/flow` bundle):
 
 ```ts
 import { PallattuFlow } from '@pallattu/flow';

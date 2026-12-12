@@ -2,6 +2,8 @@ import { autoLayoutFlowGraph } from './layout.js';
 import type {
   FlowAutoLayoutOptions,
   FlowAutoLayoutResult,
+  FlowClassMember,
+  FlowClassVisibility,
   FlowEdge,
   FlowEdgeLineStyle,
   FlowEdgeMarker,
@@ -16,7 +18,7 @@ import type {
 } from './types.js';
 import { validateFlowGraph } from './validate.js';
 
-export type FlowDiagramKind = 'flow' | 'state' | 'er';
+export type FlowDiagramKind = 'flow' | 'state' | 'er' | 'class' | 'architecture' | 'mindmap';
 
 export class FlowDslError extends Error {
   readonly line: number;
@@ -54,6 +56,7 @@ interface ActiveGroupFrame {
 interface ParsedNodeToken {
   nodeId: string;
   label?: string;
+  subtitle?: string;
   shape?: FlowNodeShape;
   nodeType?: string;
   explicitLabel: boolean;
@@ -208,6 +211,7 @@ function parseNodeToken(
 
   let shape: FlowNodeShape | undefined;
   let label: string | undefined;
+  let subtitle: string | undefined;
   let explicitLabel = false;
   let explicitShape = false;
 
@@ -225,7 +229,20 @@ function parseNodeToken(
     if (str.startsWith(delim.open, cursor)) {
       const scanned = scanUntilDelimiter(str, cursor + delim.open.length, delim.close, lineNum);
       shape = delim.shape;
-      label = scanned.content || nodeId;
+      const rawContent = scanned.content || nodeId;
+      const barIdx = rawContent.indexOf('|');
+      if (barIdx > 0 && barIdx < rawContent.length - 1) {
+        const left = rawContent.slice(0, barIdx).trim();
+        const right = rawContent.slice(barIdx + 1).trim();
+        if (left && right) {
+          label = left;
+          subtitle = right;
+        } else {
+          label = rawContent;
+        }
+      } else {
+        label = rawContent;
+      }
       explicitLabel = true;
       explicitShape = true;
       cursor = scanned.nextIndex;
@@ -246,6 +263,7 @@ function parseNodeToken(
   return {
     nodeId,
     label,
+    subtitle,
     shape,
     nodeType,
     explicitLabel,
@@ -358,6 +376,12 @@ function parseEdgeOp(
     { token: '<==>', lineStyle: 'solid', strokeWidth: 'thick', markerStart: 'arrow', markerEnd: 'arrow' },
     { token: '<-->', lineStyle: 'solid', strokeWidth: 'normal', markerStart: 'arrow', markerEnd: 'arrow' },
     { token: '<-.->', lineStyle: 'dashed', strokeWidth: 'normal', markerStart: 'arrow', markerEnd: 'arrow' },
+    { token: '<|--', lineStyle: 'solid', strokeWidth: 'normal', markerStart: 'openTriangle', markerEnd: 'none' },
+    { token: '--|>', lineStyle: 'solid', strokeWidth: 'normal', markerStart: 'none', markerEnd: 'openTriangle' },
+    { token: '<|..', lineStyle: 'dashed', strokeWidth: 'normal', markerStart: 'openTriangle', markerEnd: 'none' },
+    { token: '..|>', lineStyle: 'dashed', strokeWidth: 'normal', markerStart: 'none', markerEnd: 'openTriangle' },
+    { token: '*--', lineStyle: 'solid', strokeWidth: 'normal', markerStart: 'diamond', markerEnd: 'none' },
+    { token: 'o--', lineStyle: 'solid', strokeWidth: 'normal', markerStart: 'openDiamond', markerEnd: 'none' },
     { token: '-.->', lineStyle: 'dashed', strokeWidth: 'normal', markerStart: 'none', markerEnd: 'arrow' },
     { token: '-.-', lineStyle: 'dashed', strokeWidth: 'normal', markerStart: 'none', markerEnd: 'none' },
     { token: '==>', lineStyle: 'solid', strokeWidth: 'thick', markerStart: 'none', markerEnd: 'arrow' },
@@ -443,6 +467,88 @@ function parseEntityFieldLine(raw: string, lineNum: number): FlowEntityField {
   return field;
 }
 
+const CLASS_VISIBILITY_SET = new Set<string>(['+', '-', '#', '~']);
+
+function parseClassMemberLine(
+  raw: string,
+  lineNum: number
+): { kind: 'attribute' | 'method'; member: FlowClassMember } {
+  let rest = raw.replace(/[,;]\s*$/, '').trim();
+  if (!rest) {
+    throw new FlowDslError('Empty class member declaration.', lineNum, 1);
+  }
+
+  let visibility: FlowClassVisibility | undefined;
+  const firstChar = rest[0];
+  if (firstChar && CLASS_VISIBILITY_SET.has(firstChar)) {
+    visibility = firstChar as FlowClassVisibility;
+    rest = rest.slice(1).trim();
+  }
+
+  let isStatic = false;
+  if (/^static\s+/i.test(rest)) {
+    isStatic = true;
+    rest = rest.replace(/^static\s+/i, '').trim();
+  } else if (rest.endsWith('$')) {
+    isStatic = true;
+    rest = rest.slice(0, -1).trim();
+  }
+
+  const methodMatch = /^([A-Za-z_][A-Za-z0-9_.-]*)\(([^)]*)\)(?:\s*:\s*(.+))?$/.exec(rest);
+  if (methodMatch) {
+    const member: FlowClassMember = {
+      name: methodMatch[1]!,
+      params: methodMatch[2]!.trim(),
+    };
+    if (visibility) member.visibility = visibility;
+    if (methodMatch[3]?.trim()) member.type = methodMatch[3].trim();
+    if (isStatic) member.static = true;
+    return { kind: 'method', member };
+  }
+
+  const colonMatch = /^([A-Za-z_][A-Za-z0-9_.-]*)\s*:\s*(.+)$/.exec(rest);
+  if (colonMatch) {
+    const member: FlowClassMember = {
+      name: colonMatch[1]!,
+      type: colonMatch[2]!.trim(),
+    };
+    if (visibility) member.visibility = visibility;
+    if (isStatic) member.static = true;
+    return { kind: 'attribute', member };
+  }
+
+  const spaceParts = rest.split(/\s+/);
+  if (spaceParts.length === 2) {
+    const member: FlowClassMember = {
+      name: spaceParts[1]!,
+      type: spaceParts[0]!,
+    };
+    if (visibility) member.visibility = visibility;
+    if (isStatic) member.static = true;
+    return { kind: 'attribute', member };
+  }
+
+  if (spaceParts.length === 1 && spaceParts[0]) {
+    const member: FlowClassMember = { name: spaceParts[0] };
+    if (visibility) member.visibility = visibility;
+    if (isStatic) member.static = true;
+    return { kind: 'attribute', member };
+  }
+
+  throw new FlowDslError(`Invalid class member "${raw}".`, lineNum, 1);
+}
+
+function measureIndent(rawLine: string): number {
+  let indent = 0;
+  for (let i = 0; i < rawLine.length; i++) {
+    const ch = rawLine[i];
+    if (ch === ' ') indent += 1;
+    else if (ch === '\t') indent += 2;
+    else break;
+  }
+  return indent;
+}
+
 function parseGroupHeader(
   rest: string,
   kind: 'group' | 'subgraph',
@@ -505,6 +611,9 @@ export function parseFlowDsl(
   const edgeKeys = new Set<string>();
 
   let activeEntity: { nodeId: string; openLine: number } | null = null;
+  let activeClass: { nodeId: string; openLine: number } | null = null;
+  const mindmapStack: Array<{ indent: number; nodeId: string }> = [];
+  const usedMindmapIds = new Set<string>();
 
   const currentGroupId = (): string | undefined =>
     groupStack.length > 0 ? groupStack[groupStack.length - 1]!.id : undefined;
@@ -514,6 +623,7 @@ export function parseFlowDsl(
     const activeGroup = currentGroupId();
     if (existing) {
       if (token.explicitLabel && token.label) existing.label = token.label;
+      if (token.subtitle) existing.subtitle = token.subtitle;
       if (token.explicitShape && token.shape) existing.shape = token.shape;
       if (token.nodeType) existing.type = token.nodeType;
       if (!existing.groupId && activeGroup && !token.isTerminal) {
@@ -529,6 +639,7 @@ export function parseFlowDsl(
       x: 0,
       y: 0,
     };
+    if (token.subtitle) node.subtitle = token.subtitle;
     if (token.isTerminal) {
       node.width = 56;
       node.height = 56;
@@ -537,12 +648,14 @@ export function parseFlowDsl(
     if (activeGroup && !token.isTerminal) node.groupId = activeGroup;
     nodesById.set(node.id, node);
     nodeOrder.push(node.id);
+    usedMindmapIds.add(node.id);
     return node;
   };
 
   for (let lineIdx = 0; lineIdx < lines.length; lineIdx++) {
     const lineNum = lineIdx + 1;
-    const stripped = stripLineComment(lines[lineIdx]!).trim();
+    const rawNoComment = stripLineComment(lines[lineIdx]!);
+    const stripped = rawNoComment.trim();
     if (!stripped) continue;
 
     // Inside entity block
@@ -559,13 +672,47 @@ export function parseFlowDsl(
       continue;
     }
 
+    // Inside class block
+    if (activeClass) {
+      if (stripped === '}') {
+        activeClass = null;
+        continue;
+      }
+      const clsNode = nodesById.get(activeClass.nodeId);
+      const stereoMatch = /^<<([^>]+)>>$/.exec(stripped);
+      if (stereoMatch) {
+        if (clsNode) clsNode.stereotype = stereoMatch[1]!.trim();
+        continue;
+      }
+      const parsedMem = parseClassMemberLine(stripped, lineNum);
+      if (clsNode) {
+        if (parsedMem.kind === 'method') {
+          clsNode.methods = [...(clsNode.methods ?? []), parsedMem.member];
+        } else {
+          clsNode.attributes = [...(clsNode.attributes ?? []), parsedMem.member];
+        }
+      }
+      continue;
+    }
+
     // Check diagram header on first meaningful line
     if (!headerSeen) {
       headerSeen = true;
-      const headerMatch = /^(flow|flowchart|graph|state|er)(?:\s+([A-Za-z]{2}))?$/i.exec(stripped);
+      const headerMatch = /^(flow|flowchart|graph|state|er|class|arch|architecture|mindmap)(?:\s+([A-Za-z]{2}))?$/i.exec(stripped);
       if (headerMatch) {
         const kw = headerMatch[1]!.toLowerCase();
-        kind = kw === 'state' ? 'state' : kw === 'er' ? 'er' : 'flow';
+        kind =
+          kw === 'state'
+            ? 'state'
+            : kw === 'er'
+              ? 'er'
+              : kw === 'class'
+                ? 'class'
+                : kw === 'arch' || kw === 'architecture'
+                  ? 'architecture'
+                  : kw === 'mindmap'
+                    ? 'mindmap'
+                    : 'flow';
         if (headerMatch[2]) {
           const dirUpper = headerMatch[2].toUpperCase();
           if (!VALID_DIRECTIONS.has(dirUpper)) {
@@ -585,6 +732,51 @@ export function parseFlowDsl(
         throw new FlowDslError(`Unsupported layout direction "${dirMatch[1]}".`, lineNum, 1);
       }
       direction = normalizeDirection(dirUpper);
+      continue;
+    }
+
+    // Mindmap indented tree mode
+    if (kind === 'mindmap') {
+      const indent = measureIndent(rawNoComment);
+      let nodeToken = parseNodeToken(stripped, 0, lineNum, 'source');
+      if (!nodeToken || skipWs(stripped, nodeToken.nextIndex) < stripped.length || !nodeToken.explicitShape) {
+        const plainLabel = unquoteText(stripped);
+        const nodeId = slugifyId(plainLabel, 'topic', usedMindmapIds);
+        nodeToken = {
+          nodeId,
+          label: plainLabel,
+          shape: mindmapStack.length === 0 ? 'stadium' : 'rounded',
+          explicitLabel: true,
+          explicitShape: true,
+          isTerminal: false,
+          nextIndex: stripped.length,
+        };
+      } else if (mindmapStack.length === 0 && !nodeToken.explicitShape) {
+        nodeToken.shape = 'stadium';
+      }
+
+      const node = upsertNode(nodeToken);
+      while (mindmapStack.length > 0 && mindmapStack[mindmapStack.length - 1]!.indent >= indent) {
+        mindmapStack.pop();
+      }
+      const parent = mindmapStack[mindmapStack.length - 1];
+      if (parent && parent.nodeId !== node.id) {
+        const edgeKey = `${parent.nodeId}->${node.id}`;
+        if (!edgeKeys.has(edgeKey)) {
+          edgeKeys.add(edgeKey);
+          edges.push({
+            id: `e${edges.length + 1}`,
+            sourceNodeId: parent.nodeId,
+            targetNodeId: node.id,
+            routing: options.defaultRouting ?? 'bezier',
+            lineStyle: 'solid',
+            strokeWidth: 'normal',
+            markerStart: 'none',
+            markerEnd: 'none',
+          });
+        }
+      }
+      mindmapStack.push({ indent, nodeId: node.id });
       continue;
     }
 
@@ -646,6 +838,42 @@ export function parseFlowDsl(
         nodeOrder.push(entityId);
       }
       activeEntity = { nodeId: entityId, openLine: lineNum };
+      continue;
+    }
+
+    // Class block opening: `class OrderService <<service>> {` or `class OrderService "Order Service" {`
+    const classMatch = /^(?:class\s+)?([A-Za-z_][A-Za-z0-9_.-]*)(?:\s+"([^"]*)")?(?:\s*<<([^>]+)>>)?\s*\{$/.exec(
+      stripped
+    );
+    if (classMatch && (stripped.startsWith('class ') || kind === 'class')) {
+      const classId = classMatch[1]!;
+      const classLabel = classMatch[2] !== undefined ? classMatch[2] || classId : classId;
+      const stereotype = classMatch[3]?.trim();
+      const existing = nodesById.get(classId);
+      const activeGroup = currentGroupId();
+      if (existing) {
+        existing.shape = 'class';
+        if (classMatch[2] !== undefined) existing.label = classLabel;
+        if (stereotype) existing.stereotype = stereotype;
+        if (!existing.attributes) existing.attributes = [];
+        if (!existing.methods) existing.methods = [];
+        if (!existing.groupId && activeGroup) existing.groupId = activeGroup;
+      } else {
+        const node: FlowNode = {
+          id: classId,
+          label: classLabel,
+          shape: 'class',
+          attributes: [],
+          methods: [],
+          x: 0,
+          y: 0,
+        };
+        if (stereotype) node.stereotype = stereotype;
+        if (activeGroup) node.groupId = activeGroup;
+        nodesById.set(classId, node);
+        nodeOrder.push(classId);
+      }
+      activeClass = { nodeId: classId, openLine: lineNum };
       continue;
     }
 
@@ -762,6 +990,14 @@ export function parseFlowDsl(
     throw new FlowDslError(
       `Unclosed entity block "${activeEntity.nodeId}".`,
       activeEntity.openLine,
+      1,
+      'UNCLOSED_BLOCK'
+    );
+  }
+  if (activeClass) {
+    throw new FlowDslError(
+      `Unclosed class block "${activeClass.nodeId}".`,
+      activeClass.openLine,
       1,
       'UNCLOSED_BLOCK'
     );
