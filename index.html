@@ -1236,11 +1236,17 @@
         font-size: 13px;
         color: var(--text-muted);
       }
+      body.example-focus-mode .tab-panel.active {
+        gap: 0;
+      }
       body.example-focus-mode .tab-panel.active .demo-card:not(.focused-example),
-      body.example-focus-mode .tab-panel.active .code-drawer {
+      body.example-focus-mode .tab-panel.active .code-drawer,
+      body.example-focus-mode .tab-panel.active .standalone-grid:not(:has(.focused-example)),
+      body.example-focus-mode .tab-panel.active .standalone-grid-3:not(:has(.focused-example)) {
         display: none;
       }
-      body.example-focus-mode .tab-panel.active .standalone-grid {
+      body.example-focus-mode .tab-panel.active .standalone-grid,
+      body.example-focus-mode .tab-panel.active .standalone-grid-3 {
         grid-template-columns: 1fr;
       }
       body.example-focus-mode .focused-example .demo-table-box-sm {
@@ -1254,7 +1260,6 @@
         align-items: center;
         justify-content: space-between;
         gap: 12px;
-        margin-bottom: 14px;
       }
       body.example-focus-mode .example-focus-bar {
         display: flex;

@@ -496,4 +496,44 @@ test.describe('Docs Portal, Interactive Theme Builder, and Quick Search', () => 
 
     expect(errors).toEqual([]);
   });
+
+  test('focus-mode chart examples collapse empty grid wrappers and expand 3-column grid cards to full width', async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (err) => errors.push(err.message));
+
+    await page.goto(`${DEV_BASE}/#example/standalone-bar`);
+    await expect(page.locator('#standalone-bar svg[role="img"]')).toBeVisible();
+
+    const barLayout = await page.evaluate(() => {
+      const focusBar = document.getElementById('example-focus-bar')!.getBoundingClientRect();
+      const card = document.querySelector('#tab-charts .demo-card.focused-example')!.getBoundingClientRect();
+      const tabPanel = document.getElementById('tab-charts')!.getBoundingClientRect();
+      return {
+        gapBelowFocusBar: card.top - focusBar.bottom,
+        widthRatio: card.width / tabPanel.width,
+      };
+    });
+    expect(barLayout.gapBelowFocusBar).toBeGreaterThanOrEqual(0);
+    expect(barLayout.gapBelowFocusBar).toBeLessThanOrEqual(24);
+    expect(barLayout.widthRatio).toBeGreaterThanOrEqual(0.9);
+
+    await page.goto(`${DEV_BASE}/#example/standalone-boxplot`);
+    await expect(page.locator('#standalone-boxplot svg[role="img"]')).toBeVisible();
+
+    const boxplotLayout = await page.evaluate(() => {
+      const focusBar = document.getElementById('example-focus-bar')!.getBoundingClientRect();
+      const card = document.querySelector('#tab-charts .demo-card.focused-example')!.getBoundingClientRect();
+      const tabPanel = document.getElementById('tab-charts')!.getBoundingClientRect();
+      return {
+        gapBelowFocusBar: card.top - focusBar.bottom,
+        widthRatio: card.width / tabPanel.width,
+      };
+    });
+    expect(boxplotLayout.gapBelowFocusBar).toBeGreaterThanOrEqual(0);
+    expect(boxplotLayout.gapBelowFocusBar).toBeLessThanOrEqual(24);
+    expect(boxplotLayout.widthRatio).toBeGreaterThanOrEqual(0.9);
+    expect(errors).toEqual([]);
+  });
 });
