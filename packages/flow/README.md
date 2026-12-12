@@ -159,6 +159,8 @@ const result = renderFlowBlocks(document.querySelector('#markdown-article'), {
 // markdownIt.use(markdownItPallattuFlow, { mode: 'svg', theme: 'light' });
 ```
 
+For live local Markdown preview and syntax highlighting inside VS Code, see the zero-dependency extension in [`extensions/vscode-flow/`](../../extensions/vscode-flow/README.md).
+
 ## `<pallattu-flow>` Web Component & Framework Adapters
 
 ```html

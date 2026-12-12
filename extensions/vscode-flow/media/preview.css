@@ -1,0 +1,46 @@
+.pf-vscode-diagram {
+  margin: 1em 0;
+  overflow-x: auto;
+}
+
+.pf-vscode-diagram .pf-md-diagram {
+  margin: 0;
+}
+
+.pf-vscode-diagram svg {
+  max-width: 100%;
+  height: auto;
+  display: block;
+}
+
+.pf-vscode-dark {
+  display: none;
+}
+
+body.vscode-dark .pf-vscode-light,
+body.vscode-high-contrast:not(.vscode-high-contrast-light) .pf-vscode-light {
+  display: none;
+}
+
+body.vscode-dark .pf-vscode-dark,
+body.vscode-high-contrast:not(.vscode-high-contrast-light) .pf-vscode-dark {
+  display: block;
+}
+
+.pf-vscode-diagram .pf-md-error {
+  border: 1px solid var(--vscode-inputValidation-errorBorder, #dc2626);
+  background: var(--vscode-inputValidation-errorBackground, rgba(220, 38, 38, 0.1));
+  color: var(--vscode-editor-foreground, inherit);
+  border-radius: 6px;
+  padding: 10px 12px;
+}
+
+.pf-vscode-diagram .pf-md-error-title {
+  margin: 0 0 8px 0;
+  font-weight: 600;
+}
+
+.pf-vscode-diagram .pf-md-error-source {
+  margin: 0;
+  overflow-x: auto;
+}

@@ -1,0 +1,71 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Pallattu Flow Markdown Code Block",
+  "scopeName": "markdown.pallattu-flow.codeblock",
+  "injectionSelector": "L:text.html.markdown",
+  "patterns": [
+    {
+      "include": "#pallattu-flow-fenced-block"
+    }
+  ],
+  "repository": {
+    "pallattu-flow-fenced-block": {
+      "begin": "(^|\\G)(\\s*)(`{3,}|~{3,})\\s*(?i:(pallattu-flow|pflow))(\\b[^`~]*)?$",
+      "beginCaptures": {
+        "3": {
+          "name": "punctuation.definition.markdown"
+        },
+        "4": {
+          "name": "fenced_code.block.language.markdown"
+        },
+        "5": {
+          "name": "fenced_code.block.language.attributes.markdown"
+        }
+      },
+      "end": "(^|\\G)(\\2|\\s{0,3})(\\3)\\s*$",
+      "endCaptures": {
+        "3": {
+          "name": "punctuation.definition.markdown"
+        }
+      },
+      "name": "markup.fenced_code.block.markdown",
+      "contentName": "meta.embedded.block.pallattu-flow",
+      "patterns": [
+        {
+          "include": "#pallattu-flow-dsl"
+        }
+      ]
+    },
+    "pallattu-flow-dsl": {
+      "patterns": [
+        {
+          "name": "comment.line.percent.pallattu-flow",
+          "match": "%%.*$"
+        },
+        {
+          "name": "string.quoted.double.pallattu-flow",
+          "begin": "\"",
+          "end": "\"",
+          "patterns": [
+            {
+              "name": "constant.character.escape.pallattu-flow",
+              "match": "\\\\."
+            }
+          ]
+        },
+        {
+          "name": "keyword.control.pallattu-flow",
+          "match": "\\b(flow|flowchart|state|er|class|architecture|mindmap|sequence|sequenceDiagram|swimlane|orgchart|gitgraph|timeline|journey|c4|c4context|c4container|c4component|deploy|infra|topology|packet|packet-beta|bpmn|req|requirement|requirementDiagram|sysml|quadrant|usecase|usecaseDiagram|direction|title|group|subgraph|lane|entity|actor|participant|service|database|queue|boundary|system_boundary|container_boundary|enterprise_boundary|system|system_ext|system_db|container|container_db|container_queue|component|person|person_ext|section|branch|checkout|commit|merge|cherry-pick|alt|opt|loop|par|critical|else|and|note|over|left|right|bits|x-axis|y-axis|quadrant-1|quadrant-2|quadrant-3|quadrant-4|requirement|functional_req|interface_req|performance_req|security_req|design_constraint|block|element|test_case|uses|include|extend|generalizes|rel|rel_async|rel_bi|link|async_link|bi_link|end)\\b"
+        },
+        {
+          "name": "keyword.operator.pallattu-flow",
+          "match": "(\\|\\|--o\\{|\\|\\|--\\|\\||\\}o--\\|\\||--\\|>|<\\|--|\\.\\.\\|>|<\\|\\.\\.|\\*--|o--|-->|-.->|==>|<<-->>|->>|-->>|->|<->|---)"
+        },
+        {
+          "name": "constant.numeric.pallattu-flow",
+          "match": "\\b[0-9]+(\\.[0-9]+)?\\b"
+        }
+      ]
+    }
+  }
+}

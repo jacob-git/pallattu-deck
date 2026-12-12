@@ -1,0 +1,91 @@
+{
+  "name": "pallattu-flow-markdown",
+  "displayName": "Pallattu Flow Markdown Preview",
+  "description": "Renders fenced pallattu-flow, pflow, and pallattu-flow-json code blocks live inside VS Code's built-in Markdown preview with automatic theme adaptation and syntax highlighting.",
+  "version": "1.4.0",
+  "publisher": "pallattu",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/jacob-git/pallattu-deck.git"
+  },
+  "homepage": "https://deck.pallattu.dev",
+  "bugs": {
+    "url": "https://github.com/jacob-git/pallattu-deck/issues"
+  },
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Visualization",
+    "Programming Languages",
+    "Other"
+  ],
+  "keywords": [
+    "markdown",
+    "preview",
+    "diagrams",
+    "flowchart",
+    "sequence",
+    "architecture",
+    "pallattu"
+  ],
+  "main": "./dist/extension.cjs",
+  "activationEvents": [
+    "onLanguage:markdown"
+  ],
+  "contributes": {
+    "markdown.markdownItPlugins": true,
+    "markdown.previewStyles": [
+      "./media/preview.css"
+    ],
+    "configuration": {
+      "title": "Pallattu Flow Markdown",
+      "properties": {
+        "pallattuFlow.theme": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "light",
+            "dark"
+          ],
+          "default": "auto",
+          "description": "SVG diagram theme in VS Code Markdown preview. 'auto' adapts to VS Code light, dark, and high-contrast themes automatically."
+        },
+        "pallattuFlow.languages": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "pallattu-flow",
+            "pflow",
+            "pallattu-flow-json"
+          ],
+          "description": "Fenced code block language identifiers rendered as Pallattu Flow diagrams."
+        },
+        "pallattuFlow.padding": {
+          "type": "number",
+          "minimum": 16,
+          "maximum": 128,
+          "default": 32,
+          "description": "Outer SVG padding in pixels around each rendered diagram."
+        }
+      }
+    },
+    "grammars": [
+      {
+        "injectTo": [
+          "text.html.markdown"
+        ],
+        "scopeName": "markdown.pallattu-flow.codeblock",
+        "path": "./syntaxes/pallattu-flow.tmLanguage.json"
+      }
+    ]
+  },
+  "scripts": {
+    "build": "vite build --config vite.config.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {}
+}

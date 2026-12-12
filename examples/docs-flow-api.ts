@@ -1266,6 +1266,19 @@ const result = renderFlowBlocks(document.querySelector('#article'), {
         ],
       },
       {
+        id: 'flow-markdown-vscode',
+        heading: 'VS Code Markdown Preview Extension (extensions/vscode-flow)',
+        paragraphs: [
+          'For live preview while authoring Markdown locally in VS Code, the zero-dependency extension in extensions/vscode-flow/ registers markdown.markdownItPlugins and markdown.previewStyles plus a TextMate injection grammar for pallattu-flow and pflow blocks.',
+          'When pallattuFlow.theme is set to "auto" (the default), the extension emits both light and dark SVGs toggled via VS Code theme CSS classes (body.vscode-dark and body.vscode-high-contrast) with zero webview scripts, and automatically refreshes previews when settings change.',
+        ],
+        apiRows: [
+          { name: 'pallattuFlow.theme', type: "'auto' | 'light' | 'dark'", description: 'Default theme mode (auto adapts to VS Code light, dark, and high-contrast themes via CSS).' },
+          { name: 'pallattuFlow.languages', type: 'string[]', description: 'Fenced language identifiers rendered in preview (default ["pallattu-flow", "pflow", "pallattu-flow-json"]).' },
+          { name: 'pallattuFlow.padding', type: 'number (16..128)', description: 'Outer SVG padding in pixels around rendered diagrams (default 32).' },
+        ],
+      },
+      {
         id: 'flow-markdown-security',
         heading: 'XSS Escaping & Host Boundaries',
         paragraphs: [
