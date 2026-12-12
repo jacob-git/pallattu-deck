@@ -83,7 +83,7 @@ test.describe('Standalone PallattuQuery E2E & WCAG 2.2 AA (@pallattu/query)', ()
     const m0 = JSON.parse((await page.locator('#metrics').textContent()) || '{}');
     expect(m0.hasStudioCss).toBe(false);
     expect(m0.matchedIds).toEqual([1]);
-    expect(m0.sql.sql).toBe('("orders"."status" = $1 AND "orders"."amount" >= $2)');
+    expect(m0.sql.sql).toBe('(LOWER("orders"."status") = LOWER($1) AND "orders"."amount" >= $2)');
     expect(m0.sql.params).toEqual(['open', 1000]);
 
     // Switch root combinator to OR -> matches open OR amount>=1000 (ids 1 and 3)

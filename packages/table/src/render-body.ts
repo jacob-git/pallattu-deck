@@ -100,6 +100,7 @@ export interface TableViewportContext {
     targetColKey: string
   ) => void;
   onFillRangeDrop?: (sourceRange: TableCellRange, targetRange: TableCellRange) => void;
+  setActiveFillDragCleanup?: (fn: (() => void) | null) => void;
   onCellContextMenu?: (ev: MouseEvent, row: TableRow, rowKey: string, col: TableColumn) => void;
   onEditorCommit: (
     rowKey: string,
@@ -737,7 +738,7 @@ export function renderTableViewport(ctx: TableViewportContext): void {
           handle.style.cursor = 'crosshair';
           handle.style.zIndex = '5';
           handle.addEventListener('click', (ev) => ev.stopPropagation());
-          if (ctx.onFillRangeDrop && ctx.fillPreviewCellKeys) {
+          if (ctx.onFillRangeDrop && ctx.fillPreviewCellKeys && ctx.setActiveFillDragCleanup) {
             attachFillHandleDrag({
               handleEl: handle,
               scrollerEl: ctx.scrollerEl,
@@ -748,7 +749,7 @@ export function renderTableViewport(ctx: TableViewportContext): void {
               displayRows: ctx.displayRows,
               options: ctx.options,
               previewCellKeys: ctx.fillPreviewCellKeys,
-              registerCleanup: ctx.registerCleanup,
+              setActiveDragCleanup: ctx.setActiveFillDragCleanup,
               onFillRangeDrop: ctx.onFillRangeDrop,
             });
           } else {

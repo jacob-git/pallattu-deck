@@ -28,19 +28,23 @@ function buildTopologicalGraph(
   hasCycle: boolean;
   cycleTaskIds: string[];
   outgoing: Map<string, ScheduleDependency[]>;
+  incoming: Map<string, ScheduleDependency[]>;
 } {
   const taskIds = new Set(tasks.map((t) => t.id));
   const outgoing = new Map<string, ScheduleDependency[]>();
+  const incoming = new Map<string, ScheduleDependency[]>();
   const inDegree = new Map<string, number>();
 
   for (const task of tasks) {
     outgoing.set(task.id, []);
+    incoming.set(task.id, []);
     inDegree.set(task.id, 0);
   }
 
   for (const dep of dependencies) {
     if (!taskIds.has(dep.fromTaskId) || !taskIds.has(dep.toTaskId)) continue;
     outgoing.get(dep.fromTaskId)?.push(dep);
+    incoming.get(dep.toTaskId)?.push(dep);
     inDegree.set(dep.toTaskId, (inDegree.get(dep.toTaskId) ?? 0) + 1);
   }
 
@@ -66,7 +70,7 @@ function buildTopologicalGraph(
   const orderSet = new Set(order);
   const cycleTaskIds = hasCycle ? tasks.filter((t) => !orderSet.has(t.id)).map((t) => t.id) : [];
 
-  return { order, hasCycle, cycleTaskIds, outgoing };
+  return { order, hasCycle, cycleTaskIds, outgoing, incoming };
 }
 
 function requiredSuccessorStart(
@@ -201,7 +205,7 @@ export function cascadeTaskMove(
   newEndMs: number,
   options: ScheduleCascadeOptions = {}
 ): ScheduleCascadeResult {
-  const { order, hasCycle, outgoing } = buildTopologicalGraph(tasks, dependencies);
+  const { order, hasCycle, outgoing, incoming } = buildTopologicalGraph(tasks, dependencies);
   const snapMs = options.snapMs;
   const doCascade = options.cascade ?? true;
 
@@ -228,10 +232,51 @@ export function cascadeTaskMove(
     };
   }
 
-  const snappedStart = snapMs ? snapTime(newStartMs, snapMs) : newStartMs;
-  const snappedEnd = target.milestone
+  const origStart = startMap.get(taskId) ?? 0;
+  const origEnd = endMap.get(taskId) ?? origStart;
+  let snappedStart = snapMs ? snapTime(newStartMs, snapMs) : newStartMs;
+  let snappedEnd = target.milestone
     ? snappedStart
     : Math.max(snappedStart, snapMs ? snapTime(newEndMs, snapMs) : newEndMs);
+  const targetDur = target.milestone ? 0 : Math.max(0, snappedEnd - snappedStart);
+
+  if (!hasCycle) {
+    let minAllowedStart = Number.NEGATIVE_INFINITY;
+    for (const dep of incoming.get(taskId) ?? []) {
+      const predStart = startMap.get(dep.fromTaskId) ?? 0;
+      const predEnd = endMap.get(dep.fromTaskId) ?? 0;
+      const reqStart = requiredSuccessorStart(
+        predStart,
+        predEnd,
+        targetDur,
+        getDepType(dep),
+        getDepLag(dep)
+      );
+      const boundedStart = snapMs ? snapTime(reqStart, snapMs, 'ceil') : reqStart;
+      if (boundedStart > minAllowedStart) {
+        minAllowedStart = boundedStart;
+      }
+    }
+    if (snappedStart < minAllowedStart) {
+      snappedStart = minAllowedStart;
+      if (target.milestone) {
+        snappedEnd = snappedStart;
+      } else if (newEndMs === origEnd && origEnd >= minAllowedStart) {
+        snappedEnd = origEnd;
+      } else {
+        snappedEnd = snappedStart + targetDur;
+      }
+    }
+  }
+
+  if (snappedStart === origStart && snappedEnd === origEnd) {
+    return {
+      tasks: cloned,
+      movedTaskIds: [],
+      skippedLockedTaskIds: [],
+      hasCycle,
+    };
+  }
 
   startMap.set(taskId, snappedStart);
   endMap.set(taskId, snappedEnd);

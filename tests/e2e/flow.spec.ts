@@ -253,4 +253,82 @@ test.describe('Standalone PallattuFlow E2E & WCAG 2.2 AA (@pallattu/flow)', () =
 
     expect(consoleErrors).toEqual([]);
   });
+
+  test('supports keyboard and click-to-connect port workflows with compatibility checks and Escape cancel', async ({
+    page,
+  }) => {
+    const consoleErrors: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') consoleErrors.push(msg.text());
+    });
+
+    await page.goto('http://127.0.0.1:4173/');
+    await page.evaluate(async () => {
+      const { PallattuFlow } = await import('/packages/flow/src/index.ts');
+      const host = document.createElement('div');
+      host.id = 'flow-kbd-connect-host';
+      host.style.cssText = 'position:fixed;inset:0;width:760px;height:420px;background:#fff;z-index:10000;';
+      document.body.innerHTML = '';
+      document.body.appendChild(host);
+
+      const flow = new PallattuFlow(host, {
+        nodes: [
+          {
+            id: 'n1',
+            label: 'Source',
+            x: 40,
+            y: 80,
+            ports: [{ id: 'out-table', direction: 'out', dataType: 'table', label: 'Table Out' }],
+          },
+          {
+            id: 'n2',
+            label: 'Bad Target',
+            x: 280,
+            y: 40,
+            ports: [{ id: 'in-num', direction: 'in', dataType: 'number', label: 'Num In' }],
+          },
+          {
+            id: 'n3',
+            label: 'Good Target',
+            x: 280,
+            y: 200,
+            ports: [{ id: 'in-table', direction: 'in', dataType: 'table', label: 'Table In' }],
+          },
+        ],
+        edges: [],
+      });
+      (window as unknown as Record<string, unknown>).__flowKbd = flow;
+    });
+
+    const host = page.locator('#flow-kbd-connect-host');
+    const outPort = host.locator('.pf-port[data-node-id="n1"][data-port-id="out-table"]');
+    const badInPort = host.locator('.pf-port[data-node-id="n2"][data-port-id="in-num"]');
+    const goodInPort = host.locator('.pf-port[data-node-id="n3"][data-port-id="in-table"]');
+
+    // 1. Keyboard start + Escape cancel
+    await outPort.focus();
+    await page.keyboard.press('Enter');
+    await expect(outPort).toHaveAttribute('aria-pressed', 'true');
+    await expect(goodInPort).toHaveAttribute('data-port-candidate', 'valid');
+    await expect(badInPort).toHaveAttribute('data-port-candidate', 'invalid');
+    await page.keyboard.press('Escape');
+    await expect(outPort).toHaveAttribute('aria-pressed', 'false');
+
+    // 2. Keyboard incompatible rejection
+    await outPort.focus();
+    await page.keyboard.press(' ');
+    await badInPort.focus();
+    await page.keyboard.press('Enter');
+    await expect(host.locator('.pf-edge-group')).toHaveCount(0);
+    await expect(host.locator('[aria-live="polite"]')).toContainText('Cannot connect ports');
+    await expect(host.locator('[aria-live="polite"]')).toContainText('dataType mismatch');
+
+    // 3. Click-to-connect valid edge without dragging
+    await outPort.click();
+    await expect(outPort).toHaveAttribute('aria-pressed', 'true');
+    await goodInPort.click();
+    await expect(host.locator('.pf-edge-group')).toHaveCount(1);
+
+    expect(consoleErrors).toEqual([]);
+  });
 });

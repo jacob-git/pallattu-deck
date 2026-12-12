@@ -315,4 +315,57 @@ test.describe('Charts CH3: Dumbbell & Calendar Heatmap Families', () => {
     });
     expect(errors).toEqual([]);
   });
+
+  test('fits a year-long calendar heatmap inside 320px width and buckets timezone-offset strings identically to Date', async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (err) => errors.push(err.message));
+
+    await page.goto(DEV_BASE);
+    const bounds = await page.evaluate(async () => {
+      const { PallattuChart } = await import('/packages/charts/src/index.ts');
+      const host = document.createElement('div');
+      host.style.cssText = 'position:fixed;top:0;left:0;width:320px;height:190px;background:#fff;z-index:10000;';
+      document.body.innerHTML = '';
+      document.body.appendChild(host);
+
+      const offsetStr = '2025-01-01T23:30:00-05:00';
+      const data = [
+        { date: offsetStr, value: 10 },
+        { date: new Date(offsetStr), value: 15 },
+        { date: '2025-12-31T12:00:00Z', value: 20 },
+      ];
+      const chart = new PallattuChart(host, {
+        type: 'calendarHeatmap',
+        xField: 'date',
+        valueField: 'value',
+        data,
+      });
+
+      const svg = host.querySelector('svg')!;
+      const svgRect = svg.getBoundingClientRect();
+      const lastDay = host.querySelector('[data-pc-calendar-day="2025-12-31"]')!;
+      const lastRect = lastDay.getBoundingClientRect();
+      const jan2Active = host
+        .querySelector('[data-pc-calendar-day="2025-01-02"]')
+        ?.getAttribute('data-pc-calendar-active');
+      const jan1Active = host
+        .querySelector('[data-pc-calendar-day="2025-01-01"]')
+        ?.getAttribute('data-pc-calendar-active');
+      chart.destroy();
+      host.remove();
+      return {
+        svgRight: svgRect.right,
+        lastRight: lastRect.right,
+        jan2Active,
+        jan1Active,
+      };
+    });
+
+    expect(bounds.lastRight).toBeLessThanOrEqual(bounds.svgRight + 0.5);
+    expect(bounds.jan2Active).toBe('true');
+    expect(bounds.jan1Active).toBe('false');
+    expect(errors).toEqual([]);
+  });
 });

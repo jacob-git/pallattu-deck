@@ -128,6 +128,7 @@ export function createTableDomScaffold(messages: ResolvedTableMessages): TableDo
   scrollerEl.style.outline = 'none';
 
   const headerWrapEl = document.createElement('div');
+  headerWrapEl.className = 'pt-table-header-wrap';
   headerWrapEl.setAttribute('role', 'rowgroup');
   headerWrapEl.style.position = 'sticky';
   headerWrapEl.style.top = '0';

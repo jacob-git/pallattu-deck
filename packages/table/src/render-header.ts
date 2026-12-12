@@ -184,6 +184,10 @@ function renderGroupedHeaderBand(ctx: TableHeaderContext): void {
 export function renderTableHeader(ctx: TableHeaderContext): void {
   const trailingFlex = trailingColumnFlex(ctx);
   const activeEl = typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null;
+  const activeColGroupToggle =
+    activeEl && ctx.groupHeaderEl.contains(activeEl)
+      ? activeEl.dataset.ptColGroupToggle ?? null
+      : null;
   const activeSortKey =
     activeEl && ctx.headerEl.contains(activeEl)
       ? activeEl.dataset.ptSortKey ?? null
@@ -242,10 +246,26 @@ export function renderTableHeader(ctx: TableHeaderContext): void {
       allChk.setAttribute('aria-label', ctx.messages.selectAllRows);
       const totalCount = ctx.totalMatchingRows ?? ctx.processedRows.length;
       if (ctx.selectionMode === 'allMatching') {
-        const excludedCount = ctx.excludedRowKeys?.size ?? 0;
-        allChk.checked = totalCount > 0 && excludedCount === 0;
-        allChk.indeterminate = totalCount > 0 && excludedCount > 0 && excludedCount < totalCount;
-      } else if (ctx.isRowSelectable && ctx.getDisplayRowKey && ctx.totalMatchingRows === ctx.processedRows.length) {
+        if (ctx.isRowSelectable && ctx.getDisplayRowKey && totalCount === ctx.processedRows.length) {
+          let selectableCount = 0;
+          let selectedSelectableCount = 0;
+          ctx.processedRows.forEach((row, idx) => {
+            if (!ctx.isRowSelectable!(row, idx)) return;
+            selectableCount += 1;
+            const rk = ctx.getDisplayRowKey!(row, idx);
+            if (!ctx.excludedRowKeys?.has(rk)) {
+              selectedSelectableCount += 1;
+            }
+          });
+          allChk.disabled = selectableCount === 0;
+          allChk.checked = selectableCount > 0 && selectedSelectableCount >= selectableCount;
+          allChk.indeterminate = selectedSelectableCount > 0 && selectedSelectableCount < selectableCount;
+        } else {
+          const excludedCount = ctx.excludedRowKeys?.size ?? 0;
+          allChk.checked = totalCount > 0 && excludedCount === 0;
+          allChk.indeterminate = totalCount > 0 && excludedCount > 0 && excludedCount < totalCount;
+        }
+      } else if (ctx.isRowSelectable && ctx.getDisplayRowKey && totalCount === ctx.processedRows.length) {
         let selectableCount = 0;
         let selectedSelectableCount = 0;
         ctx.processedRows.forEach((row, idx) => {
@@ -479,7 +499,12 @@ export function renderTableHeader(ctx: TableHeaderContext): void {
     ctx.headerEl.appendChild(cell);
   }
 
-  if (activeMenuKey) {
+  if (activeColGroupToggle) {
+    const escaped = activeColGroupToggle.replace(/"/g, '\\"');
+    ctx.groupHeaderEl
+      .querySelector<HTMLElement>(`[data-pt-col-group-toggle="${escaped}"]`)
+      ?.focus();
+  } else if (activeMenuKey) {
     ctx.headerEl.querySelector<HTMLElement>(`[data-pt-header-menu-btn="${activeMenuKey}"]`)?.focus();
   } else if (activeSortKey) {
     ctx.headerEl.querySelector<HTMLElement>(`[data-pt-sort-key="${activeSortKey}"]`)?.focus();

@@ -4605,8 +4605,8 @@ const table = new PallattuTable(document.querySelector('#table')!, {
                 Optional .ttf Font
                 <input id="export-ttf-input" type="file" accept=".ttf" style="max-width:170px;font-size:11px;" />
               </label>
-              <button id="btn-export-native-pptx" class="demo-btn" type="button">Download Editable .pptx</button>
-              <button id="btn-export-native-pdf" class="demo-btn" type="button">Download Vector .pdf</button>
+              <button id="btn-export-native-pptx" class="demo-btn" type="button" disabled data-export-pending="true">Download Editable .pptx</button>
+              <button id="btn-export-native-pdf" class="demo-btn" type="button" disabled data-export-pending="true">Download Vector .pdf</button>
               <button type="button" class="demo-btn" data-doc="export-pptx-pdf-api">Writers API →</button>
             </div>
           </div>

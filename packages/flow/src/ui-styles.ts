@@ -341,6 +341,11 @@ const FLOW_CSS = `
   border-color: var(--pf-port-invalid);
   opacity: 0.45;
 }
+.pf-port[data-port-pending="true"] {
+  border-color: var(--pf-port-ok);
+  box-shadow: 0 0 0 3px var(--pf-port-ok);
+  transform: translate(-50%, -50%) scale(1.3);
+}
 .pf-marquee {
   position: absolute;
   background: var(--pf-marquee-bg);

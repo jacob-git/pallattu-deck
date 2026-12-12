@@ -229,4 +229,50 @@ test.describe('Standalone PallattuSchedule E2E & WCAG 2.2 AA (@pallattu/schedule
     expect(consoleErrors).toEqual([]);
     expect(pageErrors).toEqual([]);
   });
+
+  test('blocks moving a dependent task ahead of its finish-to-start predecessor via keyboard and drag', async ({
+    page,
+  }) => {
+    const consoleErrors: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') consoleErrors.push(msg.text());
+    });
+
+    await page.goto('http://127.0.0.1:4173/');
+    await page.evaluate(async () => {
+      const { PallattuSchedule } = await import('/packages/schedule/src/index.ts');
+      const host = document.createElement('div');
+      host.id = 'schedule-dep-guard-host';
+      host.style.cssText = 'position:fixed;inset:0;height:360px;background:#fff;z-index:10000;';
+      document.body.innerHTML = '';
+      document.body.appendChild(host);
+
+      const d0 = Date.UTC(2026, 2, 2);
+      const day = 86_400_000;
+      const sched = new PallattuSchedule(host, {
+        resources: [{ id: 'r1', label: 'Team A' }],
+        tasks: [
+          { id: 'pred', resourceId: 'r1', title: 'Predecessor', start: d0, end: d0 + 2 * day },
+          { id: 'succ', resourceId: 'r1', title: 'Successor', start: d0 + 2 * day, end: d0 + 4 * day },
+        ],
+        dependencies: [{ id: 'd1', fromTaskId: 'pred', toTaskId: 'succ', type: 'FS' }],
+        zoom: 'day',
+      });
+      (window as unknown as Record<string, unknown>).__schedGuard = sched;
+    });
+
+    const host = page.locator('#schedule-dep-guard-host');
+    const succBar = host.locator('[data-ps-task-id="succ"]');
+    await succBar.focus();
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Alt+ArrowLeft');
+
+    const startAfter = await page.evaluate(() => {
+      const s = (window as unknown as { __schedGuard: { getTasks: () => Array<{ id: string; start: number }> } })
+        .__schedGuard;
+      return s.getTasks().find((t) => t.id === 'succ')!.start;
+    });
+    expect(startAfter).toBe(Date.UTC(2026, 2, 4));
+    expect(consoleErrors).toEqual([]);
+  });
 });

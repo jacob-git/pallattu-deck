@@ -6,6 +6,7 @@ import { withTableLocale } from './format.js';
 import { normalizePivotConfig } from './pivot-panel.js';
 import { clampColumnWidth, resolveTableColumns } from './row-model.js';
 import { renderTablePinnedRecords } from './table-overlays.js';
+import { enforceTableSelectionRules } from './table-selection-find-coordinator.js';
 import {
   canMoveTableRows,
   findTableDataRowByKey,
@@ -482,6 +483,7 @@ export function applyTableStatePatch(
   else if (patch.selectedRowKeys) rt.selectionMode = 'explicit';
   if (patch.excludedRowKeys) rt.excludedRowKeys = new Set(patch.excludedRowKeys);
   else if (patch.selectionMode === 'explicit') rt.excludedRowKeys.clear();
+  enforceTableSelectionRules(rt);
   if (patch.focusedRowKey !== undefined) rt.focusedRowKey = patch.focusedRowKey;
   if (patch.collapsedGroups) rt.collapsedGroups = new Set(patch.collapsedGroups);
   if (patch.collapsedColumnGroups) rt.collapsedColumnGroups = new Set(patch.collapsedColumnGroups);

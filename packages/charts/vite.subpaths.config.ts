@@ -5,6 +5,7 @@ export default defineConfig({
   build: {
     lib: {
       entry: {
+        index: resolve(__dirname, 'src/index.ts'),
         'geo-presets': resolve(__dirname, 'src/geo-presets.ts'),
         canvas: resolve(__dirname, 'src/canvas.ts'),
         core: resolve(__dirname, 'src/entries/core.ts'),

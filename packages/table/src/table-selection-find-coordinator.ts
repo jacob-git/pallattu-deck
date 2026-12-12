@@ -34,8 +34,81 @@ import type {
 } from './types.js';
 
 export function emitTableSelectionChange(rt: TableRuntime, hooks: TableCoordinatorHooks): void {
+  enforceTableSelectionRules(rt);
   rt.options.onSelectionChange?.(hooks.getSelectedRows());
   rt.options.onSelectionDescriptorChange?.(getTableSelectionDescriptor(rt, hooks));
+}
+
+function buildLocalSourceIndexMap(rt: TableRuntime): Map<TableRow, number> {
+  const map = new Map<TableRow, number>();
+  for (let i = 0; i < rt.options.rows.length; i++) {
+    map.set(rt.options.rows[i]!, i);
+  }
+  return map;
+}
+
+function resolveMatchingRowIndex(
+  row: TableRow,
+  fallbackIdx: number,
+  sourceMap: ReadonlyMap<TableRow, number> | null
+): number {
+  if (!sourceMap) return fallbackIdx;
+  return sourceMap.get(row) ?? fallbackIdx;
+}
+
+function isTableRowKeySelectable(rt: TableRuntime, rowKey: string): boolean {
+  if (!rt.options.selectable) return false;
+  if (!rt.options.isRowSelectable) return true;
+  const entry = findTableDataRowByKey(rt, rowKey);
+  return entry ? isTableRowSelectable(rt, entry.row, entry.index) : true;
+}
+
+export function enforceTableSelectionRules(rt: TableRuntime): void {
+  if (!rt.options.selectable) {
+    rt.selectionMode = 'explicit';
+    rt.selectedRowKeys.clear();
+    rt.excludedRowKeys.clear();
+    rt.lastSelectedRowKey = null;
+    return;
+  }
+
+  const mode = getTableRowSelectionMode(rt.options);
+  if (mode === 'single') {
+    rt.selectionMode = 'explicit';
+    rt.excludedRowKeys.clear();
+    let kept: string | null = null;
+    for (const rk of rt.selectedRowKeys) {
+      if (isTableRowKeySelectable(rt, rk)) {
+        kept = rk;
+      }
+    }
+    rt.selectedRowKeys.clear();
+    if (kept !== null) {
+      rt.selectedRowKeys.add(kept);
+    }
+    rt.lastSelectedRowKey = kept;
+    return;
+  }
+
+  for (const rk of [...rt.selectedRowKeys]) {
+    if (!isTableRowKeySelectable(rt, rk)) {
+      rt.selectedRowKeys.delete(rk);
+    }
+  }
+  if (rt.lastSelectedRowKey && !isTableRowKeySelectable(rt, rt.lastSelectedRowKey)) {
+    rt.lastSelectedRowKey = null;
+  }
+
+  if (rt.selectionMode === 'allMatching' && rt.options.isRowSelectable) {
+    const sourceMap = rt.remoteModel ? null : buildLocalSourceIndexMap(rt);
+    for (let i = 0; i < rt.processedRows.length; i++) {
+      const row = rt.processedRows[i]!;
+      const dataIndex = resolveMatchingRowIndex(row, i, sourceMap);
+      if (!isTableRowSelectable(rt, row, dataIndex)) {
+        rt.excludedRowKeys.add(getTableRowKey(rt.options, row, dataIndex));
+      }
+    }
+  }
 }
 
 export function resetTableAllMatchingOnFilter(rt: TableRuntime, hooks: TableCoordinatorHooks): void {
@@ -53,6 +126,7 @@ export function toggleTableRowSelectionByKey(
   checked: boolean,
   shiftKey = false
 ): void {
+  if (!rt.options.selectable) return;
   const targetEntry = findTableDataRowByKey(rt, rowKey);
   if (targetEntry && !isTableRowSelectable(rt, targetEntry.row, targetEntry.index)) {
     return;
@@ -167,12 +241,13 @@ export function toggleTableGroupSelection(
 }
 
 export function setTableSelectedRowKeys(rt: TableRuntime, hooks: TableCoordinatorHooks, keys: string[]): void {
+  if (!rt.options.selectable) {
+    clearTableSelection(rt, hooks);
+    return;
+  }
   rt.selectionMode = 'explicit';
   rt.excludedRowKeys.clear();
-  const allowed = keys.filter((rk) => {
-    const entry = findTableDataRowByKey(rt, rk);
-    return !entry || isTableRowSelectable(rt, entry.row, entry.index);
-  });
+  const allowed = keys.filter((rk) => isTableRowKeySelectable(rt, rk));
   if (getTableRowSelectionMode(rt.options) === 'single') {
     const last = allowed[allowed.length - 1];
     rt.selectedRowKeys = last !== undefined ? new Set([last]) : new Set();
@@ -181,6 +256,7 @@ export function setTableSelectedRowKeys(rt: TableRuntime, hooks: TableCoordinato
     rt.selectedRowKeys = new Set(allowed);
     rt.lastSelectedRowKey = allowed[allowed.length - 1] ?? null;
   }
+  enforceTableSelectionRules(rt);
   hooks.updateCountText();
   hooks.renderHeader();
   hooks.renderVisibleRows();
@@ -190,10 +266,11 @@ export function setTableSelectedRowKeys(rt: TableRuntime, hooks: TableCoordinato
 }
 
 export function selectAllTableMatching(rt: TableRuntime, hooks: TableCoordinatorHooks): void {
-  if (getTableRowSelectionMode(rt.options) === 'single') return;
+  if (!rt.options.selectable || getTableRowSelectionMode(rt.options) === 'single') return;
   rt.selectionMode = 'allMatching';
   rt.selectedRowKeys.clear();
   rt.excludedRowKeys.clear();
+  enforceTableSelectionRules(rt);
   hooks.updateCountText();
   hooks.renderHeader();
   hooks.renderVisibleRows();
@@ -206,6 +283,7 @@ export function clearTableSelection(rt: TableRuntime, hooks: TableCoordinatorHoo
   rt.selectionMode = 'explicit';
   rt.selectedRowKeys.clear();
   rt.excludedRowKeys.clear();
+  rt.lastSelectedRowKey = null;
   hooks.updateCountText();
   hooks.renderHeader();
   hooks.renderVisibleRows();
@@ -215,16 +293,40 @@ export function clearTableSelection(rt: TableRuntime, hooks: TableCoordinatorHoo
 }
 
 export function isTableRowSelected(rt: TableRuntime, rowKey: string): boolean {
+  if (!isTableRowKeySelectable(rt, rowKey)) return false;
+  if (getTableRowSelectionMode(rt.options) === 'single') {
+    return rt.selectedRowKeys.has(rowKey);
+  }
   return rt.selectionMode === 'allMatching' ? !rt.excludedRowKeys.has(rowKey) : rt.selectedRowKeys.has(rowKey);
 }
 
+export function getTableSelectedRowKeys(rt: TableRuntime): string[] {
+  enforceTableSelectionRules(rt);
+  return [...rt.selectedRowKeys];
+}
+
 export function getTableSelectedCount(rt: TableRuntime): number {
-  return rt.selectionMode === 'allMatching'
-    ? Math.max(0, getTableTotalMatchingRows(rt) - rt.excludedRowKeys.size)
-    : rt.selectedRowKeys.size;
+  enforceTableSelectionRules(rt);
+  if (!rt.options.selectable) return 0;
+  if (rt.selectionMode === 'allMatching') {
+    if (!rt.remoteModel) {
+      const sourceMap = buildLocalSourceIndexMap(rt);
+      let count = 0;
+      for (let i = 0; i < rt.processedRows.length; i++) {
+        const row = rt.processedRows[i]!;
+        const dataIndex = resolveMatchingRowIndex(row, i, sourceMap);
+        if (!isTableRowSelectable(rt, row, dataIndex)) continue;
+        if (!rt.excludedRowKeys.has(getTableRowKey(rt.options, row, dataIndex))) count += 1;
+      }
+      return count;
+    }
+    return Math.max(0, getTableTotalMatchingRows(rt) - rt.excludedRowKeys.size);
+  }
+  return rt.selectedRowKeys.size;
 }
 
 export function getTableSelectionDescriptor(rt: TableRuntime, hooks: TableCoordinatorHooks): TableSelectionDescriptor {
+  enforceTableSelectionRules(rt);
   const columnFilters: Record<string, TableColumnFilter> = {};
   for (const [k, v] of rt.columnFilterValues.entries()) columnFilters[k] = v;
   const groupKeys = rt.groupBy ? (Array.isArray(rt.groupBy) ? [...rt.groupBy] : [rt.groupBy]) : undefined;
@@ -245,13 +347,22 @@ export function getTableSelectionDescriptor(rt: TableRuntime, hooks: TableCoordi
 }
 
 export function getTableSelectedRows(rt: TableRuntime): TableRow[] {
+  enforceTableSelectionRules(rt);
   if (!rt.options.selectable) return [];
   if (rt.selectionMode === 'allMatching') {
-    return rt.processedRows.filter((row, idx) => !rt.excludedRowKeys.has(getTableRowKey(rt.options, row, idx)));
+    const sourceMap = rt.remoteModel ? null : buildLocalSourceIndexMap(rt);
+    return rt.processedRows.filter((row, idx) => {
+      const dataIndex = resolveMatchingRowIndex(row, idx, sourceMap);
+      if (!isTableRowSelectable(rt, row, dataIndex)) return false;
+      return !rt.excludedRowKeys.has(getTableRowKey(rt.options, row, dataIndex));
+    });
   }
   if (rt.selectedRowKeys.size === 0) return [];
   const pool = rt.remoteModel ? rt.processedRows : rt.options.rows;
-  return pool.filter((row, idx) => rt.selectedRowKeys.has(getTableRowKey(rt.options, row, idx)));
+  return pool.filter((row, idx) => {
+    if (!isTableRowSelectable(rt, row, idx)) return false;
+    return rt.selectedRowKeys.has(getTableRowKey(rt.options, row, idx));
+  });
 }
 
 export function setTableCellRange(
@@ -414,6 +525,112 @@ export async function fillTableRange(
     findDataRowByKey: (rk) => findTableDataRowByKey(rt, rk),
   });
   return changes.length > 0 ? hooks.commitCellChanges(changes, true) : false;
+}
+
+export async function smartFillTableSelection(
+  rt: TableRuntime,
+  hooks: TableCoordinatorHooks,
+  direction: 'down' | 'right' = 'down'
+): Promise<boolean> {
+  if (isTablePivotActive(rt)) return false;
+  const activeRange =
+    rt.cellRanges[0] ?? (rt.activeCell ? { start: rt.activeCell, end: rt.activeCell } : null);
+  if (!activeRange) return false;
+
+  const visibleCols = getTableVisibleColumns(rt);
+  const dataRowKeys: string[] = [];
+  const rowIndexByKey = new Map<string, number>();
+  for (const entry of rt.displayRows) {
+    if (entry.kind === 'data') {
+      const rk = getTableRowKey(rt.options, entry.row, entry.dataIndex);
+      rowIndexByKey.set(rk, dataRowKeys.length);
+      dataRowKeys.push(rk);
+    }
+  }
+  const colIndexByKey = new Map(visibleCols.map((c, idx) => [c.key, idx]));
+
+  const r1 = rowIndexByKey.get(activeRange.start.rowKey) ?? -1;
+  const r2 = rowIndexByKey.get(activeRange.end.rowKey) ?? -1;
+  const c1 = colIndexByKey.get(activeRange.start.columnKey) ?? -1;
+  const c2 = colIndexByKey.get(activeRange.end.columnKey) ?? -1;
+  if (r1 === -1 || r2 === -1 || c1 === -1 || c2 === -1) return false;
+
+  const rMin = Math.min(r1, r2);
+  const rMax = Math.max(r1, r2);
+  const cMin = Math.min(c1, c2);
+  const cMax = Math.max(c1, c2);
+
+  const isCellEmpty = (rIdx: number, cIdx: number): boolean => {
+    const rk = dataRowKeys[rIdx]!;
+    const ck = visibleCols[cIdx]!.key;
+    const entry = findTableDataRowByKey(rt, rk);
+    const val = entry?.row[ck];
+    return val === null || val === undefined || val === '';
+  };
+
+  if (direction === 'down') {
+    if (rMax <= rMin) return false;
+    let firstEmptyRow = -1;
+    for (let r = rMin; r <= rMax; r++) {
+      let rowEmpty = true;
+      for (let c = cMin; c <= cMax; c++) {
+        if (!isCellEmpty(r, c)) {
+          rowEmpty = false;
+          break;
+        }
+      }
+      if (rowEmpty) {
+        firstEmptyRow = r;
+        break;
+      }
+    }
+    const seedEnd =
+      firstEmptyRow > rMin
+        ? firstEmptyRow - 1
+        : rMax - rMin + 1 >= 3
+          ? rMin + 1
+          : rMin;
+    const sourceRange: TableCellRange = {
+      start: { rowKey: dataRowKeys[rMin]!, columnKey: visibleCols[cMin]!.key },
+      end: { rowKey: dataRowKeys[seedEnd]!, columnKey: visibleCols[cMax]!.key },
+    };
+    const targetRange: TableCellRange = {
+      start: { rowKey: dataRowKeys[rMin]!, columnKey: visibleCols[cMin]!.key },
+      end: { rowKey: dataRowKeys[rMax]!, columnKey: visibleCols[cMax]!.key },
+    };
+    return fillTableRange(rt, hooks, sourceRange, targetRange);
+  }
+
+  if (cMax <= cMin) return false;
+  let firstEmptyCol = -1;
+  for (let c = cMin; c <= cMax; c++) {
+    let colEmpty = true;
+    for (let r = rMin; r <= rMax; r++) {
+      if (!isCellEmpty(r, c)) {
+        colEmpty = false;
+        break;
+      }
+    }
+    if (colEmpty) {
+      firstEmptyCol = c;
+      break;
+    }
+  }
+  const seedEndCol =
+    firstEmptyCol > cMin
+      ? firstEmptyCol - 1
+      : cMax - cMin + 1 >= 3
+        ? cMin + 1
+        : cMin;
+  const sourceRange: TableCellRange = {
+    start: { rowKey: dataRowKeys[rMin]!, columnKey: visibleCols[cMin]!.key },
+    end: { rowKey: dataRowKeys[rMax]!, columnKey: visibleCols[seedEndCol]!.key },
+  };
+  const targetRange: TableCellRange = {
+    start: { rowKey: dataRowKeys[rMin]!, columnKey: visibleCols[cMin]!.key },
+    end: { rowKey: dataRowKeys[rMax]!, columnKey: visibleCols[cMax]!.key },
+  };
+  return fillTableRange(rt, hooks, sourceRange, targetRange);
 }
 
 export function updateTableSelectionSummary(rt: TableRuntime, hooks: TableCoordinatorHooks): void {

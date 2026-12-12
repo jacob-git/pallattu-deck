@@ -48,8 +48,29 @@ export interface ChartCoreConfig {
   interceptors?: readonly ChartRenderInterceptor[];
 }
 
-const globalRendererRegistry = new Map<ChartType, ChartRendererEntry>();
-const globalInterceptorRegistry = new Map<string, ChartRenderInterceptor>();
+const REGISTRY_STORE_SYMBOL = Symbol.for('@pallattu/charts/registry/v1');
+
+interface ChartRegistryStore {
+  renderers: Map<ChartType, ChartRendererEntry>;
+  interceptors: Map<string, ChartRenderInterceptor>;
+}
+
+function getSharedRegistryStore(): ChartRegistryStore {
+  const host = globalThis as Record<symbol, ChartRegistryStore | undefined>;
+  let store = host[REGISTRY_STORE_SYMBOL];
+  if (!store) {
+    store = {
+      renderers: new Map<ChartType, ChartRendererEntry>(),
+      interceptors: new Map<string, ChartRenderInterceptor>(),
+    };
+    host[REGISTRY_STORE_SYMBOL] = store;
+  }
+  return store;
+}
+
+const sharedStore = getSharedRegistryStore();
+const globalRendererRegistry = sharedStore.renderers;
+const globalInterceptorRegistry = sharedStore.interceptors;
 
 /** Registers one or more chart type renderers in the global chart registry. */
 export function registerChartRenderers(entries: readonly ChartRendererEntry[]): void {

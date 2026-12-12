@@ -19,7 +19,7 @@ function stepEdgeAutoScroll(
   clientY: number
 ): boolean {
   const rect = scrollerEl.getBoundingClientRect();
-  const headerH = headerWrapEl.offsetHeight || 0;
+  const headerH = headerWrapEl && headerWrapEl !== scrollerEl ? headerWrapEl.offsetHeight || 0 : 0;
   const topBound = rect.top + headerH;
   const margin = 28;
   const maxStep = 14;
@@ -213,7 +213,7 @@ export interface FillHandleDragDeps {
   displayRows: DisplayRow[];
   options: TableOptions;
   previewCellKeys: Set<string>;
-  registerCleanup: (fn: () => void) => void;
+  setActiveDragCleanup: (fn: (() => void) | null) => void;
   onFillRangeDrop: (sourceRange: TableCellRange, targetRange: TableCellRange) => void;
 }
 
@@ -248,7 +248,21 @@ export function attachFillHandleDrag(deps: FillHandleDragDeps): void {
   };
 
   let activeCleanup: (() => void) | null = null;
-  deps.registerCleanup(() => activeCleanup?.());
+
+  const resolveCellAtPointer = (cx: number, cy: number): TableCellCoords | null => {
+    const direct = cellFromPoint(cx, cy);
+    if (direct) return direct;
+    const rect = deps.scrollerEl.getBoundingClientRect();
+    const headerH =
+      deps.headerWrapEl && deps.headerWrapEl !== deps.scrollerEl ? deps.headerWrapEl.offsetHeight || 0 : 0;
+    const minX = rect.left + 4;
+    const maxX = Math.max(minX, rect.right - 4);
+    const minY = Math.max(rect.top + 4, rect.top + headerH + 4);
+    const maxY = Math.max(minY, rect.bottom - 4);
+    const clampedX = Math.min(maxX, Math.max(minX, cx));
+    const clampedY = Math.min(maxY, Math.max(minY, cy));
+    return cellFromPoint(clampedX, clampedY);
+  };
 
   const applyPreviewDom = () => {
     const cells = deps.viewportEl.querySelectorAll<HTMLElement>('[data-pt-col-key]');
@@ -281,7 +295,7 @@ export function attachFillHandleDrag(deps: FillHandleDragDeps): void {
     if (typeof document !== 'undefined') document.body.style.userSelect = 'none';
 
     const updatePreview = (cx: number, cy: number) => {
-      const hover = cellFromPoint(cx, cy);
+      const hover = resolveCellAtPointer(cx, cy);
       deps.previewCellKeys.clear();
       currentTarget = null;
       if (!hover) {
@@ -338,10 +352,15 @@ export function attachFillHandleDrag(deps: FillHandleDragDeps): void {
       }
     };
 
+    const onScrolled = () => {
+      updatePreview(lastX, lastY);
+    };
+
     const cleanup = () => {
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('pointercancel', onCancel);
+      deps.scrollerEl.removeEventListener('scroll', onScrolled);
       if (rafId !== null && typeof cancelAnimationFrame === 'function') {
         cancelAnimationFrame(rafId);
         rafId = null;
@@ -350,6 +369,7 @@ export function attachFillHandleDrag(deps: FillHandleDragDeps): void {
       deps.previewCellKeys.clear();
       applyPreviewDom();
       if (activeCleanup === cleanup) activeCleanup = null;
+      deps.setActiveDragCleanup(null);
     };
 
     const onMove = (moveEv: PointerEvent) => {
@@ -370,9 +390,11 @@ export function attachFillHandleDrag(deps: FillHandleDragDeps): void {
     };
 
     activeCleanup = cleanup;
+    deps.setActiveDragCleanup(cleanup);
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
     window.addEventListener('pointercancel', onCancel);
+    deps.scrollerEl.addEventListener('scroll', onScrolled, { passive: true });
     if (typeof requestAnimationFrame === 'function') {
       rafId = requestAnimationFrame(tickScroll);
     }

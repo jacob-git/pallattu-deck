@@ -66,6 +66,49 @@ export function isColumnVisibleForGroupState(
   return show === 'open' ? !isCollapsed : isCollapsed;
 }
 
+/**
+ * Resolves visible columns for collapsed column groups while guaranteeing every
+ * collapsed group with non-hidden columns keeps at least one anchor column
+ * so its header span and reopen toggle remain reachable.
+ */
+export function resolveVisibleColumnsForGroupState(
+  columns: readonly TableColumn[],
+  hiddenColumns: ReadonlySet<string>,
+  collapsedColumnGroups: ReadonlySet<string>,
+  groupConfigs: ReadonlyMap<string, TableColumnGroupConfig>
+): TableColumn[] {
+  const nonHidden = columns.filter((col) => !hiddenColumns.has(col.key));
+  const visible = nonHidden.map((col) =>
+    isColumnVisibleForGroupState(col, collapsedColumnGroups, groupConfigs)
+  );
+
+  if (collapsedColumnGroups.size > 0) {
+    const groupMembers = new Map<string, number[]>();
+    nonHidden.forEach((col, idx) => {
+      const path = normalizeColumnGroupPath(col.group);
+      for (let tier = 0; tier < path.length; tier++) {
+        const resolved = resolveGroupConfig(path, tier, groupConfigs);
+        let list = groupMembers.get(resolved.id);
+        if (!list) {
+          list = [];
+          groupMembers.set(resolved.id, list);
+        }
+        if (!list.includes(idx)) list.push(idx);
+      }
+    });
+
+    for (const collapsedId of collapsedColumnGroups) {
+      const members = groupMembers.get(collapsedId);
+      if (!members || members.length === 0) continue;
+      if (!members.some((idx) => visible[idx])) {
+        visible[members[0]!] = true;
+      }
+    }
+  }
+
+  return nonHidden.filter((_, idx) => visible[idx]);
+}
+
 /** Builds multi-tier header group spans for consecutive visible columns sharing group prefixes. */
 export function buildHeaderGroupTiers(
   visibleCols: TableColumn[],

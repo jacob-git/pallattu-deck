@@ -35,13 +35,14 @@ describe('@pallattu/query safe compilers', () => {
 
     const pg = compileToSql(ast, schema, { dialect: 'postgres' });
     expect(pg.sql).toBe(
-      '("orders"."status" = $1 AND "orders"."amount" BETWEEN $2 AND $3 AND LOWER("orders"."note") LIKE LOWER($4))'
+      '(LOWER("orders"."status") = LOWER($1) AND "orders"."amount" BETWEEN $2 AND $3 AND LOWER("orders"."note") LIKE LOWER($4) ESCAPE \'\\\')'
     );
     expect(pg.sql).not.toContain('DROP TABLE');
     expect(pg.params).toEqual([hostileValue, 100, 500, '%100\\%\\_off%']);
 
     const mysql = compileToSql(ast, schema, { dialect: 'mysql' });
-    expect(mysql.sql).toContain('`orders`.`status` = ?');
+    expect(mysql.sql).toContain('LOWER(`orders`.`status`) = LOWER(?)');
+    expect(mysql.sql).toContain("ESCAPE '\\\\'");
     expect(mysql.params).toHaveLength(4);
   });
 

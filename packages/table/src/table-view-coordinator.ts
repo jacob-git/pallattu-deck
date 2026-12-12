@@ -13,6 +13,7 @@ import {
 import { renderTablePagination } from './table-controls.js';
 import type { TableExportContext } from './table-export-helpers.js';
 import { renderTableTotalsAndPinnedBottom } from './table-panel-popups.js';
+import { enforceTableSelectionRules } from './table-selection-find-coordinator.js';
 import {
   formatTableCount,
   getOrderedTableLocalRows,
@@ -91,10 +92,38 @@ function applyMinWidths(rt: TableRuntime): void {
 export function syncTableRemoteView(rt: TableRuntime, hooks: TableCoordinatorHooks): void {
   rt.findDirty = true;
   if (!rt.remoteModel) return;
+  if (rt.remoteModel.isGrouped() && rt.remoteExpandAllMaxDepth !== null) {
+    const queryParams = getTableRemoteQueryParams(rt);
+    for (let pass = 0; pass < 16; pass++) {
+      const scan = buildRemoteDisplayRows(rt.remoteModel, rt.expandedRemoteGroups);
+      let added = false;
+      for (const row of scan.displayRows) {
+        if (
+          row.kind === 'group' &&
+          row.depth < rt.remoteExpandAllMaxDepth &&
+          !rt.remoteCollapsedGroupOverrides.has(row.groupKey) &&
+          !rt.expandedRemoteGroups.has(row.groupKey)
+        ) {
+          rt.expandedRemoteGroups.add(row.groupKey);
+          added = true;
+          const targetGroup = rt.remoteModel.findGroupByKey(row.groupKey);
+          if (
+            targetGroup &&
+            targetGroup.childCount === undefined &&
+            !rt.remoteModel.hasLoadedGroupChildren(targetGroup.path)
+          ) {
+            rt.remoteModel.ensureGroupChildren(targetGroup.path, queryParams, 0, 0);
+          }
+        }
+      }
+      if (!added) break;
+    }
+  }
   const projected = buildRemoteDisplayRows(rt.remoteModel, rt.expandedRemoteGroups);
   rt.remoteExpandedGroupSpans = projected.expandedGroupSpans;
   rt.displayRows = projected.displayRows;
   rt.processedRows = projected.loadedRows;
+  enforceTableSelectionRules(rt);
   rt.conditionalFormatCtx = rt.conditionalFormats.length
     ? prepareConditionalFormatContext(rt.processedRows, rt.columns, rt.conditionalFormats)
     : null;
@@ -134,6 +163,8 @@ export function renderTablePaginationUi(rt: TableRuntime, hooks: TableCoordinato
 export function recomputeTableRows(rt: TableRuntime, hooks: TableCoordinatorHooks): void {
   if (rt.remoteModel) {
     rt.expandedRemoteGroups.clear();
+    rt.remoteExpandAllMaxDepth = null;
+    rt.remoteCollapsedGroupOverrides.clear();
     rt.remoteModel.invalidateAndReset(getTableRemoteQueryParams(rt));
     hooks.syncRemoteView();
     return;
@@ -177,6 +208,7 @@ export function recomputeTableRows(rt: TableRuntime, hooks: TableCoordinatorHook
     rt.processedRows = processedRows;
     rt.columnMaxValues = columnMaxValues;
   }
+  enforceTableSelectionRules(rt);
   rt.conditionalFormatCtx = rt.conditionalFormats.length
     ? prepareConditionalFormatContext(rt.processedRows, rt.columns, rt.conditionalFormats)
     : null;
@@ -365,9 +397,14 @@ export function focusTableDisplayIndex(
 
 export function toggleTableGroup(rt: TableRuntime, hooks: TableCoordinatorHooks, groupKey: string): void {
   if (rt.remoteModel && rt.remoteModel.isGrouped()) {
-    if (rt.expandedRemoteGroups.has(groupKey)) rt.expandedRemoteGroups.delete(groupKey);
-    else {
+    if (rt.expandedRemoteGroups.has(groupKey)) {
+      rt.expandedRemoteGroups.delete(groupKey);
+      if (rt.remoteExpandAllMaxDepth !== null) {
+        rt.remoteCollapsedGroupOverrides.add(groupKey);
+      }
+    } else {
       rt.expandedRemoteGroups.add(groupKey);
+      rt.remoteCollapsedGroupOverrides.delete(groupKey);
       const targetGroup = rt.remoteModel.findGroupByKey(groupKey);
       if (targetGroup && targetGroup.childCount === undefined && !rt.remoteModel.hasLoadedGroupChildren(targetGroup.path)) {
         rt.remoteModel.ensureGroupChildren(targetGroup.path, getTableRemoteQueryParams(rt), 0, 0);
@@ -397,12 +434,16 @@ export function setTableGroupExpanded(
   if (rt.remoteModel && rt.remoteModel.isGrouped()) {
     if (expanded) {
       rt.expandedRemoteGroups.add(groupKey);
+      rt.remoteCollapsedGroupOverrides.delete(groupKey);
       const targetGroup = rt.remoteModel.findGroupByKey(groupKey);
       if (targetGroup && targetGroup.childCount === undefined && !rt.remoteModel.hasLoadedGroupChildren(targetGroup.path)) {
         rt.remoteModel.ensureGroupChildren(targetGroup.path, getTableRemoteQueryParams(rt), 0, 0);
       }
     } else {
       rt.expandedRemoteGroups.delete(groupKey);
+      if (rt.remoteExpandAllMaxDepth !== null) {
+        rt.remoteCollapsedGroupOverrides.add(groupKey);
+      }
     }
     hooks.syncRemoteView();
     return;
@@ -419,14 +460,17 @@ export function setTableGroupExpanded(
   hooks.emitStateChange();
 }
 
-export function expandAllTableGroups(rt: TableRuntime, hooks: TableCoordinatorHooks): void {
+export function expandAllTableGroups(
+  rt: TableRuntime,
+  hooks: TableCoordinatorHooks,
+  options?: { maxDepth?: number }
+): void {
   if (rt.remoteModel && rt.remoteModel.isGrouped()) {
-    const projected = buildRemoteDisplayRows(rt.remoteModel, rt.expandedRemoteGroups);
-    for (const row of projected.displayRows) {
-      if (row.kind === 'group') {
-        rt.expandedRemoteGroups.add(row.groupKey);
-      }
-    }
+    rt.remoteExpandAllMaxDepth =
+      options?.maxDepth !== undefined
+        ? Math.max(1, Math.floor(options.maxDepth))
+        : Number.POSITIVE_INFINITY;
+    rt.remoteCollapsedGroupOverrides.clear();
     hooks.syncRemoteView();
     return;
   }
@@ -450,6 +494,8 @@ export function expandAllTableGroups(rt: TableRuntime, hooks: TableCoordinatorHo
 export function collapseAllTableGroups(rt: TableRuntime, hooks: TableCoordinatorHooks): void {
   if (rt.remoteModel && rt.remoteModel.isGrouped()) {
     rt.expandedRemoteGroups.clear();
+    rt.remoteExpandAllMaxDepth = null;
+    rt.remoteCollapsedGroupOverrides.clear();
     hooks.syncRemoteView();
     return;
   }

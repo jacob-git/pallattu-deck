@@ -32,6 +32,7 @@ import {
   type TableRuntime,
 } from './table-runtime.js';
 import { computeTableActiveColumnWindow } from './table-view-coordinator.js';
+import { enforceTableSelectionRules } from './table-selection-find-coordinator.js';
 import {
   findAdjacentEditableTableCell,
   renderTableBodySection,
@@ -272,6 +273,9 @@ export function renderTableHeaderUi(rt: TableRuntime, hooks: TableCoordinatorHoo
   rt.lastObservedHeight = rt.dom.scrollerEl.clientHeight;
   const visibleCols = getTableVisibleColumns(rt);
   const pins = getTableLayoutPins(rt);
+  const sourceIndexMap = rt.remoteModel
+    ? null
+    : new Map(rt.options.rows.map((row, idx) => [row, idx] as const));
   renderTableHeaderSection({
     options: rt.options,
     messages: rt.messages,
@@ -293,7 +297,9 @@ export function renderTableHeaderUi(rt: TableRuntime, hooks: TableCoordinatorHoo
     selectedRowKeys: rt.selectedRowKeys,
     selectionMode: rt.selectionMode,
     rowSelectionMode: getTableRowSelectionMode(rt.options),
-    isRowSelectable: rt.options.isRowSelectable ? (row, idx) => isTableRowSelectable(rt, row, idx) : undefined,
+    isRowSelectable: rt.options.isRowSelectable
+      ? (row, idx) => isTableRowSelectable(rt, row, sourceIndexMap?.get(row) ?? idx)
+      : undefined,
     excludedRowKeys: rt.excludedRowKeys,
     sorts: rt.sorts,
     columnFilterValues: rt.columnFilterValues,
@@ -303,7 +309,7 @@ export function renderTableHeaderUi(rt: TableRuntime, hooks: TableCoordinatorHoo
     collapsedColumnGroups: rt.collapsedColumnGroups,
     columnGroupConfigs: buildColumnGroupConfigMap(rt.options.columnGroups),
     getColumnWidth: (col) => getTableColumnWidth(rt, col),
-    getDisplayRowKey: (row, idx) => getTableDisplayRowKey(rt, row, idx),
+    getDisplayRowKey: (row, idx) => getTableDisplayRowKey(rt, row, sourceIndexMap?.get(row) ?? idx),
     registerCleanup: (fn) => rt.activeCellCleanups.push(fn),
     onColumnResize: hooks.setColumnWidth,
     onAutoSizeColumn: hooks.fitColumnToContent,
@@ -316,6 +322,7 @@ export function renderTableHeaderUi(rt: TableRuntime, hooks: TableCoordinatorHoo
     onClearSelection: hooks.clearSelection,
     onLocalSelectAllChanged: () => {
       rt.selectionMode = 'explicit';
+      enforceTableSelectionRules(rt);
       hooks.updateCountText();
       hooks.renderHeader();
       hooks.renderVisibleRows();
@@ -439,6 +446,12 @@ export function renderTableVisibleRowsUi(rt: TableRuntime, hooks: TableCoordinat
     fillRight: hooks.fillRight,
     fillDown: hooks.fillDown,
     fillRange: hooks.fillRange,
+    setActiveFillDragCleanup: (fn) => {
+      if (fn && rt.fillDragCleanup && rt.fillDragCleanup !== fn) {
+        rt.fillDragCleanup();
+      }
+      rt.fillDragCleanup = fn;
+    },
     openContextMenu: hooks.openContextMenu,
     findDataRowByKey: (rowKey) => findTableDataRowByKey(rt, rowKey),
     findAdjacentEditableCell: (rowKey, columnKey, move) =>
@@ -476,6 +489,8 @@ export function getTableKeyboardContext(rt: TableRuntime, hooks: TableCoordinato
     redoEdit: hooks.redoEdit,
     fillDown: hooks.fillDown,
     fillRight: hooks.fillRight,
+    smartFillDown: hooks.smartFillDown,
+    smartFillRight: hooks.smartFillRight,
     startCellEdit: hooks.startCellEdit,
     ensureColumnVisible: hooks.ensureColumnVisible,
     setCellRange: hooks.setCellRange,

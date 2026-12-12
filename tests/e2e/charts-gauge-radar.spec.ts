@@ -303,4 +303,50 @@ test.describe('Charts CH2: Gauge & Radar Chart Families', () => {
     });
     expect(errors).toEqual([]);
   });
+
+  test('omits missing radar measurements without rendering fake zero markers or tooltips', async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (err) => errors.push(err.message));
+
+    await page.goto(DEV_BASE);
+    const radarInfo = await page.evaluate(async () => {
+      const { PallattuChart } = await import('/packages/charts/src/index.ts');
+      const host = document.createElement('div');
+      host.style.cssText = 'position:fixed;top:0;left:0;width:420px;height:280px;background:#fff;z-index:10000;';
+      document.body.innerHTML = '';
+      document.body.appendChild(host);
+
+      const chart = new PallattuChart(host, {
+        type: 'radar',
+        xField: 'dim',
+        series: [{ key: 'score', label: 'Score' }],
+        data: [
+          { dim: 'Speed', score: 80 },
+          { dim: 'Quality', score: null },
+          { dim: 'Cost', score: 70 },
+          { dim: 'Scale', score: 90 },
+        ],
+      });
+
+      const missingMarker = host.querySelector('[data-pc-radar-point="score:1"]');
+      const presentMarkers = host.querySelectorAll('[data-pc-radar-point]').length;
+      const ariaLabels = Array.from(host.querySelectorAll('[data-pc-radar-point]')).map((el) =>
+        el.getAttribute('aria-label')
+      );
+      chart.destroy();
+      host.remove();
+      return {
+        hasMissingMarker: Boolean(missingMarker),
+        presentMarkers,
+        ariaLabels,
+      };
+    });
+
+    expect(radarInfo.hasMissingMarker).toBe(false);
+    expect(radarInfo.presentMarkers).toBe(3);
+    expect(radarInfo.ariaLabels.some((lbl) => lbl?.includes('Quality'))).toBe(false);
+    expect(errors).toEqual([]);
+  });
 });

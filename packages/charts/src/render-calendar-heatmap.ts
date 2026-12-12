@@ -42,24 +42,28 @@ export function renderCalendarHeatmapChart(
     return;
   }
 
-  const leftMargin = showWeekdays ? 36 : 10;
-  const rightMargin = 12;
+  const leftMargin = showWeekdays ? (width < 360 ? 28 : 36) : 10;
+  const rightMargin = width < 360 ? 8 : 12;
   const topMargin = showMonths ? 22 : 10;
   const bottomMargin = showLegend ? 32 : 10;
 
-  const availW = Math.max(40, width - leftMargin - rightMargin);
-  const availH = Math.max(40, height - topMargin - bottomMargin);
-  const cellSize = Math.max(
-    4,
-    Math.floor(
-      Math.min(
-        (availW - cellGap * (layout.weekCount - 1)) / layout.weekCount,
-        (availH - cellGap * 6) / 7
-      )
-    )
-  );
-  const gridW = layout.weekCount * cellSize + (layout.weekCount - 1) * cellGap;
-  const gridH = 7 * cellSize + 6 * cellGap;
+  const availW = Math.max(1, width - leftMargin - rightMargin);
+  const availH = Math.max(1, height - topMargin - bottomMargin);
+  const gapCountX = Math.max(0, layout.weekCount - 1);
+  let effectiveGap = cellGap;
+  if (gapCountX > 0 && (availW - cellGap * gapCountX) / layout.weekCount < 4) {
+    effectiveGap = Math.max(0, Math.min(cellGap, (availW - layout.weekCount * 3) / gapCountX));
+    if (effectiveGap < 0.5) effectiveGap = 0;
+  }
+  const rawCellW = (availW - effectiveGap * gapCountX) / layout.weekCount;
+  const rawCellH = (availH - effectiveGap * 6) / 7;
+  const rawCell = Math.min(rawCellW, rawCellH);
+  const cellSize =
+    rawCell >= 4
+      ? Math.floor(rawCell)
+      : Math.max(1, Math.floor(rawCell * 100) / 100);
+  const gridW = layout.weekCount * cellSize + gapCountX * effectiveGap;
+  const gridH = 7 * cellSize + 6 * effectiveGap;
   const offsetX = leftMargin + Math.max(0, Math.floor((availW - gridW) / 2));
   const offsetY = topMargin + Math.max(0, Math.floor((availH - gridH) / 2));
 
@@ -83,8 +87,11 @@ export function renderCalendarHeatmapChart(
 
   // Month headers
   if (showMonths) {
+    let prevMonthX = -Infinity;
     for (const m of layout.monthLabels) {
-      const mx = m.weekIndex * (cellSize + cellGap);
+      const mx = Math.min(Math.max(0, gridW - 20), m.weekIndex * (cellSize + effectiveGap));
+      if (mx - prevMonthX < 22) continue;
+      prevMonthX = mx;
       const lbl = createSvgEl('text', {
         x: mx,
         y: -7,
@@ -103,7 +110,7 @@ export function renderCalendarHeatmapChart(
   if (showWeekdays) {
     layout.weekdayLabels.forEach((dayName, rowIdx) => {
       if (cellSize < 10 && rowIdx % 2 === 0) return;
-      const ry = rowIdx * (cellSize + cellGap) + cellSize / 2 + 3.5;
+      const ry = rowIdx * (cellSize + effectiveGap) + cellSize / 2 + 3.5;
       const lbl = createSvgEl('text', {
         x: -6,
         y: ry,
@@ -117,11 +124,11 @@ export function renderCalendarHeatmapChart(
   }
 
   const activeSelectedCategory = ctx.getSelectedCategory();
-  const radius = Math.min(3, Math.max(1, Math.floor(cellSize * 0.18)));
+  const radius = Math.min(3, Math.max(0.5, Math.floor(cellSize * 0.18)));
 
   for (const cell of layout.cells) {
-    const cx = cell.weekIndex * (cellSize + cellGap);
-    const cy = cell.rowIndex * (cellSize + cellGap);
+    const cx = cell.weekIndex * (cellSize + effectiveGap);
+    const cy = cell.rowIndex * (cellSize + effectiveGap);
     const isActive = cell.value !== null;
     const isSelected =
       activeSelectedCategory !== undefined &&
@@ -224,8 +231,12 @@ export function renderCalendarHeatmapChart(
     defs.appendChild(grad);
     svg.appendChild(defs);
 
-    const legendW = Math.min(140, Math.max(72, gridW * 0.4));
-    const lx = offsetX + Math.max(0, gridW - legendW);
+    const legendW = Math.min(140, Math.max(64, gridW * 0.4));
+    const maxLabelReserve = 28;
+    const lx = Math.max(
+      leftMargin,
+      Math.min(offsetX + Math.max(0, gridW - legendW), width - rightMargin - legendW - maxLabelReserve)
+    );
     const ly = offsetY + gridH + 14;
     const minLbl = createSvgEl('text', {
       x: lx - 6,

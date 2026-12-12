@@ -51,12 +51,14 @@ import {
   clearTableSelection,
   copyTableSelectionToTsv,
   emitTableSelectionChange,
+  enforceTableSelectionRules,
   fillTableDown,
   fillTableRange,
   fillTableRight,
   getTableSelectedCellRange,
   getTableSelectedCount,
   getTableSelectedRangeData,
+  getTableSelectedRowKeys,
   getTableSelectedRows,
   getTableSelectionDescriptor,
   getTableSelectionSummary,
@@ -69,6 +71,7 @@ import {
   setTableCellRanges,
   setTableFindQuery,
   setTableSelectedRowKeys,
+  smartFillTableSelection,
   stepTableFind,
   toggleTableGroupSelection,
   toggleTableRowSelectionByKey,
@@ -348,6 +351,8 @@ export class PallattuTable {
       pasteTsv: (t) => this.pasteTsv(t),
       fillDown: () => this.fillDown(),
       fillRight: () => this.fillRight(),
+      smartFillDown: () => this.smartFill('down'),
+      smartFillRight: () => this.smartFill('right'),
       fillRange: (src, tgt) => fillTableRange(this.rt, this.hooks, src, tgt),
       stageDraftChange: (rk, ck, val) => stageTableDraftChange(this.rt, this.hooks, rk, ck, val),
       saveDrafts: () => this.saveDrafts(),
@@ -364,7 +369,7 @@ export class PallattuTable {
       ensureColumnVisible: (k, cols) => ensureTableColumnVisible(this.rt, k, cols),
       toggleGroup: (gk) => toggleTableGroup(this.rt, this.hooks, gk),
       toggleColumnGroup: (gid) => this.toggleColumnGroup(gid),
-      expandAllGroups: () => this.expandAllGroups(),
+      expandAllGroups: (opts) => this.expandAllGroups(opts),
       collapseAllGroups: () => this.collapseAllGroups(),
       setGroupExpanded: (gk, exp) => this.setGroupExpanded(gk, exp),
       toggleRowDetail: (rk) => this.toggleRowDetail(rk),
@@ -401,7 +406,9 @@ export class PallattuTable {
     this.rt.dom.scrollerEl.setAttribute('aria-label', this.rt.messages.gridLabel);
     this.rt.dom.pinnedRecordsEl.setAttribute('aria-label', this.rt.messages.pinnedRecords);
     if (rowsChanged) {
-      this.rt.dataEpoch += 1;
+      this.rt.fillDragCleanup?.();
+    this.rt.fillDragCleanup = null;
+    this.rt.dataEpoch += 1;
       this.rt.cellCommitTracks.clear();
       this.rt.editingCell = null;
       this.rt.rowEditSession = null;
@@ -415,6 +422,7 @@ export class PallattuTable {
       }
     }
     if (nextOptions.state) applyTableStatePatch(this.rt, this.hooks, nextOptions.state, false);
+    enforceTableSelectionRules(this.rt);
     applyTableThemeAndDensity(this.rt);
     this.hooks.buildControls();
     this.hooks.recomputeRows();
@@ -425,6 +433,8 @@ export class PallattuTable {
   }
 
   setRows(rows: TableRow[]): void {
+    this.rt.fillDragCleanup?.();
+    this.rt.fillDragCleanup = null;
     this.rt.dataEpoch += 1;
     this.rt.cellCommitTracks.clear();
     this.rt.draftChanges.clear();
@@ -434,6 +444,7 @@ export class PallattuTable {
     this.rt.options = { ...this.rt.options, rows };
     this.hooks.resolveColumns();
     this.hooks.syncColumnOrderWithColumns();
+    enforceTableSelectionRules(this.rt);
     this.hooks.recomputeRows();
     this.hooks.renderDraftBar();
     this.hooks.renderHeader();
@@ -525,12 +536,12 @@ export class PallattuTable {
   scrollToColumn(columnKey: string): boolean {
     return scrollTableToColumn(this.rt, this.hooks, columnKey);
   }
-  expandAllGroups(): void { expandAllTableGroups(this.rt, this.hooks); }
+  expandAllGroups(options?: { maxDepth?: number }): void { expandAllTableGroups(this.rt, this.hooks, options); }
   collapseAllGroups(): void { collapseAllTableGroups(this.rt, this.hooks); }
   setGroupExpanded(groupKey: string, expanded: boolean): void { setTableGroupExpanded(this.rt, this.hooks, groupKey, expanded); }
 
   setSelectedRowKeys(keys: string[]): void { setTableSelectedRowKeys(this.rt, this.hooks, keys); }
-  getSelectedRowKeys(): string[] { return [...this.rt.selectedRowKeys]; }
+  getSelectedRowKeys(): string[] { return getTableSelectedRowKeys(this.rt); }
   selectAllMatching(): void { selectAllTableMatching(this.rt, this.hooks); }
   clearSelection(): void { clearTableSelection(this.rt, this.hooks); }
   isRowSelected(rowKey: string): boolean { return isTableRowSelected(this.rt, rowKey); }
@@ -578,6 +589,8 @@ export class PallattuTable {
     this.rt.cellCommitTracks.clear();
     this.rt.remoteModel?.destroy();
     this.rt.remoteModel = null;
+    this.rt.fillDragCleanup?.();
+    this.rt.fillDragCleanup = null;
     runTableCellCleanups(this.rt);
     this.resizeObserver?.disconnect();
     this.resizeObserver = null;
@@ -629,6 +642,11 @@ export class PallattuTable {
   async pasteTsv(text: string): Promise<{ applied: number; rejected: string[] }> { return pasteTableTsv(this.rt, this.hooks, text); }
   async fillDown(): Promise<boolean> { return fillTableDown(this.rt, this.hooks); }
   async fillRight(): Promise<boolean> { return fillTableRight(this.rt, this.hooks); }
+  async smartFill(direction: 'down' | 'right' = 'down'): Promise<boolean> {
+    return smartFillTableSelection(this.rt, this.hooks, direction);
+  }
+  async smartFillDown(): Promise<boolean> { return smartFillTableSelection(this.rt, this.hooks, 'down'); }
+  async smartFillRight(): Promise<boolean> { return smartFillTableSelection(this.rt, this.hooks, 'right'); }
   getSelectedRows(): TableRow[] { return getTableSelectedRows(this.rt); }
 
   getSearchQuery(): string { return this.rt.searchInputEl?.value ?? this.rt.searchQuery; }

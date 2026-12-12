@@ -15,6 +15,7 @@ import {
   PallattuTable,
   type TableCalculatedColumn,
   type TableColumn,
+  type TableColumnGroupConfig,
   type TableConditionalFormatRule,
   type TableDensity,
   type TableDetailTableOptions,
@@ -22,6 +23,7 @@ import {
   type TableGroupDisplayType,
   type TablePaginationOptions,
   type TableRow,
+  type TableRowSelectionMode,
   type TableSideBarOptions,
   type TableState,
   type TableStatusBarOptions,
@@ -53,7 +55,24 @@ function resolveChartCrossFilterFields(
     const secondary = typeof sk.targetField === 'string' && sk.targetField ? sk.targetField : 'target';
     return { primaryField: primary, secondaryField: secondary };
   }
+  if (chartType === 'calendarHeatmap') {
+    const cal =
+      opts.calendarHeatmap && typeof opts.calendarHeatmap === 'object'
+        ? (opts.calendarHeatmap as Record<string, unknown>)
+        : {};
+    const field =
+      typeof cal.dateField === 'string' && cal.dateField ? cal.dateField : xField ?? 'date';
+    return { primaryField: field };
+  }
   return { primaryField: xField };
+}
+
+function isCalendarDayKey(value: unknown): value is string {
+  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
+}
+
+function calendarDayRange(dayKey: string): [string, string] {
+  return [`${dayKey}T00:00:00.000Z`, `${dayKey}T23:59:59.999Z`];
 }
 
 function buildChartOptions(
@@ -143,9 +162,16 @@ function buildChartOptions(
   const ownFilter = ctx.getFilters().find((rule) => rule.id === widget.id);
   const selectedCategory =
     ownFilter &&
-    ownFilter.operator === 'eq' &&
     (ownFilter.field === primaryField || (secondaryField !== undefined && ownFilter.field === secondaryField))
-      ? ownFilter.value
+      ? ownFilter.operator === 'eq'
+        ? ownFilter.value
+        : chartType === 'calendarHeatmap' &&
+            ownFilter.operator === 'between' &&
+            Array.isArray(ownFilter.value) &&
+            typeof ownFilter.value[0] === 'string' &&
+            /^\d{4}-\d{2}-\d{2}T00:00:00\.000Z$/.test(ownFilter.value[0])
+          ? ownFilter.value[0].slice(0, 10)
+          : undefined
       : undefined;
 
   return {
@@ -299,6 +325,33 @@ function buildChartOptions(
               return;
             }
             const current = ctx.getFilters().find((rule) => rule.id === widget.id);
+            if (chartType === 'calendarHeatmap' && isCalendarDayKey(event.value)) {
+              const range = calendarDayRange(event.value);
+              const matchesCurrent =
+                current &&
+                current.field === event.field &&
+                ((current.operator === 'between' &&
+                  Array.isArray(current.value) &&
+                  current.value[0] === range[0] &&
+                  current.value[1] === range[1]) ||
+                  (current.operator === 'eq' && current.value === event.value));
+              if (matchesCurrent) {
+                ctx.emitFilter(null);
+              } else {
+                ctx.emitFilter({
+                  field: event.field,
+                  operator: 'between',
+                  value: range,
+                  datasetId: widget.query?.datasetId ?? widget.datasetId,
+                  provenance: {
+                    source: 'cross-filter',
+                    label: widget.title,
+                    sourceWidgetId: widget.id,
+                  },
+                });
+              }
+              return;
+            }
             if (
               event.value === undefined ||
               event.value === null ||
@@ -504,7 +557,21 @@ export const tableWidgetDefinition: WidgetDefinition = {
           typeof opts.columnDragReorder === 'boolean' ? opts.columnDragReorder : false,
         rowDragReorder:
           typeof opts.rowDragReorder === 'boolean' ? opts.rowDragReorder : false,
-        selectable: typeof opts.selectable === 'boolean' ? opts.selectable : false,
+        selectable:
+          typeof opts.selectable === 'boolean' ||
+          opts.selectable === 'single' ||
+          opts.selectable === 'multiple'
+            ? (opts.selectable as boolean | TableRowSelectionMode)
+            : false,
+        rowSelectionMode:
+          opts.rowSelectionMode === 'single' || opts.rowSelectionMode === 'multiple'
+            ? (opts.rowSelectionMode as TableRowSelectionMode)
+            : undefined,
+        groupSelectsChildren:
+          typeof opts.groupSelectsChildren === 'boolean' ? opts.groupSelectsChildren : false,
+        columnGroups: Array.isArray(opts.columnGroups)
+          ? (opts.columnGroups as TableColumnGroupConfig[])
+          : undefined,
         exportable: typeof opts.exportable === 'boolean' ? opts.exportable : true,
         exportFilename:
           typeof opts.exportFilename === 'string'

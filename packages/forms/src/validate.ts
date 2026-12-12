@@ -201,12 +201,16 @@ export async function validateFormAsync(
   const states = resolveFieldStates(schema, values);
 
   for (const field of fields) {
-    if (options.signal?.aborted) break;
+    if (options.signal?.aborted) {
+      return { valid: false, errors };
+    }
     const state = states[field.name];
     if (state && !state.visible) continue;
     if (!field.asyncValidate || invalidFields.has(field.name)) continue;
     const msg = await field.asyncValidate(values[field.name], values, options.signal);
-    if (options.signal?.aborted) break;
+    if (options.signal?.aborted) {
+      return { valid: false, errors };
+    }
     if (msg) {
       errors.push({ field: field.name, message: msg });
     }

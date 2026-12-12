@@ -6,8 +6,8 @@ export default defineConfig({
     lib: {
       entry: resolve(__dirname, 'src/index.ts'),
       name: 'PallattuCharts',
-      formats: ['es', 'umd'],
-      fileName: (format) => (format === 'es' ? 'index.es.js' : 'index.umd.cjs'),
+      formats: ['umd'],
+      fileName: () => 'index.umd.cjs',
     },
     sourcemap: true,
     emptyOutDir: true,

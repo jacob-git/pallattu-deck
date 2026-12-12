@@ -115,6 +115,14 @@ Optional thin adapters are also available from `@pallattu/react/query`, `@pallat
 - **Safe Compilers (`compile.ts`)**: `compileToSql`, `compileToUrlParams`, `parseUrlParamsToQuery`, `compileToRestFilter`, `formatQuerySummary`.
 - **Serialization (`serialize.ts`)**: `QUERY_SCHEMA_VERSION`, `QueryConfigError`, `cloneQueryAst`, `serializeQueryAst`, `parseQueryAst`.
 
+## Shared Evaluation & SQL Semantics
+
+`evaluateQueryAst` and `compileToSql` share the same query semantics:
+
+- **Case sensitivity:** `string` and `enum` fields default to case-insensitive comparisons (`caseSensitive: false`) for `eq`, `neq`, `in`, `notIn`, `contains`, `notContains`, `startsWith`, and `endsWith`. Set `caseSensitive: true` on the field schema for exact-case matching (including SQLite `GLOB`, Postgres `LIKE`, and MySQL `BINARY LIKE`).
+- **Wildcard escaping:** `contains`, `notContains`, `startsWith`, and `endsWith` treat `%`, `_`, and `\` (plus `*`, `?`, `[` in SQLite `GLOB`) as literal characters rather than SQL wildcards.
+- **Nulls & emptiness:** `isEmpty` matches `null`, `undefined`, and whitespace-only strings (`TRIM(col) = ''`); `neq`, `notIn`, `notContains`, and `not: true` treat SQL `NULL` / `UNKNOWN` consistently with JS falsy exclusion.
+
 ## Host Integration Boundary
 
 `@pallattu/query` compiles parameterized SQL fragments (strictly allowlisting columns defined in `schema`) and structured filters without executing database calls. Async value pickers call host-supplied `loadFieldOptions` callbacks; the host application owns authentication and authorization.

@@ -113,7 +113,13 @@ export function computeSunburstLayout(
   };
   findMaxDepth(hierarchy.root);
 
-  const availRadial = Math.max(20, outerRadius - innerRadius - ringPadding * Math.max(0, maxDepth - 1));
+  const radialSpan = Math.max(1, outerRadius - innerRadius);
+  const gapCount = Math.max(0, maxDepth - 1);
+  const minRingThickness = Math.min(4, radialSpan / maxDepth);
+  const maxTotalPadding = Math.max(0, radialSpan - maxDepth * minRingThickness);
+  const effectiveRingPadding =
+    gapCount > 0 ? Math.min(ringPadding, maxTotalPadding / gapCount) : 0;
+  const availRadial = Math.max(1, radialSpan - effectiveRingPadding * gapCount);
   const ringThickness = availRadial / maxDepth;
 
   const arcs: SunburstArcItem[] = [];
@@ -143,8 +149,8 @@ export function computeSunburstLayout(
         rootLegend.push({ name: node.name, color, value: node.value });
       }
 
-      const rIn = innerRadius + (node.depth - 1) * (ringThickness + ringPadding);
-      const rOut = rIn + ringThickness;
+      const rIn = innerRadius + (node.depth - 1) * (ringThickness + effectiveRingPadding);
+      const rOut = Math.min(outerRadius, rIn + ringThickness);
       const pathD = describeArcRingPath(cx, cy, rIn, rOut, a0, a1);
       const midAngle = (a0 + a1) / 2;
       const midR = (rIn + rOut) / 2;

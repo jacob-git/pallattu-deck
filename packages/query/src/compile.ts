@@ -32,6 +32,10 @@ function escapeSqlLike(raw: string): string {
   return raw.replace(/[\\%_]/g, (m) => `\\${m}`);
 }
 
+function escapeSqlGlob(raw: string): string {
+  return raw.replace(/[[*?]/g, (m) => `[${m}]`);
+}
+
 export function compileToSql(
   ast: QueryAst,
   schema: readonly QueryFieldSchema[],
@@ -48,9 +52,58 @@ export function compileToSql(
   const params: unknown[] = [];
 
   const nextPlaceholder = (val: unknown): string => {
-    params.push(val);
+    const normalized = dialect === 'sqlite' && typeof val === 'boolean' ? (val ? 1 : 0) : val;
+    params.push(normalized);
     const idx = paramOffset + params.length;
     return dialect === 'postgres' ? `$${idx}` : '?';
+  };
+
+  const wrapNegation = (inner: string): string =>
+    dialect === 'sqlite' ? `NOT COALESCE((${inner}), 0)` : `NOT COALESCE((${inner}), FALSE)`;
+
+  const isTextLikeField = (fieldDef: QueryFieldSchema): boolean =>
+    fieldDef.type === 'string' || fieldDef.type === 'enum';
+
+  const compileLikeMatch = (
+    col: string,
+    fieldDef: QueryFieldSchema,
+    rawPattern: string,
+    position: 'contains' | 'startsWith' | 'endsWith',
+    negate: boolean
+  ): string => {
+    const caseSensitive = fieldDef.caseSensitive ?? false;
+    if (caseSensitive && dialect === 'sqlite') {
+      const escaped = escapeSqlGlob(rawPattern);
+      const pattern =
+        position === 'contains'
+          ? `*${escaped}*`
+          : position === 'startsWith'
+            ? `${escaped}*`
+            : `*${escaped}`;
+      const p = nextPlaceholder(pattern);
+      return negate ? `(${col} IS NULL OR ${col} NOT GLOB ${p})` : `${col} GLOB ${p}`;
+    }
+
+    const escaped = escapeSqlLike(rawPattern);
+    const pattern =
+      position === 'contains'
+        ? `%${escaped}%`
+        : position === 'startsWith'
+          ? `${escaped}%`
+          : `%${escaped}`;
+    const p = nextPlaceholder(pattern);
+    const escapeClause = dialect === 'mysql' ? "ESCAPE '\\\\'" : "ESCAPE '\\'";
+
+    if (!caseSensitive) {
+      return negate
+        ? `(${col} IS NULL OR LOWER(${col}) NOT LIKE LOWER(${p}) ${escapeClause})`
+        : `LOWER(${col}) LIKE LOWER(${p}) ${escapeClause}`;
+    }
+
+    const lhs = dialect === 'mysql' ? `BINARY ${col}` : col;
+    return negate
+      ? `(${col} IS NULL OR ${lhs} NOT LIKE ${p} ${escapeClause})`
+      : `${lhs} LIKE ${p} ${escapeClause}`;
   };
 
   const compileRule = (rule: QueryRule): string => {
@@ -59,21 +112,37 @@ export function compileToSql(
       throw new Error(`Field "${rule.field}" is not defined in schema allowlist.`);
     }
     const col = quoteSqlIdentifier(fieldDef.column ?? fieldDef.name, dialect);
+    const isTextLike = isTextLikeField(fieldDef);
+    const caseInsensitiveText = isTextLike && !(fieldDef.caseSensitive ?? false);
 
     let expr: string;
     switch (rule.operator) {
       case 'isEmpty':
-        expr = fieldDef.type === 'string' ? `(${col} IS NULL OR ${col} = '')` : `${col} IS NULL`;
+        expr = isTextLike ? `(${col} IS NULL OR TRIM(${col}) = '')` : `${col} IS NULL`;
         break;
       case 'isNotEmpty':
-        expr = fieldDef.type === 'string' ? `(${col} IS NOT NULL AND ${col} <> '')` : `${col} IS NOT NULL`;
+        expr = isTextLike ? `(${col} IS NOT NULL AND TRIM(${col}) <> '')` : `${col} IS NOT NULL`;
         break;
-      case 'eq':
-        expr = `${col} = ${nextPlaceholder(rule.value ?? null)}`;
+      case 'eq': {
+        if (rule.value === null || rule.value === undefined) {
+          expr = `${col} IS NULL`;
+        } else if (caseInsensitiveText && typeof rule.value === 'string') {
+          expr = `LOWER(${col}) = LOWER(${nextPlaceholder(rule.value)})`;
+        } else {
+          expr = `${col} = ${nextPlaceholder(rule.value)}`;
+        }
         break;
-      case 'neq':
-        expr = `${col} <> ${nextPlaceholder(rule.value ?? null)}`;
+      }
+      case 'neq': {
+        if (rule.value === null || rule.value === undefined) {
+          expr = `${col} IS NOT NULL`;
+        } else if (caseInsensitiveText && typeof rule.value === 'string') {
+          expr = `(${col} IS NULL OR LOWER(${col}) <> LOWER(${nextPlaceholder(rule.value)}))`;
+        } else {
+          expr = `(${col} IS NULL OR ${col} <> ${nextPlaceholder(rule.value)})`;
+        }
         break;
+      }
       case 'gt':
         expr = `${col} > ${nextPlaceholder(rule.value ?? null)}`;
         break;
@@ -87,25 +156,58 @@ export function compileToSql(
         expr = `${col} <= ${nextPlaceholder(rule.value ?? null)}`;
         break;
       case 'contains':
-        expr = `LOWER(${col}) LIKE LOWER(${nextPlaceholder(`%${escapeSqlLike(String(rule.value ?? ''))}%`)})`;
+        expr =
+          rule.value === null || rule.value === undefined
+            ? '1 = 0'
+            : compileLikeMatch(col, fieldDef, String(rule.value), 'contains', false);
         break;
       case 'notContains':
-        expr = `LOWER(${col}) NOT LIKE LOWER(${nextPlaceholder(`%${escapeSqlLike(String(rule.value ?? ''))}%`)})`;
+        expr =
+          rule.value === null || rule.value === undefined
+            ? '1 = 1'
+            : compileLikeMatch(col, fieldDef, String(rule.value), 'contains', true);
         break;
       case 'startsWith':
-        expr = `LOWER(${col}) LIKE LOWER(${nextPlaceholder(`${escapeSqlLike(String(rule.value ?? ''))}%`)})`;
+        expr =
+          rule.value === null || rule.value === undefined
+            ? '1 = 0'
+            : compileLikeMatch(col, fieldDef, String(rule.value), 'startsWith', false);
         break;
       case 'endsWith':
-        expr = `LOWER(${col}) LIKE LOWER(${nextPlaceholder(`%${escapeSqlLike(String(rule.value ?? ''))}`)})`;
+        expr =
+          rule.value === null || rule.value === undefined
+            ? '1 = 0'
+            : compileLikeMatch(col, fieldDef, String(rule.value), 'endsWith', false);
         break;
       case 'in':
       case 'notIn': {
         const list = Array.isArray(rule.value) ? rule.value : [];
         if (list.length === 0) {
           expr = rule.operator === 'in' ? '1 = 0' : '1 = 1';
+          break;
+        }
+        const hasNull = list.some((v) => v === null || v === undefined);
+        const nonNull = list.filter((v) => v !== null && v !== undefined);
+        if (nonNull.length === 0) {
+          expr = rule.operator === 'in' ? `${col} IS NULL` : `${col} IS NOT NULL`;
+          break;
+        }
+        const useLower = caseInsensitiveText && nonNull.some((v) => typeof v === 'string');
+        const lhs = useLower ? `LOWER(${col})` : col;
+        const placeholders = nonNull
+          .map((v) => {
+            const p = nextPlaceholder(v);
+            return useLower && typeof v === 'string' ? `LOWER(${p})` : p;
+          })
+          .join(', ');
+        if (rule.operator === 'in') {
+          const inExpr = `${lhs} IN (${placeholders})`;
+          expr = hasNull ? `(${col} IS NULL OR ${inExpr})` : inExpr;
         } else {
-          const placeholders = list.map((v) => nextPlaceholder(v)).join(', ');
-          expr = `${col} ${rule.operator === 'in' ? 'IN' : 'NOT IN'} (${placeholders})`;
+          const notInExpr = `${lhs} NOT IN (${placeholders})`;
+          expr = hasNull
+            ? `(${col} IS NOT NULL AND ${notInExpr})`
+            : `(${col} IS NULL OR ${notInExpr})`;
         }
         break;
       }
@@ -129,7 +231,7 @@ export function compileToSql(
       }
     }
 
-    return rule.not ? `NOT (${expr})` : expr;
+    return rule.not ? wrapNegation(expr) : expr;
   };
 
   const compileGroup = (group: QueryGroup): string => {
@@ -141,7 +243,7 @@ export function compileToSql(
     if (compiled.length === 0) return '';
     const joiner = group.combinator === 'or' ? ' OR ' : ' AND ';
     const inner = compiled.length === 1 ? compiled[0]! : `(${compiled.join(joiner)})`;
-    return group.not ? `NOT (${inner})` : inner;
+    return group.not ? wrapNegation(inner) : inner;
   };
 
   const compileNode = (node: QueryNode): string => {

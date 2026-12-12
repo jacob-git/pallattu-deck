@@ -2962,16 +2962,34 @@ void checkType;
   run(TSC_BIN, ['-p', join(chartsDir, 'tsconfig.json')], chartsDir);
   writeFileSync(
     join(chartsDir, 'consumer-esm.mjs'),
-    `import { PallattuChart, PallattuChartCore, computeLinearScale } from '@pallattu/charts';
-import { PallattuChartCore as CoreOnly, registerChartRenderers, isChartTypeRegistered } from '@pallattu/charts/core';
+    `import {
+  PallattuChart,
+  PallattuChartCore,
+  computeLinearScale,
+  registerChartRenderers as registerRootRenderers,
+  unregisterChartRenderers as unregisterRootRenderers,
+} from '@pallattu/charts';
+import {
+  PallattuChartCore as CoreOnly,
+  registerChartRenderers,
+  isChartTypeRegistered,
+  getRegisteredChartTypes,
+  unregisterChartRenderers,
+} from '@pallattu/charts/core';
 import { createDonutChart, pieChartRenderers, PallattuChartCore as PieCore } from '@pallattu/charts/pie';
 import { gaugeChartRenderers, PallattuChartCore as GaugeCore } from '@pallattu/charts/gauge';
 import { BUILTIN_US_STATES, BUILTIN_WORLD_COUNTRIES } from '@pallattu/charts/geo-presets';
 import { shouldUseCanvasRenderer, buildSpatialIndex, canvasPlotInterceptor } from '@pallattu/charts/canvas';
 if (typeof PallattuChart !== 'function' || typeof PallattuChartCore !== 'function') throw new Error('ESM missing PallattuChart/PallattuChartCore');
-if (typeof CoreOnly !== 'function' || PieCore !== CoreOnly || GaugeCore !== CoreOnly) throw new Error('ESM subpath chunk deduplication mismatch');
+if (typeof CoreOnly !== 'function' || PallattuChartCore !== CoreOnly || PieCore !== CoreOnly || GaugeCore !== CoreOnly) throw new Error('ESM root/core/subpath PallattuChartCore mismatch');
 if (typeof createDonutChart !== 'function' || pieChartRenderers.length !== 2) throw new Error('ESM @pallattu/charts/pie invalid');
 if (gaugeChartRenderers.length !== 1 || gaugeChartRenderers[0].type !== 'gauge') throw new Error('ESM @pallattu/charts/gauge invalid');
+unregisterRootRenderers();
+registerRootRenderers(pieChartRenderers);
+if (!isChartTypeRegistered('pie') || !isChartTypeRegistered('donut') || !getRegisteredChartTypes().includes('pie')) {
+  throw new Error('ESM root/core shared renderer registry mismatch');
+}
+unregisterChartRenderers();
 registerChartRenderers(pieChartRenderers);
 if (!isChartTypeRegistered('donut')) throw new Error('ESM registerChartRenderers failed');
 if (computeLinearScale(0, 100, 4).ticks.length === 0) throw new Error('ESM scale helper failed');
@@ -2981,11 +2999,23 @@ if (typeof shouldUseCanvasRenderer !== 'function' || typeof buildSpatialIndex !=
   );
   writeFileSync(
     join(chartsDir, 'consumer-cjs.cjs'),
-    `const { PallattuChart } = require('@pallattu/charts');
-const { PallattuChartCore } = require('@pallattu/charts/core');
+    `const {
+  PallattuChart,
+  PallattuChartCore: RootCore,
+  registerChartRenderers: registerRootRenderers,
+  unregisterChartRenderers: unregisterRootRenderers,
+} = require('@pallattu/charts');
+const {
+  PallattuChartCore,
+  isChartTypeRegistered,
+  getRegisteredChartTypes,
+} = require('@pallattu/charts/core');
 const { createDonutChart, pieChartRenderers } = require('@pallattu/charts/pie');
-if (typeof PallattuChart !== 'function') throw new Error('CJS/UMD missing PallattuChart');
-if (typeof PallattuChartCore !== 'function') throw new Error('CJS missing PallattuChartCore');
+if (typeof PallattuChart !== 'function') throw new Error('CJS missing PallattuChart');
+if (typeof PallattuChartCore !== 'function' || RootCore !== PallattuChartCore) throw new Error('CJS root/core PallattuChartCore mismatch');
+unregisterRootRenderers();
+registerRootRenderers(pieChartRenderers);
+if (!isChartTypeRegistered('pie') || !getRegisteredChartTypes().includes('pie')) throw new Error('CJS root/core shared registry mismatch');
 if (typeof createDonutChart !== 'function' || pieChartRenderers.length !== 2) throw new Error('CJS @pallattu/charts/pie invalid');
 `
   );
@@ -2995,27 +3025,31 @@ if (typeof createDonutChart !== 'function' || pieChartRenderers.length !== 2) th
   // Verify ESM subpath bundle isolation & measure gzipped size for donut-only (@pallattu/charts/pie)
   {
     const chartsDistDir = join(chartsDir, 'node_modules', '@pallattu', 'charts', 'dist');
-    const seen = new Set();
-    const stack = ['pie.es.js'];
-    let combinedPieCode = '';
-    let pieRaw = 0;
-    let pieGz = 0;
-    while (stack.length > 0) {
-      const rel = stack.pop();
-      if (!rel || seen.has(rel)) continue;
-      seen.add(rel);
-      const buf = readFileSync(join(chartsDistDir, rel));
-      const text = buf.toString('utf8');
-      pieRaw += buf.length;
-      pieGz += gzipSync(buf).length;
-      combinedPieCode += text;
-      const depRe = /from\s*["']\.\/([^"']+)["']/g;
-      for (const match of text.matchAll(depRe)) {
-        if (match[1]) stack.push(match[1]);
+    const measureEsGraph = (entryRel) => {
+      const seen = new Set();
+      const stack = [entryRel];
+      let combinedCode = '';
+      let raw = 0;
+      let gz = 0;
+      while (stack.length > 0) {
+        const rel = stack.pop();
+        if (!rel || seen.has(rel)) continue;
+        seen.add(rel);
+        const buf = readFileSync(join(chartsDistDir, rel));
+        const text = buf.toString('utf8');
+        raw += buf.length;
+        gz += gzipSync(buf).length;
+        combinedCode += text;
+        const depRe = /(?:import|export)[^;]*?from\s*["']\.\/([^"']+)["']|import\s*["']\.\/([^"']+)["']/g;
+        for (const match of text.matchAll(depRe)) {
+          const target = match[1] || match[2];
+          if (target) stack.push(target);
+        }
       }
-    }
-    const indexBuf = readFileSync(join(chartsDistDir, 'index.es.js'));
-    const indexGz = gzipSync(indexBuf).length;
+      return { raw, gz, combinedCode, files: Array.from(seen) };
+    };
+    const { raw: pieRaw, gz: pieGz, combinedCode: combinedPieCode, files: pieFiles } = measureEsGraph('pie.es.js');
+    const { raw: indexRaw, gz: indexGz } = measureEsGraph('index.es.js');
     assert(
       pieGz < indexGz * 0.35,
       `Donut subpath closure too large: ${pieGz} B gz vs full ${indexGz} B gz`
@@ -3039,7 +3073,7 @@ if (typeof createDonutChart !== 'function' || pieChartRenderers.length !== 2) th
       );
     }
     console.log(
-      `  Subpath isolation OK: @pallattu/charts/pie closure ${(pieRaw / 1000).toFixed(2)} kB raw / ${(pieGz / 1000).toFixed(2)} kB gz vs full ${(indexBuf.length / 1000).toFixed(2)} kB raw / ${(indexGz / 1000).toFixed(2)} kB gz (${Array.from(seen).join(', ')})`
+      `  Subpath isolation OK: @pallattu/charts/pie closure ${(pieRaw / 1000).toFixed(2)} kB raw / ${(pieGz / 1000).toFixed(2)} kB gz vs full ${(indexRaw / 1000).toFixed(2)} kB raw / ${(indexGz / 1000).toFixed(2)} kB gz (${pieFiles.join(', ')})`
     );
   }
 

@@ -46,21 +46,24 @@ function formatUtcDateKey(ms: number): string {
 export function parseCalendarDateKey(raw: unknown): { key: string; ms: number } | null {
   if (typeof raw === 'string') {
     const trimmed = raw.trim();
-    const m = /^(\d{4})-(\d{2})-(\d{2})(?:$|[T\s])/.exec(trimmed);
-    if (m) {
-      const year = Number(m[1]);
-      const month = Number(m[2]);
-      const day = Number(m[3]);
-      const ms = Date.UTC(year, month - 1, day);
-      const dt = new Date(ms);
-      if (
-        dt.getUTCFullYear() === year &&
-        dt.getUTCMonth() === month - 1 &&
-        dt.getUTCDate() === day
-      ) {
-        return { key: `${m[1]}-${m[2]}-${m[3]}`, ms };
+    const hasExplicitTz = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(trimmed);
+    if (!hasExplicitTz) {
+      const m = /^(\d{4})-(\d{2})-(\d{2})(?:$|[T\s])/.exec(trimmed);
+      if (m) {
+        const year = Number(m[1]);
+        const month = Number(m[2]);
+        const day = Number(m[3]);
+        const ms = Date.UTC(year, month - 1, day);
+        const dt = new Date(ms);
+        if (
+          dt.getUTCFullYear() === year &&
+          dt.getUTCMonth() === month - 1 &&
+          dt.getUTCDate() === day
+        ) {
+          return { key: `${m[1]}-${m[2]}-${m[3]}`, ms };
+        }
+        return null;
       }
-      return null;
     }
   }
   const ts = parseTimestampOrNull(raw);

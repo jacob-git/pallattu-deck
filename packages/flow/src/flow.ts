@@ -32,6 +32,7 @@ export class PallattuFlow {
   private guides: FlowAlignmentGuide[] = [];
   private draftEdge: DraftEdgePreview | null = null;
   private portCandidates = new Map<string, 'valid' | 'invalid'>();
+  private pendingPortKey: string | null = null;
   private marqueeRect: FlowRect | null = null;
   private pendingHistoryBeforeDrag = false;
   private destroyed = false;
@@ -89,6 +90,7 @@ export class PallattuFlow {
         if (preview.guides !== undefined) this.guides = preview.guides;
         if (preview.draftEdge !== undefined) this.draftEdge = preview.draftEdge;
         if (preview.portCandidates !== undefined) this.portCandidates = preview.portCandidates;
+        if (preview.pendingPortKey !== undefined) this.pendingPortKey = preview.pendingPortKey;
         if (preview.marqueeRect !== undefined) this.marqueeRect = preview.marqueeRect;
         this.render();
       },
@@ -111,6 +113,7 @@ export class PallattuFlow {
         const msg = this.getMessages().incompatiblePorts.replace('{reason}', reason);
         this.announce(msg);
       },
+      announceStatus: (msg) => this.announce(msg),
       announceLockedNode: (label) => {
         this.announce(this.getMessages().lockedNode.replace('{label}', label));
       },
@@ -515,6 +518,7 @@ export class PallattuFlow {
       guides: this.guides,
       draftEdge: this.draftEdge,
       portCandidates: this.portCandidates,
+      pendingPortKey: this.pendingPortKey,
       marqueeRect: this.marqueeRect,
     });
   }

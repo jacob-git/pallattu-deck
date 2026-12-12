@@ -15,6 +15,7 @@ import {
   buildColumnGroupConfigMap,
   enforceColumnLocksOnOrder,
   isColumnVisibleForGroupState,
+  resolveVisibleColumnsForGroupState,
 } from '../src/column-groups.js';
 import { buildSmartFillChanges } from '../src/fill-series.js';
 import {
@@ -240,5 +241,25 @@ describe('group and tree key helpers for expand/collapse-all & cascading selecti
         { rows, rowKey: 'id' }
       )
     ).toEqual(['1', '2', '3']);
+  });
+
+  it('retains a visible anchor column when a collapsible group has only open columns', () => {
+    const cols: TableColumn[] = [
+      { key: 'id' },
+      { key: 'rev', group: 'fin', columnGroupShow: 'open' },
+      { key: 'cost', group: 'fin', columnGroupShow: 'open' },
+      { key: 'notes' },
+    ];
+    const cfgs = buildColumnGroupConfigMap([
+      { id: 'fin', label: 'Financials', collapsible: true, defaultCollapsed: true },
+    ]);
+    const collapsed = new Set(['fin']);
+    const visible = resolveVisibleColumnsForGroupState(cols, new Set(), collapsed, cfgs);
+    expect(visible.map((c) => c.key)).toEqual(['id', 'rev', 'notes']);
+
+    const tiers = buildHeaderGroupTiers(visible, () => 100, collapsed, cfgs);
+    const finSpan = tiers[0]!.find((s) => s.id === 'fin');
+    expect(finSpan?.collapsible).toBe(true);
+    expect(finSpan?.collapsed).toBe(true);
   });
 });

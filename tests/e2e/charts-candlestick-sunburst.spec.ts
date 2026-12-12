@@ -299,4 +299,53 @@ test.describe('Charts CH4: Candlestick / OHLC & Sunburst Families', () => {
     });
     expect(errors).toEqual([]);
   });
+
+  test('keeps a five-level sunburst with large ringPadding within SVG plot bounds', async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (err) => errors.push(err.message));
+
+    await page.goto(DEV_BASE);
+    const bounds = await page.evaluate(async () => {
+      const { PallattuChart } = await import('/packages/charts/src/index.ts');
+      const host = document.createElement('div');
+      host.style.cssText = 'position:fixed;top:0;left:0;width:280px;height:240px;background:#fff;z-index:10000;';
+      document.body.innerHTML = '';
+      document.body.appendChild(host);
+
+      const chart = new PallattuChart(host, {
+        type: 'sunburst',
+        showLegend: false,
+        sunburst: {
+          hierarchyFields: ['l1', 'l2', 'l3', 'l4', 'l5'],
+          sizeField: 'val',
+          ringPadding: 20,
+        },
+        data: [
+          { l1: 'A', l2: 'B', l3: 'C', l4: 'D', l5: 'E', val: 80 },
+          { l1: 'A', l2: 'B', l3: 'C', l4: 'D', l5: 'F', val: 40 },
+        ],
+      });
+
+      const svgRect = host.querySelector('svg')!.getBoundingClientRect();
+      const arcs = Array.from(host.querySelectorAll('[data-pc-sunburst-arc]'));
+      const overflow = arcs.some((el) => {
+        const r = el.getBoundingClientRect();
+        return (
+          r.left < svgRect.left - 0.5 ||
+          r.right > svgRect.right + 0.5 ||
+          r.top < svgRect.top - 0.5 ||
+          r.bottom > svgRect.bottom + 0.5
+        );
+      });
+      chart.destroy();
+      host.remove();
+      return { arcCount: arcs.length, overflow };
+    });
+
+    expect(bounds.arcCount).toBe(6);
+    expect(bounds.overflow).toBe(false);
+    expect(errors).toEqual([]);
+  });
 });

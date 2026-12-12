@@ -235,6 +235,7 @@ export function openColumnFilterPopover(
       : distinctValues.map((d) => String(d.value))
   );
   let includeBlank = existingSet ? existingSet.includeBlank !== false : true;
+  let hasKnownBlanks = localDistinct.blankCount > 0 || Boolean(existingSet?.includeBlank);
   let remoteLoading = false;
   let remoteError: string | null = null;
   let requestSeq = 0;
@@ -404,6 +405,11 @@ export function openColumnFilterPopover(
       }
       distinctValues = nextEntries;
       blankCount = nextBlanks;
+      if (filterSearch === '') {
+        hasKnownBlanks = nextBlanks > 0 || Boolean(existingSet?.includeBlank);
+      } else if (nextBlanks > 0) {
+        hasKnownBlanks = true;
+      }
       remoteLoading = false;
       remoteError = null;
       renderChecklist(filterSearch);
@@ -552,8 +558,8 @@ export function openColumnFilterPopover(
   applyBtn.addEventListener('click', () => {
     if (showValuesTab && activeTab === 'values') {
       const allSelected = hasRemoteDistinct
-        ? allSelectedMode && (blankCount === 0 || includeBlank)
-        : selectedTokens.size === distinctValues.length && (blankCount === 0 || includeBlank);
+        ? allSelectedMode && (!hasKnownBlanks || includeBlank)
+        : selectedTokens.size === distinctValues.length && (!hasKnownBlanks || includeBlank);
       if (allSelected) {
         close(true);
         params.onApply(null);
@@ -570,7 +576,7 @@ export function openColumnFilterPopover(
       params.onApply({
         type: 'set',
         values,
-        includeBlank: blankCount > 0 ? includeBlank : false,
+        includeBlank: hasKnownBlanks ? includeBlank : false,
       });
       return;
     }

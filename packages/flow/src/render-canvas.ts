@@ -58,6 +58,7 @@ export interface FlowRenderContext {
   guides: readonly FlowAlignmentGuide[];
   draftEdge: DraftEdgePreview | null;
   portCandidates: ReadonlyMap<string, 'valid' | 'invalid'>;
+  pendingPortKey?: string | null;
   marqueeRect: FlowRect | null;
 }
 
@@ -585,8 +586,15 @@ export function renderFlowCanvas(dom: FlowDomHandles, ctx: FlowRenderContext): v
       portBtn.dataset.nodeId = node.id;
       portBtn.dataset.portId = port.id;
       portBtn.dataset.portDir = port.direction;
+      portBtn.dataset.pfFocusKey = `port:${node.id}:${port.id}`;
       if (port.dataType) portBtn.dataset.portType = port.dataType;
-      const candidate = ctx.portCandidates.get(portCandidateKey(node.id, port.id));
+      const pKey = portCandidateKey(node.id, port.id);
+      const isPending = ctx.pendingPortKey === pKey;
+      portBtn.setAttribute('aria-pressed', isPending ? 'true' : 'false');
+      if (isPending) {
+        portBtn.dataset.portPending = 'true';
+      }
+      const candidate = ctx.portCandidates.get(pKey);
       if (candidate) {
         portBtn.dataset.portCandidate = candidate;
       }

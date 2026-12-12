@@ -353,17 +353,27 @@ function mountNativeChartExportDemo(): void {
     });
   };
 
-  document.getElementById('btn-export-native-pptx')?.addEventListener('click', () => {
-    const artifact = downloadPptx(buildDoc(), { slideAspect: '16:9', includeCoverSlide: true });
-    statusEl.textContent = `Downloaded ${artifact.fileName} (${(artifact.bytes.byteLength / 1024).toFixed(1)} kB, ${artifact.pageCount} slides) with embedded <c:chart> XML + .xlsx sheet.`;
-  });
+  const pptxBtn = document.getElementById('btn-export-native-pptx') as HTMLButtonElement | null;
+  if (pptxBtn) {
+    pptxBtn.addEventListener('click', () => {
+      const artifact = downloadPptx(buildDoc(), { slideAspect: '16:9', includeCoverSlide: true });
+      statusEl.textContent = `Downloaded ${artifact.fileName} (${(artifact.bytes.byteLength / 1024).toFixed(1)} kB, ${artifact.pageCount} slides) with embedded <c:chart> XML + .xlsx sheet.`;
+    });
+    pptxBtn.disabled = false;
+    delete pptxBtn.dataset.exportPending;
+  }
 
-  document.getElementById('btn-export-native-pdf')?.addEventListener('click', async () => {
-    const artifact = await downloadPdfAsync(
-      buildDoc(),
-      uploadedFont ? { fonts: [uploadedFont] } : {}
-    );
-    const fontNote = uploadedFont ? `with embedded ${uploadedFont.family} TTF subset` : 'using standard Helvetica metrics';
-    statusEl.textContent = `Downloaded ${artifact.fileName} (${(artifact.bytes.byteLength / 1024).toFixed(1)} kB, ${artifact.pageCount} pages) ${fontNote}.`;
-  });
+  const pdfBtn = document.getElementById('btn-export-native-pdf') as HTMLButtonElement | null;
+  if (pdfBtn) {
+    pdfBtn.addEventListener('click', async () => {
+      const artifact = await downloadPdfAsync(
+        buildDoc(),
+        uploadedFont ? { fonts: [uploadedFont] } : {}
+      );
+      const fontNote = uploadedFont ? `with embedded ${uploadedFont.family} TTF subset` : 'using standard Helvetica metrics';
+      statusEl.textContent = `Downloaded ${artifact.fileName} (${(artifact.bytes.byteLength / 1024).toFixed(1)} kB, ${artifact.pageCount} pages) ${fontNote}.`;
+    });
+    pdfBtn.disabled = false;
+    delete pdfBtn.dataset.exportPending;
+  }
 }

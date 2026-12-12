@@ -19,7 +19,8 @@ export interface RadarSeriesVertex {
   axisIndex: number;
   category: unknown;
   datum: ChartDatum;
-  value: number;
+  value: number | null;
+  missing: boolean;
   x: number;
   y: number;
 }
@@ -30,6 +31,8 @@ export interface RadarSeriesPolygon {
   color: string;
   vertices: RadarSeriesVertex[];
   pointsAttr: string;
+  hasMissing: boolean;
+  segmentPaths: string[];
 }
 
 export interface RadarRing {
@@ -161,26 +164,73 @@ export function computeRadarLayout(
       seriesColorMap.get(series.key) ?? series.color ?? palette[sIdx % palette.length] ?? '#2563eb';
     const vertices: RadarSeriesVertex[] = spokes.map((sp, axisIndex) => {
       const row = data[axisIndex]!;
-      const val = parseNumericOrNull(row[series.key]) ?? domainMin;
-      const r = mapRadius(val);
+      const parsed = parseNumericOrNull(row[series.key]);
+      if (parsed === null) {
+        return {
+          axisIndex,
+          category: sp.category,
+          datum: row,
+          value: null,
+          missing: true,
+          x: cx,
+          y: cy,
+        };
+      }
+      const r = mapRadius(parsed);
       const pt = polarToCartesian(cx, cy, r, sp.angleDeg);
       return {
         axisIndex,
         category: sp.category,
         datum: row,
-        value: val,
+        value: parsed,
+        missing: false,
         x: pt.x,
         y: pt.y,
       };
     });
+
+    const hasMissing = vertices.some((v) => v.missing);
+    const segmentPaths: string[] = [];
+    if (hasMissing && vertices.length > 0) {
+      const runs: RadarSeriesVertex[][] = [];
+      let currentRun: RadarSeriesVertex[] = [];
+      for (const v of vertices) {
+        if (v.missing) {
+          if (currentRun.length > 0) {
+            runs.push(currentRun);
+            currentRun = [];
+          }
+        } else {
+          currentRun.push(v);
+        }
+      }
+      if (currentRun.length > 0) runs.push(currentRun);
+      if (runs.length > 1 && !vertices[0]!.missing && !vertices[vertices.length - 1]!.missing) {
+        const last = runs.pop()!;
+        runs[0] = [...last, ...runs[0]!];
+      }
+      for (const run of runs) {
+        if (run.length >= 2) {
+          const cmds = run.map(
+            (pt, idx) =>
+              `${idx === 0 ? 'M' : 'L'} ${Math.round(pt.x * 100) / 100} ${Math.round(pt.y * 100) / 100}`
+          );
+          segmentPaths.push(cmds.join(' '));
+        }
+      }
+    }
+
+    const presentVertices = vertices.filter((v) => !v.missing);
     return {
       seriesKey: series.key,
       seriesLabel: series.label ?? series.key,
       color,
       vertices,
-      pointsAttr: vertices
+      pointsAttr: presentVertices
         .map((v) => `${Math.round(v.x * 100) / 100},${Math.round(v.y * 100) / 100}`)
         .join(' '),
+      hasMissing,
+      segmentPaths,
     };
   });
 

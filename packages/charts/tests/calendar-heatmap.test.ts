@@ -59,4 +59,28 @@ describe('calendar heatmap math engine', () => {
     expect(empty.weekCount).toBe(0);
     expect(empty.activeDays).toBe(0);
   });
+
+  it('buckets timezone-offset strings and Date instances of the same instant into the same UTC day', () => {
+    const offsetStr = '2025-01-01T23:30:00-05:00';
+    const utcDate = new Date(offsetStr);
+    const utcStr = '2025-01-02T04:30:00Z';
+
+    const parsedOffset = parseCalendarDateKey(offsetStr);
+    const parsedDate = parseCalendarDateKey(utcDate);
+    const parsedUtc = parseCalendarDateKey(utcStr);
+
+    expect(parsedOffset?.key).toBe('2025-01-02');
+    expect(parsedDate).toEqual(parsedOffset);
+    expect(parsedUtc).toEqual(parsedOffset);
+
+    const layout = computeCalendarHeatmapLayout(
+      [
+        { date: offsetStr, value: 3 },
+        { date: utcDate, value: 4 },
+      ],
+      { type: 'calendarHeatmap', xField: 'date', valueField: 'value', data: [] }
+    );
+    expect(layout.activeDays).toBe(1);
+    expect(layout.totalValue).toBe(7);
+  });
 });

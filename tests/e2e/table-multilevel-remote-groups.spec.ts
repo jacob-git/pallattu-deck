@@ -191,3 +191,83 @@ test('fetches later account pages below expanded invoices and ignores a late rep
   await expect(host).toHaveAttribute('data-returned', 'yes');
   await expect(host).not.toContainText('obsolete-invoice');
 });
+
+test('expandAllGroups progressively expands newly fetched remote child groups and respects maxDepth', async ({
+  page,
+}) => {
+  await page.goto(DEV_BASE);
+  await page.evaluate(async () => {
+    const { PallattuTable } = await import('/packages/table/src/index.ts');
+    const host = document.createElement('div');
+    host.id = 'remote-expand-all-host';
+    host.style.cssText = 'position:fixed;inset:0;height:600px;background:#fff;z-index:10000;';
+    document.body.innerHTML = '';
+    document.body.appendChild(host);
+
+    const table = new PallattuTable(host, {
+      rows: [],
+      rowKey: 'id',
+      groupBy: ['region', 'account'],
+      searchable: false,
+      exportable: false,
+      columns: [
+        { key: 'id', label: 'Invoice', width: 140 },
+        { key: 'region', label: 'Region', width: 120 },
+        { key: 'account', label: 'Account', width: 120 },
+      ],
+      remoteRowSource: {
+        blockSize: 10,
+        async getRows(req) {
+          const path = req.groupPath ?? [];
+          if (path.length === 0) {
+            return {
+              rows: [],
+              totalRows: 2,
+              groups: [{ groupKey: 'region=North', path: ['North'], label: 'North', childCount: 1 }],
+            };
+          }
+          if (path.length === 1 && path[0] === 'North') {
+            return {
+              rows: [],
+              totalRows: 1,
+              groups: [{ groupKey: 'North/Acme', path: ['North', 'Acme'], label: 'Acme', childCount: 2 }],
+            };
+          }
+          return {
+            rows: [
+              { id: 'INV-1', region: 'North', account: 'Acme' },
+              { id: 'INV-2', region: 'North', account: 'Acme' },
+            ],
+            totalRows: 2,
+          };
+        },
+      },
+    });
+    (window as unknown as Record<string, unknown>).__remoteExpandTable = table;
+  });
+
+  const host = page.locator('#remote-expand-all-host');
+  await expect(host).toContainText('North');
+
+  // maxDepth: 1 expands parent region and leaves newly fetched child account collapsed
+  await page.evaluate(() => {
+    (
+      window as unknown as { __remoteExpandTable: { expandAllGroups: (o?: { maxDepth?: number }) => void } }
+    ).__remoteExpandTable.expandAllGroups({ maxDepth: 1 });
+  });
+  await expect(host).toContainText('Acme');
+  await expect(host).not.toContainText('INV-1');
+
+  // Full expandAllGroups() expands parent AND newly fetched child groups down to leaves
+  await page.evaluate(() => {
+    (
+      window as unknown as { __remoteExpandTable: { collapseAllGroups: () => void; expandAllGroups: () => void } }
+    ).__remoteExpandTable.collapseAllGroups();
+    (
+      window as unknown as { __remoteExpandTable: { expandAllGroups: () => void } }
+    ).__remoteExpandTable.expandAllGroups();
+  });
+  await expect(host).toContainText('Acme');
+  await expect(host).toContainText('INV-1');
+  await expect(host).toContainText('INV-2');
+});

@@ -19,6 +19,8 @@ export interface TableKeyboardContext {
   redoEdit: () => Promise<boolean>;
   fillDown: () => Promise<boolean>;
   fillRight: () => Promise<boolean>;
+  smartFillDown?: () => Promise<boolean>;
+  smartFillRight?: () => Promise<boolean>;
   startCellEdit: (rowKey: string, columnKey: string, initialChar?: string) => boolean;
   ensureColumnVisible: (key: string, columns: TableColumn[]) => void;
   setCellRange: (anchor: TableCellCoords, focus: TableCellCoords) => void;
@@ -68,12 +70,14 @@ export function handleTableKeyDown(event: KeyboardEvent, ctx: TableKeyboardConte
   }
   if (mod && event.key.toLowerCase() === 'd' && ctx.activeCell) {
     event.preventDefault();
-    void ctx.fillDown();
+    if (event.shiftKey && ctx.smartFillDown) void ctx.smartFillDown();
+    else void ctx.fillDown();
     return;
   }
   if (mod && event.key.toLowerCase() === 'r' && ctx.activeCell) {
     event.preventDefault();
-    void ctx.fillRight();
+    if (event.shiftKey && ctx.smartFillRight) void ctx.smartFillRight();
+    else void ctx.fillRight();
     return;
   }
 

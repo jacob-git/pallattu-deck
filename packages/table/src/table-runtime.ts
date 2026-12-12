@@ -1,5 +1,5 @@
 import type { AsyncTransactionBatcher } from './async-transactions.js';
-import { buildColumnGroupConfigMap, isColumnVisibleForGroupState } from './column-groups.js';
+import { buildColumnGroupConfigMap, resolveVisibleColumnsForGroupState } from './column-groups.js';
 import { computeFlexColumnWidths } from './column-sizing.js';
 import type { ConditionalFormatContext } from './conditional-format.js';
 import type { EditHistoryStack } from './edit-engine.js';
@@ -70,6 +70,7 @@ export interface TableRuntime {
   rangeAnchor: TableCellCoords | null;
   cellRanges: TableCellRange[];
   fillPreviewCellKeys: Set<string>;
+  fillDragCleanup: (() => void) | null;
   dragControllerCleanup: (() => void) | null;
   shouldSuppressCellClick: () => boolean;
   editingCell: TableCellCoords | null;
@@ -121,6 +122,8 @@ export interface TableRuntime {
   remoteModel: RemoteRowModel | null;
   expandedRemoteGroups: Set<string>;
   remoteExpandedGroupSpans: RemoteExpandedGroupSpan[];
+  remoteExpandAllMaxDepth: number | null;
+  remoteCollapsedGroupOverrides: Set<string>;
   rowLayout: RowHeightLayout | null;
   appliedThemeProps: string[];
   cellCommitTracks: Map<string, CellCommitTrack>;
@@ -200,6 +203,8 @@ export interface TableCoordinatorHooks {
   pasteTsv: (text: string) => Promise<{ applied: number; rejected: string[] }>;
   fillDown: () => Promise<boolean>;
   fillRight: () => Promise<boolean>;
+  smartFillDown: () => Promise<boolean>;
+  smartFillRight: () => Promise<boolean>;
   fillRange: (sourceRange: TableCellRange, targetRange: TableCellRange) => Promise<boolean>;
   stageDraftChange: (rowKey: string, columnKey: string, nextValue: unknown) => void;
   saveDrafts: () => Promise<{ savedRowKeys: string[]; rejectedRows: Record<string, string>; validationErrors: number }>;
@@ -216,7 +221,7 @@ export interface TableCoordinatorHooks {
   ensureColumnVisible: (key: string, columns: TableColumn[]) => void;
   toggleGroup: (groupKey: string) => void;
   toggleColumnGroup: (groupId: string) => boolean;
-  expandAllGroups: () => void;
+  expandAllGroups: (options?: { maxDepth?: number }) => void;
   collapseAllGroups: () => void;
   setGroupExpanded: (groupKey: string, expanded: boolean) => void;
   toggleRowDetail: (rowKey: string) => boolean;
@@ -284,6 +289,7 @@ export function createTableRuntimeState(
     rangeAnchor: null,
     cellRanges: [],
     fillPreviewCellKeys: new Set(),
+    fillDragCleanup: null,
     dragControllerCleanup: null,
     shouldSuppressCellClick: () => false,
     editingCell: null,
@@ -336,6 +342,8 @@ export function createTableRuntimeState(
     remoteModel: null,
     expandedRemoteGroups: new Set(),
     remoteExpandedGroupSpans: [],
+    remoteExpandAllMaxDepth: null,
+    remoteCollapsedGroupOverrides: new Set(),
     rowLayout: null,
     appliedThemeProps: [],
     cellCommitTracks: new Map(),
@@ -435,17 +443,17 @@ export function getTableVisibleColumns(rt: TableRuntime): TableColumn[] {
   }
   const groupConfigs = buildColumnGroupConfigMap(rt.options.columnGroups);
   const byKey = new Map(rt.columns.map((c) => [c.key, c]));
-  const ordered: TableColumn[] = [];
+  const orderedCandidates: TableColumn[] = [];
   for (const key of rt.columnOrder) {
     const col = byKey.get(key);
-    if (
-      col &&
-      !rt.hiddenColumns.has(col.key) &&
-      isColumnVisibleForGroupState(col, rt.collapsedColumnGroups, groupConfigs)
-    ) {
-      ordered.push(col);
-    }
+    if (col) orderedCandidates.push(col);
   }
+  const ordered = resolveVisibleColumnsForGroupState(
+    orderedCandidates,
+    rt.hiddenColumns,
+    rt.collapsedColumnGroups,
+    groupConfigs
+  );
   const left = ordered.filter((c) => rt.pinnedColumns.get(c.key) === 'left');
   const center = ordered.filter((c) => !rt.pinnedColumns.has(c.key));
   const right = ordered.filter((c) => rt.pinnedColumns.get(c.key) === 'right');

@@ -143,7 +143,21 @@ export function renderRadarChart(
 
   // Series polygons & vertex points
   for (const poly of layout.seriesPolygons) {
-    if (poly.vertices.length >= 3) {
+    if (poly.hasMissing) {
+      for (const pathD of poly.segmentPaths) {
+        g.appendChild(
+          createSvgEl('path', {
+            d: pathD,
+            fill: 'none',
+            stroke: poly.color,
+            'stroke-width': 2,
+            'stroke-linecap': 'round',
+            'stroke-linejoin': 'round',
+            'data-pc-radar-series': poly.seriesKey,
+          })
+        );
+      }
+    } else if (poly.vertices.length >= 3) {
       g.appendChild(
         createSvgEl('polygon', {
           points: poly.pointsAttr,
@@ -168,6 +182,7 @@ export function renderRadarChart(
     }
 
     for (const v of poly.vertices) {
+      if (v.missing || v.value === null) continue;
       const isSelected = hasSelection && activeSelectedCategory === v.category;
       const isDimmed = hasSelection && !isSelected;
       const tipText = `${String(v.category)} (${poly.seriesLabel}): ${ctx.formatVal(v.value)}`;

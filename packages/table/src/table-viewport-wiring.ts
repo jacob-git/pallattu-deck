@@ -139,6 +139,7 @@ export interface TableBodyRenderDeps {
   fillRight: () => Promise<boolean>;
   fillDown: () => Promise<boolean>;
   fillRange: (sourceRange: TableCellRange, targetRange: TableCellRange) => Promise<boolean>;
+  setActiveFillDragCleanup: (fn: (() => void) | null) => void;
   openContextMenu: (ev: MouseEvent, row: TableRow, rowKey: string, col: TableColumn) => void;
   findDataRowByKey: (rowKey: string) => { row: TableRow; index: number } | null;
   findAdjacentEditableCell: (
@@ -465,6 +466,7 @@ export function renderTableBodySection(deps: TableBodyRenderDeps): void {
     onFillRangeDrop: (sourceRange, targetRange) => {
       void deps.fillRange(sourceRange, targetRange);
     },
+    setActiveFillDragCleanup: deps.setActiveFillDragCleanup,
     onCellContextMenu: deps.openContextMenu,
     onEditorCommit: (rowKey, columnKey, nextValue, move) => {
       const entry = deps.findDataRowByKey(rowKey);

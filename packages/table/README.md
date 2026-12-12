@@ -315,6 +315,9 @@ const table = new PallattuTable(document.getElementById('ergonomics-table')!, {
 });
 
 table.expandAllGroups();
+// In remote grouped mode, expandAllGroups() progressively expands loaded and newly fetched
+// child groups; pass { maxDepth: 1 } to cap remote expansion at a specific depth.
+table.expandAllGroups({ maxDepth: 1 });
 table.toggleColumnGroup('Revenue/H1');
 table.scrollToRow('A-42', 'center');
 ```

@@ -238,6 +238,61 @@ test.describe('Table World-Class Tier 1 Ergonomics & Async Set Filter', () => {
       return (window as unknown as { __wcMulti: { getSelectedRowKeys: () => string[] } }).__wcMulti.getSelectedRowKeys();
     });
     expect(afterShiftClick.sort()).toEqual(['M1', 'M3', 'M4', 'M5']);
+
+    // Restoring multi-select state into single-select mode clamps to explicit single key
+    const singleRestore = await page.evaluate(() => {
+      const s = (window as unknown as {
+        __wcSingle: {
+          setState: (p: Record<string, unknown>) => void;
+          selectAllMatching: () => void;
+          getState: () => { selectionMode: string; selectedRowKeys: string[] };
+          getSelectedRowKeys: () => string[];
+          getSelectionDescriptor: () => { mode: string; includedRowKeys: string[]; selectedCount: number };
+        };
+      }).__wcSingle;
+      s.setState({ selectedRowKeys: ['S1', 'S2', 'S3'], selectionMode: 'allMatching' });
+      s.selectAllMatching();
+      return {
+        state: s.getState(),
+        keys: s.getSelectedRowKeys(),
+        desc: s.getSelectionDescriptor(),
+      };
+    });
+    expect(singleRestore.keys).toHaveLength(1);
+    expect(singleRestore.keys).toEqual(['S3']);
+    expect(singleRestore.state.selectionMode ?? 'explicit').toBe('explicit');
+    expect(singleRestore.desc.mode).toBe('explicit');
+    expect(singleRestore.desc.selectedCount).toBe(1);
+
+    // selectAllMatching and setState enforce isRowSelectable (M2 is Locked)
+    const multiRules = await page.evaluate(() => {
+      const m = (window as unknown as {
+        __wcMulti: {
+          selectAllMatching: () => void;
+          getSelectedRows: () => Array<{ id: string }>;
+          getSelectedCount: () => number;
+          isRowSelected: (k: string) => boolean;
+          getSelectionDescriptor: () => { mode: string; excludedRowKeys: string[]; selectedCount: number };
+          setState: (p: Record<string, unknown>) => void;
+          getSelectedRowKeys: () => string[];
+        };
+      }).__wcMulti;
+      m.selectAllMatching();
+      const allIds = m.getSelectedRows().map((r) => r.id).sort();
+      const allCount = m.getSelectedCount();
+      const m2Selected = m.isRowSelected('M2');
+      const allDesc = m.getSelectionDescriptor();
+      m.setState({ selectionMode: 'explicit', selectedRowKeys: ['M1', 'M2'] });
+      const restoredIds = m.getSelectedRowKeys();
+      return { allIds, allCount, m2Selected, allDesc, restoredIds };
+    });
+    expect(multiRules.allIds).toEqual(['M1', 'M3', 'M4', 'M5']);
+    expect(multiRules.allCount).toBe(4);
+    expect(multiRules.m2Selected).toBe(false);
+    expect(multiRules.allDesc.excludedRowKeys).toContain('M2');
+    expect(multiRules.allDesc.selectedCount).toBe(4);
+    expect(multiRules.restoredIds).toEqual(['M1']);
+    await expect(m2Chk).not.toBeChecked();
     expect(errors).toEqual([]);
   });
 
@@ -464,6 +519,190 @@ test.describe('Table World-Class Tier 1 Ergonomics & Async Set Filter', () => {
     await expect(host.locator('[data-pt-row-key]')).toHaveCount(1);
     await expect(host.locator('[data-pt-row-key="4"]')).toBeVisible();
     await expect(popBtn).toBeFocused();
+    expect(errors).toEqual([]);
+  });
+
+  test('supports virtualized offscreen fill drag, keeps all-open group toggle focusable, and runs Ctrl/Meta+Shift+D smart fill', async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (err) => errors.push(err.message));
+
+    await page.goto('http://127.0.0.1:4173/');
+    await page.waitForSelector('.pd-root');
+
+    await page.evaluate(async () => {
+      const { PallattuTable } = await import('/packages/table/src/index.ts');
+      const host = document.createElement('div');
+      host.id = 'wc-virt-fill-host';
+      host.style.cssText = 'position:fixed;inset:0;width:680px;height:260px;background:#fff;z-index:10000;';
+      document.body.innerHTML = '';
+      document.body.appendChild(host);
+
+      const rows = Array.from({ length: 40 }, (_, i) => ({
+        id: `R-${i + 1}`,
+        qty: i === 0 ? 10 : i === 1 ? 20 : '',
+        note: `N-${i + 1}`,
+      }));
+
+      (window as unknown as Record<string, unknown>).__wcVirt = new PallattuTable(host, {
+        rows,
+        rowKey: 'id',
+        editable: true,
+        searchable: false,
+        exportable: false,
+        overscan: 2,
+        columnGroups: [{ id: 'grp-detail', label: 'Details', collapsible: true }],
+        columns: [
+          { key: 'id', label: 'ID', width: 90 },
+          { key: 'qty', label: 'Qty', width: 100, editable: true, group: 'grp-detail', columnGroupShow: 'open' },
+          { key: 'note', label: 'Note', width: 140, editable: true, group: 'grp-detail', columnGroupShow: 'open' },
+        ],
+      });
+    });
+
+    const host = page.locator('#wc-virt-fill-host');
+
+    // 1. Keyboard activation of all-open column group keeps reopen toggle visible & focused
+    const grpToggle = host.locator('[data-pt-col-group-toggle="grp-detail"]');
+    await grpToggle.focus();
+    await page.keyboard.press('Enter');
+    await expect(grpToggle).toBeVisible();
+    await expect(grpToggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(grpToggle).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(grpToggle).toHaveAttribute('aria-expanded', 'true');
+    await expect(grpToggle).toBeFocused();
+
+    // 2. Smart series fill keyboard shortcut (Mod+Shift+D)
+    const modKey = process.platform === 'darwin' ? 'Meta' : 'Control';
+    await host.locator('[data-pt-row-key="R-1"] [data-pt-col-key="qty"]').click();
+    await host.locator('[data-pt-row-key="R-4"] [data-pt-col-key="qty"]').click({ modifiers: ['Shift'] });
+    await page.keyboard.press(`${modKey}+Shift+KeyD`);
+    await expect(host.locator('[data-pt-row-key="R-3"] [data-pt-col-key="qty"]')).toHaveText('30');
+    await expect(host.locator('[data-pt-row-key="R-4"] [data-pt-col-key="qty"]')).toHaveText('40');
+
+    // 3. Smart fill drag across virtualized scroll continues beyond initial viewport
+    await host.locator('[data-pt-row-key="R-1"] [data-pt-col-key="qty"]').click();
+    await host.locator('[data-pt-row-key="R-2"] [data-pt-col-key="qty"]').click({ modifiers: ['Shift'] });
+    const handle = host.locator('[data-pt-fill-handle="true"]');
+    const box = await handle.boundingBox();
+    expect(box).not.toBeNull();
+    const scrollerBox = await host.locator('[role="grid"]').boundingBox();
+    expect(scrollerBox).not.toBeNull();
+
+    await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box!.x + box!.width / 2, scrollerBox!.y + scrollerBox!.height - 6, { steps: 6 });
+    await page.waitForTimeout(350);
+    await page.mouse.up();
+
+    const filledRows = await page.evaluate(() => {
+      const t = (window as unknown as { __wcVirt: { getRows: () => Array<{ id: string; qty: unknown }> } }).__wcVirt;
+      return t.getRows().filter((r) => typeof r.qty === 'number' && r.qty >= 50).map((r) => [r.id, r.qty]);
+    });
+    expect(filledRows.length).toBeGreaterThan(2);
+    expect(errors).toEqual([]);
+  });
+
+  test('preserves includeBlank choice when searching remote Set Filter distinct values', async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (err) => errors.push(err.message));
+
+    await page.goto('http://127.0.0.1:4173/');
+    await page.waitForSelector('.pd-root');
+
+    await page.evaluate(async () => {
+      const { PallattuTable } = await import('/packages/table/src/index.ts');
+      const host = document.createElement('div');
+      host.id = 'wc-remote-blank-host';
+      host.style.cssText = 'position:fixed;inset:0;width:680px;height:340px;background:#fff;z-index:10000;';
+      document.body.innerHTML = '';
+      document.body.appendChild(host);
+
+      const allRows = [
+        { id: '1', region: 'North' },
+        { id: '2', region: 'West' },
+        { id: '3', region: '' },
+      ];
+      let appliedFilter: unknown = null;
+      (window as unknown as Record<string, unknown>).__getBlankSetFilter = () => appliedFilter;
+
+      new PallattuTable(host, {
+        rows: [],
+        rowKey: 'id',
+        columnFilters: true,
+        filterPopovers: true,
+        searchable: false,
+        exportable: false,
+        initialState: {
+          columnFilters: {
+            region: { type: 'set', values: ['North'], includeBlank: true },
+          },
+        },
+        onFilterChange: (filters) => {
+          appliedFilter = filters.region ?? null;
+        },
+        columns: [
+          { key: 'id', label: 'ID', width: 90 },
+          { key: 'region', label: 'Region', width: 180, filterType: 'set' },
+        ],
+        remoteRowSource: {
+          blockSize: 25,
+          getDistinctValues: async ({ filterSearch }) => {
+            const fq = (filterSearch ?? '').trim().toLowerCase();
+            const items: Array<{ value: string | null; count: number }> = [
+              { value: 'North', count: 1 },
+              { value: 'West', count: 1 },
+              { value: null, count: 1 },
+            ];
+            return items.filter((item) => {
+              if (!fq) return true;
+              if (item.value === null) return false;
+              return item.value.toLowerCase().includes(fq);
+            });
+          },
+          getRows: async ({ columnFilters }) => {
+            const setSpec = columnFilters.region as
+              | { type?: string; values?: string[]; includeBlank?: boolean }
+              | undefined;
+            const matched =
+              setSpec?.type === 'set'
+                ? allRows.filter(
+                    (r) =>
+                      (r.region === '' && Boolean(setSpec.includeBlank)) ||
+                      (r.region !== '' && (setSpec.values ?? []).includes(r.region))
+                  )
+                : allRows;
+            return { rows: matched, totalRows: matched.length };
+          },
+        },
+      });
+    });
+
+    const host = page.locator('#wc-remote-blank-host');
+    await expect(host.locator('[data-pt-row-key]')).toHaveCount(2);
+
+    await host.locator('[data-pt-filter-popover-btn="region"]').click();
+    const dialog = page.locator('[data-pt-filter-popover="region"]');
+    await expect(dialog.locator('[data-pt-set-blank]')).toBeChecked();
+
+    await dialog.locator('[data-pt-filter-value-search]').fill('West');
+    await expect(dialog.locator('[data-pt-set-value="West"]')).toBeVisible();
+    await dialog.locator('[data-pt-set-value="West"]').check();
+    await dialog.locator('[data-pt-filter-popover-apply]').click();
+
+    const applied = await page.evaluate(() =>
+      (window as unknown as { __getBlankSetFilter: () => Record<string, unknown> }).__getBlankSetFilter()
+    );
+    expect(applied).toMatchObject({
+      type: 'set',
+      includeBlank: true,
+    });
+    expect((applied.values as string[]).sort()).toEqual(['North', 'West']);
+    await expect(host.locator('[data-pt-row-key]')).toHaveCount(3);
     expect(errors).toEqual([]);
   });
 });

@@ -35,6 +35,8 @@ export class PallattuForm {
   private errors: FormFieldError[] = [];
   private validating = false;
   private asyncSeq = 0;
+  private stateVersion = 0;
+  private validationAbort: AbortController | null = null;
   private autosaveTimer: ReturnType<typeof setTimeout> | null = null;
   private destroyed = false;
 
@@ -102,6 +104,18 @@ export class PallattuForm {
     }
   }
 
+  private invalidatePendingValidation(): boolean {
+    this.stateVersion += 1;
+    this.asyncSeq += 1;
+    if (this.validationAbort) {
+      this.validationAbort.abort();
+      this.validationAbort = null;
+    }
+    const wasValidating = this.validating;
+    this.validating = false;
+    return wasValidating;
+  }
+
   private scheduleAutosave(): void {
     if (!this.options.onDraftSave) return;
     if (this.autosaveTimer !== null) clearTimeout(this.autosaveTimer);
@@ -165,6 +179,7 @@ export class PallattuForm {
 
     const prevStates = resolveFieldStates(this.options.schema, this.values);
     const changedField = this.applyControlValue(target);
+    const wasValidating = this.invalidatePendingValidation();
     const nextStates = resolveFieldStates(this.options.schema, this.values);
 
     const visibilityOrDisabledChanged =
@@ -173,7 +188,7 @@ export class PallattuForm {
     const needsReformat = isChangeEvent && (fieldType === 'number' || fieldType === 'currency');
 
     this.emitChange(changedField);
-    if (visibilityOrDisabledChanged || needsReformat) {
+    if (visibilityOrDisabledChanged || needsReformat || wasValidating) {
       this.render();
     } else {
       const resetBtn = this.dom.footerEl.querySelector<HTMLButtonElement>('button[data-action="reset"]');
@@ -227,16 +242,19 @@ export class PallattuForm {
 
     if (action === 'array-add') {
       this.values = addArrayItem(this.values, fieldName, fieldDef.items ?? []);
+      this.invalidatePendingValidation();
       this.emitChange(fieldName);
       this.render();
     } else if (action === 'array-remove') {
       const idx = Number(btn.dataset.index ?? '-1');
       this.values = removeArrayItem(this.values, fieldName, idx);
+      this.invalidatePendingValidation();
       this.emitChange(fieldName);
       this.render();
     } else if (action === 'array-up' || action === 'array-down') {
       const idx = Number(btn.dataset.index ?? '-1');
       this.values = moveArrayItem(this.values, fieldName, idx, action === 'array-up' ? -1 : 1);
+      this.invalidatePendingValidation();
       this.emitChange(fieldName);
       this.render();
     }
@@ -250,6 +268,15 @@ export class PallattuForm {
   update(nextOptions: Partial<PallattuFormOptions>): void {
     if (this.destroyed) return;
     const prevSchema = this.options.schema;
+    if (
+      nextOptions.schema !== undefined ||
+      nextOptions.initialValues !== undefined ||
+      nextOptions.locale !== undefined ||
+      nextOptions.readOnly !== undefined ||
+      nextOptions.stepIndex !== undefined
+    ) {
+      this.invalidatePendingValidation();
+    }
     this.options = { ...this.options, ...nextOptions };
     if (nextOptions.schema && nextOptions.schema !== prevSchema) {
       this.baselineValues = createInitialValues(nextOptions.schema, nextOptions.initialValues);
@@ -269,6 +296,7 @@ export class PallattuForm {
   setValues(nextValues: Readonly<Record<string, unknown>>): void {
     if (this.destroyed) return;
     this.values = cloneFormValue({ ...this.values, ...nextValues });
+    this.invalidatePendingValidation();
     this.emitChange(null);
     this.render();
   }
@@ -277,19 +305,47 @@ export class PallattuForm {
     this.setValues({ [fieldName]: value });
   }
 
-  async validate(stepOnly = false): Promise<FormValidationResult> {
-    if (this.destroyed) return { valid: false, errors: [] };
+  private async runValidation(stepOnly: boolean): Promise<{
+    result: FormValidationResult;
+    snapshot: Record<string, unknown>;
+    stepIndex: number;
+    current: boolean;
+  }> {
+    if (this.destroyed) {
+      return { result: { valid: false, errors: [] }, snapshot: {}, stepIndex: this.stepIndex, current: false };
+    }
+    if (this.validationAbort) {
+      this.validationAbort.abort();
+    }
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    this.validationAbort = controller;
     this.asyncSeq += 1;
     const seq = this.asyncSeq;
+    const version = this.stateVersion;
+    const schema = this.options.schema;
+    const locale = this.getLocale();
+    const stepIndex = this.stepIndex;
+    const snapshot = cloneFormValue(this.values);
     this.validating = true;
     this.render();
 
     try {
-      const res = await validateFormAsync(this.options.schema, this.values, {
-        stepIndex: stepOnly ? this.stepIndex : undefined,
-        locale: this.getLocale(),
+      const res = await validateFormAsync(schema, snapshot, {
+        stepIndex: stepOnly ? stepIndex : undefined,
+        locale,
+        signal: controller?.signal,
       });
-      if (this.destroyed || this.asyncSeq !== seq) return res;
+      const current =
+        !this.destroyed &&
+        this.asyncSeq === seq &&
+        this.stateVersion === version &&
+        !(controller?.signal.aborted);
+      if (!current) {
+        return { result: { valid: false, errors: [] }, snapshot, stepIndex, current: false };
+      }
+      if (this.validationAbort === controller) {
+        this.validationAbort = null;
+      }
       this.errors = res.errors;
       this.validating = false;
       this.render();
@@ -302,19 +358,33 @@ export class PallattuForm {
         );
         this.dom.errorSummaryEl.focus();
       }
-      return res;
+      return { result: res, snapshot, stepIndex, current: true };
     } catch (err) {
-      if (!this.destroyed && this.asyncSeq === seq) {
+      const current =
+        !this.destroyed &&
+        this.asyncSeq === seq &&
+        this.stateVersion === version &&
+        !(controller?.signal.aborted);
+      if (this.validationAbort === controller) {
+        this.validationAbort = null;
+      }
+      if (current) {
         this.validating = false;
         this.render();
         const error = err instanceof Error ? err : new Error(String(err));
         this.options.onError?.(error);
+        throw err;
       }
-      throw err;
+      return { result: { valid: false, errors: [] }, snapshot, stepIndex, current: false };
     }
   }
 
+  async validate(stepOnly = false): Promise<FormValidationResult> {
+    return (await this.runValidation(stepOnly)).result;
+  }
+
   validateSync(stepOnly = false): FormValidationResult {
+    if (this.destroyed) return { valid: false, errors: [] };
     const res = validateFormSync(this.options.schema, this.values, {
       stepIndex: stepOnly ? this.stepIndex : undefined,
       locale: this.getLocale(),
@@ -325,10 +395,11 @@ export class PallattuForm {
   }
 
   async nextStep(): Promise<boolean> {
+    if (this.destroyed) return false;
     const steps = this.options.schema.steps ?? [];
     if (this.stepIndex >= steps.length - 1) return false;
-    const res = await this.validate(true);
-    if (!res.valid) return false;
+    const { result, current } = await this.runValidation(true);
+    if (!current || !result.valid || this.destroyed) return false;
     this.stepIndex += 1;
     this.errors = [];
     this.render();
@@ -349,8 +420,10 @@ export class PallattuForm {
   }
 
   prevStep(): boolean {
+    if (this.destroyed) return false;
     const steps = this.options.schema.steps ?? [];
     if (this.stepIndex <= 0) return false;
+    this.invalidatePendingValidation();
     this.stepIndex -= 1;
     this.errors = [];
     this.render();
@@ -366,13 +439,16 @@ export class PallattuForm {
   }
 
   async goToStep(targetIndex: number): Promise<boolean> {
+    if (this.destroyed) return false;
     const steps = this.options.schema.steps ?? [];
     if (targetIndex < 0 || targetIndex >= steps.length || targetIndex === this.stepIndex) {
       return false;
     }
     if (targetIndex > this.stepIndex) {
-      const res = await this.validate(true);
-      if (!res.valid) return false;
+      const { result, current } = await this.runValidation(true);
+      if (!current || !result.valid || this.destroyed) return false;
+    } else {
+      this.invalidatePendingValidation();
     }
     this.stepIndex = targetIndex;
     this.errors = [];
@@ -390,11 +466,11 @@ export class PallattuForm {
 
   async submit(): Promise<boolean> {
     if (this.destroyed || this.options.readOnly) return false;
-    const res = await this.validate(false);
-    if (!res.valid) return false;
+    const { result, snapshot, stepIndex, current } = await this.runValidation(false);
+    if (!current || !result.valid || this.destroyed || this.options.readOnly) return false;
     this.options.onSubmit?.({
-      values: cloneFormValue(this.values),
-      stepIndex: this.stepIndex,
+      values: cloneFormValue(snapshot),
+      stepIndex,
     });
     this.announce(this.getMessages().submittedAnnouncement);
     return true;
@@ -415,6 +491,7 @@ export class PallattuForm {
 
   loadDraft(draft: FormDraftPayload): void {
     if (this.destroyed) return;
+    this.invalidatePendingValidation();
     this.values = createInitialValues(this.options.schema, draft.values);
     const totalSteps = Math.max(1, this.options.schema.steps?.length ?? 1);
     this.stepIndex = Math.max(0, Math.min(totalSteps - 1, draft.stepIndex));
@@ -424,6 +501,7 @@ export class PallattuForm {
 
   reset(): void {
     if (this.destroyed) return;
+    this.invalidatePendingValidation();
     this.values = cloneFormValue(this.baselineValues);
     this.stepIndex = 0;
     this.errors = [];
@@ -481,7 +559,7 @@ export class PallattuForm {
   destroy(): void {
     if (this.destroyed) return;
     this.destroyed = true;
-    this.asyncSeq += 1;
+    this.invalidatePendingValidation();
     if (this.autosaveTimer !== null) {
       clearTimeout(this.autosaveTimer);
       this.autosaveTimer = null;

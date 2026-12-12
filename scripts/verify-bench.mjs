@@ -73,6 +73,27 @@ function measurePaths(label, filePaths) {
   };
 }
 
+function resolveStaticEsGraph(distDir, entryFile) {
+  const seen = new Set();
+  const stack = [entryFile];
+  const files = [];
+  while (stack.length > 0) {
+    const rel = stack.pop();
+    if (!rel || seen.has(rel)) continue;
+    seen.add(rel);
+    const full = join(distDir, rel);
+    assert(existsSync(full), `Missing static import chunk ${full}`);
+    files.push(full);
+    const text = readFileSync(full, 'utf8');
+    const depRe = /(?:import|export)[^;]*?from\s*["']\.\/([^"']+)["']|import\s*["']\.\/([^"']+)["']/g;
+    for (const match of text.matchAll(depRe)) {
+      const target = match[1] || match[2];
+      if (target) stack.push(target);
+    }
+  }
+  return files;
+}
+
 function auditBundlesAndFoundations() {
   const foundations = [
     'data',
@@ -128,9 +149,39 @@ function auditBundlesAndFoundations() {
     ...(existsSync(join(ROOT, 'packages/forms/dist/index.es.js'))
       ? [measurePaths('@pallattu/forms', [join(ROOT, 'packages/forms/dist/index.es.js')])]
       : []),
-    measurePaths('@pallattu/charts', [join(ROOT, 'packages/charts/dist/index.es.js')]),
-    measurePaths('@pallattu/charts/canvas', [join(ROOT, 'packages/charts/dist/canvas.es.js')]),
-    measurePaths('@pallattu/charts/geo-presets', [join(ROOT, 'packages/charts/dist/geo-presets.es.js')]),
+    measurePaths(
+      '@pallattu/charts (root + chunks)',
+      resolveStaticEsGraph(join(ROOT, 'packages/charts/dist'), 'index.es.js')
+    ),
+    ...[
+      'core',
+      'pie',
+      'kpi',
+      'cartesian',
+      'horizontal-bar',
+      'scatter',
+      'analytical',
+      'funnel',
+      'treemap',
+      'bullet',
+      'gantt',
+      'sankey',
+      'geo',
+      'gauge',
+      'radar',
+      'dumbbell',
+      'calendar',
+      'candlestick',
+      'sunburst',
+      'facets',
+      'canvas',
+      'geo-presets',
+    ].map((sub) =>
+      measurePaths(
+        `@pallattu/charts/${sub} (+ chunks)`,
+        resolveStaticEsGraph(join(ROOT, 'packages/charts/dist'), `${sub}.es.js`)
+      )
+    ),
     measurePaths('@pallattu/table', [join(ROOT, 'packages/table/dist/index.es.js')]),
     measurePaths('@pallattu/table/xlsx', [join(ROOT, 'packages/table/dist/xlsx.es.js')]),
     measurePaths('@pallattu/deck', [join(ROOT, 'packages/deck/dist/index.es.js')]),

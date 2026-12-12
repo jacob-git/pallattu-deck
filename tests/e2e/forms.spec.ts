@@ -206,4 +206,167 @@ test.describe('Standalone PallattuForm E2E & WCAG 2.2 AA (@pallattu/forms)', () 
     expect(consoleErrors).toEqual([]);
     expect(pageErrors).toEqual([]);
   });
+
+  test('invalidates pending async validation on edits, schema updates, and teardown', async ({
+    page,
+  }) => {
+    await page.goto('http://127.0.0.1:4173/');
+
+    const results = await page.evaluate(async () => {
+      const { PallattuForm, FORMS_SCHEMA_VERSION } = await import('/packages/forms/src/index.ts');
+
+      const runEditDuringAsync = async () => {
+        const container = document.createElement('div');
+        document.body.appendChild(container);
+        let resolveValidation: ((err: string | null) => void) | null = null;
+        const submitted: Array<Record<string, unknown>> = [];
+
+        const form = new PallattuForm(container, {
+          schema: {
+            schemaVersion: FORMS_SCHEMA_VERSION,
+            fields: [
+              {
+                name: 'code',
+                label: 'Code',
+                type: 'text',
+                defaultValue: 'good',
+                asyncValidate: (val) =>
+                  new Promise((resolve) => {
+                    if (val === 'good') resolveValidation = resolve;
+                    else resolve('Invalid code.');
+                  }),
+              },
+            ],
+          },
+          onSubmit: (ev) => submitted.push(ev.values),
+        });
+
+        const submitPromise = form.submit();
+        await Promise.resolve();
+
+        const input = container.querySelector<HTMLInputElement>('input[data-field-path="code"]')!;
+        input.value = 'bad';
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+
+        resolveValidation?.(null);
+        const ok = await submitPromise;
+        form.destroy();
+        container.remove();
+        return { ok, submittedCount: submitted.length };
+      };
+
+      const runDestroyDuringAsync = async () => {
+        const container = document.createElement('div');
+        document.body.appendChild(container);
+        let resolveValidation: ((err: string | null) => void) | null = null;
+        const submitted: Array<Record<string, unknown>> = [];
+
+        const form = new PallattuForm(container, {
+          schema: {
+            schemaVersion: FORMS_SCHEMA_VERSION,
+            fields: [
+              {
+                name: 'code',
+                label: 'Code',
+                type: 'text',
+                defaultValue: 'good',
+                asyncValidate: () =>
+                  new Promise((resolve) => {
+                    resolveValidation = resolve;
+                  }),
+              },
+            ],
+          },
+          onSubmit: (ev) => submitted.push(ev.values),
+        });
+
+        const submitPromise = form.submit();
+        await Promise.resolve();
+        form.destroy();
+        resolveValidation?.(null);
+        const ok = await submitPromise;
+        container.remove();
+        return { ok, submittedCount: submitted.length };
+      };
+
+      const runSchemaChangeDuringAsync = async () => {
+        const container = document.createElement('div');
+        document.body.appendChild(container);
+        let resolveValidation: ((err: string | null) => void) | null = null;
+        const submitted: Array<Record<string, unknown>> = [];
+
+        const form = new PallattuForm(container, {
+          schema: {
+            schemaVersion: FORMS_SCHEMA_VERSION,
+            fields: [
+              {
+                name: 'code',
+                label: 'Code',
+                type: 'text',
+                defaultValue: 'good',
+                asyncValidate: () =>
+                  new Promise((resolve) => {
+                    resolveValidation = resolve;
+                  }),
+              },
+            ],
+          },
+          onSubmit: (ev) => submitted.push(ev.values),
+        });
+
+        const submitPromise = form.submit();
+        await Promise.resolve();
+        form.update({
+          schema: {
+            schemaVersion: FORMS_SCHEMA_VERSION,
+            fields: [{ name: 'other', label: 'Other', type: 'text', defaultValue: 'x' }],
+          },
+        });
+        resolveValidation?.(null);
+        const ok = await submitPromise;
+        form.destroy();
+        container.remove();
+        return { ok, submittedCount: submitted.length };
+      };
+
+      const runCleanSubmit = async () => {
+        const container = document.createElement('div');
+        document.body.appendChild(container);
+        const submitted: Array<Record<string, unknown>> = [];
+
+        const form = new PallattuForm(container, {
+          schema: {
+            schemaVersion: FORMS_SCHEMA_VERSION,
+            fields: [
+              {
+                name: 'code',
+                label: 'Code',
+                type: 'text',
+                defaultValue: 'good',
+                asyncValidate: async (v) => (v === 'good' ? null : 'Bad'),
+              },
+            ],
+          },
+          onSubmit: (ev) => submitted.push(ev.values),
+        });
+
+        const ok = await form.submit();
+        form.destroy();
+        container.remove();
+        return { ok, submitted };
+      };
+
+      return {
+        editDuringAsync: await runEditDuringAsync(),
+        destroyDuringAsync: await runDestroyDuringAsync(),
+        schemaChangeDuringAsync: await runSchemaChangeDuringAsync(),
+        cleanSubmit: await runCleanSubmit(),
+      };
+    });
+
+    expect(results.editDuringAsync).toEqual({ ok: false, submittedCount: 0 });
+    expect(results.destroyDuringAsync).toEqual({ ok: false, submittedCount: 0 });
+    expect(results.schemaChangeDuringAsync).toEqual({ ok: false, submittedCount: 0 });
+    expect(results.cleanSubmit).toEqual({ ok: true, submitted: [{ code: 'good' }] });
+  });
 });

@@ -48,11 +48,12 @@ describe('radar chart math engine', () => {
     expect(layout.seriesPolygons[0]!.vertices[0]!.y).toBeCloseTo(layout.cy - layout.radius * 0.8, 4);
   });
 
-  it('handles empty or non-numeric data safely without NaN', () => {
+  it('handles empty or non-numeric data safely without NaN or fabricating zero values', () => {
     const data: ChartDatum[] = [
-      { dim: 'X', a: null, b: null },
-      { dim: 'Y', a: undefined, b: undefined },
-      { dim: 'Z', a: '', b: '' },
+      { dim: 'X', a: null, b: 60 },
+      { dim: 'Y', a: 80, b: undefined },
+      { dim: 'Z', a: 70, b: '' },
+      { dim: 'W', a: 90, b: 75 },
     ];
     const layout = computeRadarLayout(
       data,
@@ -62,8 +63,15 @@ describe('radar chart math engine', () => {
       240,
       { type: 'radar', xField: 'dim', data },
       new Map(),
-      ['#2563eb']
+      ['#2563eb', '#10b981']
     );
-    expect(layout.seriesPolygons[0]!.vertices.every((v) => Number.isFinite(v.x) && Number.isFinite(v.y))).toBe(true);
+    const polyA = layout.seriesPolygons[0]!;
+    expect(polyA.hasMissing).toBe(true);
+    expect(polyA.vertices[0]!.missing).toBe(true);
+    expect(polyA.vertices[0]!.value).toBeNull();
+    expect(polyA.vertices[1]!.missing).toBe(false);
+    expect(polyA.vertices[1]!.value).toBe(80);
+    expect(polyA.segmentPaths).toHaveLength(1);
+    expect(polyA.vertices.every((v) => Number.isFinite(v.x) && Number.isFinite(v.y))).toBe(true);
   });
 });

@@ -52,6 +52,10 @@ function equalsValue(
   right: unknown,
   fieldDef?: QueryFieldSchema
 ): boolean {
+  const leftNull = left === null || left === undefined;
+  const rightNull = right === null || right === undefined;
+  if (leftNull && rightNull) return true;
+  if (leftNull || rightNull) return false;
   if (fieldDef?.type === 'date') {
     const lMs = toTimestampMs(left);
     const rMs = toTimestampMs(right);
@@ -63,8 +67,8 @@ function equalsValue(
     return Number.isFinite(ln) && Number.isFinite(rn) && ln === rn;
   }
   if (fieldDef?.type === 'boolean') {
-    const lb = typeof left === 'boolean' ? left : left === 'true';
-    const rb = typeof right === 'boolean' ? right : right === 'true';
+    const lb = typeof left === 'boolean' ? left : left === 'true' || left === 1;
+    const rb = typeof right === 'boolean' ? right : right === 'true' || right === 1;
     return lb === rb;
   }
   if (typeof left === 'string' && typeof right === 'string' && !(fieldDef?.caseSensitive ?? false)) {
@@ -122,7 +126,7 @@ function matchesRule(
     case 'notContains':
     case 'startsWith':
     case 'endsWith': {
-      if (isValueEmpty(raw) || rule.value === undefined || rule.value === null) {
+      if (raw === null || raw === undefined || rule.value === undefined || rule.value === null) {
         result = rule.operator === 'notContains';
         break;
       }

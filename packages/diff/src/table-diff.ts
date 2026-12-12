@@ -1,5 +1,5 @@
 import { isDeepEqual } from './json-diff.js';
-import { cloneDiffValue } from './serialize.js';
+import { DiffConfigError, cloneDiffValue } from './serialize.js';
 import type {
   DiffApprovalDecision,
   TableDiffCellDelta,
@@ -18,12 +18,32 @@ function buildRowKey(row: Readonly<Record<string, unknown>>, keyFields: readonly
   return keyFields.map((f) => JSON.stringify(row[f] ?? null)).join('|');
 }
 
+function assertUniqueRowKeys(
+  rows: readonly Record<string, unknown>[],
+  keyFields: readonly string[],
+  source: string
+): void {
+  const seen = new Map<string, number>();
+  for (let i = 0; i < rows.length; i++) {
+    const key = buildRowKey(rows[i]!, keyFields);
+    const prevIdx = seen.get(key);
+    if (prevIdx !== undefined) {
+      throw new DiffConfigError(
+        `Duplicate row key ${key} in ${source} at row indices ${prevIdx} and ${i} for keyFields [${keyFields.join(', ')}]. Provide a unique keyField or composite keyFields.`
+      );
+    }
+    seen.set(key, i);
+  }
+}
+
 export function diffTable(
   oldRows: readonly Record<string, unknown>[],
   newRows: readonly Record<string, unknown>[],
   options: TableDiffOptions = {}
 ): TableDiffResult {
   const keyFields = resolveKeyFields(options);
+  assertUniqueRowKeys(oldRows, keyFields, 'oldRows');
+  assertUniqueRowKeys(newRows, keyFields, 'newRows');
   const ignoreSet = new Set(options.ignoreColumns ?? []);
   const includeUnchanged = options.includeUnchanged ?? false;
 
@@ -170,8 +190,16 @@ export function applyTableDiffDecisions<T extends Record<string, unknown>>(
   diff: TableDiffResult,
   decisions: Readonly<Record<string, DiffApprovalDecision>>
 ): T[] {
+  if (!Array.isArray(diff.keyFields) || diff.keyFields.length === 0) {
+    throw new DiffConfigError('Table diff must specify a non-empty keyFields array.');
+  }
+  assertUniqueRowKeys(oldRows, diff.keyFields, 'oldRows');
+
   const rowDiffByKey = new Map<string, TableDiffRow>();
   for (const r of diff.rows) {
+    if (rowDiffByKey.has(r.key)) {
+      throw new DiffConfigError(`Duplicate diff row key ${r.key} in table diff.`);
+    }
     rowDiffByKey.set(r.key, r);
   }
 

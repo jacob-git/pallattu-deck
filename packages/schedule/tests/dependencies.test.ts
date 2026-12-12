@@ -153,4 +153,32 @@ describe('dependencies, validation, CPM, cascading, and connector routing', () =
     expect(connectors[1]?.critical).toBe(false);
     expect(connectors[1]!.points.length).toBe(6);
   });
+
+  it('prevents moving a dependent task ahead of its FS, SS, FF, or SF predecessor', () => {
+    const tasks: ScheduleTask[] = [
+      { id: 'pred', resourceId: 'r1', title: 'Predecessor', start: DAY_0 + 2 * MS_PER_DAY, end: DAY_0 + 5 * MS_PER_DAY },
+      { id: 'succ', resourceId: 'r1', title: 'Successor', start: DAY_0 + 5 * MS_PER_DAY, end: DAY_0 + 7 * MS_PER_DAY },
+    ];
+    const fsDeps: ScheduleDependency[] = [{ id: 'd-fs', fromTaskId: 'pred', toTaskId: 'succ', type: 'FS' }];
+
+    // Attempt to move succ earlier than pred end (DAY_0 + 5d) -> blocked as no-op
+    const blocked = cascadeTaskMove(tasks, fsDeps, 'succ', DAY_0 + 1 * MS_PER_DAY, DAY_0 + 3 * MS_PER_DAY);
+    expect(blocked.movedTaskIds).toEqual([]);
+    expect(blocked.tasks.find((t) => t.id === 'succ')?.start).toBe(DAY_0 + 5 * MS_PER_DAY);
+
+    // Move succ later then pull back -> clamps at pred end (DAY_0 + 5d)
+    const later = cascadeTaskMove(tasks, fsDeps, 'succ', DAY_0 + 8 * MS_PER_DAY, DAY_0 + 10 * MS_PER_DAY);
+    expect(later.movedTaskIds).toEqual(['succ']);
+    const clamped = cascadeTaskMove(later.tasks, fsDeps, 'succ', DAY_0 + 1 * MS_PER_DAY, DAY_0 + 3 * MS_PER_DAY);
+    expect(clamped.movedTaskIds).toEqual(['succ']);
+    expect(clamped.tasks.find((t) => t.id === 'succ')?.start).toBe(DAY_0 + 5 * MS_PER_DAY);
+    expect(clamped.tasks.find((t) => t.id === 'succ')?.end).toBe(DAY_0 + 7 * MS_PER_DAY);
+
+    // SS + 1 day lag clamps at DAY_0 + 3d
+    const ssDeps: ScheduleDependency[] = [
+      { id: 'd-ss', fromTaskId: 'pred', toTaskId: 'succ', type: 'SS', lagMs: MS_PER_DAY },
+    ];
+    const ssClamped = cascadeTaskMove(later.tasks, ssDeps, 'succ', DAY_0, DAY_0 + 2 * MS_PER_DAY);
+    expect(ssClamped.tasks.find((t) => t.id === 'succ')?.start).toBe(DAY_0 + 3 * MS_PER_DAY);
+  });
 });

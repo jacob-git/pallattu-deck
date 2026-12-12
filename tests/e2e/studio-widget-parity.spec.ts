@@ -292,3 +292,110 @@ test('Studio table widget supports Inspector toggles, filterPopovers, headerMenu
   expect(reopenedSummary.hasStatusDom).toBe(true);
   expect(consoleErrors).toEqual([]);
 });
+
+test('Studio forwards table selection/group options and calendar timestamp cross-filters after save and reopen', async ({
+  page,
+}) => {
+  const consoleErrors: string[] = [];
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') consoleErrors.push(msg.text());
+  });
+
+  await page.goto(DEV_BASE);
+  await page.waitForSelector('.pd-root');
+
+  await page.evaluate(async () => {
+    const { PallattuDeck, createDefaultConfig, serializeDeckConfig } = await import(
+      '/packages/deck/src/index.ts'
+    );
+
+    const rows = [
+      { id: 'E1', region: 'North', timestamp: '2026-03-10T09:15:00Z', amount: 120 },
+      { id: 'E2', region: 'North', timestamp: '2026-03-10T16:40:00Z', amount: 80 },
+      { id: 'E3', region: 'South', timestamp: '2026-03-11T11:00:00Z', amount: 300 },
+    ];
+
+    const config = createDefaultConfig({
+      id: 'studio-save-reopen-checks',
+      title: 'Studio Save Reopen Checks',
+      widgets: [
+        {
+          id: 'w-cal',
+          type: 'chart',
+          title: 'Daily Activity',
+          position: { x: 0, y: 0, w: 6, h: 4 },
+          datasetId: 'events',
+          options: {
+            chartType: 'calendarHeatmap',
+            calendarHeatmap: { dateField: 'timestamp', valueField: 'amount' },
+          },
+        },
+        {
+          id: 'w-tbl',
+          type: 'table',
+          title: 'Events Table',
+          position: { x: 6, y: 0, w: 6, h: 4 },
+          datasetId: 'events',
+          options: {
+            selectable: 'single',
+            rowSelectionMode: 'single',
+            groupSelectsChildren: true,
+            searchable: false,
+            exportable: false,
+            columnGroups: [{ id: 'grp-meta', label: 'Meta', collapsible: true }],
+            columns: [
+              { key: 'id', label: 'ID', width: 80, group: 'grp-meta', columnGroupShow: 'always' },
+              { key: 'region', label: 'Region', width: 100, group: 'grp-meta', columnGroupShow: 'open' },
+              { key: 'timestamp', label: 'Timestamp', width: 180 },
+              { key: 'amount', label: 'Amount', width: 90 },
+            ],
+          },
+        },
+      ],
+    });
+
+    const json = serializeDeckConfig(config);
+    const host = document.createElement('div');
+    host.id = 'studio-reopen-host';
+    host.style.cssText = 'position:fixed;inset:0;background:#fff;z-index:10000;overflow:auto;padding:12px;';
+    document.body.appendChild(host);
+
+    new PallattuDeck({
+      config: json,
+      datasets: [{ id: 'events', rows }],
+      mode: 'view',
+    }).mount(host);
+  });
+
+  const host = page.locator('#studio-reopen-host');
+  const tbl = host.locator('[data-widget-id="w-tbl"]');
+  const cal = host.locator('[data-widget-id="w-cal"]');
+
+  // Reopened Table honors selectable: 'single' and collapsible columnGroups
+  await expect(tbl.locator('[role="grid"]')).toHaveAttribute('aria-multiselectable', 'false');
+  await expect(tbl.locator('[aria-label="Select all rows"]')).toHaveCount(0);
+  await expect(tbl.locator('[data-pt-col-group-toggle="grp-meta"]')).toBeVisible();
+  await expect(tbl.locator('[data-pt-sort-key="region"]')).toBeVisible();
+
+  await tbl.locator('[data-pt-col-group-toggle="grp-meta"]').click();
+  await expect(tbl.locator('[data-pt-sort-key="region"]')).toHaveCount(0);
+
+  await tbl.locator('[aria-label="Select row E1"]').check();
+  await tbl.locator('[aria-label="Select row E2"]').check();
+  await expect(tbl.locator('[aria-label="Select row E1"]')).not.toBeChecked();
+  await expect(tbl.locator('[aria-label="Select row E2"]')).toBeChecked();
+
+  // Reopened Calendar Heatmap cross-filters sibling Table on ISO timestamp field
+  await expect(tbl.locator('[data-pt-row-key]')).toHaveCount(3);
+  await cal.locator('[data-pc-calendar-day="2026-03-10"]').click();
+  await expect(tbl.locator('[data-pt-row-key]')).toHaveCount(2);
+  await expect(tbl).toContainText('E1');
+  await expect(tbl).toContainText('E2');
+  await expect(tbl).not.toContainText('E3');
+
+  // Second click clears cross-filter
+  await cal.locator('[data-pc-calendar-day="2026-03-10"]').click();
+  await expect(tbl.locator('[data-pt-row-key]')).toHaveCount(3);
+
+  expect(consoleErrors).toEqual([]);
+});

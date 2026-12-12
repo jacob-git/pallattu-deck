@@ -23,6 +23,7 @@ export interface FlowInteractionCallbacks {
     guides?: FlowAlignmentGuide[];
     draftEdge?: DraftEdgePreview | null;
     portCandidates?: Map<string, 'valid' | 'invalid'>;
+    pendingPortKey?: string | null;
     marqueeRect?: FlowRect | null;
   }) => void;
   setViewport: (viewport: FlowViewport) => void;
@@ -32,6 +33,7 @@ export interface FlowInteractionCallbacks {
   cancelPendingHistory: () => void;
   connectPorts: (sourceNodeId: string, sourcePortId: string | undefined, targetNodeId: string, targetPortId: string | undefined) => void;
   rejectPortConnection: (reason: string) => void;
+  announceStatus?: (message: string) => void;
   announceLockedNode: (label: string) => void;
   deleteSelection: () => void;
   undo: () => void;
@@ -63,6 +65,8 @@ type DragSession =
       kind: 'connect';
       sourceNodeId: string;
       sourcePortId: string | undefined;
+      startClient: FlowPoint;
+      moved: boolean;
       startWorld: FlowPoint;
       currentWorld: FlowPoint;
       hoveredTarget: { nodeId: string; portId: string | undefined; valid: boolean; reason?: string } | null;
@@ -84,7 +88,92 @@ export function attachFlowInteractions(
   cb: FlowInteractionCallbacks
 ): () => void {
   let drag: DragSession | null = null;
+  let pendingConnect: {
+    sourceNodeId: string;
+    sourcePortId: string | undefined;
+  } | null = null;
   const win = dom.root.ownerDocument.defaultView;
+
+  const computePortCandidates = (
+    s: ReturnType<FlowInteractionCallbacks['getState']>,
+    sourceNodeId: string,
+    sourcePortId: string | undefined
+  ): Map<string, 'valid' | 'invalid'> => {
+    const sourceNode = s.nodes.find((n) => n.id === sourceNodeId);
+    const sourcePort = sourceNode?.ports?.find((p) => p.id === sourcePortId);
+    const candidates = new Map<string, 'valid' | 'invalid'>();
+    for (const n of s.nodes) {
+      for (const p of n.ports ?? []) {
+        if (n.id === sourceNodeId && p.id === sourcePortId) continue;
+        const res =
+          sourcePort?.direction === 'in'
+            ? canConnectPorts(s.nodes, s.edges, n.id, p.id, sourceNodeId, sourcePortId)
+            : canConnectPorts(s.nodes, s.edges, sourceNodeId, sourcePortId, n.id, p.id);
+        candidates.set(portCandidateKey(n.id, p.id), res.compatible ? 'valid' : 'invalid');
+      }
+    }
+    return candidates;
+  };
+
+  const commitPortConnection = (
+    s: ReturnType<FlowInteractionCallbacks['getState']>,
+    sourceNodeId: string,
+    sourcePortId: string | undefined,
+    targetNodeId: string,
+    targetPortId: string | undefined
+  ): void => {
+    const srcNode = s.nodes.find((n) => n.id === sourceNodeId);
+    const srcPort = srcNode?.ports?.find((p) => p.id === sourcePortId);
+    const res =
+      srcPort?.direction === 'in'
+        ? canConnectPorts(s.nodes, s.edges, targetNodeId, targetPortId, sourceNodeId, sourcePortId)
+        : canConnectPorts(s.nodes, s.edges, sourceNodeId, sourcePortId, targetNodeId, targetPortId);
+    if (!res.compatible) {
+      cb.rejectPortConnection(res.reason ?? 'Ports are incompatible.');
+      return;
+    }
+    if (srcPort?.direction === 'in') {
+      cb.connectPorts(targetNodeId, targetPortId, sourceNodeId, sourcePortId);
+    } else {
+      cb.connectPorts(sourceNodeId, sourcePortId, targetNodeId, targetPortId);
+    }
+  };
+
+  const clearPendingConnect = (announceCancelled = false): void => {
+    if (!pendingConnect) return;
+    pendingConnect = null;
+    cb.setPreview({ draftEdge: null, portCandidates: new Map(), pendingPortKey: null });
+    if (announceCancelled) {
+      cb.announceStatus?.('Connection cancelled.');
+    }
+  };
+
+  const activatePortForConnect = (
+    s: ReturnType<FlowInteractionCallbacks['getState']>,
+    nodeId: string,
+    portId: string | undefined
+  ): void => {
+    if (!s.editable) return;
+    if (!pendingConnect) {
+      const candidates = computePortCandidates(s, nodeId, portId);
+      pendingConnect = { sourceNodeId: nodeId, sourcePortId: portId };
+      cb.setPreview({
+        draftEdge: null,
+        portCandidates: candidates,
+        pendingPortKey: portCandidateKey(nodeId, portId),
+      });
+      cb.announceStatus?.('Connection started. Activate a compatible target port or press Escape to cancel.');
+      return;
+    }
+    if (pendingConnect.sourceNodeId === nodeId && pendingConnect.sourcePortId === portId) {
+      clearPendingConnect(true);
+      return;
+    }
+    const src = pendingConnect;
+    pendingConnect = null;
+    cb.setPreview({ draftEdge: null, portCandidates: new Map(), pendingPortKey: null });
+    commitPortConnection(s, src.sourceNodeId, src.sourcePortId, nodeId, portId);
+  };
 
   const clientToViewport = (clientX: number, clientY: number): FlowPoint => {
     const rect = dom.viewport.getBoundingClientRect();
@@ -170,17 +259,7 @@ export function attachFlowInteractions(
         DEFAULT_NODE_HEIGHT
       );
 
-      const candidates = new Map<string, 'valid' | 'invalid'>();
-      for (const n of s.nodes) {
-        for (const p of n.ports ?? []) {
-          if (n.id === sourceNodeId && p.id === sourcePortId) continue;
-          const res =
-            sourcePort?.direction === 'in'
-              ? canConnectPorts(s.nodes, s.edges, n.id, p.id, sourceNodeId, sourcePortId)
-              : canConnectPorts(s.nodes, s.edges, sourceNodeId, sourcePortId, n.id, p.id);
-          candidates.set(portCandidateKey(n.id, p.id), res.compatible ? 'valid' : 'invalid');
-        }
-      }
+      const candidates = computePortCandidates(s, sourceNodeId, sourcePortId);
 
       const startWorld = { x: anchor.x, y: anchor.y };
       const currentWorld = clientToWorld(e.clientX, e.clientY, s.viewport);
@@ -188,6 +267,8 @@ export function attachFlowInteractions(
         kind: 'connect',
         sourceNodeId,
         sourcePortId,
+        startClient: { x: e.clientX, y: e.clientY },
+        moved: false,
         startWorld,
         currentWorld,
         hoveredTarget: null,
@@ -195,16 +276,15 @@ export function attachFlowInteractions(
       };
       cb.setPreview({
         portCandidates: candidates,
-        draftEdge: {
-          sourceNodeId,
-          sourcePortId,
-          start: startWorld,
-          end: currentWorld,
-          valid: true,
-        },
+        pendingPortKey: pendingConnect
+          ? portCandidateKey(pendingConnect.sourceNodeId, pendingConnect.sourcePortId)
+          : portCandidateKey(sourceNodeId, sourcePortId),
+        draftEdge: null,
       });
       return;
     }
+
+    clearPendingConnect();
 
     const nodeCard = target.closest<HTMLElement>('.pf-node');
     if (nodeCard && e.button === 0) {
@@ -346,6 +426,11 @@ export function attachFlowInteractions(
 
     if (drag.kind === 'connect') {
       const connectDrag = drag;
+      const dist = Math.hypot(e.clientX - connectDrag.startClient.x, e.clientY - connectDrag.startClient.y);
+      if (!connectDrag.moved && dist >= 4) {
+        connectDrag.moved = true;
+      }
+      if (!connectDrag.moved) return;
       const worldPt = clientToWorld(e.clientX, e.clientY, s.viewport);
       connectDrag.currentWorld = worldPt;
 
@@ -455,29 +540,24 @@ export function attachFlowInteractions(
     }
 
     if (session.kind === 'connect') {
-      cb.setPreview({ draftEdge: null, portCandidates: new Map() });
+      if (!session.moved) {
+        activatePortForConnect(s, session.sourceNodeId, session.sourcePortId);
+        return;
+      }
+      pendingConnect = null;
+      cb.setPreview({ draftEdge: null, portCandidates: new Map(), pendingPortKey: null });
       if (session.hoveredTarget) {
         if (!session.hoveredTarget.valid) {
           cb.rejectPortConnection(session.hoveredTarget.reason ?? 'Ports are incompatible.');
           return;
         }
-        const srcNode = s.nodes.find((n) => n.id === session.sourceNodeId);
-        const srcPort = srcNode?.ports?.find((p) => p.id === session.sourcePortId);
-        if (srcPort?.direction === 'in') {
-          cb.connectPorts(
-            session.hoveredTarget.nodeId,
-            session.hoveredTarget.portId,
-            session.sourceNodeId,
-            session.sourcePortId
-          );
-        } else {
-          cb.connectPorts(
-            session.sourceNodeId,
-            session.sourcePortId,
-            session.hoveredTarget.nodeId,
-            session.hoveredTarget.portId
-          );
-        }
+        commitPortConnection(
+          s,
+          session.sourceNodeId,
+          session.sourcePortId,
+          session.hoveredTarget.nodeId,
+          session.hoveredTarget.portId
+        );
       }
     }
   };
@@ -490,6 +570,16 @@ export function attachFlowInteractions(
 
   const onKeyDown = (e: KeyboardEvent): void => {
     const s = cb.getState();
+    const targetPort = (e.target as HTMLElement | null)?.closest<HTMLElement>('.pf-port');
+    if (targetPort && (e.key === 'Enter' || e.key === ' ') && s.editable) {
+      const nodeId = targetPort.dataset.nodeId;
+      if (nodeId) {
+        e.preventDefault();
+        e.stopPropagation();
+        activatePortForConnect(s, nodeId, targetPort.dataset.portId);
+        return;
+      }
+    }
     const isMeta = e.ctrlKey || e.metaKey;
 
     if (isMeta && e.key.toLowerCase() === 'z' && !e.shiftKey) {
@@ -519,6 +609,11 @@ export function attachFlowInteractions(
       return;
     }
     if (e.key === 'Escape') {
+      if (pendingConnect) {
+        e.preventDefault();
+        clearPendingConnect(true);
+        return;
+      }
       cb.setSelection([], []);
       return;
     }

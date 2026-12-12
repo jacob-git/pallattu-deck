@@ -58,4 +58,32 @@ describe('sunburst hierarchy math engine', () => {
     expect(empty.arcs).toEqual([]);
     expect(empty.totalValue).toBe(0);
   });
+
+  it('keeps five-level sunburst arcs with large ringPadding inside outerRadius bounds', () => {
+    const rows: ChartDatum[] = [
+      { l1: 'A', l2: 'B', l3: 'C', l4: 'D', l5: 'E', val: 100 },
+      { l1: 'A', l2: 'B', l3: 'C', l4: 'D', l5: 'F', val: 50 },
+    ];
+    const layout = computeSunburstLayout(
+      rows,
+      {
+        type: 'sunburst',
+        data: rows,
+        sunburst: {
+          hierarchyFields: ['l1', 'l2', 'l3', 'l4', 'l5'],
+          sizeField: 'val',
+          ringPadding: 20,
+        },
+      },
+      240,
+      240,
+      ['#2563eb']
+    );
+    expect(layout.maxDepth).toBe(5);
+    expect(layout.arcs.length).toBeGreaterThan(0);
+    for (const arc of layout.arcs) {
+      expect(arc.outerRadius).toBeLessThanOrEqual(layout.outerRadius + 1e-6);
+      expect(arc.outerRadius).toBeGreaterThan(arc.innerRadius);
+    }
+  });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyTableDiffDecisions, diffTable } from '../src/index.js';
+import { DiffConfigError, applyTableDiffDecisions, diffTable } from '../src/index.js';
 
 describe('@pallattu/diff keyed table diff', () => {
   it('detects added, removed, modified rows and per-cell deltas', () => {
@@ -37,5 +37,38 @@ describe('@pallattu/diff keyed table diff', () => {
     });
     expect(merged.map((r) => r.id)).toEqual(['r1', 'r2', 'r3', 'r4']);
     expect(merged.find((r) => r.id === 'r1')?.price).toBe(120);
+  });
+
+  it('rejects duplicate row keys and supports unique composite keys cleanly', () => {
+    const dupOld = [
+      { id: 'dup', tenant: 'us', price: 10 },
+      { id: 'dup', tenant: 'eu', price: 20 },
+    ];
+    const dupNew = [
+      { id: 'dup', tenant: 'us', price: 15 },
+      { id: 'dup', tenant: 'eu', price: 20 },
+    ];
+
+    expect(() => diffTable(dupOld, dupNew, { keyField: 'id' })).toThrow(DiffConfigError);
+
+    const compositeDiff = diffTable(dupOld, dupNew, { keyFields: ['tenant', 'id'] });
+    expect(compositeDiff.summary.modified).toBe(1);
+    expect(compositeDiff.rows).toHaveLength(1);
+    const merged = applyTableDiffDecisions(dupOld, compositeDiff, {
+      [compositeDiff.rows[0]!.id]: 'accepted',
+    });
+    expect(merged).toEqual([
+      { id: 'dup', tenant: 'us', price: 15 },
+      { id: 'dup', tenant: 'eu', price: 20 },
+    ]);
+
+    expect(() => applyTableDiffDecisions(dupOld, compositeDiff, {})).not.toThrow();
+    expect(() =>
+      applyTableDiffDecisions(
+        dupOld,
+        { ...compositeDiff, keyFields: ['id'] },
+        { [compositeDiff.rows[0]!.id]: 'accepted' }
+      )
+    ).toThrow(DiffConfigError);
   });
 });

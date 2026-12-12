@@ -61,6 +61,31 @@ describe('@pallattu/forms validation & locale parsing', () => {
     expect(asyncTaken.errors[0]?.message).toBe('Username is already taken.');
   });
 
+  it('returns invalid when AbortSignal is aborted during async validation', async () => {
+    const controller = new AbortController();
+    const slowSchema: FormSchema = {
+      schemaVersion: FORMS_SCHEMA_VERSION,
+      fields: [
+        {
+          name: 'username',
+          label: 'Username',
+          type: 'text',
+          asyncValidate: async (_val, _values, signal) => {
+            controller.abort();
+            return signal?.aborted ? null : 'Should not reach';
+          },
+        },
+      ],
+    };
+
+    const abortedRes = await validateFormAsync(
+      slowSchema,
+      { username: 'ada' },
+      { signal: controller.signal }
+    );
+    expect(abortedRes.valid).toBe(false);
+  });
+
   it('parses localized numbers and formats currency cleanly', () => {
     expect(parseLocalizedNumber('1,234.50', 'en-US')).toBe(1234.5);
     expect(parseLocalizedNumber('1.234,50', 'de-DE')).toBe(1234.5);

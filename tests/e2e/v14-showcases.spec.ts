@@ -77,4 +77,37 @@ test.describe('v1.4.0 Interactive Playground Showcases', () => {
 
     expect(errors).toEqual([]);
   });
+
+  test('keeps export demo download buttons disabled until lazy handler attaches under delayed load', async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (err) => errors.push(err.message));
+
+    await page.route('**/export-demo*', async (route) => {
+      await new Promise((r) => setTimeout(r, 450));
+      await route.continue();
+    });
+
+    await page.goto(DEV_BASE);
+    await page.waitForSelector('.pd-root');
+
+    await selectProduct(page, 'export');
+    const pptxBtn = page.locator('#btn-export-native-pptx');
+    const pdfBtn = page.locator('#btn-export-native-pdf');
+
+    // Before delayed module finishes loading, controls stay disabled
+    await expect(pptxBtn).toBeDisabled();
+    await expect(pdfBtn).toBeDisabled();
+
+    // Once enabled, the very first click succeeds
+    await expect(pptxBtn).toBeEnabled({ timeout: 5000 });
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      pptxBtn.click(),
+    ]);
+    expect(download.suggestedFilename()).toContain('.pptx');
+    await expect(page.locator('#export-native-chart-status')).toContainText('embedded <c:chart>');
+    expect(errors).toEqual([]);
+  });
 });

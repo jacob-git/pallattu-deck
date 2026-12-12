@@ -67,4 +67,32 @@ describe('@pallattu/query evaluateQueryAst', () => {
     const result = evaluateQueryAst(ast, rows, schema);
     expect(result.map((r) => r.id)).toEqual([1]);
   });
+
+  it('matches null/undefined consistently for eq, neq, in, notIn, and string operators', () => {
+    const nullRows = [
+      { id: 1, region: null, amount: null },
+      { id: 2, region: '', amount: 0 },
+      { id: 3, region: 'North', amount: 50 },
+    ];
+    const nullSchema: QueryFieldSchema[] = [
+      { name: 'region', label: 'Region', type: 'string' },
+      { name: 'amount', label: 'Amount', type: 'number' },
+    ];
+    const run = (rule: QueryAst['root']['children'][number]) =>
+      evaluateQueryAst(
+        {
+          schemaVersion: QUERY_SCHEMA_VERSION,
+          root: { id: 'root', kind: 'group', combinator: 'and', children: [rule] },
+        },
+        nullRows,
+        nullSchema
+      ).map((r) => r.id);
+
+    expect(run({ id: '1', kind: 'rule', field: 'region', operator: 'eq', value: null })).toEqual([1]);
+    expect(run({ id: '2', kind: 'rule', field: 'region', operator: 'neq', value: 'north' })).toEqual([1, 2]);
+    expect(run({ id: '3', kind: 'rule', field: 'region', operator: 'notIn', value: ['north'] })).toEqual([1, 2]);
+    expect(run({ id: '4', kind: 'rule', field: 'region', operator: 'contains', value: '' })).toEqual([2, 3]);
+    expect(run({ id: '5', kind: 'rule', field: 'region', operator: 'notContains', value: 'x' })).toEqual([1, 2, 3]);
+    expect(run({ id: '6', kind: 'rule', field: 'amount', operator: 'gt', value: 10, not: true })).toEqual([1, 2]);
+  });
 });
