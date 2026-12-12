@@ -5062,6 +5062,14 @@ if (qsDialog && qsInput && qsList) {
       onSelect: () => activateExamplePage('flow', 'standalone-flow-c4', 'C4 Architecture'),
     },
     {
+      id: 'demo-flow-deploy',
+      title: 'Cloud & K8s Deploy Topology (Flow DSL & JSON)',
+      subtitle: 'VPCs, regions, clusters, Kubernetes pods, WAF, load balancers, databases, caches, and icons in Flow DSL and JSON',
+      kind: 'Demo',
+      keywords: 'flow dsl json deploy infra topology cloud kubernetes k8s vpc region cluster pod cdn firewall gateway icon',
+      onSelect: () => activateExamplePage('flow', 'standalone-flow-deploy', 'Cloud & K8s Deploy'),
+    },
+    {
       id: 'demo-flow-wc',
       title: '<pallattu-flow> Web Component (@pallattu/flow)',
       subtitle: 'Declarative flow canvas attributes, reconnect state restoration, and pf-* custom DOM events',

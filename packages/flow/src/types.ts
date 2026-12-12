@@ -53,6 +53,25 @@ export type FlowEdgeMarker =
   | 'zeroOrOne'
   | 'zeroOrMany';
 
+export type FlowNodeIcon =
+  | 'cloud'
+  | 'region'
+  | 'vpc'
+  | 'cluster'
+  | 'pod'
+  | 'service'
+  | 'gateway'
+  | 'lb'
+  | 'db'
+  | 'cache'
+  | 'queue'
+  | 'storage'
+  | 'cdn'
+  | 'firewall'
+  | 'function'
+  | 'user'
+  | 'actor';
+
 export interface FlowPort {
   id: string;
   label?: string;
@@ -67,6 +86,7 @@ export interface FlowNode {
   label: string;
   subtitle?: string;
   type?: string;
+  icon?: FlowNodeIcon;
   shape?: FlowNodeShape;
   stereotype?: string;
   fields?: FlowEntityField[];

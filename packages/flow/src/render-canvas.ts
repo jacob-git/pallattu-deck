@@ -1,4 +1,5 @@
 import { layoutGitGraph } from './gitgraph.js';
+import { getFlowNodeIconPaths } from './icons.js';
 import { layoutJourneyDiagram } from './journey.js';
 import {
   DEFAULT_NODE_HEIGHT,
@@ -959,6 +960,9 @@ export function renderFlowCanvas(dom: FlowDomHandles, ctx: FlowRenderContext): v
     card.dataset.selected = selected ? 'true' : 'false';
     card.dataset.locked = node.locked ? 'true' : 'false';
     card.dataset.shape = shape;
+    if (node.icon) {
+      card.dataset.icon = node.icon;
+    }
     if (accentColor) {
       card.dataset.hasColor = 'true';
       card.style.setProperty('--pf-node-accent', accentColor);
@@ -1083,7 +1087,30 @@ export function renderFlowCanvas(dom: FlowDomHandles, ctx: FlowRenderContext): v
       const titleEl = doc.createElement('div');
       titleEl.className = 'pf-node-title';
       titleEl.textContent = node.label;
-      content.appendChild(titleEl);
+
+      if (node.icon) {
+        const iconPaths = getFlowNodeIconPaths(node.icon);
+        const titleRow = doc.createElement('div');
+        titleRow.className = 'pf-node-title-row';
+        const iconSvg = createSvgEl(doc, 'svg', {
+          class: 'pf-node-icon',
+          viewBox: '0 0 16 16',
+          fill: 'none',
+          stroke: 'currentColor',
+          'stroke-width': '1.5',
+          'stroke-linecap': 'round',
+          'stroke-linejoin': 'round',
+          'aria-hidden': 'true',
+        });
+        for (const d of iconPaths) {
+          iconSvg.appendChild(createSvgEl(doc, 'path', { d }));
+        }
+        titleRow.appendChild(iconSvg);
+        titleRow.appendChild(titleEl);
+        content.appendChild(titleRow);
+      } else {
+        content.appendChild(titleEl);
+      }
 
       if (node.subtitle) {
         const subEl = doc.createElement('div');

@@ -2569,6 +2569,9 @@ const jrParsed = parseFlowDsl('journey\\nsection Eval\\n  Explore: 5: User');
 const c4Parsed = parseFlowDsl('c4 TB\\nperson(u, "User")\\nsystem_boundary(core, "Core") {\\n  container_db(db, "Orders DB", "SQL")\\n}\\nrel(u, db, "Reads", "SQL")');
 const c4Svg = buildFlowSvgMarkup(c4Parsed.config);
 const c4DslOut = serializeFlowDsl(c4Parsed.config);
+const deployParsed = parseFlowDsl('deploy LR\\nvpc(prod, "Prod VPC") {\\n  pod(api, "API Pod", "2 vCPU")\\n  db(rds, "RDS", "Postgres")\\n}\\nlink(api, rds, "SQL")');
+const deploySvg = buildFlowSvgMarkup(deployParsed.config);
+const deployDslOut = serializeFlowDsl(deployParsed.config);
 const seqGeo = layoutSequenceDiagram(seqParsed.config.sequence);
 const seqSvg = buildSequenceSvgMarkup(seqParsed.config.sequence);
 const gitGeo = layoutGitGraph(gitParsed.config.gitGraph);
@@ -2599,7 +2602,10 @@ if (
   c4Parsed.kind !== 'c4' ||
   c4Parsed.config.groups.length !== 1 ||
   !c4Svg.includes('Orders DB') ||
-  !c4DslOut.includes('container_db(')
+  !c4DslOut.includes('container_db(') ||
+  deployParsed.kind !== 'deploy' ||
+  !deploySvg.includes('data-icon="pod"') ||
+  !deployDslOut.includes('pod(')
 ) {
   throw new Error('ESM @pallattu/flow/dsl round-trip failed');
 }

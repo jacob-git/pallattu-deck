@@ -22,6 +22,7 @@ export type {
   FlowLayoutDirection,
   FlowLayoutMode,
   FlowNode,
+  FlowNodeIcon,
   FlowNodeShape,
   FlowPoint,
   FlowPort,
@@ -80,6 +81,11 @@ export {
 } from './layout.js';
 
 export { resolveClassNodeLayout, resolveNodeSize, sanitizeFlowColor } from './shapes.js';
+export {
+  VALID_FLOW_NODE_ICONS,
+  getFlowNodeIconPaths,
+  isValidFlowNodeIcon,
+} from './icons.js';
 
 export {
   resolvePortAnchor,

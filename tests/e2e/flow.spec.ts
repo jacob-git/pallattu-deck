@@ -730,6 +730,30 @@ test.describe('Standalone PallattuFlow E2E & WCAG 2.2 AA (@pallattu/flow)', () =
     await c4Card.locator('#btn-flow-tab-json-c4').click();
     expect(await c4Card.locator('#flow-dsl-input-c4').inputValue()).toContain('"container_db"');
 
+    // 10f. Dedicated Cloud & K8s Deploy page + SVG icons + dark contrast + single-row toolbar
+    await page.goto('http://127.0.0.1:4173/#example/standalone-flow-deploy');
+    const deployCard = page.locator('#standalone-flow-deploy');
+    await deployCard.locator('#flow-dsl-canvas-deploy .pf-root').waitFor();
+    await expect(deployCard.locator('.pf-group')).toHaveCount(2);
+    await expect(deployCard.locator('.pf-node-icon')).toHaveCount(10);
+    await expect(deployCard.locator('.pf-node[data-icon="pod"]')).toHaveCount(1);
+    await expect(deployCard.locator('.pf-node[data-icon="db"]')).toHaveCount(1);
+    await expect(deployCard.locator('.pf-node[data-icon="firewall"]')).toHaveCount(1);
+    await expect(deployCard.locator('#flow-dsl-status-deploy')).toContainText('10 nodes, 9 edges');
+    const deployTitleColor = await deployCard
+      .locator('.pf-node-title')
+      .first()
+      .evaluate((el) => getComputedStyle(el).color);
+    expect(deployTitleColor).not.toBe('rgb(15, 23, 42)');
+    const deployTextareaBox = await deployCard.locator('#flow-dsl-input-deploy').boundingBox();
+    const deployCanvasBox = await deployCard.locator('#flow-dsl-canvas-deploy .pf-root').boundingBox();
+    expect(Math.abs(deployTextareaBox!.y - deployCanvasBox!.y)).toBeLessThanOrEqual(2);
+    const deployBtnFirst = await deployCard.locator('.pf-toolbar button').first().boundingBox();
+    const deployBtnLast = await deployCard.locator('.pf-toolbar button').last().boundingBox();
+    expect(Math.abs(deployBtnFirst!.y - deployBtnLast!.y)).toBeLessThanOrEqual(2);
+    await deployCard.locator('#btn-flow-tab-json-deploy').click();
+    expect(await deployCard.locator('#flow-dsl-input-deploy').inputValue()).toContain('"icon": "pod"');
+
     // 11. Split Flow API documentation sidebar entries
     const flowSidebar = page.locator('.sidebar-product-panel[data-sidebar-product="flow"]');
     await flowSidebar.locator('button[data-doc="flow-shapes-edges-api"]').click();
@@ -746,6 +770,8 @@ test.describe('Standalone PallattuFlow E2E & WCAG 2.2 AA (@pallattu/flow)', () =
     await expect(page.locator('#docs-content-root')).toContainText('layoutJourneyDiagram');
     await flowSidebar.locator('button[data-doc="flow-c4-api"]').click();
     await expect(page.locator('#docs-content-root')).toContainText('system_boundary');
+    await flowSidebar.locator('button[data-doc="flow-deploy-api"]').click();
+    await expect(page.locator('#docs-content-root')).toContainText('FlowNodeIcon');
     await flowSidebar.locator('button[data-doc="flow-ui-wc-api"]').click();
     const wcDocs = page.locator('#docs-content-root');
     await expect(wcDocs).toContainText('showMinimap');

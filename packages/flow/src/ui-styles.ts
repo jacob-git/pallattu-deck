@@ -714,6 +714,26 @@ const FLOW_CSS = `
   min-width: 10px;
   text-align: center;
 }
+.pf-node-title-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.pf-node[data-shape="diamond"] .pf-node-title-row,
+.pf-node[data-shape="hexagon"] .pf-node-title-row,
+.pf-node[data-shape="circle"] .pf-node-title-row,
+.pf-node[data-shape="stadium"] .pf-node-title-row,
+.pf-node[data-shape="cylinder"] .pf-node-title-row {
+  justify-content: center;
+}
+.pf-node-icon {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  color: var(--pf-node-accent, var(--pf-accent));
+  display: block;
+}
 .pf-node-subtitle {
   font-size: 11px;
   color: var(--pf-text-muted);

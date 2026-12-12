@@ -1493,6 +1493,40 @@ const flow = new PallattuFlow(document.getElementById('flow-c4')!, {
 });
 ```
 
+---
+
+## 27. Cloud & Kubernetes Deployment Topologies (`@pallattu/flow`)
+
+Model VPCs, subnets, Kubernetes clusters, pods, firewalls, gateways, databases, caches, and object stores with built-in SVG icons via `deploy` DSL or JSON:
+
+```ts
+import { PallattuFlow } from '@pallattu/flow';
+import { parseFlowDsl } from '@pallattu/flow/dsl';
+
+const parsed = parseFlowDsl(`
+  deploy LR
+  title Cloud & Kubernetes Production Topology
+  user(users, "End Users", "HTTPS")
+  cdn(edge, "Edge CDN", "Global Anycast")
+  vpc(prod_vpc, "Production VPC", "10.0.0.0/16") {
+    cluster(k8s, "K8s Compute Cluster") {
+      pod(api_pod, "API Pods x6", "2 vCPU / 4 GB")
+    }
+    db(pg, "Primary RDS", "Multi-AZ Postgres")
+  }
+  link(users, edge, "HTTPS")
+  link(edge, api_pod, "Route", "gRPC")
+  api_pod --> pg : SQL/TLS
+`);
+
+const flow = new PallattuFlow(document.getElementById('flow-deploy')!, {
+  nodes: parsed.config.nodes,
+  edges: parsed.config.edges,
+  groups: parsed.config.groups,
+  direction: parsed.config.direction,
+});
+```
+
 
 
 

@@ -427,6 +427,32 @@ rel(api, db, "Persists", "SQL/TLS")
 rel_async(api, events, "OrderPlaced", "Async")
 rel(api, payment, "Charges card", "REST")`;
 
+const DEPLOY_DSL = `deploy LR
+title Cloud & Kubernetes Production Topology
+user(users, "End Users", "HTTPS")
+cdn(edge, "Edge CDN", "Global Anycast")
+firewall(waf, "WAF & TLS", "OWASP Policy")
+vpc(prod_vpc, "Production VPC", "10.0.0.0/16") {
+  lb(ingress, "Ingress LB", "TLS Offload")
+  cluster(k8s, "K8s Compute Cluster") {
+    pod(api_pod, "API Pods x6", "2 vCPU / 4 GB")
+    fn(worker, "Event Worker", "Async Lambda")
+  }
+  db(pg, "Primary RDS", "Multi-AZ Postgres")
+  cache(redis, "Redis Cache", "Cluster Mode")
+  queue(events, "Event Bus", "Partitioned Topic")
+  storage(blobs, "Object Store", "Versioned Bucket")
+}
+link(users, edge, "HTTPS")
+link(edge, waf, "Inspect")
+link(waf, ingress, "Route")
+link(ingress, api_pod, "Dispatch", "gRPC")
+api_pod --> pg : SQL/TLS
+api_pod --> redis : GET/SET
+async_link(api_pod, events, "Publish", "Async")
+async_link(events, worker, "Trigger")
+link(worker, blobs, "Archive", "S3")`;
+
 interface DualFormatCardSpec {
   hostId: string;
   key: string;
@@ -901,6 +927,16 @@ export function initStandaloneFlow(): void {
       label: 'C4 Architecture',
       kind: 'c4',
       initialDsl: C4_DSL,
+    },
+    allFlows
+  );
+  mountDualFormatFlowCard(
+    {
+      hostId: 'standalone-flow-deploy',
+      key: 'deploy',
+      label: 'Cloud & K8s Deploy',
+      kind: 'deploy',
+      initialDsl: DEPLOY_DSL,
     },
     allFlows
   );

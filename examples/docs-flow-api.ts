@@ -368,10 +368,10 @@ const org = parseFlowDsl(\`
         id: 'flow-dsl-exports',
         heading: 'DSL Exports & Supported Subset',
         paragraphs: [
-          'Supports flow/flowchart/graph, state, er, class, arch/architecture, mindmap, sequence/sequenceDiagram, swimlane, orgchart, gitgraph/gitGraph, timeline, journey, and c4/c4context/c4container/c4component headers (LR, RL, TB, TD, BT), comments (%%, #, //), brace groups, C4 boundary blocks, lane blocks, and subgraph...end blocks, node shapes ([] rect, () rounded, ([]) stadium, {} diamond, [()] cylinder, {{}} hexagon, (()) circle, entity blocks, class blocks with stereotypes and visibility), Title | Subtitle splits, chained edges (-->, ---, -.->, -.-, ==>, ===, ..>, ..., <-->, <==>, <-.->, --o, --*, --|>, <|.., ..|>, <|--, *--, o--), inline pipe/arrow/colon labels, ER cardinality connectors (||, |o, }|, }o), sequence participants/frames/notes/activations, git commits/branches/merges/cherry-picks, timeline sections/periods, user journey ratings, C4 element/rel calls, and indented mindmap/orgchart trees.',
+          'Supports flow/flowchart/graph, state, er, class, arch/architecture, mindmap, sequence/sequenceDiagram, swimlane, orgchart, gitgraph/gitGraph, timeline, journey, c4/c4context/c4container/c4component, and deploy/infra/topology headers (LR, RL, TB, TD, BT), comments (%%, #, //), brace groups, C4 boundary blocks, deploy region/vpc/subnet/cluster zone blocks, lane blocks, and subgraph...end blocks, node shapes ([] rect, () rounded, ([]) stadium, {} diamond, [()] cylinder, {{}} hexagon, (()) circle, entity blocks, class blocks with stereotypes and visibility), Title | Subtitle splits, chained edges (-->, ---, -.->, -.-, ==>, ===, ..>, ..., <-->, <==>, <-.->, --o, --*, --|>, <|.., ..|>, <|--, *--, o--), inline pipe/arrow/colon labels, ER cardinality connectors (||, |o, }|, }o), sequence participants/frames/notes/activations, git commits/branches/merges/cherry-picks, timeline sections/periods, user journey ratings, C4 element/rel calls, deploy/infra icons/links, and indented mindmap/orgchart trees.',
         ],
         apiRows: [
-          { name: 'parseFlowDsl(source, options?)', type: 'Function', description: 'Parses flow, state, er, class, architecture, mindmap, sequence, swimlane, orgchart, gitgraph, timeline, journey, or c4 DSL text into a validated FlowGraphConfig and runs auto-layout by default.' },
+          { name: 'parseFlowDsl(source, options?)', type: 'Function', description: 'Parses flow, state, er, class, architecture, mindmap, sequence, swimlane, orgchart, gitgraph, timeline, journey, c4, or deploy DSL text into a validated FlowGraphConfig and runs auto-layout by default.' },
           { name: 'serializeFlowDsl(config, options?)', type: 'Function', description: 'Serializes a FlowGraphConfig back into canonical Pallattu Flow DSL text with round-trip fidelity.' },
           { name: 'FlowDslError', type: 'Error Class', description: 'Typed parse error exposing line, column, and machine-readable code (UNCLOSED_BLOCK, SELF_LOOP, DUPLICATE_EDGE, etc.).' },
         ],
@@ -758,6 +758,82 @@ const roundTripDsl = serializeFlowDsl({
           { name: 'container / container_db / container_queue / component', type: 'C4 Element Calls', description: 'Declares runtime containers, database stores (cylinder), message queues (hexagon), and internal components (rounded).' },
           { name: 'boundary / enterprise_boundary / system_boundary / container_boundary', type: 'Boundary Blocks', description: 'Groups contained elements inside labeled FlowGroup boundary boxes during group-aware auto-layout.' },
           { name: 'rel / rel_async / rel_bi', type: 'Relationship Calls', description: 'Creates orthogonal solid, dashed async, or bidirectional relationships with optional label and protocol metadata.' },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'flow-deploy-api',
+    title: 'Cloud & Kubernetes Deployment Topologies',
+    category: 'API Reference',
+    parentTitle: 'Flow API',
+    summary:
+      'Infrastructure and Kubernetes topology diagrams with native FlowNodeIcon badges, nested VPC/cluster/zone frames, and deploy/infra/topology DSL.',
+    keywords: [
+      'deploy',
+      'infra',
+      'topology',
+      'kubernetes',
+      'k8s',
+      'pod',
+      'vpc',
+      'region',
+      'cluster',
+      'cdn',
+      'firewall',
+      'gateway',
+      'FlowNodeIcon',
+      'VALID_FLOW_NODE_ICONS',
+    ],
+    sections: [
+      {
+        id: 'flow-deploy-overview',
+        heading: 'Infrastructure Icons, Zones & Deploy DSL',
+        paragraphs: [
+          'Use node.icon (FlowNodeIcon) on any FlowNode to render a native SVG infrastructure icon in both the interactive DOM canvas and exported SVG, or author full infrastructure topologies using deploy, infra, or topology scripts via @pallattu/flow/dsl.',
+        ],
+        codeTabs: [
+          {
+            label: 'Deploy Topology DSL',
+            language: 'ts',
+            content: `import { PallattuFlow } from '@pallattu/flow';
+import { parseFlowDsl, serializeFlowDsl } from '@pallattu/flow/dsl';
+
+const parsed = parseFlowDsl(\`
+  deploy LR
+  title Cloud & Kubernetes Production Topology
+  user(users, "End Users", "HTTPS")
+  cdn(edge, "Edge CDN", "Global Anycast")
+  vpc(prod_vpc, "Production VPC", "10.0.0.0/16") {
+    cluster(k8s, "K8s Compute Cluster") {
+      pod(api_pod, "API Pods x6", "2 vCPU / 4 GB")
+    }
+    db(pg, "Primary RDS", "Multi-AZ Postgres")
+  }
+  link(users, edge, "HTTPS")
+  link(edge, api_pod, "Route", "gRPC")
+  api_pod --> pg : SQL/TLS
+\`);
+
+const flow = new PallattuFlow(document.getElementById('flow')!, {
+  nodes: parsed.config.nodes,
+  edges: parsed.config.edges,
+  groups: parsed.config.groups,
+  direction: parsed.config.direction,
+});
+
+const roundTripDsl = serializeFlowDsl({
+  schemaVersion: 1,
+  direction: parsed.config.direction,
+  ...flow.getState(),
+});`,
+          },
+        ],
+        apiRows: [
+          { name: 'FlowNode.icon / FlowNodeIcon', type: 'Option & Type', description: 'Optional built-in SVG icon badge ("cloud", "region", "vpc", "cluster", "pod", "service", "gateway", "lb", "db", "cache", "queue", "storage", "cdn", "firewall", "function", "user", "actor").' },
+          { name: 'region / vpc / subnet / cluster / zone', type: 'Zone Blocks', description: 'Groups infrastructure nodes into color-coded FlowGroup network/cluster frames.' },
+          { name: 'cdn / firewall / lb / gateway / pod / k8s_pod / service / fn / db / cache / queue / storage / user / cloud', type: 'Deploy Elements', description: 'Declares typed infrastructure components with automatic icons, shapes, and spec subtitles.' },
+          { name: 'link / async_link / bi_link (and --> / -.-> / <->)', type: 'Network Links', description: 'Defines orthogonal solid, async dashed, or bidirectional network connections with protocol labels.' },
         ],
       },
     ],

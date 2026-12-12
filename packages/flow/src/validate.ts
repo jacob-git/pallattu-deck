@@ -1,3 +1,4 @@
+import { isValidFlowNodeIcon } from './icons.js';
 import {
   VALID_FLOW_EDGE_LINE_STYLES,
   VALID_FLOW_EDGE_MARKERS,
@@ -200,6 +201,9 @@ export function validateFlowGraph(
     }
     if (node.shape !== undefined && !NODE_SHAPE_SET.has(node.shape)) {
       issues.push({ path: `nodes[${i}].shape`, code: 'INVALID_SHAPE', message: `Node "${node.id}" has unsupported shape "${String(node.shape)}".` });
+    }
+    if (node.icon !== undefined && !isValidFlowNodeIcon(node.icon)) {
+      issues.push({ path: `nodes[${i}].icon`, code: 'INVALID_ICON', message: `Node "${node.id}" has unsupported icon "${String(node.icon)}".` });
     }
     if (node.fields !== undefined) {
       if (!Array.isArray(node.fields)) {

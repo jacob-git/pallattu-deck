@@ -1,4 +1,5 @@
 import { buildGitGraphSvgMarkup } from './gitgraph.js';
+import { buildFlowNodeIconSvgMarkup } from './icons.js';
 import { DEFAULT_NODE_HEIGHT, DEFAULT_NODE_WIDTH, computeGraphBounds, computeGroupBounds } from './layout.js';
 import { resolvePortAnchor, routeAllFlowEdges } from './routing.js';
 import { buildJourneySvgMarkup } from './journey.js';
@@ -215,7 +216,7 @@ export function buildFlowSvgMarkup(
     }
 
     parts.push(
-      `<g data-node-id="${escapeXml(node.id)}" data-shape="${escapeXml(shape)}">` +
+      `<g data-node-id="${escapeXml(node.id)}" data-shape="${escapeXml(shape)}"${node.icon ? ` data-icon="${escapeXml(node.icon)}"` : ''}>` +
         buildNodeShapeSvgElements(
           shape,
           node.x,
@@ -284,6 +285,17 @@ export function buildFlowSvgMarkup(
     } else if (shape === 'diamond' || shape === 'hexagon' || shape === 'circle' || shape === 'stadium' || shape === 'cylinder') {
       const hasMeta = Boolean(node.subtitle || node.type);
       const textY = shape === 'cylinder' ? node.y + nh / 2 + 4 : node.y + nh / 2 + (hasMeta ? -2 : 4);
+      if (node.icon) {
+        parts.push(
+          buildFlowNodeIconSvgMarkup(
+            node.icon,
+            node.x + nw / 2 - 8,
+            textY - 26,
+            14,
+            strokeColor === colors.nodeBg ? colors.edge : strokeColor
+          )
+        );
+      }
       parts.push(
         `<text x="${node.x + nw / 2}" y="${textY}" fill="${colors.text}" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12.5" font-weight="600">${escapeXml(node.label)}</text>`
       );
@@ -297,8 +309,12 @@ export function buildFlowSvgMarkup(
         );
       }
     } else {
+      if (node.icon) {
+        parts.push(buildFlowNodeIconSvgMarkup(node.icon, node.x + 12, node.y + 11, 16, strokeColor));
+      }
+      const titleX = node.icon ? node.x + 33 : node.x + 12;
       parts.push(
-        `<text x="${node.x + 12}" y="${node.y + 24}" fill="${colors.text}" font-family="system-ui, sans-serif" font-size="13" font-weight="600">${escapeXml(node.label)}</text>`
+        `<text x="${titleX}" y="${node.y + 24}" fill="${colors.text}" font-family="system-ui, sans-serif" font-size="13" font-weight="600">${escapeXml(node.label)}</text>`
       );
       if (node.subtitle) {
         parts.push(
