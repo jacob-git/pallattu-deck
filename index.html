@@ -2135,6 +2135,8 @@
             <button type="button" class="sidebar-item" data-tab-jump="flow" data-scroll-target="standalone-flow-packet">Packet Bit-Field</button>
             <button type="button" class="sidebar-item" data-tab-jump="flow" data-scroll-target="standalone-flow-bpmn">BPMN 2.0 Process</button>
             <button type="button" class="sidebar-item" data-tab-jump="flow" data-scroll-target="standalone-flow-req">Requirement &amp; Block</button>
+            <button type="button" class="sidebar-item" data-tab-jump="flow" data-scroll-target="standalone-flow-quadrant">Quadrant Matrix</button>
+            <button type="button" class="sidebar-item" data-tab-jump="flow" data-scroll-target="standalone-flow-usecase">UML Use-Case</button>
             <button type="button" class="sidebar-item" data-tab-jump="flow" data-scroll-target="standalone-flow-wc">&lt;pallattu-flow&gt; Element</button>
 
             <div class="sidebar-heading" style="margin-top:12px;"><span>Documentation</span><code>Flow API</code></div>
@@ -2151,6 +2153,8 @@
             <button type="button" class="sidebar-item" data-doc="flow-packet-api">Packet Bit-Field</button>
             <button type="button" class="sidebar-item" data-doc="flow-bpmn-api">BPMN 2.0 Process</button>
             <button type="button" class="sidebar-item" data-doc="flow-req-api">Requirement &amp; Block</button>
+            <button type="button" class="sidebar-item" data-doc="flow-quadrant-api">Quadrant Priority Matrix</button>
+            <button type="button" class="sidebar-item" data-doc="flow-usecase-api">UML Use-Case</button>
             <button type="button" class="sidebar-item" data-doc="flow-ui-wc-api">Canvas &amp; Web Component</button>
 
             <div class="sidebar-heading" style="margin-top:12px;"><span>Frameworks</span><code>Adapters</code></div>
@@ -2830,12 +2834,12 @@
                 <span class="hero-eyebrow">Zero Runtime Dependencies · @pallattu/flow</span>
                 <h1>Visual Node &amp; Flow Canvas</h1>
                 <p>
-                  Build interactive node editors, ETL pipelines, state machines, ER schemas, UML class diagrams, system architectures, mindmaps, sequence diagrams, swimlane processes, org charts, git branch graphs, timeline roadmaps, user journeys, C4 container/context diagrams, Cloud/K8s deployment topologies, protocol packet bit-field headers, BPMN 2.0 processes, and hardware/requirement traceability diagrams with 9 node shapes, 26 SVG icon badges, fullscreen mode, minimap toggle, typed port compatibility, group and lane auto-layout, and optional two-way text parsing via <code>@pallattu/flow/dsl</code>.
+                  Build interactive node editors, ETL pipelines, state machines, ER schemas, UML class and use-case diagrams, system architectures, mindmaps, sequence diagrams, swimlane processes, org charts, git branch graphs, timeline roadmaps, user journeys, C4 diagrams, Cloud/K8s deployment topologies, packet bit-fields, BPMN 2.0 processes, requirement traceability diagrams, and 2x2 quadrant priority matrices with 9 node shapes, 26 SVG icon badges, fullscreen mode, minimap toggle, typed port compatibility, group and lane auto-layout, and optional two-way text parsing via <code>@pallattu/flow/dsl</code>.
                 </p>
                 <div class="hero-frameworks">
-                  <span class="hero-fw-badge">@pallattu/flow (47.0 kB gzip)</span>
-                  <span class="hero-fw-badge">@pallattu/flow/dsl (27.4 kB gzip)</span>
-                  <span class="hero-fw-badge">C4, Deploy, Packet, BPMN &amp; Req</span>
+                  <span class="hero-fw-badge">@pallattu/flow (49.3 kB gzip)</span>
+                  <span class="hero-fw-badge">@pallattu/flow/dsl (29.8 kB gzip)</span>
+                  <span class="hero-fw-badge">C4, Deploy, Packet, BPMN, Req, Quadrant &amp; Use-Case</span>
                   <span class="hero-fw-badge">&lt;pallattu-flow&gt;</span>
                 </div>
                 <div class="hero-ctas">
@@ -2847,11 +2851,11 @@
               </div>
               <div class="hero-metrics">
                 <div class="metric-chip">
-                  <div class="metric-val">47.0 kB</div>
+                  <div class="metric-val">49.3 kB</div>
                   <div class="metric-lbl">Core ESM gzipped</div>
                 </div>
                 <div class="metric-chip">
-                  <div class="metric-val">27.4 kB</div>
+                  <div class="metric-val">29.8 kB</div>
                   <div class="metric-lbl">Optional /dsl subpath</div>
                 </div>
                 <div class="metric-chip">
@@ -4688,6 +4692,32 @@ const table = new PallattuTable(document.querySelector('#table')!, {
             </div>
           </div>
           <div id="standalone-flow-req"></div>
+        </div>
+
+        <div class="demo-card" style="margin-bottom:16px;">
+          <div class="demo-card-header">
+            <div>
+              <h2>Quadrant Priority Matrix</h2>
+              <p class="demo-card-subtitle">2x2 strategic impact vs. effort grid with corner quadrant labels, X/Y axes, and normalized plotted items editable in Flow DSL or JSON.</p>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="demo-btn" data-doc="flow-quadrant-api">Quadrant Docs →</button>
+            </div>
+          </div>
+          <div id="standalone-flow-quadrant"></div>
+        </div>
+
+        <div class="demo-card" style="margin-bottom:16px;">
+          <div class="demo-card-header">
+            <div>
+              <h2>UML Use-Case Diagram</h2>
+              <p class="demo-card-subtitle">Actors, system boundaries, oval use-case nodes, and uses/&lt;&lt;include&gt;&gt;/&lt;&lt;extend&gt;&gt;/generalization links editable in Flow DSL or JSON.</p>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="demo-btn" data-doc="flow-usecase-api">Use-Case Docs →</button>
+            </div>
+          </div>
+          <div id="standalone-flow-usecase"></div>
         </div>
 
         <div class="demo-card">

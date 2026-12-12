@@ -368,10 +368,10 @@ const org = parseFlowDsl(\`
         id: 'flow-dsl-exports',
         heading: 'DSL Exports & Supported Subset',
         paragraphs: [
-          'Supports flow/flowchart/graph, state, er, class, arch/architecture, mindmap, sequence/sequenceDiagram, swimlane, orgchart, gitgraph/gitGraph, timeline, journey, c4/c4context/c4container/c4component, deploy/infra/topology, packet/packet-beta, bpmn, and req/requirement/requirementDiagram/sysml headers (LR, RL, TB, TD, BT), comments (%%, #, //), brace groups, C4 boundary blocks, deploy zone blocks, BPMN pool/lane blocks, requirement package/subsystem blocks, lane blocks, and subgraph...end blocks, node shapes ([] rect, () rounded, ([]) stadium, {} diamond, [()] cylinder, {{}} hexagon, (()) circle, entity blocks, class blocks with stereotypes and visibility), Title | Subtitle splits, chained edges (-->, ---, -.->, -.-, ==>, ===, ..>, ..., <-->, <==>, <-.->, --o, --*, --|>, <|.., ..|>, <|--, *--, o--), inline pipe/arrow/colon labels, ER cardinality connectors (||, |o, }|, }o), sequence participants/frames/notes/activations, git commits/branches/merges/cherry-picks, timeline sections/periods, user journey ratings, C4 calls, deploy links, packet bit ranges, BPMN calls, requirement traceability links, and indented mindmap/orgchart trees.',
+          'Supports flow/flowchart/graph, state, er, class, arch/architecture, mindmap, sequence/sequenceDiagram, swimlane, orgchart, gitgraph/gitGraph, timeline, journey, c4/c4context/c4container/c4component, deploy/infra/topology, packet/packet-beta, bpmn, req/requirement/requirementDiagram/sysml, quadrant/quadrantChart, and usecase/usecaseDiagram headers (LR, RL, TB, TD, BT), comments (%%, #, //), brace groups, C4/usecase boundary blocks, deploy zone blocks, BPMN pool/lane blocks, requirement package/subsystem blocks, lane blocks, and subgraph...end blocks, node shapes ([] rect, () rounded, ([]) stadium, {} diamond, [()] cylinder, {{}} hexagon, (()) circle, entity blocks, class blocks with stereotypes and visibility), Title | Subtitle splits, chained edges, ER cardinality connectors, sequence participants/frames/notes/activations, git commits/branches/merges/cherry-picks, timeline sections/periods, user journey ratings, C4 calls, deploy links, packet bit ranges, BPMN calls, requirement traceability links, quadrant axes/points, usecase actors/include/extend calls, and indented mindmap/orgchart trees.',
         ],
         apiRows: [
-          { name: 'parseFlowDsl(source, options?)', type: 'Function', description: 'Parses flow, state, er, class, architecture, mindmap, sequence, swimlane, orgchart, gitgraph, timeline, journey, c4, deploy, packet, bpmn, or req DSL text into a validated FlowGraphConfig and runs auto-layout by default.' },
+          { name: 'parseFlowDsl(source, options?)', type: 'Function', description: 'Parses flow, state, er, class, architecture, mindmap, sequence, swimlane, orgchart, gitgraph, timeline, journey, c4, deploy, packet, bpmn, req, quadrant, or usecase DSL text into a validated FlowGraphConfig and runs auto-layout by default.' },
           { name: 'serializeFlowDsl(config, options?)', type: 'Function', description: 'Serializes a FlowGraphConfig back into canonical Pallattu Flow DSL text with round-trip fidelity.' },
           { name: 'FlowDslError', type: 'Error Class', description: 'Typed parse error exposing line, column, and machine-readable code (UNCLOSED_BLOCK, SELF_LOOP, DUPLICATE_EDGE, etc.).' },
         ],
@@ -1043,6 +1043,115 @@ const flow = new PallattuFlow(document.getElementById('flow')!, {
           { name: 'requirement / functional_req / interface_req / performance_req / security_req / design_constraint', type: 'Requirement Blocks', description: 'Declares typed requirement stereotype cards with arbitrary id/text/risk/verifymethod property rows.' },
           { name: 'block / element / test_case & package / subsystem', type: 'Design & Verification', description: 'Declares hardware/software design blocks, test verification cases, and enclosing package/subsystem groups.' },
           { name: 'satisfies / verifies / derives / refines / traces / copies / contains', type: 'Traceability Links', description: 'Supports both arrow (a - satisfies -> b) and call syntax with stereotyped orthogonal links.' },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'flow-quadrant-api',
+    title: 'Quadrant Priority Matrix Diagrams',
+    category: 'API Reference',
+    parentTitle: 'Flow API',
+    summary:
+      'Dedicated 2x2 strategic quadrant chart layout and SVG generator (layoutQuadrantDiagram, buildQuadrantSvgMarkup) plus quadrant/quadrantChart DSL and JSON.',
+    keywords: [
+      'quadrant',
+      'quadrantChart',
+      'layoutQuadrantDiagram',
+      'buildQuadrantSvgMarkup',
+      'FlowQuadrantDiagram',
+      'FlowQuadrantPoint',
+    ],
+    sections: [
+      {
+        id: 'flow-quadrant-overview',
+        heading: '2x2 Priority Matrix & Quadrant DSL',
+        paragraphs: [
+          'Pass quadrant: FlowQuadrantDiagram to PallattuFlow or buildQuadrantSvgMarkup(), or author quadrant/quadrantChart DSL scripts in @pallattu/flow/dsl with custom x-axis/y-axis endpoints, corner quadrant labels (quadrant-1 through quadrant-4), and normalized [x, y] items.',
+        ],
+        codeTabs: [
+          {
+            label: 'Headless & SVG',
+            language: 'ts',
+            content: `import { layoutQuadrantDiagram, buildQuadrantSvgMarkup } from '@pallattu/flow';
+
+const quadrant = {
+  title: 'Engineering Priorities',
+  xAxis: ['Low Effort', 'High Effort'] as [string, string],
+  yAxis: ['Low Impact', 'High Impact'] as [string, string],
+  quadrants: ['Strategic Bets', 'Quick Wins', 'Fill-Ins', 'Re-evaluate'] as [string, string, string, string],
+  points: [
+    { id: 'q1', label: 'CSV Fix', x: 0.22, y: 0.86 },
+    { id: 'q2', label: 'OIDC SSO', x: 0.76, y: 0.84 },
+  ],
+};
+
+const layout = layoutQuadrantDiagram(quadrant);
+const svg = buildQuadrantSvgMarkup(quadrant, { theme: 'light' });`,
+          },
+        ],
+        apiRows: [
+          { name: 'layoutQuadrantDiagram(quadrant)', type: 'Function', description: 'Computes 2x2 cell rects, crosshair lines, normalized point coordinates, and diagram bounds.' },
+          { name: 'buildQuadrantSvgMarkup(quadrant, options?)', type: 'Function', description: 'Generates self-contained light or dark SVG markup directly from a FlowQuadrantDiagram.' },
+          { name: 'FlowQuadrantDiagram / FlowQuadrantPoint', type: 'Types', description: 'Typed 4-quadrant metadata and [0..1, 0..1] normalized point items.' },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'flow-usecase-api',
+    title: 'UML Use-Case Diagrams',
+    category: 'API Reference',
+    parentTitle: 'Flow API',
+    summary:
+      'Actors, system boundaries, oval use-case nodes, and uses/include/extend/generalizes associations parsed via @pallattu/flow/dsl into interactive PallattuFlow graphs.',
+    keywords: [
+      'usecase',
+      'usecaseDiagram',
+      'actor',
+      'system',
+      'uses',
+      'include',
+      'extend',
+      'generalizes',
+    ],
+    sections: [
+      {
+        id: 'flow-usecase-overview',
+        heading: 'Actors, Boundaries & Include/Extend Links',
+        paragraphs: [
+          'Author UML use-case views using usecase or usecaseDiagram in @pallattu/flow/dsl. Declare actors with actor(), system boundaries with system(), stadium use-case nodes with usecase(), and semantic associations with uses(), include(), extend(), and generalizes().',
+        ],
+        codeTabs: [
+          {
+            label: 'Use-Case DSL',
+            language: 'ts',
+            content: `import { PallattuFlow } from '@pallattu/flow';
+import { parseFlowDsl } from '@pallattu/flow/dsl';
+
+const parsed = parseFlowDsl(\`
+  usecase LR
+  actor(shopper, "Shopper")
+  system(store, "Ordering Platform") {
+    usecase(uc_checkout, "Checkout Cart")
+    usecase(uc_auth, "Sign In (OAuth2)")
+  }
+  uses(shopper, uc_checkout)
+  include(uc_checkout, uc_auth)
+\`);
+
+const flow = new PallattuFlow(document.getElementById('flow')!, {
+  nodes: parsed.config.nodes,
+  edges: parsed.config.edges,
+  groups: parsed.config.groups,
+  direction: parsed.config.direction,
+});`,
+          },
+        ],
+        apiRows: [
+          { name: 'actor(id, "Label", "Role?")', type: 'Actor Declaration', description: 'Renders an actor node with the built-in actor icon badge.' },
+          { name: 'usecase(id, "Label", "Note?") & system(id, "Label")', type: 'Use Cases & System', description: 'Creates stadium use-case pills nested inside a FlowGroup system boundary frame.' },
+          { name: 'uses / include / extend / generalizes', type: 'Associations', description: 'Generates solid association, dashed <<include>>/<<extend>>, or hollow-triangle generalization connectors.' },
         ],
       },
     ],

@@ -484,6 +484,52 @@ const FLOW_CSS = `
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 9.5px;
 }
+.pf-quad-title {
+  fill: var(--pf-text);
+  font-size: 16px;
+  font-weight: 700;
+}
+.pf-quad-q1 { fill: #eff6ff; }
+.pf-quad-q2 { fill: #f0fdfa; }
+.pf-quad-q3 { fill: #fffbeb; }
+.pf-quad-q4 { fill: #f8fafc; }
+.pf-root[data-theme="dark"] .pf-quad-q1,
+[data-theme="dark"] .pf-root .pf-quad-q1 { fill: rgba(37, 99, 235, 0.14); }
+.pf-root[data-theme="dark"] .pf-quad-q2,
+[data-theme="dark"] .pf-root .pf-quad-q2 { fill: rgba(13, 148, 136, 0.14); }
+.pf-root[data-theme="dark"] .pf-quad-q3,
+[data-theme="dark"] .pf-root .pf-quad-q3 { fill: rgba(217, 119, 6, 0.12); }
+.pf-root[data-theme="dark"] .pf-quad-q4,
+[data-theme="dark"] .pf-root .pf-quad-q4 { fill: rgba(100, 116, 139, 0.16); }
+.pf-quad-cell-label {
+  fill: var(--pf-text-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+.pf-quad-frame {
+  fill: none;
+  stroke: var(--pf-border);
+  stroke-width: 1.5px;
+}
+.pf-quad-crosshair {
+  stroke: var(--pf-border);
+  stroke-width: 1.25px;
+  stroke-dasharray: 5 4;
+}
+.pf-quad-axis-label {
+  fill: var(--pf-text-muted);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.pf-quad-dot {
+  stroke: var(--pf-bg);
+  stroke-width: 2px;
+}
+.pf-quad-point-label {
+  fill: var(--pf-text);
+  font-size: 11.5px;
+  font-weight: 600;
+}
 .pf-group-label {
   position: absolute;
   top: 6px;

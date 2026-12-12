@@ -1630,6 +1630,69 @@ const flow = new PallattuFlow(document.getElementById('flow-req')!, {
 });
 ```
 
+---
+
+## 31. Quadrant Priority Matrices (`@pallattu/flow`)
+
+Plot 2x2 strategic prioritization items with labeled quadrant regions and axis endpoints from `quadrant` DSL or JSON:
+
+```ts
+import { PallattuFlow, buildQuadrantSvgMarkup } from '@pallattu/flow';
+import { parseFlowDsl } from '@pallattu/flow/dsl';
+
+const parsed = parseFlowDsl(`
+  quadrant
+  title Engineering Roadmap Prioritization
+  x-axis Low Effort --> High Effort
+  y-axis Low Impact --> High Impact
+  quadrant-1 Strategic Bets
+  quadrant-2 Quick Wins
+  quadrant-3 Fill-Ins
+  quadrant-4 Re-evaluate
+  CSV Export Fix: [0.22, 0.86]
+  SSO OIDC Support: [0.76, 0.84]
+`);
+
+const flow = new PallattuFlow(document.getElementById('flow-quadrant')!, {
+  nodes: [],
+  edges: [],
+  quadrant: parsed.config.quadrant,
+});
+
+const svg = buildQuadrantSvgMarkup(parsed.config.quadrant!, { theme: 'light' });
+```
+
+---
+
+## 32. UML Use-Case Diagrams (`@pallattu/flow`)
+
+Model actors, system boundary frames, oval use-case nodes, and `uses`/`include`/`extend`/`generalizes` relationships from `usecase` DSL or JSON:
+
+```ts
+import { PallattuFlow } from '@pallattu/flow';
+import { parseFlowDsl } from '@pallattu/flow/dsl';
+
+const parsed = parseFlowDsl(`
+  usecase LR
+  actor(shopper, "Shopper", "Web browser")
+  system(storefront, "Ordering Platform") {
+    usecase(uc_checkout, "Checkout Cart")
+    usecase(uc_auth, "Sign In (OAuth2)")
+    usecase(uc_promo, "Apply Coupon")
+  }
+  uses(shopper, uc_checkout)
+  include(uc_checkout, uc_auth)
+  extend(uc_promo, uc_checkout)
+`);
+
+const flow = new PallattuFlow(document.getElementById('flow-usecase')!, {
+  nodes: parsed.config.nodes,
+  edges: parsed.config.edges,
+  groups: parsed.config.groups,
+  direction: parsed.config.direction,
+});
+```
+
 
 
 

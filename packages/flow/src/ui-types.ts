@@ -9,6 +9,7 @@ import type {
   FlowLayoutMode,
   FlowNode,
   FlowPacketDiagram,
+  FlowQuadrantDiagram,
   FlowSequenceDiagram,
   FlowTimelineDiagram,
 } from './types.js';
@@ -135,6 +136,7 @@ export interface PallattuFlowOptions {
   timeline?: FlowTimelineDiagram;
   journey?: FlowJourneyDiagram;
   packet?: FlowPacketDiagram;
+  quadrant?: FlowQuadrantDiagram;
   layoutMode?: FlowLayoutMode;
   direction?: FlowLayoutDirection;
   defaultRouting?: FlowEdgeRouting;
@@ -168,6 +170,7 @@ export interface PallattuFlowState {
   timeline?: FlowTimelineDiagram;
   journey?: FlowJourneyDiagram;
   packet?: FlowPacketDiagram;
+  quadrant?: FlowQuadrantDiagram;
   layoutMode?: FlowLayoutMode;
   viewport: FlowViewport;
   showMinimap: boolean;
@@ -187,6 +190,7 @@ export interface FlowSnapshot {
   timeline?: FlowTimelineDiagram;
   journey?: FlowJourneyDiagram;
   packet?: FlowPacketDiagram;
+  quadrant?: FlowQuadrantDiagram;
   layoutMode?: FlowLayoutMode;
 }
 
@@ -202,6 +206,7 @@ export function cloneFlowSnapshot(snapshot: FlowSnapshot): FlowSnapshot {
     ...(snapshot.timeline ? { timeline: snapshot.timeline } : {}),
     ...(snapshot.journey ? { journey: snapshot.journey } : {}),
     ...(snapshot.packet ? { packet: snapshot.packet } : {}),
+    ...(snapshot.quadrant ? { quadrant: snapshot.quadrant } : {}),
   };
   return JSON.parse(
     JSON.stringify({
@@ -214,6 +219,7 @@ export function cloneFlowSnapshot(snapshot: FlowSnapshot): FlowSnapshot {
       ...(config.timeline ? { timeline: config.timeline } : {}),
       ...(config.journey ? { journey: config.journey } : {}),
       ...(config.packet ? { packet: config.packet } : {}),
+      ...(config.quadrant ? { quadrant: config.quadrant } : {}),
     })
   ) as FlowSnapshot;
 }

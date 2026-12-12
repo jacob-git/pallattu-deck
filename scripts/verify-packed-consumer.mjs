@@ -2526,12 +2526,14 @@ void [validation, compat, routed, bounds, cycles, restored, history, guides, svg
   buildGitGraphSvgMarkup,
   buildJourneySvgMarkup,
   buildPacketSvgMarkup,
+  buildQuadrantSvgMarkup,
   buildSequenceSvgMarkup,
   buildTimelineSvgMarkup,
   canConnectPorts,
   layoutGitGraph,
   layoutJourneyDiagram,
   layoutPacketDiagram,
+  layoutQuadrantDiagram,
   layoutSequenceDiagram,
   layoutTimelineDiagram,
   parseFlowConfig,
@@ -2584,6 +2586,13 @@ const bpmnDslOut = serializeFlowDsl(bpmnParsed.config);
 const reqParsed = parseFlowDsl('req TB\\nrequirement r1 "Latency" {\\n  id: REQ-1\\n  risk: High\\n}\\nblock svc "API" {\\n  lang: TypeScript\\n}\\nsvc - satisfies -> r1');
 const reqSvg = buildFlowSvgMarkup(reqParsed.config);
 const reqDslOut = serializeFlowDsl(reqParsed.config);
+const qdParsed = parseFlowDsl('quadrant\\ntitle Priority\\nx-axis Low --> High\\ny-axis Low --> High\\nquadrant-1 Do\\nquadrant-2 Plan\\nquadrant-3 Defer\\nquadrant-4 Drop\\nTask A: [0.3, 0.8]');
+const qdGeo = layoutQuadrantDiagram(qdParsed.config.quadrant);
+const qdSvg = buildQuadrantSvgMarkup(qdParsed.config.quadrant);
+const qdDslOut = serializeFlowDsl(qdParsed.config);
+const ucParsed = parseFlowDsl('usecase LR\\nactor(user, "User")\\nsystem(app, "App") {\\n  usecase(uc1, "Login")\\n}\\nuses(user, uc1)');
+const ucSvg = buildFlowSvgMarkup(ucParsed.config);
+const ucDslOut = serializeFlowDsl(ucParsed.config);
 const seqGeo = layoutSequenceDiagram(seqParsed.config.sequence);
 const seqSvg = buildSequenceSvgMarkup(seqParsed.config.sequence);
 const gitGeo = layoutGitGraph(gitParsed.config.gitGraph);
@@ -2627,7 +2636,14 @@ if (
   !bpmnDslOut.startsWith('bpmn LR') ||
   reqParsed.kind !== 'req' ||
   !reqSvg.includes('&lt;&lt;satisfies&gt;&gt;') ||
-  !reqDslOut.startsWith('req TB')
+  !reqDslOut.startsWith('req TB') ||
+  qdParsed.kind !== 'quadrant' ||
+  qdGeo.points.length !== 1 ||
+  !qdSvg.includes('Task A') ||
+  !qdDslOut.includes('quadrant-1 Do') ||
+  ucParsed.kind !== 'usecase' ||
+  !ucSvg.includes('data-icon="actor"') ||
+  !ucDslOut.startsWith('usecase LR')
 ) {
   throw new Error('ESM @pallattu/flow/dsl round-trip failed');
 }

@@ -5094,6 +5094,22 @@ if (qsDialog && qsInput && qsList) {
       onSelect: () => activateExamplePage('flow', 'standalone-flow-req', 'Requirement & Block'),
     },
     {
+      id: 'demo-flow-quadrant',
+      title: 'Quadrant Priority Matrix (Flow DSL & JSON)',
+      subtitle: '2x2 strategic grid with corner quadrant titles, axes, and normalized plotted items in Flow DSL and JSON',
+      kind: 'Demo',
+      keywords: 'flow dsl json quadrant quadrantChart matrix impact effort priority layoutQuadrantDiagram buildQuadrantSvgMarkup',
+      onSelect: () => activateExamplePage('flow', 'standalone-flow-quadrant', 'Quadrant Matrix'),
+    },
+    {
+      id: 'demo-flow-usecase',
+      title: 'UML Use-Case Diagram (Flow DSL & JSON)',
+      subtitle: 'Actors, system boundaries, oval use cases, and uses/include/extend/generalization edges in Flow DSL and JSON',
+      kind: 'Demo',
+      keywords: 'flow dsl json usecase usecaseDiagram actor system include extend generalizes uses',
+      onSelect: () => activateExamplePage('flow', 'standalone-flow-usecase', 'UML Use-Case'),
+    },
+    {
       id: 'demo-flow-wc',
       title: '<pallattu-flow> Web Component (@pallattu/flow)',
       subtitle: 'Declarative flow canvas attributes, reconnect state restoration, and pf-* custom DOM events',

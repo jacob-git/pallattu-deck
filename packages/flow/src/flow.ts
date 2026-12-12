@@ -5,6 +5,7 @@ import { attachFlowInteractions } from './interactions.js';
 import { layoutJourneyDiagram } from './journey.js';
 import { DEFAULT_NODE_HEIGHT, DEFAULT_NODE_WIDTH, autoLayoutFlowGraph, computeGraphBounds } from './layout.js';
 import { layoutPacketDiagram } from './packet.js';
+import { layoutQuadrantDiagram } from './quadrant.js';
 import { createFlowDom, renderFlowCanvas, type DraftEdgePreview, type FlowDomHandles } from './render-canvas.js';
 import { layoutSequenceDiagram } from './sequence.js';
 import { layoutTimelineDiagram } from './timeline.js';
@@ -19,6 +20,7 @@ import type {
   FlowNode,
   FlowPacketDiagram,
   FlowPoint,
+  FlowQuadrantDiagram,
   FlowRect,
   FlowSequenceDiagram,
   FlowTimelineDiagram,
@@ -49,6 +51,7 @@ export class PallattuFlow {
   private timeline: FlowTimelineDiagram | undefined;
   private journey: FlowJourneyDiagram | undefined;
   private packet: FlowPacketDiagram | undefined;
+  private quadrant: FlowQuadrantDiagram | undefined;
   private layoutMode: FlowLayoutMode | undefined;
   private minimapVisible: boolean;
   private fullscreen = false;
@@ -92,6 +95,7 @@ export class PallattuFlow {
       timeline: options.timeline,
       journey: options.journey,
       packet: options.packet,
+      quadrant: options.quadrant,
       layoutMode: options.layoutMode,
     });
     this.nodes = snap.nodes;
@@ -102,6 +106,7 @@ export class PallattuFlow {
     this.timeline = snap.timeline;
     this.journey = snap.journey;
     this.packet = snap.packet;
+    this.quadrant = snap.quadrant;
     this.layoutMode = snap.layoutMode;
     this.viewport = {
       x: options.viewport?.x ?? 24,
@@ -381,6 +386,7 @@ export class PallattuFlow {
       'timeline' in nextOptions ||
       'journey' in nextOptions ||
       'packet' in nextOptions ||
+      'quadrant' in nextOptions ||
       'layoutMode' in nextOptions
     ) {
       const snap = cloneFlowSnapshot({
@@ -392,6 +398,7 @@ export class PallattuFlow {
         timeline: 'timeline' in nextOptions ? nextOptions.timeline : this.timeline,
         journey: 'journey' in nextOptions ? nextOptions.journey : this.journey,
         packet: 'packet' in nextOptions ? nextOptions.packet : this.packet,
+        quadrant: 'quadrant' in nextOptions ? nextOptions.quadrant : this.quadrant,
         layoutMode: 'layoutMode' in nextOptions ? nextOptions.layoutMode : this.layoutMode,
       });
       this.nodes = snap.nodes;
@@ -402,6 +409,7 @@ export class PallattuFlow {
       this.timeline = snap.timeline;
       this.journey = snap.journey;
       this.packet = snap.packet;
+      this.quadrant = snap.quadrant;
       this.layoutMode = snap.layoutMode;
       this.history.clear();
     }
@@ -431,6 +439,7 @@ export class PallattuFlow {
       timeline: this.timeline,
       journey: this.journey,
       packet: this.packet,
+      quadrant: this.quadrant,
       layoutMode: this.layoutMode,
     });
     return {
@@ -442,6 +451,7 @@ export class PallattuFlow {
       ...(snap.timeline ? { timeline: snap.timeline } : {}),
       ...(snap.journey ? { journey: snap.journey } : {}),
       ...(snap.packet ? { packet: snap.packet } : {}),
+      ...(snap.quadrant ? { quadrant: snap.quadrant } : {}),
       ...(snap.layoutMode ? { layoutMode: snap.layoutMode } : {}),
       viewport: { ...this.viewport },
       showMinimap: this.minimapVisible,
@@ -545,10 +555,12 @@ export class PallattuFlow {
             ? layoutJourneyDiagram(this.journey).bounds
             : this.packet
               ? layoutPacketDiagram(this.packet).bounds
-              : computeGraphBounds(this.nodes, this.groups, DEFAULT_NODE_WIDTH, DEFAULT_NODE_HEIGHT, {
-                  layoutMode: this.layoutMode,
-                  direction: this.getDirection(),
-                });
+              : this.quadrant
+                ? layoutQuadrantDiagram(this.quadrant).bounds
+                : computeGraphBounds(this.nodes, this.groups, DEFAULT_NODE_WIDTH, DEFAULT_NODE_HEIGHT, {
+                    layoutMode: this.layoutMode,
+                    direction: this.getDirection(),
+                  });
     const rect = this.dom.viewport.getBoundingClientRect();
     const viewW = Math.max(240, rect.width);
     const viewH = Math.max(180, rect.height);
@@ -566,7 +578,7 @@ export class PallattuFlow {
   }
 
   autoLayout(options: FlowAutoLayoutOptions = {}): void {
-    if (this.destroyed || !this.isEditable() || this.sequence || this.gitGraph || this.timeline || this.journey || this.packet) return;
+    if (this.destroyed || !this.isEditable() || this.sequence || this.gitGraph || this.timeline || this.journey || this.packet || this.quadrant) return;
     this.history.push({ nodes: this.nodes, edges: this.edges, groups: this.groups });
     const laidOut = autoLayoutFlowGraph(
       this.nodes,
@@ -639,6 +651,7 @@ export class PallattuFlow {
         timeline: this.timeline,
         journey: this.journey,
         packet: this.packet,
+        quadrant: this.quadrant,
       },
       { direction: this.getDirection(), theme: this.getTheme() }
     );
@@ -663,6 +676,7 @@ export class PallattuFlow {
       timeline: this.timeline,
       journey: this.journey,
       packet: this.packet,
+      quadrant: this.quadrant,
       layoutMode: this.layoutMode,
       direction: this.getDirection(),
       theme: this.getTheme(),

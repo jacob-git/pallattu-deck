@@ -169,6 +169,12 @@ export function parseFlowConfig(raw: string | unknown): FlowGraphConfig {
     ]);
   }
 
+  if (parsed.quadrant !== undefined && !isPlainRecord(parsed.quadrant)) {
+    throw new FlowConfigError('Flow config "quadrant" must be an object when provided.', [
+      { path: 'quadrant', code: 'INVALID_TYPE', message: 'Expected a quadrant diagram object.' },
+    ]);
+  }
+
   const candidate = parsed as unknown as FlowGraphConfig;
   const validation = validateFlowGraph(candidate);
   if (!validation.valid) {

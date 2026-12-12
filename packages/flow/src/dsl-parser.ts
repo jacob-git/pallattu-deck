@@ -4,9 +4,11 @@ import { parseDeployDslLines } from './dsl-deploy.js';
 import { parseGitGraphDslLines } from './dsl-gitgraph.js';
 import { parseJourneyDslLines } from './dsl-journey.js';
 import { parsePacketDslLines } from './dsl-packet.js';
+import { parseQuadrantDslLines } from './dsl-quadrant.js';
 import { parseReqDslLines } from './dsl-req.js';
 import { parseSequenceDslLines } from './dsl-sequence.js';
 import { parseTimelineDslLines } from './dsl-timeline.js';
+import { parseUseCaseDslLines } from './dsl-usecase.js';
 import { autoLayoutFlowGraph } from './layout.js';
 import type {
   FlowAutoLayoutOptions,
@@ -45,7 +47,9 @@ export type FlowDiagramKind =
   | 'deploy'
   | 'packet'
   | 'bpmn'
-  | 'req';
+  | 'req'
+  | 'quadrant'
+  | 'usecase';
 
 export class FlowDslError extends Error {
   readonly line: number;
@@ -728,11 +732,90 @@ export function parseFlowDsl(
     if (!headerSeen) {
       headerSeen = true;
       const headerMatch =
-        /^(flow|flowchart|graph|state|er|class|arch|architecture|mindmap|sequence|sequenceDiagram|swimlane|orgchart|gitgraph|gitGraph|timeline|journey|c4|c4context|c4container|c4component|deploy|infra|topology|packet|packet-beta|bpmn|req|requirement|requirementDiagram|sysml)(?:\s+([A-Za-z]{2}))?$/i.exec(
+        /^(flow|flowchart|graph|state|er|class|arch|architecture|mindmap|sequence|sequenceDiagram|swimlane|orgchart|gitgraph|gitGraph|timeline|journey|c4|c4context|c4container|c4component|deploy|infra|topology|packet|packet-beta|bpmn|req|requirement|requirementDiagram|sysml|quadrant|quadrantChart|usecase|usecaseDiagram)(?:\s+([A-Za-z]{2}))?$/i.exec(
           stripped
         );
       if (headerMatch) {
         const kw = headerMatch[1]!.toLowerCase();
+        if (kw === 'quadrant' || kw === 'quadrantchart') {
+          const quadrant = parseQuadrantDslLines(lines, lineIdx + 1, {
+            stripComment: stripLineComment,
+            unquote: unquoteText,
+            createError: (msg, ln, col, code) => new FlowDslError(msg, ln, col, code),
+          });
+          const qConfig: FlowGraphConfig = {
+            schemaVersion: 1,
+            direction,
+            nodes: [],
+            edges: [],
+            quadrant,
+          };
+          const qValidation = validateFlowGraph(qConfig);
+          if (!qValidation.valid) {
+            const first = qValidation.issues[0]!;
+            throw new FlowDslError(first.message, 1, 1, first.code);
+          }
+          return { kind: 'quadrant', config: qConfig };
+        }
+        if (kw === 'usecase' || kw === 'usecasediagram') {
+          const explicitDir = headerMatch[2]?.toUpperCase();
+          if (
+            explicitDir &&
+            explicitDir !== 'LR' &&
+            explicitDir !== 'RL' &&
+            explicitDir !== 'TB' &&
+            explicitDir !== 'BT'
+          ) {
+            throw new FlowDslError(
+              `Invalid usecase layout direction "${headerMatch[2]}". Expected LR, RL, TB, or BT.`,
+              lineNum,
+              1
+            );
+          }
+          const ucParsed = parseUseCaseDslLines(
+            lines,
+            lineIdx + 1,
+            {
+              stripComment: stripLineComment,
+              unquote: unquoteText,
+              createError: (msg, ln, col, code) => new FlowDslError(msg, ln, col, code),
+            },
+            (explicitDir as FlowLayoutDirection | undefined) ?? 'LR'
+          );
+          const ucConfig: FlowGraphConfig = {
+            schemaVersion: 1,
+            ...(ucParsed.title ? { title: ucParsed.title } : {}),
+            direction: ucParsed.direction,
+            nodes: ucParsed.nodes,
+            edges: ucParsed.edges,
+            ...(ucParsed.groups.length > 0 ? { groups: ucParsed.groups } : {}),
+          };
+          const ucValidation = validateFlowGraph(ucConfig);
+          if (!ucValidation.valid) {
+            const first = ucValidation.issues[0]!;
+            throw new FlowDslError(first.message, 1, 1, first.code);
+          }
+          if (options.autoLayout === false) {
+            return { kind: 'usecase', config: ucConfig };
+          }
+          const ucLayout = autoLayoutFlowGraph(
+            ucConfig.nodes,
+            ucConfig.edges,
+            {
+              direction: ucParsed.direction,
+              ...options.layoutOptions,
+            },
+            ucConfig.groups
+          );
+          return {
+            kind: 'usecase',
+            config: {
+              ...ucConfig,
+              nodes: ucLayout.nodes,
+            },
+            layout: ucLayout,
+          };
+        }
         if (kw === 'req' || kw === 'requirement' || kw === 'requirementdiagram' || kw === 'sysml') {
           const explicitDir = headerMatch[2]?.toUpperCase();
           if (

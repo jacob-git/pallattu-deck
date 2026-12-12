@@ -15,6 +15,7 @@ import {
   type FlowTimelineDiagram,
   type FlowJourneyDiagram,
   type FlowPacketDiagram,
+  type FlowQuadrantDiagram,
   type PallattuFlowElement,
 } from '@pallattu/flow';
 import {
@@ -522,6 +523,39 @@ ecu_fw - satisfies -> r_auth
 r_heartbeat - derives -> r_auth
 tc_hil - verifies -> r_heartbeat`;
 
+const QUADRANT_DSL = `quadrant
+title Engineering Roadmap Prioritization
+x-axis Low Effort --> High Effort
+y-axis Low Impact --> High Impact
+quadrant-1 Strategic Bets
+quadrant-2 Quick Wins
+quadrant-3 Fill-Ins
+quadrant-4 Re-evaluate
+CSV Export Fix: [0.22, 0.86]
+Virtual Scroll Tuning: [0.34, 0.72]
+SSO OIDC Support: [0.76, 0.84]
+Live Collaborative Locking: [0.84, 0.68]
+Legacy Theme Shim: [0.78, 0.24]
+Keyboard Shortcut Polish: [0.28, 0.40]`;
+
+const USECASE_DSL = `usecase LR
+title Storefront Account & Checkout Use Cases
+actor(shopper, "Shopper", "Web browser")
+actor(admin, "Support Agent", "Internal ops")
+generalizes(admin, shopper)
+system(storefront, "Ordering Platform") {
+  usecase(uc_browse, "Browse Catalog")
+  usecase(uc_checkout, "Checkout Cart")
+  usecase(uc_auth, "Sign In (OAuth2)")
+  usecase(uc_promo, "Apply Coupon")
+  usecase(uc_refund, "Issue Refund")
+}
+uses(shopper, uc_browse)
+uses(shopper, uc_checkout)
+include(uc_checkout, uc_auth)
+extend(uc_promo, uc_checkout)
+uses(admin, uc_refund)`;
+
 interface DualFormatCardSpec {
   hostId: string;
   key: string;
@@ -542,7 +576,11 @@ function describeConfigSummary(cfg: {
   timeline?: FlowTimelineDiagram;
   journey?: FlowJourneyDiagram;
   packet?: FlowPacketDiagram;
+  quadrant?: FlowQuadrantDiagram;
 }): string {
+  if (cfg.quadrant) {
+    return `${cfg.quadrant.points.length} plotted items`;
+  }
   if (cfg.packet) {
     const bits = cfg.packet.fields.reduce((m, f) => Math.max(m, f.endBit + 1), cfg.packet.bitsPerRow ?? 32);
     return `${cfg.packet.fields.length} fields, ${bits} bits`;
@@ -581,6 +619,7 @@ function buildConfigFromFlow(
     ...(st.timeline ? { timeline: st.timeline } : {}),
     ...(st.journey ? { journey: st.journey } : {}),
     ...(st.packet ? { packet: st.packet } : {}),
+    ...(st.quadrant ? { quadrant: st.quadrant } : {}),
   };
 }
 
@@ -658,6 +697,7 @@ function mountDualFormatFlowCard(spec: DualFormatCardSpec, allFlows: PallattuFlo
     timeline: initialParsed.config.timeline,
     journey: initialParsed.config.journey,
     packet: initialParsed.config.packet,
+    quadrant: initialParsed.config.quadrant,
     direction: activeDirection,
     theme: currentTheme(),
     snapToGrid: true,
@@ -713,6 +753,7 @@ function mountDualFormatFlowCard(spec: DualFormatCardSpec, allFlows: PallattuFlo
           timeline: parsed.config.timeline,
           journey: parsed.config.journey,
           packet: parsed.config.packet,
+          quadrant: parsed.config.quadrant,
           direction: activeDirection,
           theme: currentTheme(),
         });
@@ -732,6 +773,7 @@ function mountDualFormatFlowCard(spec: DualFormatCardSpec, allFlows: PallattuFlo
           timeline: parsedJson.timeline,
           journey: parsedJson.journey,
           packet: parsedJson.packet,
+          quadrant: parsedJson.quadrant,
           direction: activeDirection,
           theme: currentTheme(),
         });
@@ -770,6 +812,7 @@ function mountDualFormatFlowCard(spec: DualFormatCardSpec, allFlows: PallattuFlo
       timeline: fresh.config.timeline,
       journey: fresh.config.journey,
       packet: fresh.config.packet,
+      quadrant: fresh.config.quadrant,
       direction: activeDirection,
       theme: currentTheme(),
     });
@@ -1046,6 +1089,26 @@ export function initStandaloneFlow(): void {
       label: 'Requirement & Block',
       kind: 'req',
       initialDsl: REQ_DSL,
+    },
+    allFlows
+  );
+  mountDualFormatFlowCard(
+    {
+      hostId: 'standalone-flow-quadrant',
+      key: 'quadrant',
+      label: 'Quadrant Matrix',
+      kind: 'quadrant',
+      initialDsl: QUADRANT_DSL,
+    },
+    allFlows
+  );
+  mountDualFormatFlowCard(
+    {
+      hostId: 'standalone-flow-usecase',
+      key: 'usecase',
+      label: 'UML Use-Case',
+      kind: 'usecase',
+      initialDsl: USECASE_DSL,
     },
     allFlows
   );

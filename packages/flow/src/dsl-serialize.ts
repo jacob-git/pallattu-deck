@@ -4,9 +4,11 @@ import { DEPLOY_NODE_TYPES, serializeDeployDsl as formatDeployDslLines } from '.
 import { serializeGitGraphDsl as formatGitGraphDslLines } from './dsl-gitgraph.js';
 import { serializeJourneyDsl as formatJourneyDslLines } from './dsl-journey.js';
 import { serializePacketDsl as formatPacketDslLines } from './dsl-packet.js';
+import { serializeQuadrantDsl as formatQuadrantDslLines } from './dsl-quadrant.js';
 import { REQ_NODE_TYPES, serializeReqDsl as formatReqDslLines } from './dsl-req.js';
 import { serializeSequenceDsl as formatSequenceDslLines } from './dsl-sequence.js';
 import { serializeTimelineDsl as formatTimelineDslLines } from './dsl-timeline.js';
+import { USECASE_NODE_TYPES, serializeUseCaseDsl as formatUseCaseDslLines } from './dsl-usecase.js';
 import type { FlowDiagramKind } from './dsl-parser.js';
 import type {
   FlowEdge,
@@ -24,6 +26,9 @@ export interface SerializeFlowDslOptions {
 const ER_MARKERS = new Set<FlowEdgeMarker>(['one', 'many', 'zeroOrOne', 'zeroOrMany']);
 
 function inferDiagramKind(config: FlowGraphConfig): FlowDiagramKind {
+  if (config.quadrant) {
+    return 'quadrant';
+  }
   if (config.packet) {
     return 'packet';
   }
@@ -66,6 +71,9 @@ function inferDiagramKind(config: FlowGraphConfig): FlowDiagramKind {
   }
   if (config.nodes.some((n) => n.type && C4_NODE_TYPES.has(n.type))) {
     return 'c4';
+  }
+  if (config.nodes.some((n) => n.type && USECASE_NODE_TYPES.has(n.type))) {
+    return 'usecase';
   }
   if (config.nodes.some((n) => Boolean(n.icon) && (!n.type || DEPLOY_NODE_TYPES.has(n.type)))) {
     return 'deploy';
@@ -318,6 +326,14 @@ export function serializeFlowDsl(
     return formatReqDslLines(config, options.includeHeader !== false, formatDslText);
   }
 
+  if (kind === 'quadrant' && config.quadrant) {
+    return formatQuadrantDslLines(config.quadrant, options.includeHeader !== false, formatDslText);
+  }
+
+  if (kind === 'usecase') {
+    return formatUseCaseDslLines(config, options.includeHeader !== false, formatDslText);
+  }
+
   if (kind === 'mindmap' || kind === 'orgchart') {
     const treeText = trySerializeTreeDsl(config, kind, options.includeHeader !== false);
     if (treeText !== null) return treeText;
@@ -330,7 +346,8 @@ export function serializeFlowDsl(
     kind === 'gitgraph' ||
     kind === 'timeline' ||
     kind === 'journey' ||
-    kind === 'packet'
+    kind === 'packet' ||
+    kind === 'quadrant'
       ? 'flow'
       : kind;
   const lines: string[] = [];

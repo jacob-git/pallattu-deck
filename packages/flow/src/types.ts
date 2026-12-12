@@ -276,6 +276,23 @@ export interface FlowPacketDiagram {
   fields: FlowPacketField[];
 }
 
+export interface FlowQuadrantPoint {
+  id: string;
+  label: string;
+  x: number;
+  y: number;
+  color?: string;
+  radius?: number;
+}
+
+export interface FlowQuadrantDiagram {
+  title?: string;
+  xAxis?: [string, string];
+  yAxis?: [string, string];
+  quadrants: [string, string, string, string];
+  points: FlowQuadrantPoint[];
+}
+
 export interface FlowGraphConfig {
   schemaVersion: 1;
   id?: string;
@@ -290,6 +307,7 @@ export interface FlowGraphConfig {
   timeline?: FlowTimelineDiagram;
   journey?: FlowJourneyDiagram;
   packet?: FlowPacketDiagram;
+  quadrant?: FlowQuadrantDiagram;
 }
 
 export interface FlowValidationIssue {

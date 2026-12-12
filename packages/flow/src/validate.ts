@@ -150,7 +150,7 @@ export function canConnectPorts(
 export function validateFlowGraph(
   config: Pick<
     FlowGraphConfig,
-    'nodes' | 'edges' | 'groups' | 'layoutMode' | 'sequence' | 'gitGraph' | 'timeline' | 'journey' | 'packet'
+    'nodes' | 'edges' | 'groups' | 'layoutMode' | 'sequence' | 'gitGraph' | 'timeline' | 'journey' | 'packet' | 'quadrant'
   >
 ): FlowValidationResult {
   const issues: FlowValidationIssue[] = [];
@@ -623,6 +623,53 @@ export function validateFlowGraph(
           }
         }
         occupied.push({ id: field.id, startBit: field.startBit, endBit: field.endBit });
+      }
+    }
+  }
+
+  if (config.quadrant !== undefined) {
+    const qd = config.quadrant;
+    if (!qd || typeof qd !== 'object' || !Array.isArray(qd.quadrants) || qd.quadrants.length !== 4) {
+      issues.push({
+        path: 'quadrant.quadrants',
+        code: 'INVALID_QUADRANT',
+        message: 'Quadrant diagram requires exactly 4 quadrant labels.',
+      });
+    }
+    if (!qd || !Array.isArray(qd.points)) {
+      issues.push({
+        path: 'quadrant.points',
+        code: 'INVALID_QUADRANT',
+        message: 'Quadrant diagram requires a points array.',
+      });
+    } else {
+      const ptIds = new Set<string>();
+      for (let i = 0; i < qd.points.length; i++) {
+        const pt = qd.points[i];
+        if (!pt || typeof pt.id !== 'string' || !pt.id || typeof pt.label !== 'string' || !pt.label.trim()) {
+          issues.push({
+            path: `quadrant.points[${i}]`,
+            code: 'INVALID_QUADRANT',
+            message: 'Quadrant point requires non-empty id and label.',
+          });
+          continue;
+        }
+        if (ptIds.has(pt.id)) {
+          issues.push({
+            path: `quadrant.points[${i}].id`,
+            code: 'DUPLICATE_ID',
+            message: `Duplicate quadrant point id "${pt.id}".`,
+          });
+        } else {
+          ptIds.add(pt.id);
+        }
+        if (typeof pt.x !== 'number' || Number.isNaN(pt.x) || pt.x < 0 || pt.x > 1 || typeof pt.y !== 'number' || Number.isNaN(pt.y) || pt.y < 0 || pt.y > 1) {
+          issues.push({
+            path: `quadrant.points[${i}]`,
+            code: 'INVALID_QUADRANT',
+            message: `Quadrant point "${pt.id}" coordinates (x, y) must be between 0 and 1.`,
+          });
+        }
       }
     }
   }

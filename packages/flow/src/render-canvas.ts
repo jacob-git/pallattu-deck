@@ -8,7 +8,14 @@ import {
   computeGroupBounds,
 } from './layout.js';
 import { layoutPacketDiagram } from './packet.js';
-import { renderGitGraphCanvas, renderJourneyCanvas, renderPacketCanvas, renderTimelineCanvas } from './render-special.js';
+import { layoutQuadrantDiagram } from './quadrant.js';
+import {
+  renderGitGraphCanvas,
+  renderJourneyCanvas,
+  renderPacketCanvas,
+  renderQuadrantCanvas,
+  renderTimelineCanvas,
+} from './render-special.js';
 import { resolvePortAnchor, routeAllFlowEdges } from './routing.js';
 import { layoutSequenceDiagram } from './sequence.js';
 import { layoutTimelineDiagram } from './timeline.js';
@@ -32,6 +39,7 @@ import type {
   FlowPacketDiagram,
   FlowPoint,
   FlowPortSide,
+  FlowQuadrantDiagram,
   FlowRect,
   FlowSequenceDiagram,
   FlowTimelineDiagram,
@@ -67,6 +75,7 @@ export interface FlowRenderContext {
   timeline?: FlowTimelineDiagram;
   journey?: FlowJourneyDiagram;
   packet?: FlowPacketDiagram;
+  quadrant?: FlowQuadrantDiagram;
   layoutMode?: FlowLayoutMode;
   direction: FlowLayoutDirection;
   theme: FlowTheme;
@@ -350,7 +359,7 @@ function renderToolbar(doc: Document, dom: FlowDomHandles, ctx: FlowRenderContex
   spacer.setAttribute('aria-hidden', 'true');
   dom.toolbar.appendChild(spacer);
 
-  const isSpecialMode = Boolean(ctx.sequence || ctx.gitGraph || ctx.timeline || ctx.journey || ctx.packet);
+  const isSpecialMode = Boolean(ctx.sequence || ctx.gitGraph || ctx.timeline || ctx.journey || ctx.packet || ctx.quadrant);
   addButton(dom.toolbar, 'auto-layout', ctx.messages.autoLayout, !ctx.editable || isSpecialMode);
   addButton(dom.toolbar, 'undo', ctx.messages.undo, !ctx.editable || isSpecialMode || !ctx.canUndo);
   addButton(dom.toolbar, 'redo', ctx.messages.redo, !ctx.editable || isSpecialMode || !ctx.canRedo);
@@ -419,6 +428,7 @@ function renderMinimap(doc: Document, dom: FlowDomHandles, ctx: FlowRenderContex
   const tlLayout = !seqLayout && !gitLayout && ctx.timeline ? layoutTimelineDiagram(ctx.timeline) : null;
   const jrLayout = !seqLayout && !gitLayout && !tlLayout && ctx.journey ? layoutJourneyDiagram(ctx.journey) : null;
   const pktLayout = !seqLayout && !gitLayout && !tlLayout && !jrLayout && ctx.packet ? layoutPacketDiagram(ctx.packet) : null;
+  const quadLayout = !seqLayout && !gitLayout && !tlLayout && !jrLayout && !pktLayout && ctx.quadrant ? layoutQuadrantDiagram(ctx.quadrant) : null;
   const bounds = seqLayout
     ? seqLayout.bounds
     : gitLayout
@@ -429,10 +439,12 @@ function renderMinimap(doc: Document, dom: FlowDomHandles, ctx: FlowRenderContex
           ? jrLayout.bounds
           : pktLayout
             ? pktLayout.bounds
-            : computeGraphBounds(ctx.nodes, ctx.groups, DEFAULT_NODE_WIDTH, DEFAULT_NODE_HEIGHT, {
-                layoutMode: ctx.layoutMode,
-                direction: ctx.direction,
-              });
+            : quadLayout
+              ? quadLayout.bounds
+              : computeGraphBounds(ctx.nodes, ctx.groups, DEFAULT_NODE_WIDTH, DEFAULT_NODE_HEIGHT, {
+                  layoutMode: ctx.layoutMode,
+                  direction: ctx.direction,
+                });
   const pad = 40;
   const minX = bounds.x - pad;
   const minY = bounds.y - pad;
@@ -519,6 +531,18 @@ function renderMinimap(doc: Document, dom: FlowDomHandles, ctx: FlowRenderContex
           width: blk.rect.width,
           height: blk.rect.height,
           rx: 2,
+          'data-selected': 'false',
+        })
+      );
+    }
+  } else if (quadLayout) {
+    for (const pt of quadLayout.points) {
+      svg.appendChild(
+        createSvgEl(doc, 'circle', {
+          class: 'pf-minimap-node',
+          cx: pt.x,
+          cy: pt.y,
+          r: Math.max(8, pt.radius + 3),
           'data-selected': 'false',
         })
       );
@@ -887,6 +911,15 @@ export function renderFlowCanvas(dom: FlowDomHandles, ctx: FlowRenderContext): v
     dom.nodesLayer.replaceChildren();
     dom.marqueeEl.hidden = true;
     renderPacketCanvas(doc, dom.edgesSvg, layoutPacketDiagram(ctx.packet));
+    renderMinimap(doc, dom, ctx);
+    restoreFocusKey(dom.root, focusKey);
+    return;
+  }
+
+  if (ctx.quadrant) {
+    dom.nodesLayer.replaceChildren();
+    dom.marqueeEl.hidden = true;
+    renderQuadrantCanvas(doc, dom.edgesSvg, layoutQuadrantDiagram(ctx.quadrant));
     renderMinimap(doc, dom, ctx);
     restoreFocusKey(dom.root, focusKey);
     return;

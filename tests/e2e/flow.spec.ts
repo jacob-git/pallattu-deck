@@ -821,6 +821,49 @@ test.describe('Standalone PallattuFlow E2E & WCAG 2.2 AA (@pallattu/flow)', () =
     await reqCard.locator('#btn-flow-tab-json-req').click();
     expect(await reqCard.locator('#flow-dsl-input-req').inputValue()).toContain('"functionalRequirement"');
 
+    // 10j. Dedicated Quadrant Matrix page + dark contrast + single-row toolbar
+    await page.goto('http://127.0.0.1:4173/#example/standalone-flow-quadrant');
+    const qdCard = page.locator('#standalone-flow-quadrant');
+    await qdCard.locator('#flow-dsl-canvas-quadrant .pf-root').waitFor();
+    await expect(qdCard.locator('[data-quad-cell]')).toHaveCount(4);
+    await expect(qdCard.locator('[data-quad-point]')).toHaveCount(6);
+    await expect(qdCard.locator('#flow-dsl-status-quadrant')).toContainText('6 plotted items');
+    const qdTextFill = await qdCard
+      .locator('.pf-quad-point-label')
+      .first()
+      .evaluate((el) => getComputedStyle(el).fill);
+    expect(qdTextFill).not.toBe('rgb(15, 23, 42)');
+    const qdTextareaBox = await qdCard.locator('#flow-dsl-input-quadrant').boundingBox();
+    const qdCanvasBox = await qdCard.locator('#flow-dsl-canvas-quadrant .pf-root').boundingBox();
+    expect(Math.abs(qdTextareaBox!.y - qdCanvasBox!.y)).toBeLessThanOrEqual(2);
+    const qdBtnFirst = await qdCard.locator('.pf-toolbar button').first().boundingBox();
+    const qdBtnLast = await qdCard.locator('.pf-toolbar button').last().boundingBox();
+    expect(Math.abs(qdBtnFirst!.y - qdBtnLast!.y)).toBeLessThanOrEqual(2);
+    await qdCard.locator('#btn-flow-tab-json-quadrant').click();
+    expect(await qdCard.locator('#flow-dsl-input-quadrant').inputValue()).toContain('"quadrant"');
+
+    // 10k. Dedicated UML Use-Case page + actor icons + dark contrast + single-row toolbar
+    await page.goto('http://127.0.0.1:4173/#example/standalone-flow-usecase');
+    const ucCard = page.locator('#standalone-flow-usecase');
+    await ucCard.locator('#flow-dsl-canvas-usecase .pf-root').waitFor();
+    await expect(ucCard.locator('.pf-group')).toHaveCount(1);
+    await expect(ucCard.locator('.pf-node[data-icon="actor"]')).toHaveCount(2);
+    await expect(ucCard.locator('.pf-node[data-shape="stadium"]')).toHaveCount(5);
+    await expect(ucCard.locator('#flow-dsl-status-usecase')).toContainText('7 nodes, 6 edges');
+    const ucTitleColor = await ucCard
+      .locator('.pf-node-title')
+      .first()
+      .evaluate((el) => getComputedStyle(el).color);
+    expect(ucTitleColor).not.toBe('rgb(15, 23, 42)');
+    const ucTextareaBox = await ucCard.locator('#flow-dsl-input-usecase').boundingBox();
+    const ucCanvasBox = await ucCard.locator('#flow-dsl-canvas-usecase .pf-root').boundingBox();
+    expect(Math.abs(ucTextareaBox!.y - ucCanvasBox!.y)).toBeLessThanOrEqual(2);
+    const ucBtnFirst = await ucCard.locator('.pf-toolbar button').first().boundingBox();
+    const ucBtnLast = await ucCard.locator('.pf-toolbar button').last().boundingBox();
+    expect(Math.abs(ucBtnFirst!.y - ucBtnLast!.y)).toBeLessThanOrEqual(2);
+    await ucCard.locator('#btn-flow-tab-json-usecase').click();
+    expect(await ucCard.locator('#flow-dsl-input-usecase').inputValue()).toContain('"uc_actor"');
+
     // 11. Split Flow API documentation sidebar entries
     const flowSidebar = page.locator('.sidebar-product-panel[data-sidebar-product="flow"]');
     await flowSidebar.locator('button[data-doc="flow-shapes-edges-api"]').click();
@@ -845,6 +888,10 @@ test.describe('Standalone PallattuFlow E2E & WCAG 2.2 AA (@pallattu/flow)', () =
     await expect(page.locator('#docs-content-root')).toContainText('xor_gateway');
     await flowSidebar.locator('button[data-doc="flow-req-api"]').click();
     await expect(page.locator('#docs-content-root')).toContainText('verifymethod');
+    await flowSidebar.locator('button[data-doc="flow-quadrant-api"]').click();
+    await expect(page.locator('#docs-content-root')).toContainText('layoutQuadrantDiagram');
+    await flowSidebar.locator('button[data-doc="flow-usecase-api"]').click();
+    await expect(page.locator('#docs-content-root')).toContainText('generalizes');
     await flowSidebar.locator('button[data-doc="flow-ui-wc-api"]').click();
     const wcDocs = page.locator('#docs-content-root');
     await expect(wcDocs).toContainText('showMinimap');

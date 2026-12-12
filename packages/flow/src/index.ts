@@ -32,6 +32,8 @@ export type {
   FlowPortCompatibilityResult,
   FlowPortDirection,
   FlowPortSide,
+  FlowQuadrantDiagram,
+  FlowQuadrantPoint,
   FlowRect,
   FlowRoutedEdge,
   FlowSequenceArrowStyle,
@@ -154,6 +156,14 @@ export {
   type PacketRowOffsetLabel,
   type PacketRulerTick,
 } from './packet.js';
+export {
+  layoutQuadrantDiagram,
+  buildQuadrantSvgMarkup,
+  type BuildQuadrantSvgOptions,
+  type QuadrantCellLayout,
+  type QuadrantDiagramLayout,
+  type QuadrantPointLayout,
+} from './quadrant.js';
 export { PallattuFlow } from './flow.js';
 export {
   PallattuFlowElement,

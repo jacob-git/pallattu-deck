@@ -4,6 +4,7 @@ import { DEFAULT_NODE_HEIGHT, DEFAULT_NODE_WIDTH, computeGraphBounds, computeGro
 import { resolvePortAnchor, routeAllFlowEdges } from './routing.js';
 import { buildJourneySvgMarkup } from './journey.js';
 import { buildPacketSvgMarkup } from './packet.js';
+import { buildQuadrantSvgMarkup } from './quadrant.js';
 import { buildSequenceSvgMarkup } from './sequence.js';
 import { buildTimelineSvgMarkup } from './timeline.js';
 import {
@@ -26,6 +27,7 @@ import type {
   FlowNodeShape,
   FlowPacketDiagram,
   FlowPortSide,
+  FlowQuadrantDiagram,
   FlowSequenceDiagram,
   FlowTimelineDiagram,
 } from './types.js';
@@ -65,6 +67,7 @@ export function buildFlowSvgMarkup(
     timeline?: FlowTimelineDiagram;
     journey?: FlowJourneyDiagram;
     packet?: FlowPacketDiagram;
+    quadrant?: FlowQuadrantDiagram;
   },
   options: BuildFlowSvgOptions = {}
 ): string {
@@ -100,6 +103,13 @@ export function buildFlowSvgMarkup(
   }
   if (graph.packet) {
     return buildPacketSvgMarkup(graph.packet, {
+      theme,
+      padding: options.padding,
+      title: options.title,
+    });
+  }
+  if (graph.quadrant) {
+    return buildQuadrantSvgMarkup(graph.quadrant, {
       theme,
       padding: options.padding,
       title: options.title,
