@@ -225,20 +225,47 @@ export function buildFlowSvgMarkup(
       }
     }
 
+    const isBpmnNode =
+      node.type === 'start_event' ||
+      node.type === 'intermediate_event' ||
+      node.type === 'timer_event' ||
+      node.type === 'message_event' ||
+      node.type === 'end_event' ||
+      node.type === 'error_end' ||
+      node.type === 'xor_gateway' ||
+      node.type === 'and_gateway' ||
+      node.type === 'or_gateway' ||
+      node.type === 'user_task' ||
+      node.type === 'service_task' ||
+      node.type === 'script_task' ||
+      node.type === 'task';
+    const isBpmnEnd = node.type === 'end_event' || node.type === 'error_end';
+    const isBpmnIntermediate =
+      node.type === 'intermediate_event' ||
+      node.type === 'timer_event' ||
+      node.type === 'message_event';
+    const baseStrokeWidth = isBpmnEnd && shape === 'circle' ? 3.5 : 1.5;
+
+    let shapeElements = buildNodeShapeSvgElements(
+      shape,
+      node.x,
+      node.y,
+      nw,
+      nh,
+      colors.nodeBg,
+      strokeColor,
+      baseStrokeWidth,
+      dashAttr,
+      dividerOffsets
+    );
+    if (isBpmnIntermediate && shape === 'circle') {
+      const innerR = Math.max(8, Math.min(nw, nh) / 2 - 5);
+      shapeElements += `<circle cx="${node.x + nw / 2}" cy="${node.y + nh / 2}" r="${innerR}" fill="none" stroke="${strokeColor}" stroke-width="1.25"/>`;
+    }
+
     parts.push(
-      `<g data-node-id="${escapeXml(node.id)}" data-shape="${escapeXml(shape)}"${node.icon ? ` data-icon="${escapeXml(node.icon)}"` : ''}>` +
-        buildNodeShapeSvgElements(
-          shape,
-          node.x,
-          node.y,
-          nw,
-          nh,
-          colors.nodeBg,
-          strokeColor,
-          1.5,
-          dashAttr,
-          dividerOffsets
-        )
+      `<g data-node-id="${escapeXml(node.id)}" data-shape="${escapeXml(shape)}"${node.icon ? ` data-icon="${escapeXml(node.icon)}"` : ''}${isBpmnNode && node.type ? ` data-bpmn="${escapeXml(node.type)}"` : ''}>` +
+        shapeElements
     );
 
     if (shape === 'entity') {

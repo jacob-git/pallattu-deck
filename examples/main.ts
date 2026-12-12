@@ -5078,6 +5078,14 @@ if (qsDialog && qsInput && qsList) {
       onSelect: () => activateExamplePage('flow', 'standalone-flow-packet', 'Packet Bit-Field'),
     },
     {
+      id: 'demo-flow-bpmn',
+      title: 'BPMN 2.0 Process Diagram (Flow DSL & JSON)',
+      subtitle: 'Pools, swimlanes, start/intermediate/end event rings, XOR/AND/OR gateways, tasks, and message flows in Flow DSL and JSON',
+      kind: 'Demo',
+      keywords: 'flow dsl json bpmn pool lane start_event timer_event end_event xor_gateway and_gateway or_gateway message_flow',
+      onSelect: () => activateExamplePage('flow', 'standalone-flow-bpmn', 'BPMN 2.0 Process'),
+    },
+    {
       id: 'demo-flow-wc',
       title: '<pallattu-flow> Web Component (@pallattu/flow)',
       subtitle: 'Declarative flow canvas attributes, reconnect state restoration, and pf-* custom DOM events',

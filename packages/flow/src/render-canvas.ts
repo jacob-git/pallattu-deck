@@ -992,6 +992,23 @@ export function renderFlowCanvas(dom: FlowDomHandles, ctx: FlowRenderContext): v
     if (node.icon) {
       card.dataset.icon = node.icon;
     }
+    if (
+      node.type === 'start_event' ||
+      node.type === 'intermediate_event' ||
+      node.type === 'timer_event' ||
+      node.type === 'message_event' ||
+      node.type === 'end_event' ||
+      node.type === 'error_end' ||
+      node.type === 'xor_gateway' ||
+      node.type === 'and_gateway' ||
+      node.type === 'or_gateway' ||
+      node.type === 'user_task' ||
+      node.type === 'service_task' ||
+      node.type === 'script_task' ||
+      node.type === 'task'
+    ) {
+      card.dataset.bpmn = node.type;
+    }
     if (accentColor) {
       card.dataset.hasColor = 'true';
       card.style.setProperty('--pf-node-accent', accentColor);
@@ -1017,6 +1034,23 @@ export function renderFlowCanvas(dom: FlowDomHandles, ctx: FlowRenderContext): v
             class: 'pf-shape-prim',
             'data-role': prim.role,
             ...prim.attrs,
+          })
+        );
+      }
+      if (
+        shape === 'circle' &&
+        (node.type === 'intermediate_event' ||
+          node.type === 'timer_event' ||
+          node.type === 'message_event')
+      ) {
+        const r = Math.max(8, Math.min(nw, nh) / 2 - 5);
+        shapeSvg.appendChild(
+          createSvgEl(doc, 'circle', {
+            class: 'pf-shape-prim pf-bpmn-inner-ring',
+            'data-role': 'inner-ring',
+            cx: nw / 2,
+            cy: nh / 2,
+            r,
           })
         );
       }

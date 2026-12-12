@@ -368,10 +368,10 @@ const org = parseFlowDsl(\`
         id: 'flow-dsl-exports',
         heading: 'DSL Exports & Supported Subset',
         paragraphs: [
-          'Supports flow/flowchart/graph, state, er, class, arch/architecture, mindmap, sequence/sequenceDiagram, swimlane, orgchart, gitgraph/gitGraph, timeline, journey, c4/c4context/c4container/c4component, deploy/infra/topology, and packet/packet-beta headers (LR, RL, TB, TD, BT), comments (%%, #, //), brace groups, C4 boundary blocks, deploy region/vpc/subnet/cluster zone blocks, lane blocks, and subgraph...end blocks, node shapes ([] rect, () rounded, ([]) stadium, {} diamond, [()] cylinder, {{}} hexagon, (()) circle, entity blocks, class blocks with stereotypes and visibility), Title | Subtitle splits, chained edges (-->, ---, -.->, -.-, ==>, ===, ..>, ..., <-->, <==>, <-.->, --o, --*, --|>, <|.., ..|>, <|--, *--, o--), inline pipe/arrow/colon labels, ER cardinality connectors (||, |o, }|, }o), sequence participants/frames/notes/activations, git commits/branches/merges/cherry-picks, timeline sections/periods, user journey ratings, C4 element/rel calls, deploy/infra icons/links, packet bit ranges, and indented mindmap/orgchart trees.',
+          'Supports flow/flowchart/graph, state, er, class, arch/architecture, mindmap, sequence/sequenceDiagram, swimlane, orgchart, gitgraph/gitGraph, timeline, journey, c4/c4context/c4container/c4component, deploy/infra/topology, packet/packet-beta, and bpmn headers (LR, RL, TB, TD, BT), comments (%%, #, //), brace groups, C4 boundary blocks, deploy zone blocks, BPMN pool/lane blocks, lane blocks, and subgraph...end blocks, node shapes ([] rect, () rounded, ([]) stadium, {} diamond, [()] cylinder, {{}} hexagon, (()) circle, entity blocks, class blocks with stereotypes and visibility), Title | Subtitle splits, chained edges (-->, ---, -.->, -.-, ==>, ===, ..>, ..., <-->, <==>, <-.->, --o, --*, --|>, <|.., ..|>, <|--, *--, o--), inline pipe/arrow/colon labels, ER cardinality connectors (||, |o, }|, }o), sequence participants/frames/notes/activations, git commits/branches/merges/cherry-picks, timeline sections/periods, user journey ratings, C4 calls, deploy links, packet bit ranges, BPMN event/gateway/task/flow calls, and indented mindmap/orgchart trees.',
         ],
         apiRows: [
-          { name: 'parseFlowDsl(source, options?)', type: 'Function', description: 'Parses flow, state, er, class, architecture, mindmap, sequence, swimlane, orgchart, gitgraph, timeline, journey, c4, deploy, or packet DSL text into a validated FlowGraphConfig and runs auto-layout by default.' },
+          { name: 'parseFlowDsl(source, options?)', type: 'Function', description: 'Parses flow, state, er, class, architecture, mindmap, sequence, swimlane, orgchart, gitgraph, timeline, journey, c4, deploy, packet, or bpmn DSL text into a validated FlowGraphConfig and runs auto-layout by default.' },
           { name: 'serializeFlowDsl(config, options?)', type: 'Function', description: 'Serializes a FlowGraphConfig back into canonical Pallattu Flow DSL text with round-trip fidelity.' },
           { name: 'FlowDslError', type: 'Error Class', description: 'Typed parse error exposing line, column, and machine-readable code (UNCLOSED_BLOCK, SELF_LOOP, DUPLICATE_EDGE, etc.).' },
         ],
@@ -899,6 +899,82 @@ const parsed = parseFlowDsl(\`
           { name: 'layoutPacketDiagram(packet)', type: 'Function', description: 'Zero-DOM bit-grid engine computing ruler ticks, row offsets, row-wrapped field blocks, and bounds.' },
           { name: 'buildPacketSvgMarkup(packet, options?)', type: 'Function', description: 'Produces standalone light or dark SVG markup directly from a FlowPacketDiagram.' },
           { name: 'FlowPacketDiagram / FlowPacketField', type: 'Types', description: 'Typed packet schema with optional bitsPerRow (8-64, default 32) and non-overlapping [startBit, endBit] fields.' },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'flow-bpmn-api',
+    title: 'BPMN 2.0 Process Diagrams',
+    category: 'API Reference',
+    parentTitle: 'Flow API',
+    summary:
+      'BPMN 2.0 process choreography with start, double-ring intermediate/timer/message, and thick-ring end/error events, XOR/AND/OR gateways, tasks, pools/lanes, and message flows.',
+    keywords: [
+      'bpmn',
+      'pool',
+      'lane',
+      'start_event',
+      'intermediate_event',
+      'timer_event',
+      'message_event',
+      'end_event',
+      'error_end',
+      'xor_gateway',
+      'and_gateway',
+      'or_gateway',
+      'user_task',
+      'service_task',
+      'script_task',
+      'message_flow',
+    ],
+    sections: [
+      {
+        id: 'flow-bpmn-overview',
+        heading: 'BPMN Event Rings, Gateways & Swimlane Pools',
+        paragraphs: [
+          'Author BPMN 2.0 diagrams via bpmn DSL scripts or standard PallattuFlow nodes and swimlane groups. Events render semantic BPMN circle strokes (thin start ring, concentric double-ring intermediate/timer/message events, thick 3.5px terminating end/error rings) in both the interactive canvas and buildFlowSvgMarkup().',
+        ],
+        codeTabs: [
+          {
+            label: 'BPMN 2.0 DSL',
+            language: 'ts',
+            content: `import { PallattuFlow } from '@pallattu/flow';
+import { parseFlowDsl, serializeFlowDsl } from '@pallattu/flow/dsl';
+
+const parsed = parseFlowDsl(\`
+  bpmn LR
+  lane(intake, "Order Intake") {
+    start_event(start, "Order Placed")
+    user_task(review, "Review Credit", "Manual queue")
+    xor_gateway(gw1, "Approved?")
+    end_event(done, "Closed")
+  }
+  flow(start, review)
+  flow(review, gw1)
+  flow(gw1, done, "Yes")
+\`);
+
+const flow = new PallattuFlow(document.getElementById('flow')!, {
+  nodes: parsed.config.nodes,
+  edges: parsed.config.edges,
+  groups: parsed.config.groups,
+  layoutMode: parsed.config.layoutMode,
+  direction: parsed.config.direction,
+});
+
+const roundTripDsl = serializeFlowDsl({
+  schemaVersion: 1,
+  direction: parsed.config.direction,
+  ...flow.getState(),
+});`,
+          },
+        ],
+        apiRows: [
+          { name: 'start_event / intermediate_event / timer_event / message_event / end_event / error_end', type: 'BPMN Events', description: 'Renders circle event nodes with BPMN stroke semantics (double ring on intermediate events, thick 3.5px border on end events).' },
+          { name: 'xor_gateway / and_gateway / or_gateway', type: 'BPMN Gateways', description: 'Renders diamond gateway nodes with XOR, parallel AND (+), or inclusive OR (O) icons.' },
+          { name: 'task / user_task / service_task / script_task', type: 'BPMN Tasks', description: 'Declares typed activity cards with optional role/service subtitles.' },
+          { name: 'pool / lane & flow / message_flow / default_flow', type: 'Pools & Connectors', description: 'Enables swimlane pool bands and orthogonal sequence vs. dashed circle-start message flows.' },
         ],
       },
     ],

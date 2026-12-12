@@ -776,6 +776,30 @@ test.describe('Standalone PallattuFlow E2E & WCAG 2.2 AA (@pallattu/flow)', () =
     await pktCard.locator('#btn-flow-tab-json-packet').click();
     expect(await pktCard.locator('#flow-dsl-input-packet').inputValue()).toContain('"packet"');
 
+    // 10h. Dedicated BPMN 2.0 Process page + rings + dark contrast + single-row toolbar
+    await page.goto('http://127.0.0.1:4173/#example/standalone-flow-bpmn');
+    const bpmnCard = page.locator('#standalone-flow-bpmn');
+    await bpmnCard.locator('#flow-dsl-canvas-bpmn .pf-root').waitFor();
+    await expect(bpmnCard.locator('.pf-group')).toHaveCount(2);
+    await expect(bpmnCard.locator('.pf-bpmn-inner-ring')).toHaveCount(1);
+    await expect(bpmnCard.locator('.pf-node[data-bpmn="start_event"]')).toHaveCount(1);
+    await expect(bpmnCard.locator('.pf-node[data-bpmn="end_event"]')).toHaveCount(1);
+    await expect(bpmnCard.locator('.pf-node[data-bpmn="xor_gateway"]')).toHaveCount(1);
+    await expect(bpmnCard.locator('#flow-dsl-status-bpmn')).toContainText('7 nodes, 6 edges');
+    const bpmnTitleColor = await bpmnCard
+      .locator('.pf-node-title')
+      .first()
+      .evaluate((el) => getComputedStyle(el).color);
+    expect(bpmnTitleColor).not.toBe('rgb(15, 23, 42)');
+    const bpmnTextareaBox = await bpmnCard.locator('#flow-dsl-input-bpmn').boundingBox();
+    const bpmnCanvasBox = await bpmnCard.locator('#flow-dsl-canvas-bpmn .pf-root').boundingBox();
+    expect(Math.abs(bpmnTextareaBox!.y - bpmnCanvasBox!.y)).toBeLessThanOrEqual(2);
+    const bpmnBtnFirst = await bpmnCard.locator('.pf-toolbar button').first().boundingBox();
+    const bpmnBtnLast = await bpmnCard.locator('.pf-toolbar button').last().boundingBox();
+    expect(Math.abs(bpmnBtnFirst!.y - bpmnBtnLast!.y)).toBeLessThanOrEqual(2);
+    await bpmnCard.locator('#btn-flow-tab-json-bpmn').click();
+    expect(await bpmnCard.locator('#flow-dsl-input-bpmn').inputValue()).toContain('"start_event"');
+
     // 11. Split Flow API documentation sidebar entries
     const flowSidebar = page.locator('.sidebar-product-panel[data-sidebar-product="flow"]');
     await flowSidebar.locator('button[data-doc="flow-shapes-edges-api"]').click();
@@ -796,6 +820,8 @@ test.describe('Standalone PallattuFlow E2E & WCAG 2.2 AA (@pallattu/flow)', () =
     await expect(page.locator('#docs-content-root')).toContainText('FlowNodeIcon');
     await flowSidebar.locator('button[data-doc="flow-packet-api"]').click();
     await expect(page.locator('#docs-content-root')).toContainText('layoutPacketDiagram');
+    await flowSidebar.locator('button[data-doc="flow-bpmn-api"]').click();
+    await expect(page.locator('#docs-content-root')).toContainText('xor_gateway');
     await flowSidebar.locator('button[data-doc="flow-ui-wc-api"]').click();
     const wcDocs = page.locator('#docs-content-root');
     await expect(wcDocs).toContainText('showMinimap');

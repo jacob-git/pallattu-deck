@@ -70,7 +70,16 @@ export type FlowNodeIcon =
   | 'firewall'
   | 'function'
   | 'user'
-  | 'actor';
+  | 'actor'
+  | 'start'
+  | 'end'
+  | 'timer'
+  | 'message'
+  | 'error'
+  | 'script'
+  | 'xor'
+  | 'and'
+  | 'or';
 
 export interface FlowPort {
   id: string;

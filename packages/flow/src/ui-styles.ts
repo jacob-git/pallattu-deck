@@ -656,6 +656,14 @@ const FLOW_CSS = `
   stroke: var(--pf-node-locked);
   stroke-dasharray: 5 3;
 }
+.pf-node[data-bpmn="end_event"] .pf-shape-prim,
+.pf-node[data-bpmn="error_end"] .pf-shape-prim {
+  stroke-width: 3.5px;
+}
+.pf-bpmn-inner-ring {
+  fill: none;
+  stroke-width: 1.25px;
+}
 .pf-node[data-selected="true"] .pf-shape-prim {
   stroke: var(--pf-node-selected);
   stroke-width: 2.5px;

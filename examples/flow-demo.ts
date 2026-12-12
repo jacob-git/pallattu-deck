@@ -475,6 +475,26 @@ bits 32
 128-143: "Checksum"
 +16: "Urgent Pointer"`;
 
+const BPMN_DSL = `bpmn LR
+title Order Fulfillment Process (BPMN 2.0)
+lane(intake, "Order Intake") {
+  start_event(start, "Order Placed")
+  user_task(review, "Review Credit", "Manual queue")
+  xor_gateway(gw1, "Approved?")
+  error_end(rejected, "Order Rejected")
+}
+lane(fulfill, "Warehouse Fulfillment") {
+  service_task(reserve, "Reserve Stock", "Inventory API")
+  timer_event(wait, "Carrier Window")
+  end_event(shipped, "Order Shipped")
+}
+flow(start, review)
+flow(review, gw1)
+flow(gw1, rejected, "No")
+flow(gw1, reserve, "Yes")
+message_flow(reserve, wait, "Dispatch")
+flow(wait, shipped)`;
+
 interface DualFormatCardSpec {
   hostId: string;
   key: string;
@@ -979,6 +999,16 @@ export function initStandaloneFlow(): void {
       label: 'Packet Bit-Field',
       kind: 'packet',
       initialDsl: PACKET_DSL,
+    },
+    allFlows
+  );
+  mountDualFormatFlowCard(
+    {
+      hostId: 'standalone-flow-bpmn',
+      key: 'bpmn',
+      label: 'BPMN 2.0 Process',
+      kind: 'bpmn',
+      initialDsl: BPMN_DSL,
     },
     allFlows
   );

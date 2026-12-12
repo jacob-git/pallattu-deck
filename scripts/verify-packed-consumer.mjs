@@ -2578,6 +2578,9 @@ const pktParsed = parseFlowDsl('packet\\ntitle TCP\\n0-15: "Source Port"\\n+16: 
 const pktGeo = layoutPacketDiagram(pktParsed.config.packet);
 const pktSvg = buildPacketSvgMarkup(pktParsed.config.packet);
 const pktDslOut = serializeFlowDsl(pktParsed.config);
+const bpmnParsed = parseFlowDsl('bpmn LR\\nlane(intake, "Intake") {\\n  start_event(s, "Start")\\n  user_task(t, "Approve")\\n  end_event(e, "Done")\\n}\\nflow(s, t)\\nflow(t, e)');
+const bpmnSvg = buildFlowSvgMarkup(bpmnParsed.config);
+const bpmnDslOut = serializeFlowDsl(bpmnParsed.config);
 const seqGeo = layoutSequenceDiagram(seqParsed.config.sequence);
 const seqSvg = buildSequenceSvgMarkup(seqParsed.config.sequence);
 const gitGeo = layoutGitGraph(gitParsed.config.gitGraph);
@@ -2615,7 +2618,10 @@ if (
   pktParsed.kind !== 'packet' ||
   pktGeo.blocks.length !== 2 ||
   !pktSvg.includes('Source Port') ||
-  !pktDslOut.includes('0-15:')
+  !pktDslOut.includes('0-15:') ||
+  bpmnParsed.kind !== 'bpmn' ||
+  !bpmnSvg.includes('data-bpmn="end_event"') ||
+  !bpmnDslOut.startsWith('bpmn LR')
 ) {
   throw new Error('ESM @pallattu/flow/dsl round-trip failed');
 }

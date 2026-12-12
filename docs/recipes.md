@@ -1556,6 +1556,43 @@ const flow = new PallattuFlow(document.getElementById('flow-packet')!, {
 const svg = buildPacketSvgMarkup(parsed.config.packet!, { theme: 'light' });
 ```
 
+---
+
+## 29. BPMN 2.0 Process Diagrams (`@pallattu/flow`)
+
+Model pools, swimlanes, start/intermediate/end event rings, XOR/AND/OR gateways, tasks, and dashed message flows from `bpmn` DSL or JSON:
+
+```ts
+import { PallattuFlow } from '@pallattu/flow';
+import { parseFlowDsl } from '@pallattu/flow/dsl';
+
+const parsed = parseFlowDsl(`
+  bpmn LR
+  title Order Fulfillment Process (BPMN 2.0)
+  lane(intake, "Order Intake") {
+    start_event(start, "Order Placed")
+    user_task(review, "Review Credit", "Manual queue")
+    xor_gateway(gw1, "Approved?")
+  }
+  lane(fulfill, "Warehouse") {
+    service_task(reserve, "Reserve Stock", "Inventory API")
+    end_event(shipped, "Order Shipped")
+  }
+  flow(start, review)
+  flow(review, gw1)
+  flow(gw1, reserve, "Yes")
+  message_flow(reserve, shipped, "Dispatch")
+`);
+
+const flow = new PallattuFlow(document.getElementById('flow-bpmn')!, {
+  nodes: parsed.config.nodes,
+  edges: parsed.config.edges,
+  groups: parsed.config.groups,
+  layoutMode: parsed.config.layoutMode,
+  direction: parsed.config.direction,
+});
+```
+
 
 
 

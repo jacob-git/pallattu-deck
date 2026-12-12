@@ -18,6 +18,15 @@ export const VALID_FLOW_NODE_ICONS: readonly FlowNodeIcon[] = [
   'function',
   'user',
   'actor',
+  'start',
+  'end',
+  'timer',
+  'message',
+  'error',
+  'script',
+  'xor',
+  'and',
+  'or',
 ] as const;
 
 const ICON_SET = new Set<string>(VALID_FLOW_NODE_ICONS);
@@ -102,6 +111,40 @@ const ICON_PATHS: Record<FlowNodeIcon, readonly string[]> = {
   actor: [
     'M 8 7.5 a 2.5 2.5 0 1 0 0 -5 a 2.5 2.5 0 1 0 0 5 Z',
     'M 3 13.5 c 0.4 -2.5 2.4 -4 5 -4 s 4.6 1.5 5 4',
+  ],
+  start: [
+    'M 5.5 4.2 l 6.5 3.8 l -6.5 3.8 Z',
+  ],
+  end: [
+    'M 4.5 4.5 h 7 v 7 h -7 Z',
+  ],
+  timer: [
+    'M 8 2.2 a 5.8 5.8 0 1 0 0 11.6 a 5.8 5.8 0 1 0 0 -11.6 Z',
+    'M 8 4.8 v 3.4 l 2.4 1.6',
+  ],
+  message: [
+    'M 2.5 4.2 h 11 v 7.6 h -11 Z',
+    'M 2.5 4.5 l 5.5 4 l 5.5 -4',
+  ],
+  error: [
+    'M 3.5 11.5 l 3 -6.5 l 2.8 4.5 l 3.2 -5 l -2.8 6.5 l -2.8 -4.2 Z',
+  ],
+  script: [
+    'M 3.5 4 h 9',
+    'M 3.5 7.5 h 7',
+    'M 3.5 11 h 5.5',
+    'M 11.5 9.5 l 2 1.8 l -2 1.8',
+  ],
+  xor: [
+    'M 4 4 l 8 8',
+    'M 12 4 l -8 8',
+  ],
+  and: [
+    'M 8 3 v 10',
+    'M 3 8 h 10',
+  ],
+  or: [
+    'M 8 3.2 a 4.8 4.8 0 1 0 0 9.6 a 4.8 4.8 0 1 0 0 -9.6 Z',
   ],
 };
 
