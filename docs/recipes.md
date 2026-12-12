@@ -1593,6 +1593,43 @@ const flow = new PallattuFlow(document.getElementById('flow-bpmn')!, {
 });
 ```
 
+---
+
+## 30. Block & Requirement Traceability Diagrams (`@pallattu/flow`)
+
+Model system/security requirements, hardware design blocks, verification test cases, and `satisfies`/`verifies`/`derives`/`contains` traceability links from `req` DSL or JSON:
+
+```ts
+import { PallattuFlow } from '@pallattu/flow';
+import { parseFlowDsl } from '@pallattu/flow/dsl';
+
+const parsed = parseFlowDsl(`
+  req TB
+  package(sys_pkg, "ECU Safety System") {
+    functional_req r_heartbeat "Telemetry Heartbeat" {
+      id: REQ-101
+      risk: High
+      verifymethod: Test
+    }
+    block ecu_fw "Telemetry MCU" {
+      target: Cortex-M4
+    }
+    test_case tc_hil "HIL Timing Suite" {
+      runner: Bench Rig
+    }
+  }
+  ecu_fw - satisfies -> r_heartbeat
+  tc_hil - verifies -> r_heartbeat
+`);
+
+const flow = new PallattuFlow(document.getElementById('flow-req')!, {
+  nodes: parsed.config.nodes,
+  edges: parsed.config.edges,
+  groups: parsed.config.groups,
+  direction: parsed.config.direction,
+});
+```
+
 
 
 

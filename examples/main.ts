@@ -5086,6 +5086,14 @@ if (qsDialog && qsInput && qsList) {
       onSelect: () => activateExamplePage('flow', 'standalone-flow-bpmn', 'BPMN 2.0 Process'),
     },
     {
+      id: 'demo-flow-req',
+      title: 'Requirement & Block Traceability (Flow DSL & JSON)',
+      subtitle: 'Functional/security requirements, hardware blocks, test cases, and satisfies/verifies/derives links in Flow DSL and JSON',
+      kind: 'Demo',
+      keywords: 'flow dsl json req requirement requirementDiagram sysml block test_case satisfies verifies derives refines contains',
+      onSelect: () => activateExamplePage('flow', 'standalone-flow-req', 'Requirement & Block'),
+    },
+    {
       id: 'demo-flow-wc',
       title: '<pallattu-flow> Web Component (@pallattu/flow)',
       subtitle: 'Declarative flow canvas attributes, reconnect state restoration, and pf-* custom DOM events',

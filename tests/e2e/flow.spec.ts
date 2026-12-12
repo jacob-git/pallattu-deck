@@ -800,6 +800,27 @@ test.describe('Standalone PallattuFlow E2E & WCAG 2.2 AA (@pallattu/flow)', () =
     await bpmnCard.locator('#btn-flow-tab-json-bpmn').click();
     expect(await bpmnCard.locator('#flow-dsl-input-bpmn').inputValue()).toContain('"start_event"');
 
+    // 10i. Dedicated Requirement & Block Traceability page + dark contrast + single-row toolbar
+    await page.goto('http://127.0.0.1:4173/#example/standalone-flow-req');
+    const reqCard = page.locator('#standalone-flow-req');
+    await reqCard.locator('#flow-dsl-canvas-req .pf-root').waitFor();
+    await expect(reqCard.locator('.pf-group')).toHaveCount(1);
+    await expect(reqCard.locator('.pf-class-stereotype')).toHaveCount(4);
+    await expect(reqCard.locator('#flow-dsl-status-req')).toContainText('4 nodes, 4 edges');
+    const reqTitleColor = await reqCard
+      .locator('.pf-node-title')
+      .first()
+      .evaluate((el) => getComputedStyle(el).color);
+    expect(reqTitleColor).not.toBe('rgb(15, 23, 42)');
+    const reqTextareaBox = await reqCard.locator('#flow-dsl-input-req').boundingBox();
+    const reqCanvasBox = await reqCard.locator('#flow-dsl-canvas-req .pf-root').boundingBox();
+    expect(Math.abs(reqTextareaBox!.y - reqCanvasBox!.y)).toBeLessThanOrEqual(2);
+    const reqBtnFirst = await reqCard.locator('.pf-toolbar button').first().boundingBox();
+    const reqBtnLast = await reqCard.locator('.pf-toolbar button').last().boundingBox();
+    expect(Math.abs(reqBtnFirst!.y - reqBtnLast!.y)).toBeLessThanOrEqual(2);
+    await reqCard.locator('#btn-flow-tab-json-req').click();
+    expect(await reqCard.locator('#flow-dsl-input-req').inputValue()).toContain('"functionalRequirement"');
+
     // 11. Split Flow API documentation sidebar entries
     const flowSidebar = page.locator('.sidebar-product-panel[data-sidebar-product="flow"]');
     await flowSidebar.locator('button[data-doc="flow-shapes-edges-api"]').click();
@@ -822,6 +843,8 @@ test.describe('Standalone PallattuFlow E2E & WCAG 2.2 AA (@pallattu/flow)', () =
     await expect(page.locator('#docs-content-root')).toContainText('layoutPacketDiagram');
     await flowSidebar.locator('button[data-doc="flow-bpmn-api"]').click();
     await expect(page.locator('#docs-content-root')).toContainText('xor_gateway');
+    await flowSidebar.locator('button[data-doc="flow-req-api"]').click();
+    await expect(page.locator('#docs-content-root')).toContainText('verifymethod');
     await flowSidebar.locator('button[data-doc="flow-ui-wc-api"]').click();
     const wcDocs = page.locator('#docs-content-root');
     await expect(wcDocs).toContainText('showMinimap');

@@ -4,6 +4,7 @@ import { parseDeployDslLines } from './dsl-deploy.js';
 import { parseGitGraphDslLines } from './dsl-gitgraph.js';
 import { parseJourneyDslLines } from './dsl-journey.js';
 import { parsePacketDslLines } from './dsl-packet.js';
+import { parseReqDslLines } from './dsl-req.js';
 import { parseSequenceDslLines } from './dsl-sequence.js';
 import { parseTimelineDslLines } from './dsl-timeline.js';
 import { autoLayoutFlowGraph } from './layout.js';
@@ -43,7 +44,8 @@ export type FlowDiagramKind =
   | 'c4'
   | 'deploy'
   | 'packet'
-  | 'bpmn';
+  | 'bpmn'
+  | 'req';
 
 export class FlowDslError extends Error {
   readonly line: number;
@@ -726,11 +728,70 @@ export function parseFlowDsl(
     if (!headerSeen) {
       headerSeen = true;
       const headerMatch =
-        /^(flow|flowchart|graph|state|er|class|arch|architecture|mindmap|sequence|sequenceDiagram|swimlane|orgchart|gitgraph|gitGraph|timeline|journey|c4|c4context|c4container|c4component|deploy|infra|topology|packet|packet-beta|bpmn)(?:\s+([A-Za-z]{2}))?$/i.exec(
+        /^(flow|flowchart|graph|state|er|class|arch|architecture|mindmap|sequence|sequenceDiagram|swimlane|orgchart|gitgraph|gitGraph|timeline|journey|c4|c4context|c4container|c4component|deploy|infra|topology|packet|packet-beta|bpmn|req|requirement|requirementDiagram|sysml)(?:\s+([A-Za-z]{2}))?$/i.exec(
           stripped
         );
       if (headerMatch) {
         const kw = headerMatch[1]!.toLowerCase();
+        if (kw === 'req' || kw === 'requirement' || kw === 'requirementdiagram' || kw === 'sysml') {
+          const explicitDir = headerMatch[2]?.toUpperCase();
+          if (
+            explicitDir &&
+            explicitDir !== 'LR' &&
+            explicitDir !== 'RL' &&
+            explicitDir !== 'TB' &&
+            explicitDir !== 'BT'
+          ) {
+            throw new FlowDslError(
+              `Invalid requirement layout direction "${headerMatch[2]}". Expected LR, RL, TB, or BT.`,
+              lineNum,
+              1
+            );
+          }
+          const reqParsed = parseReqDslLines(
+            lines,
+            lineIdx + 1,
+            {
+              stripComment: stripLineComment,
+              unquote: unquoteText,
+              createError: (msg, ln, col, code) => new FlowDslError(msg, ln, col, code),
+            },
+            (explicitDir as FlowLayoutDirection | undefined) ?? 'TB'
+          );
+          const reqConfig: FlowGraphConfig = {
+            schemaVersion: 1,
+            ...(reqParsed.title ? { title: reqParsed.title } : {}),
+            direction: reqParsed.direction,
+            nodes: reqParsed.nodes,
+            edges: reqParsed.edges,
+            ...(reqParsed.groups.length > 0 ? { groups: reqParsed.groups } : {}),
+          };
+          const reqValidation = validateFlowGraph(reqConfig);
+          if (!reqValidation.valid) {
+            const first = reqValidation.issues[0]!;
+            throw new FlowDslError(first.message, 1, 1, first.code);
+          }
+          if (options.autoLayout === false) {
+            return { kind: 'req', config: reqConfig };
+          }
+          const reqLayout = autoLayoutFlowGraph(
+            reqConfig.nodes,
+            reqConfig.edges,
+            {
+              direction: reqParsed.direction,
+              ...options.layoutOptions,
+            },
+            reqConfig.groups
+          );
+          return {
+            kind: 'req',
+            config: {
+              ...reqConfig,
+              nodes: reqLayout.nodes,
+            },
+            layout: reqLayout,
+          };
+        }
         if (kw === 'bpmn') {
           const explicitDir = headerMatch[2]?.toUpperCase();
           if (

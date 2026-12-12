@@ -495,6 +495,33 @@ flow(gw1, reserve, "Yes")
 message_flow(reserve, wait, "Dispatch")
 flow(wait, shipped)`;
 
+const REQ_DSL = `req TB
+title ECU Safety & Requirement Traceability
+package(sys_pkg, "ECU Safety System") {
+  functional_req r_heartbeat "Telemetry Heartbeat" {
+    id: REQ-101
+    text: "Emit signed frame at 10 Hz"
+    risk: High
+    verifymethod: Test
+  }
+  security_req r_auth "Frame Authentication" {
+    id: REQ-102
+    risk: Critical
+    verifymethod: Inspection
+  }
+  block ecu_fw "Telemetry MCU" {
+    target: Cortex-M4
+    clock: 168 MHz
+  }
+  test_case tc_hil "HIL Timing Suite" {
+    runner: Bench Rig
+  }
+}
+ecu_fw - satisfies -> r_heartbeat
+ecu_fw - satisfies -> r_auth
+r_heartbeat - derives -> r_auth
+tc_hil - verifies -> r_heartbeat`;
+
 interface DualFormatCardSpec {
   hostId: string;
   key: string;
@@ -1009,6 +1036,16 @@ export function initStandaloneFlow(): void {
       label: 'BPMN 2.0 Process',
       kind: 'bpmn',
       initialDsl: BPMN_DSL,
+    },
+    allFlows
+  );
+  mountDualFormatFlowCard(
+    {
+      hostId: 'standalone-flow-req',
+      key: 'req',
+      label: 'Requirement & Block',
+      kind: 'req',
+      initialDsl: REQ_DSL,
     },
     allFlows
   );

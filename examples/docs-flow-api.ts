@@ -368,10 +368,10 @@ const org = parseFlowDsl(\`
         id: 'flow-dsl-exports',
         heading: 'DSL Exports & Supported Subset',
         paragraphs: [
-          'Supports flow/flowchart/graph, state, er, class, arch/architecture, mindmap, sequence/sequenceDiagram, swimlane, orgchart, gitgraph/gitGraph, timeline, journey, c4/c4context/c4container/c4component, deploy/infra/topology, packet/packet-beta, and bpmn headers (LR, RL, TB, TD, BT), comments (%%, #, //), brace groups, C4 boundary blocks, deploy zone blocks, BPMN pool/lane blocks, lane blocks, and subgraph...end blocks, node shapes ([] rect, () rounded, ([]) stadium, {} diamond, [()] cylinder, {{}} hexagon, (()) circle, entity blocks, class blocks with stereotypes and visibility), Title | Subtitle splits, chained edges (-->, ---, -.->, -.-, ==>, ===, ..>, ..., <-->, <==>, <-.->, --o, --*, --|>, <|.., ..|>, <|--, *--, o--), inline pipe/arrow/colon labels, ER cardinality connectors (||, |o, }|, }o), sequence participants/frames/notes/activations, git commits/branches/merges/cherry-picks, timeline sections/periods, user journey ratings, C4 calls, deploy links, packet bit ranges, BPMN event/gateway/task/flow calls, and indented mindmap/orgchart trees.',
+          'Supports flow/flowchart/graph, state, er, class, arch/architecture, mindmap, sequence/sequenceDiagram, swimlane, orgchart, gitgraph/gitGraph, timeline, journey, c4/c4context/c4container/c4component, deploy/infra/topology, packet/packet-beta, bpmn, and req/requirement/requirementDiagram/sysml headers (LR, RL, TB, TD, BT), comments (%%, #, //), brace groups, C4 boundary blocks, deploy zone blocks, BPMN pool/lane blocks, requirement package/subsystem blocks, lane blocks, and subgraph...end blocks, node shapes ([] rect, () rounded, ([]) stadium, {} diamond, [()] cylinder, {{}} hexagon, (()) circle, entity blocks, class blocks with stereotypes and visibility), Title | Subtitle splits, chained edges (-->, ---, -.->, -.-, ==>, ===, ..>, ..., <-->, <==>, <-.->, --o, --*, --|>, <|.., ..|>, <|--, *--, o--), inline pipe/arrow/colon labels, ER cardinality connectors (||, |o, }|, }o), sequence participants/frames/notes/activations, git commits/branches/merges/cherry-picks, timeline sections/periods, user journey ratings, C4 calls, deploy links, packet bit ranges, BPMN calls, requirement traceability links, and indented mindmap/orgchart trees.',
         ],
         apiRows: [
-          { name: 'parseFlowDsl(source, options?)', type: 'Function', description: 'Parses flow, state, er, class, architecture, mindmap, sequence, swimlane, orgchart, gitgraph, timeline, journey, c4, deploy, packet, or bpmn DSL text into a validated FlowGraphConfig and runs auto-layout by default.' },
+          { name: 'parseFlowDsl(source, options?)', type: 'Function', description: 'Parses flow, state, er, class, architecture, mindmap, sequence, swimlane, orgchart, gitgraph, timeline, journey, c4, deploy, packet, bpmn, or req DSL text into a validated FlowGraphConfig and runs auto-layout by default.' },
           { name: 'serializeFlowDsl(config, options?)', type: 'Function', description: 'Serializes a FlowGraphConfig back into canonical Pallattu Flow DSL text with round-trip fidelity.' },
           { name: 'FlowDslError', type: 'Error Class', description: 'Typed parse error exposing line, column, and machine-readable code (UNCLOSED_BLOCK, SELF_LOOP, DUPLICATE_EDGE, etc.).' },
         ],
@@ -975,6 +975,74 @@ const roundTripDsl = serializeFlowDsl({
           { name: 'xor_gateway / and_gateway / or_gateway', type: 'BPMN Gateways', description: 'Renders diamond gateway nodes with XOR, parallel AND (+), or inclusive OR (O) icons.' },
           { name: 'task / user_task / service_task / script_task', type: 'BPMN Tasks', description: 'Declares typed activity cards with optional role/service subtitles.' },
           { name: 'pool / lane & flow / message_flow / default_flow', type: 'Pools & Connectors', description: 'Enables swimlane pool bands and orthogonal sequence vs. dashed circle-start message flows.' },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'flow-req-api',
+    title: 'Block & Requirement Traceability Diagrams',
+    category: 'API Reference',
+    parentTitle: 'Flow API',
+    summary:
+      'Systems engineering requirement cards, hardware/constraint blocks, test cases, package boundaries, and satisfies/verifies/derives/refines/contains traceability links.',
+    keywords: [
+      'req',
+      'requirement',
+      'requirementDiagram',
+      'sysml',
+      'functional_req',
+      'security_req',
+      'performance_req',
+      'design_constraint',
+      'block',
+      'test_case',
+      'satisfies',
+      'verifies',
+      'derives',
+      'contains',
+    ],
+    sections: [
+      {
+        id: 'flow-req-overview',
+        heading: 'Requirement Blocks & Traceability Links',
+        paragraphs: [
+          'Author systems and hardware traceability graphs via req, requirement, requirementDiagram, or sysml DSL scripts in @pallattu/flow/dsl. Elements compile cleanly into interactive stereotype cards (FlowNode with shape: "class") inside optional package/subsystem boundaries, and traceability edges render labeled dashed/diamond connectors.',
+        ],
+        codeTabs: [
+          {
+            label: 'Requirement & Block DSL',
+            language: 'ts',
+            content: `import { PallattuFlow } from '@pallattu/flow';
+import { parseFlowDsl, serializeFlowDsl } from '@pallattu/flow/dsl';
+
+const parsed = parseFlowDsl(\`
+  req TB
+  package(sys_pkg, "ECU Safety System") {
+    functional_req r_heartbeat "Telemetry Heartbeat" {
+      id: REQ-101
+      risk: High
+      verifymethod: Test
+    }
+    block ecu_fw "Telemetry MCU" {
+      target: Cortex-M4
+    }
+  }
+  ecu_fw - satisfies -> r_heartbeat
+\`);
+
+const flow = new PallattuFlow(document.getElementById('flow')!, {
+  nodes: parsed.config.nodes,
+  edges: parsed.config.edges,
+  groups: parsed.config.groups,
+  direction: parsed.config.direction,
+});`,
+          },
+        ],
+        apiRows: [
+          { name: 'requirement / functional_req / interface_req / performance_req / security_req / design_constraint', type: 'Requirement Blocks', description: 'Declares typed requirement stereotype cards with arbitrary id/text/risk/verifymethod property rows.' },
+          { name: 'block / element / test_case & package / subsystem', type: 'Design & Verification', description: 'Declares hardware/software design blocks, test verification cases, and enclosing package/subsystem groups.' },
+          { name: 'satisfies / verifies / derives / refines / traces / copies / contains', type: 'Traceability Links', description: 'Supports both arrow (a - satisfies -> b) and call syntax with stereotyped orthogonal links.' },
         ],
       },
     ],

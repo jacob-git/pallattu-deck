@@ -2581,6 +2581,9 @@ const pktDslOut = serializeFlowDsl(pktParsed.config);
 const bpmnParsed = parseFlowDsl('bpmn LR\\nlane(intake, "Intake") {\\n  start_event(s, "Start")\\n  user_task(t, "Approve")\\n  end_event(e, "Done")\\n}\\nflow(s, t)\\nflow(t, e)');
 const bpmnSvg = buildFlowSvgMarkup(bpmnParsed.config);
 const bpmnDslOut = serializeFlowDsl(bpmnParsed.config);
+const reqParsed = parseFlowDsl('req TB\\nrequirement r1 "Latency" {\\n  id: REQ-1\\n  risk: High\\n}\\nblock svc "API" {\\n  lang: TypeScript\\n}\\nsvc - satisfies -> r1');
+const reqSvg = buildFlowSvgMarkup(reqParsed.config);
+const reqDslOut = serializeFlowDsl(reqParsed.config);
 const seqGeo = layoutSequenceDiagram(seqParsed.config.sequence);
 const seqSvg = buildSequenceSvgMarkup(seqParsed.config.sequence);
 const gitGeo = layoutGitGraph(gitParsed.config.gitGraph);
@@ -2621,7 +2624,10 @@ if (
   !pktDslOut.includes('0-15:') ||
   bpmnParsed.kind !== 'bpmn' ||
   !bpmnSvg.includes('data-bpmn="end_event"') ||
-  !bpmnDslOut.startsWith('bpmn LR')
+  !bpmnDslOut.startsWith('bpmn LR') ||
+  reqParsed.kind !== 'req' ||
+  !reqSvg.includes('&lt;&lt;satisfies&gt;&gt;') ||
+  !reqDslOut.startsWith('req TB')
 ) {
   throw new Error('ESM @pallattu/flow/dsl round-trip failed');
 }
