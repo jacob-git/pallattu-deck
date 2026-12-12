@@ -1,7 +1,12 @@
 import {
+  FLOW_SCHEMA_VERSION,
+  FlowConfigError,
   PallattuFlow,
+  autoLayoutFlowGraph,
+  parseFlowConfig,
   registerPallattuFlowElement,
   type FlowEdge,
+  type FlowGraphConfig,
   type FlowGroup,
   type FlowLayoutDirection,
   type FlowNode,
@@ -11,6 +16,7 @@ import {
   FlowDslError,
   parseFlowDsl,
   serializeFlowDsl,
+  type FlowDiagramKind,
 } from '@pallattu/flow/dsl';
 
 let initialized = false;
@@ -84,11 +90,146 @@ const DEMO_EDGES: FlowEdge[] = [
   },
 ];
 
-const DSL_PRESETS: Array<{ id: string; label: string; dsl: string }> = [
+const SHAPES_GROUPS: FlowGroup[] = [
+  { id: 'intake-grp', label: 'Intake & Validation' },
+  { id: 'storage-grp', label: 'Storage & Schema' },
+];
+
+const SHAPES_NODES: FlowNode[] = [
   {
-    id: 'flowchart',
-    label: 'Approval Flowchart',
-    dsl: `flow LR
+    id: 'sh-start',
+    label: 'Trigger',
+    shape: 'stadium',
+    type: 'event',
+    groupId: 'intake-grp',
+    color: '#2563eb',
+    x: 0,
+    y: 0,
+  },
+  {
+    id: 'sh-parse',
+    label: 'Normalize',
+    shape: 'rect',
+    type: 'step',
+    groupId: 'intake-grp',
+    x: 0,
+    y: 0,
+  },
+  {
+    id: 'sh-gate',
+    label: 'Valid?',
+    shape: 'diamond',
+    groupId: 'intake-grp',
+    color: '#0284c7',
+    x: 0,
+    y: 0,
+  },
+  {
+    id: 'sh-score',
+    label: 'Risk Rule',
+    shape: 'hexagon',
+    groupId: 'intake-grp',
+    x: 0,
+    y: 0,
+  },
+  {
+    id: 'sh-db',
+    label: 'Warehouse',
+    shape: 'cylinder',
+    type: 'storage',
+    groupId: 'storage-grp',
+    x: 0,
+    y: 0,
+  },
+  {
+    id: 'sh-notify',
+    label: 'Alert',
+    shape: 'rounded',
+    type: 'webhook',
+    groupId: 'storage-grp',
+    x: 0,
+    y: 0,
+  },
+  {
+    id: 'sh-end',
+    label: 'Done',
+    shape: 'circle',
+    width: 68,
+    height: 68,
+    x: 0,
+    y: 0,
+  },
+  {
+    id: 'sh-entity',
+    label: 'Orders',
+    shape: 'entity',
+    groupId: 'storage-grp',
+    x: 0,
+    y: 0,
+    fields: [
+      { name: 'id', type: 'uuid', key: 'PK' },
+      { name: 'customer_id', type: 'uuid', key: 'FK' },
+      { name: 'memo', type: 'text', nullable: true },
+    ],
+  },
+];
+
+const SHAPES_EDGES: FlowEdge[] = [
+  {
+    id: 'se-1',
+    sourceNodeId: 'sh-start',
+    targetNodeId: 'sh-parse',
+    strokeWidth: 'thick',
+    markerEnd: 'arrow',
+  },
+  {
+    id: 'se-2',
+    sourceNodeId: 'sh-parse',
+    targetNodeId: 'sh-gate',
+    lineStyle: 'solid',
+    markerEnd: 'openArrow',
+  },
+  {
+    id: 'se-3',
+    sourceNodeId: 'sh-gate',
+    targetNodeId: 'sh-score',
+    label: 'review',
+    lineStyle: 'dashed',
+    markerEnd: 'diamond',
+  },
+  {
+    id: 'se-4',
+    sourceNodeId: 'sh-gate',
+    targetNodeId: 'sh-db',
+    label: 'pass',
+    markerEnd: 'arrow',
+  },
+  {
+    id: 'se-5',
+    sourceNodeId: 'sh-score',
+    targetNodeId: 'sh-notify',
+    lineStyle: 'dotted',
+    markerStart: 'circle',
+    markerEnd: 'arrow',
+  },
+  {
+    id: 'se-6',
+    sourceNodeId: 'sh-db',
+    targetNodeId: 'sh-entity',
+    markerStart: 'one',
+    markerEnd: 'zeroOrMany',
+    sourceLabel: '1',
+    targetLabel: '0..*',
+  },
+  {
+    id: 'se-7',
+    sourceNodeId: 'sh-notify',
+    targetNodeId: 'sh-end',
+    markerEnd: 'arrow',
+  },
+];
+
+const FLOWCHART_DSL = `flow LR
 group intake "Order Intake" {
   start([Receive Order])::trigger
   orders[(Orders DB)]::storage
@@ -101,24 +242,18 @@ done((Fulfill))
 
 start --> orders -->|validated| gate
 gate -- "Yes" --> fraud -.->|pass| done
-gate ==>|standard| done`,
-  },
-  {
-    id: 'state',
-    label: 'Order State Machine',
-    dsl: `state LR
+gate ==>|standard| done`;
+
+const STATE_DSL = `state LR
 state "Draft Cart" as draft
 state "Pending Review" as review
 [*] --> draft : create
 draft --> review : submit
 review --> paid : approve
 review -.-> draft : request_changes
-paid --> [*]`,
-  },
-  {
-    id: 'er',
-    label: 'Analytics ER Schema',
-    dsl: `er LR
+paid --> [*]`;
+
+const ER_DSL = `er LR
 group billing "Billing Core" {
   entity customers "Customers" {
     PK id uuid
@@ -138,18 +273,207 @@ entity payments "Payments" {
   settled_at timestamp?
 }
 customers ||--o{ invoices : places
-invoices ||--o| payments : settles`,
-  },
-];
+invoices ||--o| payments : settles`;
+
+interface DualFormatCardSpec {
+  hostId: string;
+  key: string;
+  label: string;
+  kind: FlowDiagramKind;
+  initialDsl: string;
+}
+
+function currentTheme(): 'light' | 'dark' {
+  return document.body.classList.contains('dark') ? 'dark' : 'light';
+}
+
+function buildConfigFromFlow(
+  flow: PallattuFlow,
+  direction: FlowLayoutDirection
+): FlowGraphConfig {
+  const st = flow.getState();
+  return {
+    schemaVersion: FLOW_SCHEMA_VERSION,
+    direction,
+    nodes: st.nodes,
+    edges: st.edges,
+    ...(st.groups.length > 0 ? { groups: st.groups } : {}),
+  };
+}
+
+function mountDualFormatFlowCard(spec: DualFormatCardSpec, allFlows: PallattuFlow[]): void {
+  const host = document.getElementById(spec.hostId);
+  if (!host) return;
+
+  const inputId = `flow-dsl-input-${spec.key}`;
+  const labelId = `flow-dsl-label-${spec.key}`;
+  const statusId = `flow-dsl-status-${spec.key}`;
+  const mountId = `flow-dsl-canvas-${spec.key}`;
+  const syncBtnId = `btn-flow-dsl-sync-${spec.key}`;
+  const resetBtnId = `btn-flow-dsl-reset-${spec.key}`;
+  const tabDslId = `btn-flow-tab-dsl-${spec.key}`;
+  const tabJsonId = `btn-flow-tab-json-${spec.key}`;
+
+  host.innerHTML = `
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:10px;">
+      <div role="tablist" aria-label="${spec.label} format" style="display:inline-flex;gap:6px;align-items:center;">
+        <button type="button" role="tab" aria-selected="true" class="demo-btn demo-btn-primary" id="${tabDslId}" data-format-tab="dsl">Flow DSL</button>
+        <button type="button" role="tab" aria-selected="false" class="demo-btn" id="${tabJsonId}" data-format-tab="json">JSON</button>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+        <button type="button" class="demo-btn" id="${resetBtnId}">Reset</button>
+        <button type="button" class="demo-btn" id="${syncBtnId}">Sync Canvas</button>
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:minmax(260px,1fr) minmax(320px,1.65fr);gap:12px;align-items:stretch;">
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <label id="${labelId}" for="${inputId}" style="font-size:12px;font-weight:600;color:var(--text);">${spec.label} (Flow DSL)</label>
+        <textarea id="${inputId}" spellcheck="false" style="flex:1;min-height:280px;width:100%;padding:10px;border:1px solid var(--border-strong);border-radius:8px;background:var(--bg-elevated);color:var(--text);font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:12px;line-height:1.5;resize:vertical;"></textarea>
+        <div id="${statusId}" role="status" aria-live="polite" style="font-size:12px;padding:6px 10px;border-radius:6px;border:1px solid var(--border);background:var(--bg-subtle);color:var(--text);"></div>
+      </div>
+      <div id="${mountId}" style="min-height:360px;"></div>
+    </div>
+  `;
+
+  const textarea = document.getElementById(inputId) as HTMLTextAreaElement;
+  const labelEl = document.getElementById(labelId)!;
+  const dslStatus = document.getElementById(statusId)!;
+  const dslMount = document.getElementById(mountId)!;
+  const syncBtn = document.getElementById(syncBtnId)!;
+  const resetBtn = document.getElementById(resetBtnId)!;
+  const tabDslBtn = document.getElementById(tabDslId)!;
+  const tabJsonBtn = document.getElementById(tabJsonId)!;
+
+  let activeFormat: 'dsl' | 'json' = 'dsl';
+  textarea.value = spec.initialDsl;
+  const initialParsed = parseFlowDsl(spec.initialDsl);
+  let activeDirection: FlowLayoutDirection = initialParsed.config.direction ?? 'LR';
+
+  const dslFlow = new PallattuFlow(dslMount, {
+    nodes: initialParsed.config.nodes,
+    edges: initialParsed.config.edges,
+    groups: initialParsed.config.groups ?? [],
+    direction: activeDirection,
+    theme: currentTheme(),
+    snapToGrid: true,
+    gridSize: 16,
+    showMinimap: true,
+    onChange: (ev) => {
+      dslStatus.style.color = 'var(--text)';
+      dslStatus.textContent = `Canvas updated (${ev.action}): ${ev.nodes.length} nodes, ${ev.edges.length} edges.`;
+    },
+  });
+  dslFlow.fitView();
+  allFlows.push(dslFlow);
+  dslStatus.textContent = `Parsed ${initialParsed.kind} diagram: ${initialParsed.config.nodes.length} nodes, ${initialParsed.config.edges.length} edges.`;
+
+  const renderActiveEditorFromCanvas = (): void => {
+    const config = buildConfigFromFlow(dslFlow, activeDirection);
+    if (activeFormat === 'json') {
+      textarea.value = JSON.stringify(config, null, 2);
+      labelEl.textContent = `${spec.label} (JSON FlowGraphConfig)`;
+    } else {
+      textarea.value = serializeFlowDsl(config, { kind: spec.kind });
+      labelEl.textContent = `${spec.label} (Flow DSL)`;
+    }
+  };
+
+  const setActiveFormat = (nextFormat: 'dsl' | 'json'): void => {
+    if (activeFormat === nextFormat) return;
+    activeFormat = nextFormat;
+    tabDslBtn.setAttribute('aria-selected', nextFormat === 'dsl' ? 'true' : 'false');
+    tabJsonBtn.setAttribute('aria-selected', nextFormat === 'json' ? 'true' : 'false');
+    tabDslBtn.classList.toggle('demo-btn-primary', nextFormat === 'dsl');
+    tabJsonBtn.classList.toggle('demo-btn-primary', nextFormat === 'json');
+    renderActiveEditorFromCanvas();
+    dslStatus.style.color = 'var(--text)';
+    dslStatus.textContent =
+      nextFormat === 'json'
+        ? 'Showing live JSON FlowGraphConfig.'
+        : 'Showing live Flow DSL source.';
+  };
+
+  const applyEditorSource = (sourceText: string): void => {
+    try {
+      if (activeFormat === 'dsl') {
+        const parsed = parseFlowDsl(sourceText);
+        activeDirection = parsed.config.direction ?? 'LR';
+        dslFlow.update({
+          nodes: parsed.config.nodes,
+          edges: parsed.config.edges,
+          groups: parsed.config.groups ?? [],
+          direction: activeDirection,
+          theme: currentTheme(),
+        });
+        dslFlow.fitView();
+        dslStatus.style.color = 'var(--text)';
+        dslStatus.textContent = `Parsed ${parsed.kind} diagram: ${parsed.config.nodes.length} nodes, ${parsed.config.edges.length} edges.`;
+      } else {
+        const parsedJson = parseFlowConfig(sourceText);
+        activeDirection = parsedJson.direction ?? activeDirection;
+        dslFlow.update({
+          nodes: parsedJson.nodes,
+          edges: parsedJson.edges,
+          groups: parsedJson.groups ?? [],
+          direction: activeDirection,
+          theme: currentTheme(),
+        });
+        dslFlow.fitView();
+        dslStatus.style.color = 'var(--text)';
+        dslStatus.textContent = `Parsed JSON config: ${parsedJson.nodes.length} nodes, ${parsedJson.edges.length} edges.`;
+      }
+    } catch (err) {
+      const isDark = document.body.classList.contains('dark');
+      dslStatus.style.color = isDark ? '#fca5a5' : '#b91c1c';
+      if (err instanceof FlowDslError || err instanceof FlowConfigError) {
+        dslStatus.textContent = err.message;
+      } else {
+        dslStatus.textContent = String(err);
+      }
+    }
+  };
+
+  tabDslBtn.addEventListener('click', () => setActiveFormat('dsl'));
+  tabJsonBtn.addEventListener('click', () => setActiveFormat('json'));
+
+  textarea.addEventListener('input', () => {
+    applyEditorSource(textarea.value);
+  });
+
+  resetBtn.addEventListener('click', () => {
+    const fresh = parseFlowDsl(spec.initialDsl);
+    activeDirection = fresh.config.direction ?? 'LR';
+    dslFlow.update({
+      nodes: fresh.config.nodes,
+      edges: fresh.config.edges,
+      groups: fresh.config.groups ?? [],
+      direction: activeDirection,
+      theme: currentTheme(),
+    });
+    dslFlow.fitView();
+    renderActiveEditorFromCanvas();
+    dslStatus.style.color = 'var(--text)';
+    dslStatus.textContent = `Reset ${spec.label} to baseline.`;
+  });
+
+  syncBtn.addEventListener('click', () => {
+    renderActiveEditorFromCanvas();
+    const st = dslFlow.getState();
+    dslStatus.style.color = 'var(--text)';
+    dslStatus.textContent = `Synced ${st.nodes.length} nodes and ${st.edges.length} edges to ${activeFormat === 'json' ? 'JSON' : 'Flow DSL'}.`;
+  });
+}
 
 export function initStandaloneFlow(): void {
   if (initialized) return;
   const host = document.getElementById('standalone-flow-canvas');
   const wcHost = document.getElementById('standalone-flow-wc');
-  const dslHost = document.getElementById('standalone-flow-dsl');
   if (!host || !wcHost) return;
   initialized = true;
 
+  const allFlows: PallattuFlow[] = [];
+
+  // 1. Visual Pipeline Canvas
   host.innerHTML = `
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px;">
       <button type="button" class="demo-btn" id="btn-flow-reset">Reset Sample Graph</button>
@@ -165,6 +489,7 @@ export function initStandaloneFlow(): void {
     edges: DEMO_EDGES,
     groups: DEMO_GROUPS,
     direction: 'LR',
+    theme: currentTheme(),
     snapToGrid: true,
     gridSize: 16,
     showMinimap: true,
@@ -175,6 +500,7 @@ export function initStandaloneFlow(): void {
       statusEl.textContent = `Connected ${ev.edge.sourceNodeId} -> ${ev.edge.targetNodeId} (${ev.edges.length} edges total).`;
     },
   });
+  allFlows.push(flow);
 
   document.getElementById('btn-flow-reset')?.addEventListener('click', () => {
     flow.update({ nodes: DEMO_NODES, edges: DEMO_EDGES, groups: DEMO_GROUPS });
@@ -182,6 +508,86 @@ export function initStandaloneFlow(): void {
     statusEl.textContent = 'Reset flow graph to baseline.';
   });
 
+  // 2. Diagram Shapes & Edge Markers Showcase
+  const shapesHost = document.getElementById('standalone-flow-shapes');
+  if (shapesHost) {
+    shapesHost.innerHTML = `
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px;">
+        <button type="button" class="demo-btn" id="btn-flow-shapes-reset">Reset &amp; Auto-Layout</button>
+        <span id="flow-shapes-status" style="font-size:12px;color:var(--text-muted);">8 shapes (stadium, rect, diamond, hexagon, cylinder, rounded, circle, entity), line styles, markers, and group separation.</span>
+      </div>
+      <div id="flow-shapes-mount" style="height:380px;"></div>
+    `;
+    const laidOutShapes = autoLayoutFlowGraph(
+      SHAPES_NODES,
+      SHAPES_EDGES,
+      { direction: 'LR', groupGap: 56 },
+      SHAPES_GROUPS
+    );
+    const shapesMount = document.getElementById('flow-shapes-mount')!;
+    const shapesStatus = document.getElementById('flow-shapes-status')!;
+    const shapesFlow = new PallattuFlow(shapesMount, {
+      nodes: laidOutShapes.nodes,
+      edges: SHAPES_EDGES,
+      groups: SHAPES_GROUPS,
+      direction: 'LR',
+      theme: currentTheme(),
+      snapToGrid: true,
+      gridSize: 16,
+      showMinimap: true,
+      onChange: (ev) => {
+        shapesStatus.textContent = `Shapes canvas (${ev.action}): ${ev.nodes.length} nodes, ${ev.edges.length} edges.`;
+      },
+    });
+    shapesFlow.fitView();
+    allFlows.push(shapesFlow);
+
+    document.getElementById('btn-flow-shapes-reset')?.addEventListener('click', () => {
+      const fresh = autoLayoutFlowGraph(
+        SHAPES_NODES,
+        SHAPES_EDGES,
+        { direction: 'LR', groupGap: 56 },
+        SHAPES_GROUPS
+      );
+      shapesFlow.update({ nodes: fresh.nodes, edges: SHAPES_EDGES, groups: SHAPES_GROUPS });
+      shapesFlow.fitView();
+      shapesStatus.textContent = 'Re-applied group-aware layout across all 8 shapes.';
+    });
+  }
+
+  // 3. Dedicated Dual-Format Diagram Pages (Flowchart, State Machine, ER Schema)
+  mountDualFormatFlowCard(
+    {
+      hostId: 'standalone-flow-dsl-flowchart',
+      key: 'flowchart',
+      label: 'Flowchart Diagram',
+      kind: 'flow',
+      initialDsl: FLOWCHART_DSL,
+    },
+    allFlows
+  );
+  mountDualFormatFlowCard(
+    {
+      hostId: 'standalone-flow-dsl-state',
+      key: 'state',
+      label: 'State Machine Diagram',
+      kind: 'state',
+      initialDsl: STATE_DSL,
+    },
+    allFlows
+  );
+  mountDualFormatFlowCard(
+    {
+      hostId: 'standalone-flow-dsl-er',
+      key: 'er',
+      label: 'ER Schema Diagram',
+      kind: 'er',
+      initialDsl: ER_DSL,
+    },
+    allFlows
+  );
+
+  // 4. <pallattu-flow> Web Component
   registerPallattuFlowElement();
   wcHost.innerHTML = `
     <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px;">
@@ -198,6 +604,7 @@ export function initStandaloneFlow(): void {
       edges: DEMO_EDGES,
       groups: DEMO_GROUPS.slice(0, 1),
       direction: 'LR',
+      theme: currentTheme(),
     };
     wcEl.addEventListener('pf-change', (e) => {
       const detail = (e as CustomEvent<{ action: string; affectedIds: string[] }>).detail;
@@ -209,119 +616,16 @@ export function initStandaloneFlow(): void {
     });
   }
 
-  let dslFlow: PallattuFlow | null = null;
-  if (dslHost) {
-    const initialPreset = DSL_PRESETS[0]!;
-    const currentTheme = (): 'light' | 'dark' =>
-      document.body.classList.contains('dark') ? 'dark' : 'light';
-
-    dslHost.innerHTML = `
-      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:10px;">
-        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-          ${DSL_PRESETS.map(
-            (p, idx) =>
-              `<button type="button" class="demo-btn" data-dsl-preset="${p.id}" aria-pressed="${idx === 0 ? 'true' : 'false'}">${p.label}</button>`
-          ).join('')}
-        </div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-          <button type="button" class="demo-btn" id="btn-flow-dsl-sync">Sync Canvas to DSL</button>
-        </div>
-      </div>
-      <div style="display:grid;grid-template-columns:minmax(260px,1fr) minmax(320px,1.65fr);gap:12px;align-items:stretch;">
-        <div style="display:flex;flex-direction:column;gap:8px;">
-          <label for="flow-dsl-input" style="font-size:12px;font-weight:600;color:var(--text);">Declarative Flow DSL (@pallattu/flow/dsl)</label>
-          <textarea id="flow-dsl-input" spellcheck="false" style="flex:1;min-height:280px;width:100%;padding:10px;border:1px solid var(--border-strong);border-radius:8px;background:var(--bg-elevated);color:var(--text);font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:12px;line-height:1.5;resize:vertical;"></textarea>
-          <div id="flow-dsl-status" role="status" aria-live="polite" style="font-size:12px;padding:6px 10px;border-radius:6px;border:1px solid var(--border);background:var(--bg-subtle);color:var(--text);"></div>
-        </div>
-        <div id="flow-dsl-canvas" style="min-height:360px;"></div>
-      </div>
-    `;
-
-    const textarea = document.getElementById('flow-dsl-input') as HTMLTextAreaElement;
-    const dslStatus = document.getElementById('flow-dsl-status')!;
-    const dslMount = document.getElementById('flow-dsl-canvas')!;
-    const syncBtn = document.getElementById('btn-flow-dsl-sync')!;
-
-    textarea.value = initialPreset.dsl;
-    const initialParsed = parseFlowDsl(initialPreset.dsl);
-    let activeDirection: FlowLayoutDirection = initialParsed.config.direction ?? 'LR';
-
-    dslFlow = new PallattuFlow(dslMount, {
-      nodes: initialParsed.config.nodes,
-      edges: initialParsed.config.edges,
-      groups: initialParsed.config.groups ?? [],
-      direction: activeDirection,
-      theme: currentTheme(),
-      snapToGrid: true,
-      gridSize: 16,
-      showMinimap: true,
-      onChange: (ev) => {
-        dslStatus.style.color = 'var(--text)';
-        dslStatus.textContent = `Canvas updated (${ev.action}): ${ev.nodes.length} nodes, ${ev.edges.length} edges.`;
-      },
-    });
-    dslFlow.fitView();
-    dslStatus.textContent = `Parsed ${initialParsed.kind} diagram: ${initialParsed.config.nodes.length} nodes, ${initialParsed.config.edges.length} edges.`;
-
-    const applyDslSource = (sourceText: string): void => {
-      try {
-        const parsed = parseFlowDsl(sourceText);
-        activeDirection = parsed.config.direction ?? 'LR';
-        dslFlow?.update({
-          nodes: parsed.config.nodes,
-          edges: parsed.config.edges,
-          groups: parsed.config.groups ?? [],
-          direction: activeDirection,
-          theme: currentTheme(),
-        });
-        dslFlow?.fitView();
-        dslStatus.style.color = 'var(--text)';
-        dslStatus.textContent = `Parsed ${parsed.kind} diagram: ${parsed.config.nodes.length} nodes, ${parsed.config.edges.length} edges.`;
-      } catch (err) {
-        const isDark = document.body.classList.contains('dark');
-        dslStatus.style.color = isDark ? '#fca5a5' : '#b91c1c';
-        dslStatus.textContent = err instanceof FlowDslError ? err.message : String(err);
+  if (typeof MutationObserver !== 'undefined') {
+    const obs = new MutationObserver(() => {
+      const theme = currentTheme();
+      for (const instance of allFlows) {
+        instance.update({ theme });
       }
-    };
-
-    textarea.addEventListener('input', () => {
-      applyDslSource(textarea.value);
+      if (wcEl) {
+        wcEl.setAttribute('theme', theme);
+      }
     });
-
-    const presetButtons = dslHost.querySelectorAll<HTMLButtonElement>('[data-dsl-preset]');
-    presetButtons.forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const presetId = btn.dataset.dslPreset;
-        const preset = DSL_PRESETS.find((p) => p.id === presetId);
-        if (!preset) return;
-        presetButtons.forEach((b) => b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'));
-        textarea.value = preset.dsl;
-        applyDslSource(preset.dsl);
-      });
-    });
-
-    syncBtn.addEventListener('click', () => {
-      if (!dslFlow) return;
-      const st = dslFlow.getState();
-      const dslOut = serializeFlowDsl({
-        schemaVersion: 1,
-        direction: activeDirection,
-        nodes: st.nodes,
-        edges: st.edges,
-        groups: st.groups,
-      });
-      textarea.value = dslOut;
-      dslStatus.style.color = 'var(--text)';
-      dslStatus.textContent = `Serialized ${st.nodes.length} nodes and ${st.edges.length} edges to Flow DSL.`;
-    });
-
-    if (typeof MutationObserver !== 'undefined') {
-      const obs = new MutationObserver(() => {
-        const theme = currentTheme();
-        flow.update({ theme });
-        dslFlow?.update({ theme });
-      });
-      obs.observe(document.body, { attributes: true, attributeFilter: ['class'] });
-    }
+    obs.observe(document.body, { attributes: true, attributeFilter: ['class'] });
   }
 }

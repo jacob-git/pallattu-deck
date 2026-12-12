@@ -2117,11 +2117,15 @@
 
             <div class="sidebar-heading" style="margin-top:10px;"><span>Interactive Examples</span><code>Zero Deps</code></div>
             <button type="button" class="sidebar-item" data-tab-jump="flow" data-scroll-target="standalone-flow-canvas">Visual Pipeline Canvas</button>
-            <button type="button" class="sidebar-item" data-tab-jump="flow" data-scroll-target="standalone-flow-dsl">Declarative Flow DSL</button>
+            <button type="button" class="sidebar-item" data-tab-jump="flow" data-scroll-target="standalone-flow-shapes">Diagram Shapes &amp; Edge Markers</button>
+            <button type="button" class="sidebar-item" data-tab-jump="flow" data-scroll-target="standalone-flow-dsl-flowchart">Flowchart Diagram</button>
+            <button type="button" class="sidebar-item" data-tab-jump="flow" data-scroll-target="standalone-flow-dsl-state">State Machine Diagram</button>
+            <button type="button" class="sidebar-item" data-tab-jump="flow" data-scroll-target="standalone-flow-dsl-er">ER Schema Diagram</button>
             <button type="button" class="sidebar-item" data-tab-jump="flow" data-scroll-target="standalone-flow-wc">&lt;pallattu-flow&gt; Element</button>
 
             <div class="sidebar-heading" style="margin-top:12px;"><span>Documentation</span><code>Flow API</code></div>
             <button type="button" class="sidebar-item" data-doc="flow-api">Flow API Overview</button>
+            <button type="button" class="sidebar-item" data-doc="flow-shapes-edges-api">Diagram Shapes &amp; Edge Markers</button>
             <button type="button" class="sidebar-item" data-doc="flow-layout-routing-api">Auto-Layout &amp; Routing</button>
             <button type="button" class="sidebar-item" data-doc="flow-dsl-api">Flow DSL (@pallattu/flow/dsl)</button>
             <button type="button" class="sidebar-item" data-doc="flow-ui-wc-api">Canvas &amp; Web Component</button>
@@ -2813,7 +2817,7 @@
                 </div>
                 <div class="hero-ctas">
                   <button type="button" class="cta-primary" data-hero-scroll="standalone-flow-canvas">Try Live Canvas ↓</button>
-                  <button type="button" class="cta-secondary" data-hero-scroll="standalone-flow-dsl">Try Flow DSL ↓</button>
+                  <button type="button" class="cta-secondary" data-hero-scroll="standalone-flow-dsl-flowchart">Try Flow DSL ↓</button>
                   <button type="button" class="cta-secondary" data-hero-doc="flow-api">Flow API Docs</button>
                   <button type="button" class="cta-secondary" data-hero-doc="flow-dsl-api">Flow DSL Docs</button>
                 </div>
@@ -4431,15 +4435,57 @@ const table = new PallattuTable(document.querySelector('#table')!, {
         <div class="demo-card" style="margin-bottom:16px;">
           <div class="demo-card-header">
             <div>
-              <h2>Declarative Flow DSL &amp; Diagram Shapes (@pallattu/flow/dsl)</h2>
-              <p class="demo-card-subtitle">Edit flowcharts, state machines, and ER schemas in plain text with live group-aware auto-layout, 8 node shapes, edge line/marker styles, and two-way Sync Canvas to DSL.</p>
+              <h2>Diagram Shapes &amp; Edge Markers</h2>
+              <p class="demo-card-subtitle">All 8 node shapes (rect, rounded, stadium, diamond, cylinder, hexagon, circle, entity), accent colors, dashed/dotted/thick edges, start/end markers, and group-aware auto-layout.</p>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="demo-btn" data-doc="flow-shapes-edges-api">Shapes &amp; Markers Docs →</button>
+              <span class="badge">@pallattu/flow</span>
+            </div>
+          </div>
+          <div id="standalone-flow-shapes"></div>
+        </div>
+
+        <div class="demo-card" style="margin-bottom:16px;">
+          <div class="demo-card-header">
+            <div>
+              <h2>Flowchart Diagram</h2>
+              <p class="demo-card-subtitle">Edit live in synchronized Flow DSL or JSON (FlowGraphConfig) tabs with group blocks, decision diamonds, database cylinders, and chained edges.</p>
             </div>
             <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
               <button type="button" class="demo-btn" data-doc="flow-dsl-api">Flow DSL Docs →</button>
-              <span class="badge">@pallattu/flow/dsl</span>
+              <span class="badge">Flow DSL | JSON</span>
             </div>
           </div>
-          <div id="standalone-flow-dsl"></div>
+          <div id="standalone-flow-dsl-flowchart"></div>
+        </div>
+
+        <div class="demo-card" style="margin-bottom:16px;">
+          <div class="demo-card-header">
+            <div>
+              <h2>State Machine Diagram</h2>
+              <p class="demo-card-subtitle">Cyclic order lifecycle editable in Flow DSL or JSON (FlowGraphConfig), featuring start/end [*] terminals, state aliases, and feedback transitions.</p>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="demo-btn" data-doc="flow-dsl-api">Flow DSL Docs →</button>
+              <span class="badge">Flow DSL | JSON</span>
+            </div>
+          </div>
+          <div id="standalone-flow-dsl-state"></div>
+        </div>
+
+        <div class="demo-card" style="margin-bottom:16px;">
+          <div class="demo-card-header">
+            <div>
+              <h2>ER Schema Diagram</h2>
+              <p class="demo-card-subtitle">Entity tables with PK/FK/UK badges, nullable field types, group framing, and crow's-foot cardinality connectors editable in Flow DSL or JSON.</p>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="demo-btn" data-doc="flow-dsl-api">Flow DSL Docs →</button>
+              <span class="badge">Flow DSL | JSON</span>
+            </div>
+          </div>
+          <div id="standalone-flow-dsl-er"></div>
         </div>
 
         <div class="demo-card">

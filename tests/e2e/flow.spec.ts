@@ -425,7 +425,7 @@ test.describe('Standalone PallattuFlow E2E & WCAG 2.2 AA (@pallattu/flow)', () =
     expect(consoleErrors).toEqual([]);
   });
 
-  test('operates two-way Flow DSL showcase in Docs Portal with presets, live edit, errors, and sync', async ({
+  test('renders dedicated Flow example pages (shapes, flowchart DSL, state DSL, ER DSL) and split API docs', async ({
     page,
   }) => {
     const consoleErrors: string[] = [];
@@ -435,48 +435,90 @@ test.describe('Standalone PallattuFlow E2E & WCAG 2.2 AA (@pallattu/flow)', () =
     });
     page.on('pageerror', (err) => pageErrors.push(err.message));
 
-    await page.goto('http://127.0.0.1:4173/#example/standalone-flow-dsl');
-    const dslCard = page.locator('#standalone-flow-dsl');
-    await dslCard.locator('#flow-dsl-canvas .pf-root').waitFor();
+    // 1. Dedicated Diagram Shapes & Edge Markers page
+    await page.goto('http://127.0.0.1:4173/#example/standalone-flow-shapes');
+    const shapesCard = page.locator('#standalone-flow-shapes');
+    await shapesCard.locator('#flow-shapes-mount .pf-root').waitFor();
+    for (const shape of ['stadium', 'rect', 'diamond', 'hexagon', 'cylinder', 'rounded', 'circle', 'entity']) {
+      await expect(shapesCard.locator(`.pf-node[data-shape="${shape}"]`)).toHaveCount(1);
+    }
+    await expect(shapesCard.locator('.pf-edge-group[data-line-style="dashed"]')).toHaveCount(1);
+    await expect(shapesCard.locator('.pf-edge-group[data-line-style="dotted"]')).toHaveCount(1);
+    await expect(shapesCard.locator('.pf-edge-group[data-stroke-width="thick"]')).toHaveCount(1);
 
-    // Initial Approval Flowchart preset rendered
-    await expect(dslCard.locator('#flow-dsl-canvas .pf-node[data-shape="diamond"]')).toHaveCount(1);
-    await expect(dslCard.locator('#flow-dsl-canvas .pf-node[data-shape="cylinder"]')).toHaveCount(1);
-    await expect(dslCard.locator('#flow-dsl-canvas .pf-node[data-shape="hexagon"]')).toHaveCount(1);
+    // 2. Dedicated Flowchart Diagram page with Flow DSL | JSON tabs
+    await page.goto('http://127.0.0.1:4173/#example/standalone-flow-dsl-flowchart');
+    const flowchartCard = page.locator('#standalone-flow-dsl-flowchart');
+    await flowchartCard.locator('#flow-dsl-canvas-flowchart .pf-root').waitFor();
+    await expect(flowchartCard.locator('.pf-node[data-shape="diamond"]')).toHaveCount(1);
+    await expect(flowchartCard.locator('.pf-node[data-shape="cylinder"]')).toHaveCount(1);
 
-    // Switch to Analytics ER Schema preset
-    await dslCard.locator('button[data-dsl-preset="er"]').click();
-    await expect(dslCard.locator('#flow-dsl-canvas .pf-node[data-shape="entity"]')).toHaveCount(3);
-    await expect(dslCard.locator('#flow-dsl-status')).toContainText('Parsed er diagram');
+    const flowInput = flowchartCard.locator('#flow-dsl-input-flowchart');
+    await flowInput.fill('flow TB\na([Start]) --> b{Ready?}\nb -->|yes| c((Done))');
+    await expect(flowchartCard.locator('.pf-node')).toHaveCount(3);
+    await expect(flowchartCard.locator('#flow-dsl-status-flowchart')).toContainText(
+      'Parsed flow diagram: 3 nodes, 2 edges'
+    );
 
-    // Switch to Order State Machine preset
-    await dslCard.locator('button[data-dsl-preset="state"]').click();
-    await expect(dslCard.locator('#flow-dsl-canvas .pf-node[data-shape="circle"]')).toHaveCount(2);
+    // Switch to JSON tab, verify schemaVersion 1, edit JSON live, and switch back to Flow DSL
+    await flowchartCard.locator('#btn-flow-tab-json-flowchart').click();
+    const jsonVal = await flowInput.inputValue();
+    expect(jsonVal).toContain('"schemaVersion": 1');
+    const parsedJson = JSON.parse(jsonVal) as {
+      schemaVersion: number;
+      direction: string;
+      nodes: Array<{ id: string; label: string }>;
+      edges: unknown[];
+    };
+    parsedJson.nodes[1]!.label = 'Approved?';
+    await flowInput.fill(JSON.stringify(parsedJson, null, 2));
+    await expect(flowchartCard.locator('#flow-dsl-status-flowchart')).toContainText('Parsed JSON config');
+    await expect(flowchartCard.locator('.pf-node[data-node-id="b"] .pf-node-title')).toHaveText('Approved?');
 
-    // Live edit valid flow DSL
-    const input = dslCard.locator('#flow-dsl-input');
-    await input.fill('flow TB\na([Start]) --> b{Ready?}\nb -->|yes| c((Done))');
-    await expect(dslCard.locator('#flow-dsl-canvas .pf-node')).toHaveCount(3);
-    await expect(dslCard.locator('#flow-dsl-status')).toContainText('Parsed flow diagram: 3 nodes, 2 edges');
+    // Invalid JSON shows validation error cleanly
+    await flowInput.fill('{bad json');
+    await expect(flowchartCard.locator('#flow-dsl-status-flowchart')).toContainText('Failed to parse flow config JSON');
 
-    // Sync Canvas back to DSL preserves TB direction and structure
-    await dslCard.locator('#btn-flow-dsl-sync').click();
-    const syncedText = await input.inputValue();
-    expect(syncedText).toContain('flow TB');
-    expect(syncedText).toContain('b{Ready?}');
+    // Restore valid JSON, switch back to Flow DSL tab, and verify round-trip label
+    await flowInput.fill(JSON.stringify(parsedJson, null, 2));
+    await flowchartCard.locator('#btn-flow-tab-dsl-flowchart').click();
+    const syncedDsl = await flowInput.inputValue();
+    expect(syncedDsl).toContain('flow TB');
+    expect(syncedDsl).toContain('b{Approved?}');
 
-    // Invalid DSL reports line error cleanly without crashing canvas
-    await input.fill('flow LR\nbad[Unclosed');
-    await expect(dslCard.locator('#flow-dsl-status')).toContainText('Line 2:');
+    await flowchartCard.locator('#btn-flow-dsl-sync-flowchart').click();
+    await expect(flowchartCard.locator('#flow-dsl-status-flowchart')).toContainText('Synced 3 nodes');
 
-    // Restore valid ER preset and verify dark theme contrast
-    await dslCard.locator('button[data-dsl-preset="er"]').click();
+    await flowInput.fill('flow LR\nbad[Unclosed');
+    await expect(flowchartCard.locator('#flow-dsl-status-flowchart')).toContainText('Line 2:');
+
+    // 3. Dedicated State Machine Diagram page
+    await page.goto('http://127.0.0.1:4173/#example/standalone-flow-dsl-state');
+    const stateCard = page.locator('#standalone-flow-dsl-state');
+    await stateCard.locator('#flow-dsl-canvas-state .pf-root').waitFor();
+    await expect(stateCard.locator('.pf-node[data-shape="circle"]')).toHaveCount(2);
+    await expect(stateCard.locator('#flow-dsl-status-state')).toContainText('Parsed state diagram');
+
+    // 4. Dedicated ER Schema Diagram page + dark theme contrast
+    await page.goto('http://127.0.0.1:4173/#example/standalone-flow-dsl-er');
+    const erCard = page.locator('#standalone-flow-dsl-er');
+    await erCard.locator('#flow-dsl-canvas-er .pf-root').waitFor();
+    await expect(erCard.locator('.pf-node[data-shape="entity"]')).toHaveCount(3);
+    await expect(erCard.locator('#flow-dsl-status-er')).toContainText('Parsed er diagram');
+
     await page.locator('#btn-toggle-theme').click();
-    await expect(dslCard.locator('#flow-dsl-canvas .pf-root')).toHaveAttribute('data-theme', 'dark');
+    await expect(erCard.locator('#flow-dsl-canvas-er .pf-root')).toHaveAttribute('data-theme', 'dark');
     await expectContrastAtLeast(
-      dslCard.locator('#flow-dsl-canvas .pf-node[data-shape="entity"] .pf-entity-name').first(),
+      erCard.locator('#flow-dsl-canvas-er .pf-node[data-shape="entity"] .pf-entity-name').first(),
       4.5
     );
+
+    // 5. Split Flow API documentation sidebar entries
+    const flowSidebar = page.locator('.sidebar-product-panel[data-sidebar-product="flow"]');
+    await flowSidebar.locator('button[data-doc="flow-shapes-edges-api"]').click();
+    await expect(page.locator('#docs-content-root h2')).toHaveText('Diagram Shapes & Edge Markers');
+    await flowSidebar.locator('button[data-doc="flow-dsl-api"]').click();
+    await expect(page.locator('#docs-content-root')).toContainText('Two-Way Text & Visual Diagram Authoring');
 
     expect(consoleErrors).toEqual([]);
     expect(pageErrors).toEqual([]);

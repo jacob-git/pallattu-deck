@@ -111,12 +111,89 @@ const restored = parseFlowConfig(json);`,
     ],
   },
   {
+    id: 'flow-shapes-edges-api',
+    title: 'Diagram Shapes & Edge Markers',
+    category: 'API Reference',
+    parentTitle: 'Flow API',
+    summary:
+      'Configure 8 node shapes (including structured ER entity cards with PK/FK/UK fields), sanitized accent colors, edge line styles, stroke widths, 9 endpoint markers, and cardinality labels.',
+    keywords: [
+      'FlowNodeShape',
+      'FlowEntityField',
+      'FlowEdgeLineStyle',
+      'FlowEdgeStrokeWidth',
+      'FlowEdgeMarker',
+      'resolveNodeSize',
+      'sanitizeFlowColor',
+      'diamond',
+      'cylinder',
+      'hexagon',
+      'entity',
+    ],
+    sections: [
+      {
+        id: 'shapes-edges-overview',
+        heading: 'Node Shapes, Entity Fields & Edge Semantics',
+        paragraphs: [
+          'Every FlowNode supports an optional shape, accent color, and typed ER fields array. Edges support lineStyle, strokeWidth, independent markerStart/markerEnd shapes, and sourceLabel/targetLabel endpoint labels across both PallattuFlow and buildFlowSvgMarkup().',
+        ],
+        codeTabs: [
+          {
+            label: 'Shapes & ER Card',
+            language: 'ts',
+            content: `import { PallattuFlow } from '@pallattu/flow';
+
+const flow = new PallattuFlow(document.getElementById('flow')!, {
+  nodes: [
+    {
+      id: 'orders',
+      label: 'Orders',
+      shape: 'entity',
+      color: '#2563eb',
+      x: 40,
+      y: 40,
+      fields: [
+        { name: 'id', type: 'uuid', key: 'PK' },
+        { name: 'customer_id', type: 'uuid', key: 'FK' },
+        { name: 'memo', type: 'text', nullable: true },
+      ],
+    },
+    { id: 'gate', label: 'Approved?', shape: 'diamond', x: 340, y: 60 },
+    { id: 'warehouse', label: 'Archive DB', shape: 'cylinder', x: 600, y: 60 },
+  ],
+  edges: [
+    {
+      id: 'e1',
+      sourceNodeId: 'orders',
+      targetNodeId: 'gate',
+      lineStyle: 'dashed',
+      strokeWidth: 'thick',
+      markerStart: 'one',
+      markerEnd: 'zeroOrMany',
+      sourceLabel: '1',
+      targetLabel: '0..*',
+    },
+  ],
+});`,
+          },
+        ],
+        apiRows: [
+          { name: 'shape', type: "'rect' | 'rounded' | 'stadium' | 'diamond' | 'cylinder' | 'hexagon' | 'circle' | 'entity'", description: 'Selects node geometry in both interactive DOM/SVG canvas and standalone SVG export.' },
+          { name: 'fields / color', type: 'FlowEntityField[] / string', description: 'Renders PK/FK/UK badges and nullable field types inside entity nodes, plus sanitized hex/rgb/hsl/CSS-var stroke accents.' },
+          { name: 'resolveNodeSize() / sanitizeFlowColor()', type: 'Functions', description: 'Computes field-aware bounds for entity cards and validates CSS/SVG color strings safely.' },
+          { name: 'lineStyle / strokeWidth', type: "'solid' | 'dashed' | 'dotted' / 'normal' | 'thick'", description: 'Controls SVG dash pattern and stroke weight per edge.' },
+          { name: 'markerStart / markerEnd / sourceLabel / targetLabel', type: 'FlowEdgeMarker / string', description: 'Supports none, arrow, openArrow, diamond, circle, one, many, zeroOrOne, and zeroOrMany markers plus endpoint labels.' },
+        ],
+      },
+    ],
+  },
+  {
     id: 'flow-layout-routing-api',
     title: 'Auto-Layout, Ports & Edge Routing',
     category: 'API Reference',
     parentTitle: 'Flow API',
     summary:
-      'Configure diagram shapes, edge line/marker styles, typed port compatibility rules, multi-direction group-aware hierarchical layout, orthogonal and Bezier routing, and alignment guides.',
+      'Configure typed port compatibility rules, multi-direction group-aware hierarchical layout, orthogonal and Bezier routing, and alignment guides.',
     keywords: [
       'autoLayoutFlowGraph',
       'canConnectPorts',
@@ -124,21 +201,17 @@ const restored = parseFlowConfig(json);`,
       'orthogonal',
       'bezier',
       'computeAlignmentGuides',
-      'FlowNodeShape',
-      'FlowEntityField',
-      'FlowEdgeMarker',
       'respectGroups',
+      'groupGap',
     ],
     sections: [
       {
         id: 'layout-routing',
-        heading: 'Diagram Shapes, Edge Markers & Group-Aware Layout',
+        heading: 'Group-Aware Hierarchical Layout & Routing Options',
         paragraphs: [
           'autoLayoutFlowGraph breaks feedback cycles deterministically before assigning ranks, clusters group members along each layer, and separates distinct group bounding boxes before restoring original edges for rendering and routing.',
         ],
         apiRows: [
-          { name: 'shape / fields / color', type: 'FlowNode fields', description: 'Choose rect, rounded, stadium, diamond, cylinder, hexagon, circle, or entity (with PK/FK/UK fields and nullable types) plus sanitized accent colors.' },
-          { name: 'lineStyle / strokeWidth / markerStart / markerEnd', type: 'FlowEdge fields', description: 'Configure solid/dashed/dotted strokes, normal/thick weights, and 9 endpoint markers (none, arrow, openArrow, diamond, circle, one, many, zeroOrOne, zeroOrMany) with sourceLabel/targetLabel.' },
           { name: 'respectGroups / groupGap', type: 'FlowAutoLayoutOptions', description: 'Keep group members contiguous per layer and separate distinct group containers by groupGap (default 48 px).' },
           { name: 'direction', type: "'LR' | 'RL' | 'TB' | 'BT'", description: 'Flow layout orientation; controls default input/output port sides and rank progression.' },
           { name: 'routing', type: "'bezier' | 'orthogonal' | 'straight'", description: 'Per-edge or canvas default routing geometry computed with port-exit stubs.' },
