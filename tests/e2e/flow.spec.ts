@@ -864,6 +864,31 @@ test.describe('Standalone PallattuFlow E2E & WCAG 2.2 AA (@pallattu/flow)', () =
     await ucCard.locator('#btn-flow-tab-json-usecase').click();
     expect(await ucCard.locator('#flow-dsl-input-usecase').inputValue()).toContain('"uc_actor"');
 
+    // 10l. Dedicated Markdown Embedding page (Static SVG + Interactive Canvas + dark contrast)
+    await page.goto('http://127.0.0.1:4173/#example/standalone-flow-markdown');
+    const mdCard = page.locator('#standalone-flow-markdown');
+    await mdCard.locator('.pf-md-diagram svg').first().waitFor();
+    await expect(mdCard.locator('.pf-md-diagram svg')).toHaveCount(2);
+    await expect(mdCard.locator('#flow-md-preview code.language-ts')).toHaveCount(1);
+    await expect(mdCard.locator('#flow-md-status')).toContainText('Hydrated 2 diagrams (static SVG)');
+    await mdCard.locator('#btn-flow-md-interactive').click();
+    await mdCard.locator('.pf-md-interactive .pf-root').first().waitFor();
+    await expect(mdCard.locator('.pf-md-interactive .pf-root')).toHaveCount(2);
+    await expect(mdCard.locator('#flow-md-status')).toContainText('Hydrated 2 diagrams (interactive canvas)');
+    const mdNodeTitleColor = await mdCard
+      .locator('.pf-md-interactive .pf-node-title')
+      .first()
+      .evaluate((el) => getComputedStyle(el).color);
+    expect(mdNodeTitleColor).not.toBe('rgb(15, 23, 42)');
+    await expect(mdCard.locator('.pf-md-interactive').first().locator('.pf-toolbar button').first()).toBeVisible();
+    const mdBtnYs = await mdCard
+      .locator('.pf-md-interactive')
+      .first()
+      .locator('.pf-toolbar button')
+      .evaluateAll((buttons) => buttons.map((b) => b.getBoundingClientRect().y));
+    expect(mdBtnYs.length).toBeGreaterThanOrEqual(4);
+    expect(Math.abs(mdBtnYs[0]! - mdBtnYs[mdBtnYs.length - 1]!)).toBeLessThanOrEqual(2);
+
     // 11. Split Flow API documentation sidebar entries
     const flowSidebar = page.locator('.sidebar-product-panel[data-sidebar-product="flow"]');
     await flowSidebar.locator('button[data-doc="flow-shapes-edges-api"]').click();
@@ -892,6 +917,12 @@ test.describe('Standalone PallattuFlow E2E & WCAG 2.2 AA (@pallattu/flow)', () =
     await expect(page.locator('#docs-content-root')).toContainText('layoutQuadrantDiagram');
     await flowSidebar.locator('button[data-doc="flow-usecase-api"]').click();
     await expect(page.locator('#docs-content-root')).toContainText('generalizes');
+    await flowSidebar.locator('button[data-doc="flow-markdown-api"]').click();
+    const mdDocs = page.locator('#docs-content-root');
+    await expect(mdDocs).toContainText('renderFlowBlockToSvg');
+    await expect(mdDocs).toContainText('renderFlowBlocks');
+    await expect(mdDocs).toContainText('remarkPallattuFlow');
+    await expect(mdDocs).toContainText('markdownItPallattuFlow');
     await flowSidebar.locator('button[data-doc="flow-ui-wc-api"]').click();
     const wcDocs = page.locator('#docs-content-root');
     await expect(wcDocs).toContainText('showMinimap');

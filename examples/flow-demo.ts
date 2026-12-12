@@ -24,6 +24,12 @@ import {
   serializeFlowDsl,
   type FlowDiagramKind,
 } from '@pallattu/flow/dsl';
+import {
+  escapeHtml,
+  renderFlowBlocks,
+  type FlowBlockRenderMode,
+  type RenderFlowBlocksResult,
+} from '@pallattu/flow/markdown';
 
 let initialized = false;
 
@@ -830,6 +836,193 @@ function mountDualFormatFlowCard(spec: DualFormatCardSpec, allFlows: PallattuFlo
   });
 }
 
+const DEFAULT_MARKDOWN_DOC = `# Architecture & Checkout Notes
+
+Standard Markdown documentation can embed \`\`\`pallattu-flow\`\`\` DSL blocks and \`\`\`pallattu-flow-json\`\`\` configs side by side.
+
+\`\`\`pallattu-flow
+sequence
+actor shopper "Shopper"
+service api "Order API"
+database ledger "Orders DB"
+shopper ->>+ api: Submit Order
+api ->>+ ledger: Reserve Inventory
+ledger -->>- api: Reserved
+api -->>- shopper: Confirmation
+\`\`\`
+
+## JSON Pipeline Config
+
+\`\`\`pallattu-flow-json
+{
+  "schemaVersion": 1,
+  "direction": "LR",
+  "nodes": [
+    { "id": "events", "label": "Order Events", "shape": "hexagon", "x": 0, "y": 0 },
+    { "id": "warehouse", "label": "Analytics DB", "shape": "cylinder", "x": 0, "y": 0 }
+  ],
+  "edges": [
+    { "id": "e1", "sourceNodeId": "events", "targetNodeId": "warehouse", "label": "Stream" }
+  ]
+}
+\`\`\`
+
+Regular code blocks stay untouched as formatted code:
+
+\`\`\`ts
+import { renderFlowBlocks } from '@pallattu/flow/markdown';
+renderFlowBlocks(document.body, { mode: 'svg', theme: 'auto' });
+\`\`\`
+`;
+
+function renderSimpleMarkdownToHtml(markdown: string): string {
+  const lines = markdown.replace(/\r\n?/g, '\n').split('\n');
+  const htmlParts: string[] = [];
+  let inFence = false;
+  let fenceLang = '';
+  let fenceLines: string[] = [];
+  let paraLines: string[] = [];
+
+  const flushParagraph = (): void => {
+    if (paraLines.length === 0) return;
+    htmlParts.push(`<p style="margin:0 0 10px 0;line-height:1.5;color:var(--text);">${escapeHtml(paraLines.join(' '))}</p>`);
+    paraLines = [];
+  };
+
+  for (const line of lines) {
+    if (!inFence) {
+      const fenceMatch = /^```\s*([^\s`]*)\s*$/.exec(line);
+      if (fenceMatch) {
+        flushParagraph();
+        inFence = true;
+        fenceLang = fenceMatch[1] ?? '';
+        fenceLines = [];
+        continue;
+      }
+      const trimmed = line.trim();
+      if (!trimmed) {
+        flushParagraph();
+        continue;
+      }
+      const headingMatch = /^(#{1,3})\s+(.+)$/.exec(trimmed);
+      if (headingMatch) {
+        flushParagraph();
+        const level = headingMatch[1]!.length;
+        const size = level === 1 ? '17px' : level === 2 ? '15px' : '13px';
+        htmlParts.push(
+          `<h${level} style="margin:0 0 8px 0;font-size:${size};font-weight:700;color:var(--text);">${escapeHtml(headingMatch[2]!)}</h${level}>`
+        );
+        continue;
+      }
+      paraLines.push(trimmed);
+    } else {
+      if (/^```\s*$/.test(line)) {
+        const classAttr = fenceLang ? ` class="language-${escapeHtml(fenceLang)}"` : '';
+        htmlParts.push(
+          `<pre style="margin:0 0 12px 0;padding:10px 12px;border-radius:8px;border:1px solid var(--border);background:var(--bg-subtle);color:var(--text);overflow-x:auto;font-size:12px;line-height:1.45;"><code${classAttr}>${escapeHtml(fenceLines.join('\n'))}</code></pre>`
+        );
+        inFence = false;
+        fenceLang = '';
+        fenceLines = [];
+      } else {
+        fenceLines.push(line);
+      }
+    }
+  }
+  flushParagraph();
+  if (inFence) {
+    const classAttr = fenceLang ? ` class="language-${escapeHtml(fenceLang)}"` : '';
+    htmlParts.push(
+      `<pre style="margin:0 0 12px 0;padding:10px 12px;border-radius:8px;border:1px solid var(--border);background:var(--bg-subtle);color:var(--text);overflow-x:auto;font-size:12px;line-height:1.45;"><code${classAttr}>${escapeHtml(fenceLines.join('\n'))}</code></pre>`
+    );
+  }
+  return htmlParts.join('');
+}
+
+function mountMarkdownFlowCard(onThemeSync: Array<() => void>): void {
+  const host = document.getElementById('standalone-flow-markdown');
+  if (!host) return;
+
+  host.innerHTML = `
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:10px;">
+      <div style="display:inline-flex;gap:10px;flex-wrap:wrap;align-items:center;">
+        <div role="tablist" aria-label="Markdown render mode" style="display:inline-flex;gap:6px;align-items:center;">
+          <button type="button" role="tab" aria-selected="true" class="demo-btn demo-btn-primary" id="btn-flow-md-svg">Static SVG</button>
+          <button type="button" role="tab" aria-selected="false" class="demo-btn" id="btn-flow-md-interactive">Interactive Canvas</button>
+        </div>
+        <label for="flow-md-input" style="font-size:12px;font-weight:600;color:var(--text);white-space:nowrap;">Markdown Source</label>
+      </div>
+      <div id="flow-md-actions-right" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+        <button type="button" class="demo-btn" id="btn-flow-md-reset">Reset</button>
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:minmax(240px,1fr) minmax(360px,1.95fr);gap:12px;align-items:stretch;">
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <textarea id="flow-md-input" spellcheck="false" style="flex:1;min-height:380px;width:100%;padding:10px;border:1px solid var(--border-strong);border-radius:8px;background:var(--bg-elevated);color:var(--text);font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:12px;line-height:1.5;resize:vertical;"></textarea>
+        <div id="flow-md-status" role="status" aria-live="polite" style="font-size:12px;padding:6px 10px;border-radius:6px;border:1px solid var(--border);background:var(--bg-subtle);color:var(--text);"></div>
+      </div>
+      <div id="flow-md-preview" style="min-height:380px;padding:12px;border:1px solid var(--border-strong);border-radius:8px;background:var(--bg-elevated);color:var(--text);overflow:auto;"></div>
+    </div>
+  `;
+
+  const actionsRightEl = document.getElementById('flow-md-actions-right');
+  const enclosingCard = host.closest<HTMLElement>('.demo-card');
+  const cardHeader = enclosingCard?.querySelector<HTMLElement>('.demo-card-header');
+  const docsBtn = cardHeader?.querySelector<HTMLButtonElement>('button[data-doc]');
+  if (docsBtn && actionsRightEl) {
+    const oldParent = docsBtn.parentElement;
+    actionsRightEl.appendChild(docsBtn);
+    if (oldParent && oldParent !== cardHeader && oldParent.children.length === 0) {
+      oldParent.remove();
+    }
+  }
+
+  const textarea = document.getElementById('flow-md-input') as HTMLTextAreaElement;
+  const preview = document.getElementById('flow-md-preview')!;
+  const statusEl = document.getElementById('flow-md-status')!;
+  const svgBtn = document.getElementById('btn-flow-md-svg')!;
+  const interactiveBtn = document.getElementById('btn-flow-md-interactive')!;
+  const resetBtn = document.getElementById('btn-flow-md-reset')!;
+
+  let activeMode: FlowBlockRenderMode = 'svg';
+  let activeResult: RenderFlowBlocksResult | null = null;
+  textarea.value = DEFAULT_MARKDOWN_DOC;
+
+  const renderPreview = (): void => {
+    activeResult?.destroy();
+    activeResult = null;
+    preview.innerHTML = renderSimpleMarkdownToHtml(textarea.value);
+    activeResult = renderFlowBlocks(preview, {
+      mode: activeMode,
+      theme: currentTheme(),
+      height: 340,
+    });
+    const okCount = activeResult.rendered.length;
+    const errCount = activeResult.errors.length;
+    statusEl.textContent = `Hydrated ${okCount} diagram${okCount === 1 ? '' : 's'} (${activeMode === 'svg' ? 'static SVG' : 'interactive canvas'})${errCount > 0 ? `, ${errCount} error(s)` : ''}.`;
+  };
+
+  const setMode = (nextMode: FlowBlockRenderMode): void => {
+    activeMode = nextMode;
+    svgBtn.className = nextMode === 'svg' ? 'demo-btn demo-btn-primary' : 'demo-btn';
+    svgBtn.setAttribute('aria-selected', nextMode === 'svg' ? 'true' : 'false');
+    interactiveBtn.className = nextMode === 'interactive' ? 'demo-btn demo-btn-primary' : 'demo-btn';
+    interactiveBtn.setAttribute('aria-selected', nextMode === 'interactive' ? 'true' : 'false');
+    renderPreview();
+  };
+
+  svgBtn.addEventListener('click', () => setMode('svg'));
+  interactiveBtn.addEventListener('click', () => setMode('interactive'));
+  textarea.addEventListener('input', () => renderPreview());
+  resetBtn.addEventListener('click', () => {
+    textarea.value = DEFAULT_MARKDOWN_DOC;
+    renderPreview();
+  });
+
+  onThemeSync.push(renderPreview);
+  renderPreview();
+}
+
 export function initStandaloneFlow(): void {
   if (initialized) return;
   const host = document.getElementById('standalone-flow-canvas');
@@ -838,6 +1031,7 @@ export function initStandaloneFlow(): void {
   initialized = true;
 
   const allFlows: PallattuFlow[] = [];
+  const markdownThemeCallbacks: Array<() => void> = [];
 
   // 1. Visual Pipeline Canvas
   host.innerHTML = `
@@ -1112,6 +1306,7 @@ export function initStandaloneFlow(): void {
     },
     allFlows
   );
+  mountMarkdownFlowCard(markdownThemeCallbacks);
 
   // 4. <pallattu-flow> Web Component
   registerPallattuFlowElement();
@@ -1147,6 +1342,9 @@ export function initStandaloneFlow(): void {
       const theme = currentTheme();
       for (const instance of allFlows) {
         instance.update({ theme });
+      }
+      for (const refreshMarkdown of markdownThemeCallbacks) {
+        refreshMarkdown();
       }
       if (wcEl) {
         wcEl.setAttribute('theme', theme);

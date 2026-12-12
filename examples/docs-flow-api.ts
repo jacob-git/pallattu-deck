@@ -1157,6 +1157,124 @@ const flow = new PallattuFlow(document.getElementById('flow')!, {
     ],
   },
   {
+    id: 'flow-markdown-api',
+    title: 'Markdown Embedding (@pallattu/flow/markdown)',
+    category: 'API Reference',
+    parentTitle: 'Flow API',
+    summary:
+      'Zero-dependency fenced code block renderer (pallattu-flow, pflow, pallattu-flow-json) supporting all 19 DSL diagram syntaxes and JSON configs via headless SVG/HTML generation, browser DOM hydration, remark AST transforms, and markdown-it fence rules.',
+    keywords: [
+      'markdown',
+      'pallattu-flow',
+      'pflow',
+      'pallattu-flow-json',
+      'renderFlowBlockToSvg',
+      'renderFlowBlockToHtml',
+      'renderFlowBlocks',
+      'parseFlowBlock',
+      'parseFlowFenceMeta',
+      'remarkPallattuFlow',
+      'markdownItPallattuFlow',
+    ],
+    sections: [
+      {
+        id: 'flow-markdown-fences',
+        heading: 'Fenced Code Blocks, Auto-Detection & Fence Metadata',
+        paragraphs: [
+          'Author diagrams directly inside standard Markdown fenced code blocks using pallattu-flow, pflow, or pallattu-flow-json. The parser automatically detects JSON (content starting with { or pallattu-flow-json) versus any of the 19 Flow DSL diagram types, and runs auto-layout automatically when JSON nodes are unpositioned.',
+          'Optional fence metadata tokens override per-block rendering: theme=light|dark, direction=LR|RL|TB|BT, height=<px>, title="...", format=dsl|json, and mode=svg|interactive|web-component.',
+        ],
+        codeTabs: [
+          {
+            label: 'Markdown Authoring',
+            language: 'markdown',
+            content: `\`\`\`pallattu-flow theme=light direction=LR
+flow LR
+ingest([CSV Ingest]) --> validate{Schema OK?}
+validate -->|yes| store[(Warehouse)]
+\`\`\`
+
+\`\`\`pallattu-flow-json
+{
+  "schemaVersion": 1,
+  "direction": "LR",
+  "nodes": [
+    { "id": "api", "label": "API", "x": 0, "y": 0 },
+    { "id": "db", "label": "Postgres", "x": 0, "y": 0 }
+  ],
+  "edges": [{ "id": "e1", "sourceNodeId": "api", "targetNodeId": "db" }]
+}
+\`\`\``,
+          },
+        ],
+        apiRows: [
+          { name: 'DEFAULT_FLOW_FENCE_LANGUAGES', type: "readonly ['pallattu-flow', 'pflow', 'pallattu-flow-json']", description: 'Default fenced code block language tags recognized by plugins and DOM selectors.' },
+          { name: 'isFlowFenceLanguage(info, languages?)', type: 'Helper', description: 'Checks whether a Markdown fence info string matches a supported flow block language.' },
+          { name: 'parseFlowFenceMeta(langOrInfo, meta?)', type: 'Helper', description: 'Extracts theme, direction, format, mode, height (clamped 160..2400), and title tokens.' },
+          { name: 'parseFlowBlock(source, options?)', type: 'Headless Parser', description: 'Auto-detects DSL vs JSON, validates schema, and runs autoLayoutFlowGraph when unpositioned JSON nodes are supplied.' },
+        ],
+      },
+      {
+        id: 'flow-markdown-renderers',
+        heading: 'Headless SVG/HTML, Browser Hydration & Parser Plugins',
+        paragraphs: [
+          'Use renderFlowBlockToSvg() and renderFlowBlockToHtml() in Node, Bun, edge workers, or browsers without launching a headless browser. Call renderFlowBlocks() on the client to upgrade rendered <pre><code> blocks into static SVGs or interactive PallattuFlow canvases, or wire remarkPallattuFlow() and markdownItPallattuFlow() directly into build-time docs pipelines.',
+        ],
+        codeTabs: [
+          {
+            label: 'Headless & Browser',
+            language: 'ts',
+            content: `import {
+  renderFlowBlockToSvg,
+  renderFlowBlocks,
+} from '@pallattu/flow/markdown';
+
+// 1. Headless SVG in Node or Edge runtimes
+const svg = renderFlowBlockToSvg('sequence\\nactor user\\nservice api\\nuser ->> api: Query', {
+  theme: 'light',
+});
+
+// 2. Client-side DOM hydration (static SVG or interactive PallattuFlow canvas)
+const result = renderFlowBlocks(document.querySelector('#article'), {
+  mode: 'interactive',
+  theme: 'auto',
+  height: 360,
+});
+// Later on teardown: result.destroy();`,
+          },
+          {
+            label: 'Remark & markdown-it',
+            language: 'ts',
+            content: `import {
+  remarkPallattuFlow,
+  markdownItPallattuFlow,
+} from '@pallattu/flow/markdown';
+
+// unified / remark pipeline (Astro, Docusaurus, MDX)
+// processor.use(remarkPallattuFlow, { theme: 'light' });
+
+// markdown-it pipeline (VitePress, Eleventy, VS Code Markdown preview)
+// md.use(markdownItPallattuFlow, { mode: 'svg', theme: 'light' });`,
+          },
+        ],
+        apiRows: [
+          { name: 'renderFlowBlockToSvg(source, options?)', type: 'Headless SVG', description: 'Compiles DSL or JSON directly into standalone SVG markup across all diagram types.' },
+          { name: 'renderFlowBlockToHtml(source, options?)', type: 'Headless HTML', description: 'Emits <figure class="pf-md-diagram"> SVG markup or <pallattu-flow> Web Component HTML with XSS-safe escaping and fallback error alerts.' },
+          { name: 'renderFlowBlocks(root?, options?)', type: 'Browser Hydrator', description: 'SSR-safe DOM scanner replacing code blocks with static SVGs or interactive PallattuFlow canvases and returning a destroy() handle.' },
+          { name: 'remarkPallattuFlow(options?)', type: 'Remark Plugin', description: 'Zero-dependency MDAST transformer converting matching code nodes into inline HTML nodes.' },
+          { name: 'markdownItPallattuFlow(md, options?)', type: 'markdown-it Plugin', description: 'Wraps md.renderer.rules.fence to render flow blocks while delegating all other code fences.' },
+        ],
+      },
+      {
+        id: 'flow-markdown-security',
+        heading: 'XSS Escaping & Host Boundaries',
+        paragraphs: [
+          'All HTML attributes, titles, error diagnostics, and raw source fallback blocks are HTML-escaped. When emitting <pallattu-flow><script type="application/json">...</script></pallattu-flow> in web-component mode, closing </ sequences are escaped as <\\/ to prevent script-tag breakout. Host applications remain responsible for Markdown sanitization policies and repository hosting pipelines.',
+        ],
+      },
+    ],
+  },
+  {
     id: 'flow-ui-wc-api',
     title: 'Interactive Canvas & <pallattu-flow> Element',
     category: 'API Reference',

@@ -129,6 +129,36 @@ const dslText = serializeFlowDsl({
 });
 ```
 
+## Markdown Embedding (`@pallattu/flow/markdown`)
+
+Import the optional `@pallattu/flow/markdown` subpath to render fenced `pallattu-flow`, `pflow`, or `pallattu-flow-json` code blocks in Node, edge runtimes, browsers, `remark`, or `markdown-it` pipelines (excluded from the root `@pallattu/flow` bundle):
+
+```ts
+import {
+  markdownItPallattuFlow,
+  remarkPallattuFlow,
+  renderFlowBlockToSvg,
+  renderFlowBlocks,
+} from '@pallattu/flow/markdown';
+
+// 1. Headless SVG in Node / Edge / SSR (auto-detects DSL vs JSON)
+const svg = renderFlowBlockToSvg('flow LR\ningest([Ingest]) --> store[(Warehouse)]', {
+  theme: 'light',
+});
+
+// 2. Client-side DOM hydration (static SVG or interactive PallattuFlow canvas)
+const result = renderFlowBlocks(document.querySelector('#markdown-article'), {
+  mode: 'interactive',
+  theme: 'auto',
+  height: 360,
+});
+// Later on teardown: result.destroy();
+
+// 3. Static docs plugins (zero runtime dependencies on remark or markdown-it)
+// remarkProcessor.use(remarkPallattuFlow, { theme: 'light' });
+// markdownIt.use(markdownItPallattuFlow, { mode: 'svg', theme: 'light' });
+```
+
 ## `<pallattu-flow>` Web Component & Framework Adapters
 
 ```html
@@ -180,6 +210,7 @@ Key controller methods: `update()`, `getState()`, `setViewport()`, `zoomBy()`, `
 - **Edge Routing (`routing.ts`)**: `resolvePortAnchor`, `routeFlowEdge`, `routeAllFlowEdges`.
 - **Serialization (`serialize.ts`)**: `FLOW_SCHEMA_VERSION`, `FlowConfigError`, `cloneFlowConfig`, `serializeFlowConfig`, `parseFlowConfig`.
 - **Optional Text DSL Subpath (`@pallattu/flow/dsl`)**: `parseFlowDsl`, `serializeFlowDsl`, `FlowDslError`, `FlowDiagramKind`, `ParseFlowDslOptions`, `ParseFlowDslResult`, `SerializeFlowDslOptions`.
+- **Optional Markdown Subpath (`@pallattu/flow/markdown`)**: `DEFAULT_FLOW_FENCE_LANGUAGES`, `DEFAULT_FLOW_BLOCK_SELECTOR`, `FLOW_BLOCK_RENDERED_ATTR`, `isFlowFenceLanguage`, `parseFlowFenceMeta`, `parseFlowBlock`, `renderFlowBlockToSvg`, `renderFlowBlockToHtml`, `renderFlowBlockErrorHtml`, `renderFlowBlocks`, `remarkPallattuFlow`, `markdownItPallattuFlow`, `escapeHtml`.
 
 ## Host Integration Boundary
 

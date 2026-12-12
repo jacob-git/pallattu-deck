@@ -1693,6 +1693,49 @@ const flow = new PallattuFlow(document.getElementById('flow-usecase')!, {
 });
 ```
 
+---
+
+## 33. Embedding Diagrams in Markdown (`@pallattu/flow/markdown`)
+
+Render fenced `pallattu-flow`, `pflow`, or `pallattu-flow-json` code blocks directly into standalone SVG markup, `<pallattu-flow>` elements, or interactive `PallattuFlow` canvases with zero runtime dependencies:
+
+```ts
+import {
+  markdownItPallattuFlow,
+  remarkPallattuFlow,
+  renderFlowBlockToHtml,
+  renderFlowBlockToSvg,
+  renderFlowBlocks,
+} from '@pallattu/flow/markdown';
+
+// Headless SVG rendering in Node or Edge runtimes (supports all 19 DSL types and JSON)
+const svg = renderFlowBlockToSvg(
+  `sequence
+actor shopper "Shopper"
+service api "Order API"
+shopper ->> api: Submit Order`,
+  { theme: 'light' }
+);
+
+// HTML wrapper (static <figure> SVG or <pallattu-flow> Web Component)
+const wcHtml = renderFlowBlockToHtml('flow LR\na([Start]) --> b[Finish]', {
+  mode: 'web-component',
+  theme: 'dark',
+  height: 360,
+});
+
+// Client-side DOM hydration of rendered Markdown HTML
+const hydrated = renderFlowBlocks(document.querySelector('#docs-body'), {
+  mode: 'interactive',
+  theme: 'auto',
+  height: 360,
+});
+
+// Unified / remark and markdown-it adapters (no external package imports required)
+const remarkTransform = remarkPallattuFlow({ theme: 'light' });
+void [svg, wcHtml, hydrated, remarkTransform, markdownItPallattuFlow];
+```
+
 
 
 

@@ -2137,6 +2137,7 @@
             <button type="button" class="sidebar-item" data-tab-jump="flow" data-scroll-target="standalone-flow-req">Requirement &amp; Block</button>
             <button type="button" class="sidebar-item" data-tab-jump="flow" data-scroll-target="standalone-flow-quadrant">Quadrant Matrix</button>
             <button type="button" class="sidebar-item" data-tab-jump="flow" data-scroll-target="standalone-flow-usecase">UML Use-Case</button>
+            <button type="button" class="sidebar-item" data-tab-jump="flow" data-scroll-target="standalone-flow-markdown">Markdown Embedding</button>
             <button type="button" class="sidebar-item" data-tab-jump="flow" data-scroll-target="standalone-flow-wc">&lt;pallattu-flow&gt; Element</button>
 
             <div class="sidebar-heading" style="margin-top:12px;"><span>Documentation</span><code>Flow API</code></div>
@@ -2155,6 +2156,7 @@
             <button type="button" class="sidebar-item" data-doc="flow-req-api">Requirement &amp; Block</button>
             <button type="button" class="sidebar-item" data-doc="flow-quadrant-api">Quadrant Priority Matrix</button>
             <button type="button" class="sidebar-item" data-doc="flow-usecase-api">UML Use-Case</button>
+            <button type="button" class="sidebar-item" data-doc="flow-markdown-api">Markdown (@pallattu/flow/markdown)</button>
             <button type="button" class="sidebar-item" data-doc="flow-ui-wc-api">Canvas &amp; Web Component</button>
 
             <div class="sidebar-heading" style="margin-top:12px;"><span>Frameworks</span><code>Adapters</code></div>
@@ -2834,11 +2836,12 @@
                 <span class="hero-eyebrow">Zero Runtime Dependencies · @pallattu/flow</span>
                 <h1>Visual Node &amp; Flow Canvas</h1>
                 <p>
-                  Build interactive node editors, ETL pipelines, state machines, ER schemas, UML class and use-case diagrams, system architectures, mindmaps, sequence diagrams, swimlane processes, org charts, git branch graphs, timeline roadmaps, user journeys, C4 diagrams, Cloud/K8s deployment topologies, packet bit-fields, BPMN 2.0 processes, requirement traceability diagrams, and 2x2 quadrant priority matrices with 9 node shapes, 26 SVG icon badges, fullscreen mode, minimap toggle, typed port compatibility, group and lane auto-layout, and optional two-way text parsing via <code>@pallattu/flow/dsl</code>.
+                  Build interactive node editors, ETL pipelines, state machines, ER schemas, UML class and use-case diagrams, system architectures, mindmaps, sequence diagrams, swimlane processes, org charts, git branch graphs, timeline roadmaps, user journeys, C4 diagrams, Cloud/K8s deployment topologies, packet bit-fields, BPMN 2.0 processes, requirement traceability diagrams, and 2x2 quadrant priority matrices with 9 node shapes, 26 SVG icon badges, fullscreen mode, minimap toggle, typed port compatibility, group and lane auto-layout, optional two-way text parsing via <code>@pallattu/flow/dsl</code>, and fenced Markdown embedding via <code>@pallattu/flow/markdown</code>.
                 </p>
                 <div class="hero-frameworks">
                   <span class="hero-fw-badge">@pallattu/flow (49.3 kB gzip)</span>
                   <span class="hero-fw-badge">@pallattu/flow/dsl (29.8 kB gzip)</span>
+                  <span class="hero-fw-badge">@pallattu/flow/markdown</span>
                   <span class="hero-fw-badge">C4, Deploy, Packet, BPMN, Req, Quadrant &amp; Use-Case</span>
                   <span class="hero-fw-badge">&lt;pallattu-flow&gt;</span>
                 </div>
@@ -4718,6 +4721,19 @@ const table = new PallattuTable(document.querySelector('#table')!, {
             </div>
           </div>
           <div id="standalone-flow-usecase"></div>
+        </div>
+
+        <div class="demo-card" style="margin-bottom:16px;">
+          <div class="demo-card-header">
+            <div>
+              <h2>Markdown Embedding (<code>@pallattu/flow/markdown</code>)</h2>
+              <p class="demo-card-subtitle">Render fenced <code>pallattu-flow</code>, <code>pflow</code>, and <code>pallattu-flow-json</code> Markdown code blocks as static SVGs or interactive <code>PallattuFlow</code> canvases.</p>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="demo-btn" data-doc="flow-markdown-api">Markdown Docs →</button>
+            </div>
+          </div>
+          <div id="standalone-flow-markdown"></div>
         </div>
 
         <div class="demo-card">

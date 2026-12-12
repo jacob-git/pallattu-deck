@@ -6,6 +6,7 @@ export default defineConfig({
     lib: {
       entry: {
         dsl: resolve(__dirname, 'src/dsl.ts'),
+        markdown: resolve(__dirname, 'src/markdown.ts'),
       },
       formats: ['es', 'cjs'],
       fileName: (format, entryName) =>

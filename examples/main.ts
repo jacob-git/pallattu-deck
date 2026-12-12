@@ -5110,6 +5110,14 @@ if (qsDialog && qsInput && qsList) {
       onSelect: () => activateExamplePage('flow', 'standalone-flow-usecase', 'UML Use-Case'),
     },
     {
+      id: 'demo-flow-markdown',
+      title: 'Markdown Embedding (@pallattu/flow/markdown)',
+      subtitle: 'Render fenced pallattu-flow DSL and JSON code blocks as static SVGs or interactive PallattuFlow canvases, plus remark and markdown-it plugins',
+      kind: 'Demo',
+      keywords: 'flow markdown pallattu-flow pflow pallattu-flow-json renderFlowBlockToSvg renderFlowBlocks remarkPallattuFlow markdownItPallattuFlow',
+      onSelect: () => activateExamplePage('flow', 'standalone-flow-markdown', 'Markdown Embedding'),
+    },
+    {
       id: 'demo-flow-wc',
       title: '<pallattu-flow> Web Component (@pallattu/flow)',
       subtitle: 'Declarative flow canvas attributes, reconnect state restoration, and pf-* custom DOM events',

@@ -2468,6 +2468,15 @@ import {
   serializeFlowDsl,
   type FlowDiagramKind,
 } from '@pallattu/flow/dsl';
+import {
+  markdownItPallattuFlow,
+  parseFlowBlock,
+  remarkPallattuFlow,
+  renderFlowBlockToHtml,
+  renderFlowBlockToSvg,
+  renderFlowBlocks,
+  type RemarkMdastNode,
+} from '@pallattu/flow/markdown';
 
 const dslKind: FlowDiagramKind = 'sequence';
 const seqLayoutMode: FlowLayoutMode = 'swimlane';
@@ -2489,7 +2498,15 @@ const jrDslParsed = parseFlowDsl('journey\\nsection Eval\\n  Check quota: 4: Buy
 const jrData: FlowJourneyDiagram = jrDslParsed.config.journey!;
 const jrGeo = layoutJourneyDiagram(jrData);
 const jrSvg = buildJourneySvgMarkup(jrData, { theme: 'light' });
-void [FlowDslError, dslParsed, dslText, seqLayoutMode, seqLayout, seqSvg, gitGeo, gitSvg, tlGeo, tlSvg, jrGeo, jrSvg];
+const mdParsed = parseFlowBlock('flow LR\\na([Start]) --> b[Done]');
+const mdSvg = renderFlowBlockToSvg('flow LR\\na([Start]) --> b[Done]', { theme: 'light' });
+const mdHtml = renderFlowBlockToHtml('{"schemaVersion":1,"nodes":[{"id":"a","label":"A","x":0,"y":0}],"edges":[]}', { mode: 'web-component' });
+const mdSsr = renderFlowBlocks(null);
+const mdTree: RemarkMdastNode = { type: 'root', children: [{ type: 'code', lang: 'pallattu-flow', value: 'flow LR\\na --> b' }] };
+remarkPallattuFlow()(mdTree);
+const mdIt = { renderer: { rules: {} as Record<string, (t: readonly { info?: string; content: string }[], i: number, o: Record<string, unknown>, e: unknown, s: { renderToken: () => string }) => string> } };
+markdownItPallattuFlow(mdIt);
+void [FlowDslError, dslParsed, dslText, seqLayoutMode, seqLayout, seqSvg, gitGeo, gitSvg, tlGeo, tlSvg, jrGeo, jrSvg, mdParsed, mdSvg, mdHtml, mdSsr, mdTree, mdIt];
 
 const config: FlowGraphConfig = {
   schemaVersion: FLOW_SCHEMA_VERSION,
@@ -2542,6 +2559,11 @@ void [validation, compat, routed, bounds, cycles, restored, history, guides, svg
   validateFlowGraph,
 } from '@pallattu/flow';
 import { parseFlowDsl, serializeFlowDsl } from '@pallattu/flow/dsl';
+import {
+  markdownItPallattuFlow,
+  remarkPallattuFlow,
+  renderFlowBlockToSvg,
+} from '@pallattu/flow/markdown';
 const config = {
   schemaVersion: 1,
   direction: 'LR',
@@ -2647,12 +2669,33 @@ if (
 ) {
   throw new Error('ESM @pallattu/flow/dsl round-trip failed');
 }
+const mdEsmDslSvg = renderFlowBlockToSvg('flow LR\\na([In]) --> b[Out]', { theme: 'dark' });
+const mdEsmJsonSvg = renderFlowBlockToSvg(JSON.stringify({
+  schemaVersion: 1,
+  direction: 'LR',
+  nodes: [{ id: 'n1', label: 'JsonA', x: 0, y: 0 }, { id: 'n2', label: 'JsonB', x: 0, y: 0 }],
+  edges: [{ id: 'e1', sourceNodeId: 'n1', targetNodeId: 'n2' }],
+}));
+const mdEsmTree = { type: 'root', children: [{ type: 'code', lang: 'pflow', value: 'flow LR\\nx --> y' }] };
+remarkPallattuFlow()(mdEsmTree);
+const mdEsmIt = { renderer: { rules: {} } };
+markdownItPallattuFlow(mdEsmIt);
+const mdEsmItOut = mdEsmIt.renderer.rules.fence([{ info: 'pallattu-flow', content: 'flow LR\\np --> q' }], 0, {}, {}, { renderToken: () => '' });
+if (
+  !mdEsmDslSvg.includes('Out') ||
+  !mdEsmJsonSvg.includes('JsonB') ||
+  mdEsmTree.children[0].type !== 'html' ||
+  !mdEsmItOut.includes('<svg')
+) {
+  throw new Error('ESM @pallattu/flow/markdown verification failed');
+}
 `
   );
   writeFileSync(
     join(flowDir, 'consumer-cjs.cjs'),
     `const { autoLayoutFlowGraph, routeAllFlowEdges, serializeFlowConfig } = require('@pallattu/flow');
 const { parseFlowDsl, serializeFlowDsl } = require('@pallattu/flow/dsl');
+const { markdownItPallattuFlow, renderFlowBlockToSvg } = require('@pallattu/flow/markdown');
 const nodes = [{ id: 'a', label: 'A', x: 0, y: 0 }, { id: 'b', label: 'B', x: 0, y: 0 }];
 const edges = [{ id: 'e1', sourceNodeId: 'a', targetNodeId: 'b' }];
 const laidOut = autoLayoutFlowGraph(nodes, edges);
@@ -2660,13 +2703,18 @@ const routed = routeAllFlowEdges(laidOut.nodes, edges);
 const json = serializeFlowConfig({ schemaVersion: 1, nodes: laidOut.nodes, edges });
 const dslRes = parseFlowDsl('er LR\\nentity users {\\n  PK id uuid\\n}');
 const dslStr = serializeFlowDsl(dslRes.config);
-if (laidOut.nodes.length !== 2 || routed.length !== 1 || !json.includes('e1') || !dslStr.includes('entity users')) {
+const mdCjsSvg = renderFlowBlockToSvg('flow LR\\nsrc --> dst');
+const mdCjsIt = { renderer: { rules: {} } };
+markdownItPallattuFlow(mdCjsIt);
+const mdCjsItOut = mdCjsIt.renderer.rules.fence([{ info: 'pflow', content: 'flow LR\\nu --> v' }], 0, {}, {}, { renderToken: () => '' });
+if (laidOut.nodes.length !== 2 || routed.length !== 1 || !json.includes('e1') || !dslStr.includes('entity users') || !mdCjsSvg.includes('dst') || !mdCjsItOut.includes('<svg')) {
   throw new Error('CJS/UMD @pallattu/flow verification failed');
 }
 `
   );
   const flowRootBundle = readFileSync(join(flowDir, 'node_modules/@pallattu/flow/dist/index.es.js'), 'utf8');
   assert(!flowRootBundle.includes('parseFlowDsl'), '@pallattu/flow root ESM bundle must exclude @pallattu/flow/dsl parser');
+  assert(!flowRootBundle.includes('renderFlowBlockToSvg'), '@pallattu/flow root ESM bundle must exclude @pallattu/flow/markdown');
   run(process.execPath, ['consumer-esm.mjs'], flowDir);
   run(process.execPath, ['consumer-cjs.cjs'], flowDir);
 

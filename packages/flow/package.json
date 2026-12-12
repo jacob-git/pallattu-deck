@@ -17,6 +17,11 @@
       "types": "./dist/dsl.d.ts",
       "import": "./dist/dsl.es.js",
       "require": "./dist/dsl.cjs"
+    },
+    "./markdown": {
+      "types": "./dist/markdown.d.ts",
+      "import": "./dist/markdown.es.js",
+      "require": "./dist/markdown.cjs"
     }
   },
   "files": [
