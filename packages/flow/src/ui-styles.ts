@@ -133,18 +133,15 @@ const FLOW_CSS = `
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 8px 12px;
+  gap: 4px;
+  padding: 6px 8px;
   background: var(--pf-bg-subtle);
   border-bottom: 1px solid var(--pf-border);
   z-index: 4;
 }
-.pf-toolbar-group {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
+.pf-toolbar-spacer {
+  flex: 1 1 0;
+  min-width: 0;
 }
 .pf-btn {
   appearance: none;
@@ -152,11 +149,12 @@ const FLOW_CSS = `
   color: var(--pf-text);
   border: 1px solid var(--pf-border);
   border-radius: 6px;
-  padding: 5px 10px;
+  padding: 4px 7px;
   font-size: 12px;
   font-weight: 500;
   cursor: pointer;
   min-height: 28px;
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -173,7 +171,9 @@ const FLOW_CSS = `
   cursor: not-allowed;
 }
 .pf-btn-icon {
-  padding: 5px 8px;
+  padding: 4px 6px;
+  min-width: 28px;
+  justify-content: center;
 }
 .pf-btn-icon[aria-pressed="true"] {
   border-color: var(--pf-accent);
@@ -188,8 +188,9 @@ const FLOW_CSS = `
   font-size: 12px;
   font-variant-numeric: tabular-nums;
   color: var(--pf-text-muted);
-  min-width: 44px;
+  min-width: 36px;
   text-align: center;
+  white-space: nowrap;
 }
 .pf-viewport {
   flex: 1 1 auto;

@@ -724,6 +724,9 @@ test.describe('Standalone PallattuFlow E2E & WCAG 2.2 AA (@pallattu/flow)', () =
     const c4TextareaBox = await c4Card.locator('#flow-dsl-input-c4').boundingBox();
     const c4CanvasBox = await c4Card.locator('#flow-dsl-canvas-c4 .pf-root').boundingBox();
     expect(Math.abs(c4TextareaBox!.y - c4CanvasBox!.y)).toBeLessThanOrEqual(2);
+    const firstToolbarBtnBox = await c4Card.locator('.pf-toolbar button').first().boundingBox();
+    const lastToolbarBtnBox = await c4Card.locator('.pf-toolbar button').last().boundingBox();
+    expect(Math.abs(firstToolbarBtnBox!.y - lastToolbarBtnBox!.y)).toBeLessThanOrEqual(2);
     await c4Card.locator('#btn-flow-tab-json-c4').click();
     expect(await c4Card.locator('#flow-dsl-input-c4').inputValue()).toContain('"container_db"');
 

@@ -317,9 +317,6 @@ function renderToolbar(doc: Document, dom: FlowDomHandles, ctx: FlowRenderContex
   dom.toolbar.setAttribute('aria-label', ctx.messages.toolbarLabel);
   dom.toolbar.replaceChildren();
 
-  const leftGroup = doc.createElement('div');
-  leftGroup.className = 'pf-toolbar-group';
-
   const addButton = (
     parent: HTMLElement,
     action: string,
@@ -336,21 +333,24 @@ function renderToolbar(doc: Document, dom: FlowDomHandles, ctx: FlowRenderContex
     parent.appendChild(btn);
   };
 
-  addButton(leftGroup, 'zoom-out', ctx.messages.zoomOut);
+  addButton(dom.toolbar, 'zoom-out', ctx.messages.zoomOut);
   const zoomLabel = doc.createElement('span');
   zoomLabel.className = 'pf-zoom-label';
   zoomLabel.textContent = `${Math.round(ctx.viewport.zoom * 100)}%`;
-  leftGroup.appendChild(zoomLabel);
-  addButton(leftGroup, 'zoom-in', ctx.messages.zoomIn);
-  addButton(leftGroup, 'fit-view', ctx.messages.fitView);
+  dom.toolbar.appendChild(zoomLabel);
+  addButton(dom.toolbar, 'zoom-in', ctx.messages.zoomIn);
+  addButton(dom.toolbar, 'fit-view', ctx.messages.fitView);
 
-  const rightGroup = doc.createElement('div');
-  rightGroup.className = 'pf-toolbar-group';
+  const spacer = doc.createElement('span');
+  spacer.className = 'pf-toolbar-spacer';
+  spacer.setAttribute('aria-hidden', 'true');
+  dom.toolbar.appendChild(spacer);
+
   const isSpecialMode = Boolean(ctx.sequence || ctx.gitGraph || ctx.timeline || ctx.journey);
-  addButton(rightGroup, 'auto-layout', ctx.messages.autoLayout, !ctx.editable || isSpecialMode);
-  addButton(rightGroup, 'undo', ctx.messages.undo, !ctx.editable || isSpecialMode || !ctx.canUndo);
-  addButton(rightGroup, 'redo', ctx.messages.redo, !ctx.editable || isSpecialMode || !ctx.canRedo);
-  addButton(rightGroup, 'export-svg', ctx.messages.exportSvg);
+  addButton(dom.toolbar, 'auto-layout', ctx.messages.autoLayout, !ctx.editable || isSpecialMode);
+  addButton(dom.toolbar, 'undo', ctx.messages.undo, !ctx.editable || isSpecialMode || !ctx.canUndo);
+  addButton(dom.toolbar, 'redo', ctx.messages.redo, !ctx.editable || isSpecialMode || !ctx.canRedo);
+  addButton(dom.toolbar, 'export-svg', ctx.messages.exportSvg);
 
   const mmBtn = doc.createElement('button');
   mmBtn.type = 'button';
@@ -373,7 +373,7 @@ function renderToolbar(doc: Document, dom: FlowDomHandles, ctx: FlowRenderContex
   mmSvg.appendChild(createSvgEl(doc, 'rect', { x: '1.5', y: '2', width: '11', height: '10', rx: '1.5' }));
   mmSvg.appendChild(createSvgEl(doc, 'rect', { x: '6.5', y: '6', width: '4.5', height: '4.2', rx: '0.8' }));
   mmBtn.appendChild(mmSvg);
-  rightGroup.appendChild(mmBtn);
+  dom.toolbar.appendChild(mmBtn);
 
   if (ctx.showFullscreen) {
     const fsBtn = doc.createElement('button');
@@ -399,11 +399,8 @@ function renderToolbar(doc: Document, dom: FlowDomHandles, ctx: FlowRenderContex
       : 'M 2 5 L 2 2 L 5 2 M 9 2 L 12 2 L 12 5 M 12 9 L 12 12 L 9 12 M 5 12 L 2 12 L 2 9';
     iconSvg.appendChild(createSvgEl(doc, 'path', { d }));
     fsBtn.appendChild(iconSvg);
-    rightGroup.appendChild(fsBtn);
+    dom.toolbar.appendChild(fsBtn);
   }
-
-  dom.toolbar.appendChild(leftGroup);
-  dom.toolbar.appendChild(rightGroup);
 }
 
 function renderMinimap(doc: Document, dom: FlowDomHandles, ctx: FlowRenderContext): void {
