@@ -423,27 +423,43 @@ function mountDualFormatFlowCard(spec: DualFormatCardSpec, allFlows: PallattuFlo
   const resetBtnId = `btn-flow-dsl-reset-${spec.key}`;
   const tabDslId = `btn-flow-tab-dsl-${spec.key}`;
   const tabJsonId = `btn-flow-tab-json-${spec.key}`;
+  const actionsRightId = `flow-dsl-actions-right-${spec.key}`;
 
   host.innerHTML = `
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:10px;">
-      <div role="tablist" aria-label="${spec.label} format" style="display:inline-flex;gap:6px;align-items:center;">
-        <button type="button" role="tab" aria-selected="true" class="demo-btn demo-btn-primary" id="${tabDslId}" data-format-tab="dsl">Flow DSL</button>
-        <button type="button" role="tab" aria-selected="false" class="demo-btn" id="${tabJsonId}" data-format-tab="json">JSON</button>
+      <div style="display:inline-flex;gap:10px;flex-wrap:wrap;align-items:center;">
+        <div role="tablist" aria-label="${spec.label} format" style="display:inline-flex;gap:6px;align-items:center;">
+          <button type="button" role="tab" aria-selected="true" class="demo-btn demo-btn-primary" id="${tabDslId}" data-format-tab="dsl">Flow DSL</button>
+          <button type="button" role="tab" aria-selected="false" class="demo-btn" id="${tabJsonId}" data-format-tab="json">JSON</button>
+        </div>
+        <label id="${labelId}" for="${inputId}" style="font-size:12px;font-weight:600;color:var(--text);white-space:nowrap;">${spec.label} (Flow DSL)</label>
       </div>
-      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+      <div id="${actionsRightId}" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
         <button type="button" class="demo-btn" id="${resetBtnId}">Reset</button>
         <button type="button" class="demo-btn" id="${syncBtnId}">Sync Canvas</button>
       </div>
     </div>
     <div style="display:grid;grid-template-columns:minmax(260px,1fr) minmax(320px,1.65fr);gap:12px;align-items:stretch;">
       <div style="display:flex;flex-direction:column;gap:8px;">
-        <label id="${labelId}" for="${inputId}" style="font-size:12px;font-weight:600;color:var(--text);">${spec.label} (Flow DSL)</label>
         <textarea id="${inputId}" spellcheck="false" style="flex:1;min-height:280px;width:100%;padding:10px;border:1px solid var(--border-strong);border-radius:8px;background:var(--bg-elevated);color:var(--text);font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:12px;line-height:1.5;resize:vertical;"></textarea>
         <div id="${statusId}" role="status" aria-live="polite" style="font-size:12px;padding:6px 10px;border-radius:6px;border:1px solid var(--border);background:var(--bg-subtle);color:var(--text);"></div>
       </div>
       <div id="${mountId}" style="min-height:360px;"></div>
     </div>
   `;
+
+  // Keep card-level API docs button on the same toolbar row as Flow DSL, JSON, Reset, and Sync Canvas.
+  const actionsRightEl = document.getElementById(actionsRightId);
+  const enclosingCard = host.closest<HTMLElement>('.demo-card');
+  const cardHeader = enclosingCard?.querySelector<HTMLElement>('.demo-card-header');
+  const docsBtn = cardHeader?.querySelector<HTMLButtonElement>('button[data-doc]');
+  if (docsBtn && actionsRightEl) {
+    const oldParent = docsBtn.parentElement;
+    actionsRightEl.appendChild(docsBtn);
+    if (oldParent && oldParent !== cardHeader && oldParent.children.length === 0) {
+      oldParent.remove();
+    }
+  }
 
   const textarea = document.getElementById(inputId) as HTMLTextAreaElement;
   const labelEl = document.getElementById(labelId)!;

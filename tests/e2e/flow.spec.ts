@@ -446,12 +446,29 @@ test.describe('Standalone PallattuFlow E2E & WCAG 2.2 AA (@pallattu/flow)', () =
     await expect(shapesCard.locator('.pf-edge-group[data-line-style="dotted"]')).toHaveCount(1);
     await expect(shapesCard.locator('.pf-edge-group[data-stroke-width="thick"]')).toHaveCount(1);
 
-    // 2. Dedicated Flowchart Diagram page with Flow DSL | JSON tabs
+    // 2. Dedicated Flowchart Diagram page with Flow DSL | JSON tabs on one action row
     await page.goto('http://127.0.0.1:4173/#example/standalone-flow-dsl-flowchart');
     const flowchartCard = page.locator('#standalone-flow-dsl-flowchart');
     await flowchartCard.locator('#flow-dsl-canvas-flowchart .pf-root').waitFor();
     await expect(flowchartCard.locator('.pf-node[data-shape="diamond"]')).toHaveCount(1);
     await expect(flowchartCard.locator('.pf-node[data-shape="cylinder"]')).toHaveCount(1);
+
+    const rowBoxes = await Promise.all([
+      flowchartCard.locator('#btn-flow-tab-dsl-flowchart').boundingBox(),
+      flowchartCard.locator('#btn-flow-tab-json-flowchart').boundingBox(),
+      flowchartCard.locator('#flow-dsl-label-flowchart').boundingBox(),
+      flowchartCard.locator('#btn-flow-dsl-reset-flowchart').boundingBox(),
+      flowchartCard.locator('#btn-flow-dsl-sync-flowchart').boundingBox(),
+      flowchartCard.locator('button[data-doc="flow-dsl-api"]').boundingBox(),
+    ]);
+    const tabCenterY = rowBoxes[0]!.y + rowBoxes[0]!.height / 2;
+    for (const box of rowBoxes) {
+      expect(box).not.toBeNull();
+      expect(Math.abs(box!.y + box!.height / 2 - tabCenterY)).toBeLessThanOrEqual(2);
+    }
+    const flowTextareaBox = await flowchartCard.locator('#flow-dsl-input-flowchart').boundingBox();
+    const flowCanvasBox = await flowchartCard.locator('#flow-dsl-canvas-flowchart .pf-root').boundingBox();
+    expect(Math.abs(flowTextareaBox!.y - flowCanvasBox!.y)).toBeLessThanOrEqual(2);
 
     const flowInput = flowchartCard.locator('#flow-dsl-input-flowchart');
     await flowInput.fill('flow TB\na([Start]) --> b{Ready?}\nb -->|yes| c((Done))');
@@ -579,6 +596,25 @@ test.describe('Standalone PallattuFlow E2E & WCAG 2.2 AA (@pallattu/flow)', () =
 
     await seqCard.locator('#btn-flow-tab-json-sequence').click();
     expect(await seqCard.locator('#flow-dsl-input-sequence').inputValue()).toContain('"sequence"');
+
+    const seqRowBoxes = await Promise.all([
+      seqCard.locator('#btn-flow-tab-dsl-sequence').boundingBox(),
+      seqCard.locator('#btn-flow-tab-json-sequence').boundingBox(),
+      seqCard.locator('#flow-dsl-label-sequence').boundingBox(),
+      seqCard.locator('#btn-flow-dsl-reset-sequence').boundingBox(),
+      seqCard.locator('#btn-flow-dsl-sync-sequence').boundingBox(),
+      seqCard.locator('button[data-doc="flow-sequence-swimlane-api"]').boundingBox(),
+    ]);
+    const seqTabCenterY = seqRowBoxes[0]!.y + seqRowBoxes[0]!.height / 2;
+    for (const box of seqRowBoxes) {
+      expect(box).not.toBeNull();
+      expect(Math.abs(box!.y + box!.height / 2 - seqTabCenterY)).toBeLessThanOrEqual(2);
+    }
+    const seqTextareaBox = await seqCard.locator('#flow-dsl-input-sequence').boundingBox();
+    const seqCanvasBox = await seqCard.locator('#flow-dsl-canvas-sequence .pf-root').boundingBox();
+    expect(Math.abs(seqTextareaBox!.y - seqCanvasBox!.y)).toBeLessThanOrEqual(2);
+    await seqCard.locator('button[data-doc="flow-sequence-swimlane-api"]').click();
+    await expect(page.locator('#docs-content-root')).toContainText('Fullscreen Canvas Mode');
 
     // 9. Dedicated Swimlane Process page
     await page.goto('http://127.0.0.1:4173/#example/standalone-flow-swimlane');
