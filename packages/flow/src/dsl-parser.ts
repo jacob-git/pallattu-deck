@@ -1,3 +1,4 @@
+import { parseC4DslLines } from './dsl-c4.js';
 import { parseGitGraphDslLines } from './dsl-gitgraph.js';
 import { parseJourneyDslLines } from './dsl-journey.js';
 import { parseSequenceDslLines } from './dsl-sequence.js';
@@ -35,7 +36,8 @@ export type FlowDiagramKind =
   | 'orgchart'
   | 'gitgraph'
   | 'timeline'
-  | 'journey';
+  | 'journey'
+  | 'c4';
 
 export class FlowDslError extends Error {
   readonly line: number;
@@ -718,11 +720,75 @@ export function parseFlowDsl(
     if (!headerSeen) {
       headerSeen = true;
       const headerMatch =
-        /^(flow|flowchart|graph|state|er|class|arch|architecture|mindmap|sequence|sequenceDiagram|swimlane|orgchart|gitgraph|gitGraph|timeline|journey)(?:\s+([A-Za-z]{2}))?$/i.exec(
+        /^(flow|flowchart|graph|state|er|class|arch|architecture|mindmap|sequence|sequenceDiagram|swimlane|orgchart|gitgraph|gitGraph|timeline|journey|c4|c4context|c4container|c4component)(?:\s+([A-Za-z]{2}))?$/i.exec(
           stripped
         );
       if (headerMatch) {
         const kw = headerMatch[1]!.toLowerCase();
+        if (
+          kw === 'c4' ||
+          kw === 'c4context' ||
+          kw === 'c4container' ||
+          kw === 'c4component'
+        ) {
+          const explicitDir = headerMatch[2]?.toUpperCase();
+          if (
+            explicitDir &&
+            explicitDir !== 'LR' &&
+            explicitDir !== 'RL' &&
+            explicitDir !== 'TB' &&
+            explicitDir !== 'BT'
+          ) {
+            throw new FlowDslError(
+              `Invalid C4 layout direction "${headerMatch[2]}". Expected LR, RL, TB, or BT.`,
+              lineNum,
+              1
+            );
+          }
+          const c4Parsed = parseC4DslLines(
+            lines,
+            lineIdx + 1,
+            {
+              stripComment: stripLineComment,
+              unquote: unquoteText,
+              createError: (msg, ln, col, code) => new FlowDslError(msg, ln, col, code),
+            },
+            (explicitDir as FlowLayoutDirection | undefined) ?? 'TB'
+          );
+          const c4Config: FlowGraphConfig = {
+            schemaVersion: 1,
+            ...(c4Parsed.title ? { title: c4Parsed.title } : {}),
+            direction: c4Parsed.direction,
+            nodes: c4Parsed.nodes,
+            edges: c4Parsed.edges,
+            ...(c4Parsed.groups.length > 0 ? { groups: c4Parsed.groups } : {}),
+          };
+          const c4Validation = validateFlowGraph(c4Config);
+          if (!c4Validation.valid) {
+            const first = c4Validation.issues[0]!;
+            throw new FlowDslError(first.message, 1, 1, first.code);
+          }
+          if (options.autoLayout === false) {
+            return { kind: 'c4', config: c4Config };
+          }
+          const c4Layout = autoLayoutFlowGraph(
+            c4Config.nodes,
+            c4Config.edges,
+            {
+              direction: c4Parsed.direction,
+              ...options.layoutOptions,
+            },
+            c4Config.groups
+          );
+          return {
+            kind: 'c4',
+            config: {
+              ...c4Config,
+              nodes: c4Layout.nodes,
+            },
+            layout: c4Layout,
+          };
+        }
         if (kw === 'journey') {
           const journey = parseJourneyDslLines(lines, lineIdx + 1, {
             stripComment: stripLineComment,

@@ -2130,6 +2130,7 @@
             <button type="button" class="sidebar-item" data-tab-jump="flow" data-scroll-target="standalone-flow-gitgraph">Git Branch Graph</button>
             <button type="button" class="sidebar-item" data-tab-jump="flow" data-scroll-target="standalone-flow-timeline">Timeline Roadmap</button>
             <button type="button" class="sidebar-item" data-tab-jump="flow" data-scroll-target="standalone-flow-journey">User Journey Map</button>
+            <button type="button" class="sidebar-item" data-tab-jump="flow" data-scroll-target="standalone-flow-c4">C4 Architecture</button>
             <button type="button" class="sidebar-item" data-tab-jump="flow" data-scroll-target="standalone-flow-wc">&lt;pallattu-flow&gt; Element</button>
 
             <div class="sidebar-heading" style="margin-top:12px;"><span>Documentation</span><code>Flow API</code></div>
@@ -2141,6 +2142,7 @@
             <button type="button" class="sidebar-item" data-doc="flow-gitgraph-api">Git Branch Graph</button>
             <button type="button" class="sidebar-item" data-doc="flow-timeline-api">Timeline Roadmap</button>
             <button type="button" class="sidebar-item" data-doc="flow-journey-api">User Journey Map</button>
+            <button type="button" class="sidebar-item" data-doc="flow-c4-api">C4 Architecture</button>
             <button type="button" class="sidebar-item" data-doc="flow-ui-wc-api">Canvas &amp; Web Component</button>
 
             <div class="sidebar-heading" style="margin-top:12px;"><span>Frameworks</span><code>Adapters</code></div>
@@ -2820,12 +2822,12 @@
                 <span class="hero-eyebrow">Zero Runtime Dependencies · @pallattu/flow</span>
                 <h1>Visual Node &amp; Flow Canvas</h1>
                 <p>
-                  Build interactive node editors, ETL pipelines, state machines, ER schemas, UML class diagrams, system architectures, mindmaps, sequence diagrams, swimlane processes, org charts, git branch graphs, timeline roadmaps, and user journeys with 9 node shapes, fullscreen mode, minimap toggle, typed port compatibility, group and lane auto-layout, and optional two-way text parsing via <code>@pallattu/flow/dsl</code>.
+                  Build interactive node editors, ETL pipelines, state machines, ER schemas, UML class diagrams, system architectures, mindmaps, sequence diagrams, swimlane processes, org charts, git branch graphs, timeline roadmaps, user journeys, and C4 container/context diagrams with 9 node shapes, fullscreen mode, minimap toggle, typed port compatibility, group and lane auto-layout, and optional two-way text parsing via <code>@pallattu/flow/dsl</code>.
                 </p>
                 <div class="hero-frameworks">
                   <span class="hero-fw-badge">@pallattu/flow (42.8 kB gzip)</span>
-                  <span class="hero-fw-badge">@pallattu/flow/dsl (20.3 kB gzip)</span>
-                  <span class="hero-fw-badge">Git, Timeline &amp; Journey</span>
+                  <span class="hero-fw-badge">@pallattu/flow/dsl (22.6 kB gzip)</span>
+                  <span class="hero-fw-badge">Git, Timeline, Journey &amp; C4</span>
                   <span class="hero-fw-badge">&lt;pallattu-flow&gt;</span>
                 </div>
                 <div class="hero-ctas">
@@ -2841,7 +2843,7 @@
                   <div class="metric-lbl">Core ESM gzipped</div>
                 </div>
                 <div class="metric-chip">
-                  <div class="metric-val">20.3 kB</div>
+                  <div class="metric-val">22.6 kB</div>
                   <div class="metric-lbl">Optional /dsl subpath</div>
                 </div>
                 <div class="metric-chip">
@@ -4613,6 +4615,19 @@ const table = new PallattuTable(document.querySelector('#table')!, {
             </div>
           </div>
           <div id="standalone-flow-journey"></div>
+        </div>
+
+        <div class="demo-card" style="margin-bottom:16px;">
+          <div class="demo-card-header">
+            <div>
+              <h2>C4 Architecture</h2>
+              <p class="demo-card-subtitle">Persons, systems, containers, databases, queues, system boundaries, and labeled sync/async relationships editable in Flow DSL or JSON.</p>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="demo-btn" data-doc="flow-c4-api">C4 Architecture Docs →</button>
+            </div>
+          </div>
+          <div id="standalone-flow-c4"></div>
         </div>
 
         <div class="demo-card">

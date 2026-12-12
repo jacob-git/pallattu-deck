@@ -5054,6 +5054,14 @@ if (qsDialog && qsInput && qsList) {
       onSelect: () => activateExamplePage('flow', 'standalone-flow-journey', 'User Journey Map'),
     },
     {
+      id: 'demo-flow-c4',
+      title: 'C4 Architecture (Flow DSL & JSON)',
+      subtitle: 'Persons, software systems, containers, databases, queues, boundaries, and relationships in Flow DSL and JSON',
+      kind: 'Demo',
+      keywords: 'flow dsl json c4 c4context c4container c4component system_boundary person container_db container_queue rel',
+      onSelect: () => activateExamplePage('flow', 'standalone-flow-c4', 'C4 Architecture'),
+    },
+    {
       id: 'demo-flow-wc',
       title: '<pallattu-flow> Web Component (@pallattu/flow)',
       subtitle: 'Declarative flow canvas attributes, reconnect state restoration, and pf-* custom DOM events',

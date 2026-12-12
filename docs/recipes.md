@@ -1457,6 +1457,42 @@ const flow = new PallattuFlow(document.getElementById('flow-journey')!, {
 const svg = buildJourneySvgMarkup(parsed.config.journey!, { theme: 'light' });
 ```
 
+---
+
+## 26. C4 Context, Container & Component Architecture Diagrams (`@pallattu/flow`)
+
+Compile `c4` / `c4context` / `c4container` / `c4component` DSL scripts with boundaries, actors, containers, databases, queues, and sync/async relationships into interactive `PallattuFlow` nodes and groups:
+
+```ts
+import { PallattuFlow } from '@pallattu/flow';
+import { parseFlowDsl } from '@pallattu/flow/dsl';
+
+const parsed = parseFlowDsl(`
+  c4 TB
+  title Online Ordering Architecture
+  person(customer, "Customer", "Places orders")
+  system_boundary(orders, "Ordering Platform") {
+    container(web, "Web App", "TypeScript UI", "Catalog & cart")
+    container(api, "Order API", "Node.js HTTPS", "Checkout logic")
+    container_db(db, "Orders DB", "PostgreSQL", "Order ledger")
+    container_queue(events, "Event Bus", "Async Queue", "Fulfillment stream")
+  }
+  system_ext(payment, "Payment Gateway", "HTTPS API", "Card settlement")
+  rel(customer, web, "Browses", "HTTPS")
+  rel(web, api, "Places order", "JSON")
+  rel(api, db, "Persists", "SQL/TLS")
+  rel_async(api, events, "OrderPlaced", "Async")
+  rel(api, payment, "Charges card", "REST")
+`);
+
+const flow = new PallattuFlow(document.getElementById('flow-c4')!, {
+  nodes: parsed.config.nodes,
+  edges: parsed.config.edges,
+  groups: parsed.config.groups,
+  direction: parsed.config.direction,
+});
+```
+
 
 
 

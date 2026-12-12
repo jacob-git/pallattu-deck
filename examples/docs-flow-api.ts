@@ -368,10 +368,10 @@ const org = parseFlowDsl(\`
         id: 'flow-dsl-exports',
         heading: 'DSL Exports & Supported Subset',
         paragraphs: [
-          'Supports flow/flowchart/graph, state, er, class, arch/architecture, mindmap, sequence/sequenceDiagram, swimlane, and orgchart headers (LR, RL, TB, TD, BT), comments (%%, #, //), brace groups, lane blocks, and subgraph...end blocks, node shapes ([] rect, () rounded, ([]) stadium, {} diamond, [()] cylinder, {{}} hexagon, (()) circle, entity blocks, class blocks with stereotypes and visibility), Title | Subtitle splits, chained edges (-->, ---, -.->, -.-, ==>, ===, ..>, ..., <-->, <==>, <-.->, --o, --*, --|>, <|.., ..|>, <|--, *--, o--), inline pipe/arrow/colon labels, ER cardinality connectors (||, |o, }|, }o), sequence participants/frames/notes/activations, and indented mindmap/orgchart trees.',
+          'Supports flow/flowchart/graph, state, er, class, arch/architecture, mindmap, sequence/sequenceDiagram, swimlane, orgchart, gitgraph/gitGraph, timeline, journey, and c4/c4context/c4container/c4component headers (LR, RL, TB, TD, BT), comments (%%, #, //), brace groups, C4 boundary blocks, lane blocks, and subgraph...end blocks, node shapes ([] rect, () rounded, ([]) stadium, {} diamond, [()] cylinder, {{}} hexagon, (()) circle, entity blocks, class blocks with stereotypes and visibility), Title | Subtitle splits, chained edges (-->, ---, -.->, -.-, ==>, ===, ..>, ..., <-->, <==>, <-.->, --o, --*, --|>, <|.., ..|>, <|--, *--, o--), inline pipe/arrow/colon labels, ER cardinality connectors (||, |o, }|, }o), sequence participants/frames/notes/activations, git commits/branches/merges/cherry-picks, timeline sections/periods, user journey ratings, C4 element/rel calls, and indented mindmap/orgchart trees.',
         ],
         apiRows: [
-          { name: 'parseFlowDsl(source, options?)', type: 'Function', description: 'Parses flow, state, er, class, architecture, mindmap, sequence, swimlane, or orgchart DSL text into a validated FlowGraphConfig and runs auto-layout by default.' },
+          { name: 'parseFlowDsl(source, options?)', type: 'Function', description: 'Parses flow, state, er, class, architecture, mindmap, sequence, swimlane, orgchart, gitgraph, timeline, journey, or c4 DSL text into a validated FlowGraphConfig and runs auto-layout by default.' },
           { name: 'serializeFlowDsl(config, options?)', type: 'Function', description: 'Serializes a FlowGraphConfig back into canonical Pallattu Flow DSL text with round-trip fidelity.' },
           { name: 'FlowDslError', type: 'Error Class', description: 'Typed parse error exposing line, column, and machine-readable code (UNCLOSED_BLOCK, SELF_LOOP, DUPLICATE_EDGE, etc.).' },
         ],
@@ -680,6 +680,84 @@ const parsed = parseFlowDsl(\`
           { name: 'layoutJourneyDiagram(journey)', type: 'Function', description: 'Zero-DOM layout engine computing actor legend pills, section headers, task cards, score-mapped Y coordinates, sentiment curve path, and bounds.' },
           { name: 'buildJourneySvgMarkup(journey, options?)', type: 'Function', description: 'Generates self-contained light or dark SVG markup directly from a FlowJourneyDiagram object.' },
           { name: 'FlowJourneySection / FlowJourneyTask', type: 'Types', description: 'Typed journey stages, task satisfaction scores (1-5), and associated actor names.' },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'flow-c4-api',
+    title: 'C4 Architecture Diagrams',
+    category: 'API Reference',
+    parentTitle: 'Flow API',
+    summary:
+      'C4 Context, Container, and Component diagrams parsed via @pallattu/flow/dsl into interactive PallattuFlow nodes, boundary groups, shapes, and sync/async orthogonal relationships.',
+    keywords: [
+      'c4',
+      'c4context',
+      'c4container',
+      'c4component',
+      'system_boundary',
+      'container_boundary',
+      'enterprise_boundary',
+      'person',
+      'container_db',
+      'container_queue',
+      'rel',
+      'rel_async',
+      'rel_bi',
+    ],
+    sections: [
+      {
+        id: 'flow-c4-overview',
+        heading: 'C4 Model Directives & Interactive Graph Compilation',
+        paragraphs: [
+          'Author C4 Context, Container, and Component views with @pallattu/flow/dsl using c4, c4context, c4container, or c4component headers. Elements compile into native interactive FlowNode shapes (stadium actors, rounded containers, cylinders for databases, hexagons for queues, rectangles for systems), boundaries compile into FlowGroup frames, and relationships compile into orthogonal sync/async/bidirectional edges.',
+        ],
+        codeTabs: [
+          {
+            label: 'C4 Container DSL',
+            language: 'ts',
+            content: `import { PallattuFlow } from '@pallattu/flow';
+import { parseFlowDsl, serializeFlowDsl } from '@pallattu/flow/dsl';
+
+const parsed = parseFlowDsl(\`
+  c4 TB
+  title Online Ordering Architecture
+  person(customer, "Customer", "Places orders")
+  system_boundary(orders, "Ordering Platform") {
+    container(web, "Web App", "TypeScript UI", "Catalog & cart")
+    container(api, "Order API", "Node.js HTTPS", "Checkout logic")
+    container_db(db, "Orders DB", "PostgreSQL", "Order ledger")
+    container_queue(events, "Event Bus", "Async Queue", "Fulfillment stream")
+  }
+  system_ext(payment, "Payment Gateway", "HTTPS API", "Card settlement")
+  rel(customer, web, "Browses", "HTTPS")
+  rel(web, api, "Places order", "JSON")
+  rel(api, db, "Persists", "SQL/TLS")
+  rel_async(api, events, "OrderPlaced", "Async")
+  rel(api, payment, "Charges card", "REST")
+\`);
+
+const flow = new PallattuFlow(document.getElementById('flow')!, {
+  nodes: parsed.config.nodes,
+  edges: parsed.config.edges,
+  groups: parsed.config.groups,
+  direction: parsed.config.direction,
+});
+
+const roundTripDsl = serializeFlowDsl({
+  schemaVersion: 1,
+  direction: parsed.config.direction,
+  ...flow.getState(),
+});`,
+          },
+        ],
+        apiRows: [
+          { name: 'person / person_ext', type: 'C4 Element Calls', description: 'Declares internal or external human actors mapped to stadium-shaped nodes.' },
+          { name: 'system / system_ext / system_db', type: 'C4 Element Calls', description: 'Declares software systems or external system stores mapped to rect and cylinder nodes.' },
+          { name: 'container / container_db / container_queue / component', type: 'C4 Element Calls', description: 'Declares runtime containers, database stores (cylinder), message queues (hexagon), and internal components (rounded).' },
+          { name: 'boundary / enterprise_boundary / system_boundary / container_boundary', type: 'Boundary Blocks', description: 'Groups contained elements inside labeled FlowGroup boundary boxes during group-aware auto-layout.' },
+          { name: 'rel / rel_async / rel_bi', type: 'Relationship Calls', description: 'Creates orthogonal solid, dashed async, or bidirectional relationships with optional label and protocol metadata.' },
         ],
       },
     ],

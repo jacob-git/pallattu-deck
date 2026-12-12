@@ -706,6 +706,27 @@ test.describe('Standalone PallattuFlow E2E & WCAG 2.2 AA (@pallattu/flow)', () =
     await jrCard.locator('#btn-flow-tab-json-journey').click();
     expect(await jrCard.locator('#flow-dsl-input-journey').inputValue()).toContain('"journey"');
 
+    // 10e. Dedicated C4 Architecture page + dark contrast + top alignment
+    await page.goto('http://127.0.0.1:4173/#example/standalone-flow-c4');
+    const c4Card = page.locator('#standalone-flow-c4');
+    await c4Card.locator('#flow-dsl-canvas-c4 .pf-root').waitFor();
+    await expect(c4Card.locator('.pf-group')).toHaveCount(1);
+    await expect(c4Card.locator('.pf-node[data-shape="stadium"]')).toHaveCount(1);
+    await expect(c4Card.locator('.pf-node[data-shape="cylinder"]')).toHaveCount(1);
+    await expect(c4Card.locator('.pf-node[data-shape="hexagon"]')).toHaveCount(1);
+    await expect(c4Card.locator('.pf-node-subtitle')).toHaveCount(6);
+    await expect(c4Card.locator('#flow-dsl-status-c4')).toContainText('6 nodes, 5 edges');
+    const c4TitleColor = await c4Card
+      .locator('.pf-node-title')
+      .first()
+      .evaluate((el) => getComputedStyle(el).color);
+    expect(c4TitleColor).not.toBe('rgb(15, 23, 42)');
+    const c4TextareaBox = await c4Card.locator('#flow-dsl-input-c4').boundingBox();
+    const c4CanvasBox = await c4Card.locator('#flow-dsl-canvas-c4 .pf-root').boundingBox();
+    expect(Math.abs(c4TextareaBox!.y - c4CanvasBox!.y)).toBeLessThanOrEqual(2);
+    await c4Card.locator('#btn-flow-tab-json-c4').click();
+    expect(await c4Card.locator('#flow-dsl-input-c4').inputValue()).toContain('"container_db"');
+
     // 11. Split Flow API documentation sidebar entries
     const flowSidebar = page.locator('.sidebar-product-panel[data-sidebar-product="flow"]');
     await flowSidebar.locator('button[data-doc="flow-shapes-edges-api"]').click();
@@ -720,6 +741,8 @@ test.describe('Standalone PallattuFlow E2E & WCAG 2.2 AA (@pallattu/flow)', () =
     await expect(page.locator('#docs-content-root')).toContainText('layoutTimelineDiagram');
     await flowSidebar.locator('button[data-doc="flow-journey-api"]').click();
     await expect(page.locator('#docs-content-root')).toContainText('layoutJourneyDiagram');
+    await flowSidebar.locator('button[data-doc="flow-c4-api"]').click();
+    await expect(page.locator('#docs-content-root')).toContainText('system_boundary');
     await flowSidebar.locator('button[data-doc="flow-ui-wc-api"]').click();
     const wcDocs = page.locator('#docs-content-root');
     await expect(wcDocs).toContainText('showMinimap');

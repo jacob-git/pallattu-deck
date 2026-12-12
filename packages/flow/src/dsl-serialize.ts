@@ -1,3 +1,4 @@
+import { C4_NODE_TYPES, serializeC4Dsl as formatC4DslLines } from './dsl-c4.js';
 import { serializeGitGraphDsl as formatGitGraphDslLines } from './dsl-gitgraph.js';
 import { serializeJourneyDsl as formatJourneyDslLines } from './dsl-journey.js';
 import { serializeSequenceDsl as formatSequenceDslLines } from './dsl-sequence.js';
@@ -49,6 +50,9 @@ function inferDiagramKind(config: FlowGraphConfig): FlowDiagramKind {
   }
   if (config.nodes.some((n) => n.id === '__start__' || n.id === '__end__')) {
     return 'state';
+  }
+  if (config.nodes.some((n) => n.type && C4_NODE_TYPES.has(n.type))) {
+    return 'c4';
   }
   if (config.nodes.some((n) => Boolean(n.subtitle))) {
     return 'architecture';
@@ -276,6 +280,10 @@ export function serializeFlowDsl(
 
   if (kind === 'sequence' && config.sequence) {
     return formatSequenceDslLines(config.sequence, options.includeHeader !== false, formatDslText);
+  }
+
+  if (kind === 'c4') {
+    return formatC4DslLines(config, options.includeHeader !== false, formatDslText);
   }
 
   if (kind === 'mindmap' || kind === 'orgchart') {

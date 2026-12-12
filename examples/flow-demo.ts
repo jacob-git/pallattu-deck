@@ -411,6 +411,22 @@ section Signup & SSO
 section Activation
   Deploy First Chart: 5: Developer, Admin`;
 
+const C4_DSL = `c4 TB
+title Online Ordering Architecture
+person(customer, "Customer", "Places orders")
+system_boundary(orders, "Ordering Platform") {
+  container(web, "Web App", "TypeScript UI", "Catalog & cart")
+  container(api, "Order API", "Node.js HTTPS", "Checkout logic")
+  container_db(db, "Orders DB", "PostgreSQL", "Order ledger")
+  container_queue(events, "Event Bus", "Async Queue", "Fulfillment stream")
+}
+system_ext(payment, "Payment Gateway", "HTTPS API", "Card settlement")
+rel(customer, web, "Browses", "HTTPS")
+rel(web, api, "Places order", "JSON")
+rel(api, db, "Persists", "SQL/TLS")
+rel_async(api, events, "OrderPlaced", "Async")
+rel(api, payment, "Charges card", "REST")`;
+
 interface DualFormatCardSpec {
   hostId: string;
   key: string;
@@ -875,6 +891,16 @@ export function initStandaloneFlow(): void {
       label: 'User Journey Map',
       kind: 'journey',
       initialDsl: JOURNEY_DSL,
+    },
+    allFlows
+  );
+  mountDualFormatFlowCard(
+    {
+      hostId: 'standalone-flow-c4',
+      key: 'c4',
+      label: 'C4 Architecture',
+      kind: 'c4',
+      initialDsl: C4_DSL,
     },
     allFlows
   );

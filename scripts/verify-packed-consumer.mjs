@@ -2522,6 +2522,7 @@ void [validation, compat, routed, bounds, cycles, restored, history, guides, svg
     join(flowDir, 'consumer-esm.mjs'),
     `import {
   autoLayoutFlowGraph,
+  buildFlowSvgMarkup,
   buildGitGraphSvgMarkup,
   buildJourneySvgMarkup,
   buildSequenceSvgMarkup,
@@ -2565,6 +2566,9 @@ const orgParsed = parseFlowDsl('orgchart\\nCEO | Board\\n  VP Eng | Platform');
 const gitParsed = parseFlowDsl('gitgraph LR\\ncommit id: "init" tag: "v0.1"\\nbranch dev\\ncommit id: "d1"\\ncheckout main\\nmerge dev');
 const tlParsed = parseFlowDsl('timeline\\nsection Roadmap\\n  Q1 : Alpha\\n  Q2 : GA');
 const jrParsed = parseFlowDsl('journey\\nsection Eval\\n  Explore: 5: User');
+const c4Parsed = parseFlowDsl('c4 TB\\nperson(u, "User")\\nsystem_boundary(core, "Core") {\\n  container_db(db, "Orders DB", "SQL")\\n}\\nrel(u, db, "Reads", "SQL")');
+const c4Svg = buildFlowSvgMarkup(c4Parsed.config);
+const c4DslOut = serializeFlowDsl(c4Parsed.config);
 const seqGeo = layoutSequenceDiagram(seqParsed.config.sequence);
 const seqSvg = buildSequenceSvgMarkup(seqParsed.config.sequence);
 const gitGeo = layoutGitGraph(gitParsed.config.gitGraph);
@@ -2591,7 +2595,11 @@ if (
   !tlSvg.includes('Alpha') ||
   jrParsed.kind !== 'journey' ||
   jrGeo.sections[0].tasks.length !== 1 ||
-  !jrSvg.includes('Explore')
+  !jrSvg.includes('Explore') ||
+  c4Parsed.kind !== 'c4' ||
+  c4Parsed.config.groups.length !== 1 ||
+  !c4Svg.includes('Orders DB') ||
+  !c4DslOut.includes('container_db(')
 ) {
   throw new Error('ESM @pallattu/flow/dsl round-trip failed');
 }
