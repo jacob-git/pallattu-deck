@@ -283,10 +283,11 @@ export function RepLeaderboard({ data }: { data: Record<string, unknown>[] }) {
 }`,
   },
   'standalone-horizontal-stacked': {
-    ts: `// npm install @pallattu/charts
-import { PallattuChart } from '@pallattu/charts';
+    ts: `// Subpath import bundles only core + horizontal bar (~27 kB vs 114 kB full bundle).
+// Or use PallattuChart from '@pallattu/charts' for all 33 families.
+import { createHorizontalBarChart } from '@pallattu/charts/horizontal-bar';
 
-new PallattuChart(document.getElementById('standalone-horizontal-stacked')!, {
+createHorizontalBarChart(document.getElementById('standalone-horizontal-stacked')!, {
   type: 'horizontalStackedBar', // or 'horizontalNormalizedStackedBar'
   xField: 'region',
   valueFormat: 'currency',
@@ -321,11 +322,10 @@ export function HorizontalStackedRevenue({ data }: { data: Record<string, unknow
 }`,
   },
   'standalone-diverging-bar': {
-    ts: `// npm install @pallattu/charts
-import { PallattuChart } from '@pallattu/charts';
+    ts: `// Tree-shakeable subpath import; PallattuChart from '@pallattu/charts' also supported.
+import { createDivergingBarChart } from '@pallattu/charts/horizontal-bar';
 
-new PallattuChart(document.getElementById('standalone-diverging-bar')!, {
-  type: 'divergingBar',
+createDivergingBarChart(document.getElementById('standalone-diverging-bar')!, {
   xField: 'feature',
   showLegend: true,
   divergingBar: {
@@ -400,11 +400,11 @@ export function UnitsVsRevenue({ data }: { data: Record<string, unknown>[] }) {
 }`,
   },
   'standalone-donut': {
-    ts: `// npm install @pallattu/charts
-import { PallattuChart } from '@pallattu/charts';
+    ts: `// Single-family subpath import (24.54 kB gzip vs 114.05 kB full bundle).
+// Or import { PallattuChart } from '@pallattu/charts' for all 33 families.
+import { createDonutChart } from '@pallattu/charts/pie';
 
-new PallattuChart(document.getElementById('standalone-donut')!, {
-  type: 'donut',
+createDonutChart(document.getElementById('standalone-donut')!, {
   xField: 'category',
   yField: 'revenue',
   valueFormat: 'currency',
@@ -998,11 +998,10 @@ export function DeliveryGanttChart({ data }: { data: Record<string, unknown>[] }
 }`,
   },
   'standalone-gauge': {
-    ts: `// npm install @pallattu/charts
-import { PallattuChart } from '@pallattu/charts';
+    ts: `// Tree-shakeable subpath import; PallattuChart from '@pallattu/charts' also supported.
+import { createGaugeChart } from '@pallattu/charts/gauge';
 
-new PallattuChart(document.getElementById('standalone-gauge')!, {
-  type: 'gauge',
+createGaugeChart(document.getElementById('standalone-gauge')!, {
   xField: 'metric',
   yField: 'value',
   gauge: {
@@ -1047,11 +1046,10 @@ export function SlaGauge({ value }: { value: number }) {
 }`,
   },
   'standalone-radar': {
-    ts: `// npm install @pallattu/charts
-import { PallattuChart } from '@pallattu/charts';
+    ts: `// Tree-shakeable subpath import; PallattuChart from '@pallattu/charts' also supported.
+import { createRadarChart } from '@pallattu/charts/radar';
 
-new PallattuChart(document.getElementById('standalone-radar')!, {
-  type: 'radar',
+createRadarChart(document.getElementById('standalone-radar')!, {
   xField: 'dimension',
   showLegend: true,
   radar: { gridShape: 'polygon', levels: 4, min: 0, max: 100 },
@@ -1089,11 +1087,10 @@ export function CapabilityRadar({ data }: { data: Record<string, unknown>[] }) {
 }`,
   },
   'standalone-dumbbell': {
-    ts: `// npm install @pallattu/charts
-import { PallattuChart } from '@pallattu/charts';
+    ts: `// Tree-shakeable subpath import; PallattuChart from '@pallattu/charts' also supported.
+import { createDumbbellChart } from '@pallattu/charts/dumbbell';
 
-new PallattuChart(document.getElementById('standalone-dumbbell')!, {
-  type: 'dumbbell',
+createDumbbellChart(document.getElementById('standalone-dumbbell')!, {
   xField: 'region',
   valueFormat: 'percent',
   dumbbell: {
@@ -1129,11 +1126,10 @@ export function AdoptionDumbbell({ data }: { data: Record<string, unknown>[] }) 
 }`,
   },
   'standalone-calendar-heatmap': {
-    ts: `// npm install @pallattu/charts
-import { PallattuChart } from '@pallattu/charts';
+    ts: `// Tree-shakeable subpath import; PallattuChart from '@pallattu/charts' also supported.
+import { createCalendarHeatmapChart } from '@pallattu/charts/calendar';
 
-new PallattuChart(document.getElementById('standalone-calendar-heatmap')!, {
-  type: 'calendarHeatmap',
+createCalendarHeatmapChart(document.getElementById('standalone-calendar-heatmap')!, {
   xField: 'date',
   valueField: 'deploys',
   calendarHeatmap: {
@@ -1162,11 +1158,10 @@ export function DailyActivityCalendar({ data }: { data: Record<string, unknown>[
 }`,
   },
   'standalone-candlestick': {
-    ts: `// npm install @pallattu/charts
-import { PallattuChart } from '@pallattu/charts';
+    ts: `// Tree-shakeable subpath import; PallattuChart from '@pallattu/charts' also supported.
+import { createCandlestickChart } from '@pallattu/charts/candlestick';
 
-new PallattuChart(document.getElementById('standalone-candlestick')!, {
-  type: 'candlestick',
+createCandlestickChart(document.getElementById('standalone-candlestick')!, {
   xField: 'day',
   valueFormat: 'currency',
   candlestick: {
@@ -1197,11 +1192,10 @@ export function PriceCandlestick({ data }: { data: Record<string, unknown>[] }) 
 }`,
   },
   'standalone-sunburst': {
-    ts: `// npm install @pallattu/charts
-import { PallattuChart } from '@pallattu/charts';
+    ts: `// Tree-shakeable subpath import; PallattuChart from '@pallattu/charts' also supported.
+import { createSunburstChart } from '@pallattu/charts/sunburst';
 
-new PallattuChart(document.getElementById('standalone-sunburst')!, {
-  type: 'sunburst',
+createSunburstChart(document.getElementById('standalone-sunburst')!, {
   valueFormat: 'currency',
   sunburst: {
     hierarchyFields: ['division', 'product'],
@@ -1335,11 +1329,11 @@ export function ActiveUsersArea({ data }: { data: Record<string, unknown>[] }) {
 }`,
   },
   'standalone-pie': {
-    ts: `// npm install @pallattu/charts
-import { PallattuChart } from '@pallattu/charts';
+    ts: `// Single-family subpath import (24.54 kB gzip vs 114.05 kB full bundle).
+// Or import { PallattuChart } from '@pallattu/charts' for all 33 families.
+import { createPieChart } from '@pallattu/charts/pie';
 
-new PallattuChart(document.getElementById('standalone-pie')!, {
-  type: 'pie',
+createPieChart(document.getElementById('standalone-pie')!, {
   xField: 'channel',
   yField: 'revenue',
   valueFormat: 'currency',
@@ -1357,11 +1351,10 @@ export function ChannelPie({ data }: { data: Record<string, unknown>[] }) {
 }`,
   },
   'standalone-kpi': {
-    ts: `// npm install @pallattu/charts
-import { PallattuChart } from '@pallattu/charts';
+    ts: `// Single-family subpath import; PallattuChart from '@pallattu/charts' also supported.
+import { createKpiCard } from '@pallattu/charts/kpi';
 
-new PallattuChart(document.getElementById('standalone-kpi')!, {
-  type: 'kpi',
+createKpiCard(document.getElementById('standalone-kpi')!, {
   yField: 'arr',
   valueFormat: 'currency',
   kpiLabel: 'Annual Recurring Revenue',

@@ -166,7 +166,7 @@ test.describe('Charts CH2: Gauge & Radar Chart Families', () => {
     await expect(page.locator('#standalone-gauge [data-pc-gauge-value="true"]')).toHaveText('38');
     await page.locator('[data-code-toggle="standalone-gauge"]').click();
     await expect(page.locator('#standalone-gauge').locator('..').locator('.card-code-panel pre')).toContainText(
-      "type: 'gauge'"
+      "createGaugeChart"
     );
 
     await page.goto(`${DEV_BASE}#example/standalone-radar`);

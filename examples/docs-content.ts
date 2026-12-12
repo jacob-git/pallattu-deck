@@ -98,12 +98,29 @@ const table = new PallattuTable(document.getElementById('grid')!, {
         id: 'standalone-charts',
         heading: 'Quick Start: Standalone Charts',
         paragraphs: [
-          'Render native SVG charts with interactive tooltips, zoom/pan, downsampling, and self-contained SVG/PNG export.',
+          'Render native SVG charts with interactive tooltips, zoom/pan, downsampling, and self-contained SVG/PNG export. Import only a single family via @pallattu/charts/<family> or load all 33 families from @pallattu/charts.',
         ],
-        code: {
-          label: 'TypeScript',
-          language: 'ts',
-          content: `import { PallattuChart } from '@pallattu/charts';
+        codeTabs: [
+          {
+            label: 'Single Chart Subpath (~24.5 kB gz)',
+            language: 'ts',
+            content: `import { createDonutChart } from '@pallattu/charts/pie';
+
+const chart = createDonutChart(document.getElementById('chart')!, {
+  xField: 'segment',
+  yField: 'revenue',
+  valueFormat: 'currency',
+  data: [
+    { segment: 'Enterprise', revenue: 420000 },
+    { segment: 'Mid-Market', revenue: 260000 },
+    { segment: 'Self-Serve', revenue: 145000 },
+  ],
+});`,
+          },
+          {
+            label: 'All 33 Charts (@pallattu/charts)',
+            language: 'ts',
+            content: `import { PallattuChart } from '@pallattu/charts';
 
 const chart = new PallattuChart(document.getElementById('chart')!, {
   type: 'bar',
@@ -118,7 +135,8 @@ const chart = new PallattuChart(document.getElementById('chart')!, {
     { quarter: 'Q4', revenue: 571000 },
   ],
 });`,
-        },
+          },
+        ],
       },
       {
         id: 'web-component',
@@ -272,7 +290,7 @@ const chart = new PallattuChart(document.getElementById('chart')!, {
             ['Structured diff & approval viewer for text, JSON, and keyed datasets', '@pallattu/diff: Myers line diff, recursive JSON path diff, keyed table cell deltas, PallattuDiff & <pallattu-diff>', 'Zero dependencies and zero cross-package imports; side-by-side & unified modes, keyboard jumping, per-change Accept/Reject & undo/redo', '[Diff API](#docs/diff-api)'],
             ['Schema-driven forms, multi-step wizards, conditional rules & draft persistence', '@pallattu/forms: conditional visibility/disabled rules, repeatable field arrays, localized number/currency formatting, async validation, PallattuForm & <pallattu-form>', 'Zero dependencies and zero cross-package imports; focusable error summaries, autosave draft serialization, and WCAG 2.2 AA contrast', '[Forms API](#docs/forms-api)'],
             ['Isomorphic PPTX & PDF generation, native SVG vectors and structured/corporate templates', '@pallattu/export: ECMA-376 .pptx + fillPptxTemplate() (/pptx), ISO 32000 .pdf (/pdf), native PDF & DrawingML SVG vector rendering, renderExportTemplate(), PallattuExport & <pallattu-export>', 'Zero dependencies and zero cross-package imports; bridge Deck snapshots via buildExportDocumentFromDeckSnapshot()', '[Export API](#docs/export-api) / [PPTX, PDF & Templates](#docs/export-pptx-pdf-api) / [Deck Adapter & UI](#docs/export-ui-deck-api) / [Java / JVM Companion](#docs/export-java-api)'],
-            ['33 SVG chart families + US states & ISO-2 country maps with pan/zoom', 'Charts: [Explorer](#example/standalone-explorer), [Horizontal Stacked](#example/standalone-horizontal-stacked), [Diverging Bar](#example/standalone-diverging-bar), [Gauge](#example/standalone-gauge), [Radar](#example/standalone-radar), [Dumbbell & Range Bar](#example/standalone-dumbbell), [Calendar Heatmap](#example/standalone-calendar-heatmap), [Candlestick & OHLC](#example/standalone-candlestick), [Sunburst Hierarchy](#example/standalone-sunburst), [Stacked & 100% Area](#example/standalone-stacked-area), [Conversion Funnel](#example/standalone-funnel), [Product Treemap](#example/standalone-treemap), [Regional Bullet](#example/standalone-bullet), [Gantt Timeline](#example/standalone-gantt), [Sankey Flow](#example/standalone-sankey), [Geographic Map](#example/standalone-geo-map), [Series Styling & Labels](#example/standalone-series-styling), [Small Multiples](#example/standalone-small-multiples), [Intervals & Error Bars](#example/standalone-intervals), [Bubble](#example/standalone-bubble), [Normalized (+/-)](#example/standalone-normalized), [Waterfall](#example/standalone-waterfall)', 'Built-in Studio Chart widget supports all 33 families plus cross-filtering on Sankey nodes/links & GeoMap regions/points', '[Charts API](#docs/charts-api) / [Studio Parity](#docs/studio-modeling-widgets-api)'],
+            ['33 SVG chart families + per-family tree-shakeable subpaths + geo maps', 'Charts: [Explorer](#example/standalone-explorer), [Horizontal Stacked](#example/standalone-horizontal-stacked), [Diverging Bar](#example/standalone-diverging-bar), [Gauge](#example/standalone-gauge), [Radar](#example/standalone-radar), [Dumbbell & Range Bar](#example/standalone-dumbbell), [Calendar Heatmap](#example/standalone-calendar-heatmap), [Candlestick & OHLC](#example/standalone-candlestick), [Sunburst Hierarchy](#example/standalone-sunburst), [Stacked & 100% Area](#example/standalone-stacked-area), [Conversion Funnel](#example/standalone-funnel), [Product Treemap](#example/standalone-treemap), [Regional Bullet](#example/standalone-bullet), [Gantt Timeline](#example/standalone-gantt), [Sankey Flow](#example/standalone-sankey), [Geographic Map](#example/standalone-geo-map), [Series Styling & Labels](#example/standalone-series-styling), [Small Multiples](#example/standalone-small-multiples), [Intervals & Error Bars](#example/standalone-intervals), [Bubble](#example/standalone-bubble), [Normalized (+/-)](#example/standalone-normalized), [Waterfall](#example/standalone-waterfall)', 'Built-in Studio Chart widget supports all 33 families plus cross-filtering on Sankey nodes/links & GeoMap regions/points', '[Charts API](#docs/charts-api) / [Modular Subpaths](#docs/charts-modular-api) / [Studio Parity](#docs/studio-modeling-widgets-api)'],
             ['Zoom/pan, navigator, brush, crosshair, downsampling, chart-grid sync', 'Charts: [Explorer & Sync](#example/standalone-explorer), [Point Selection & Lasso](#example/standalone-point-selection), [Incremental Updates](#example/standalone-incremental), [10K Downsample](#example/standalone-dense)', 'Cross-filtering & drill-through built into Studio widgets', '[Interactivity API](#docs/charts-interactivity-api)'],
             ['Semantic joins, distinct conditional counts, post-agg expressions, annotations', 'Data engine (@pallattu/data)', 'Studio Returns Report (Finished & Blank templates in Studio)', '[Modeling API](#docs/studio-modeling-widgets-api)'],
             ['Multi-page reports, configurable drill paths, and back navigation', 'Studio: [Quarterly Drill Path](#studio/quarterly-drill), [Multi-Page Analytics](#studio/analytics-grid)', 'DeckConfig.actions + Inspector action authoring + restoreOrigin/clearActionFilters/keepFilters back bar', '[Config, Pages & Actions](#docs/studio-config-persistence-api)'],

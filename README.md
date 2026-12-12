@@ -25,7 +25,7 @@ The standalone Table includes pinned records, manual row ordering, column fittin
 | Package | Purpose | Runtime Dependencies |
 | --- | --- | --- |
 | `@pallattu/table` | Standalone virtualized interactive data table (row/column virtualization, pointer drag cell range & smart series fill, single/multi/`isRowSelectable`/group-cascading row selection, proportional `flex` & locked columns, multi-tier collapsible header groups, Set & operator filter popovers with async remote distinct values, header menus, cell/batch/full-row editing & CRUD, pivot mode, drag-to-group panel, dockable side bar, status bar, inline sparklines, streaming transactions & flash, imperative scroll/group APIs, remote row model, CSV/XLSX/Print export) | None (`{}`) |
-| `@pallattu/charts` | Standalone native SVG charts (33 chart families including combo, stacked area, horizontal stacked & diverging bars, step/smooth curves, gauge, radar, dumbbell, calendar heatmap, candlestick/OHLC, sunburst, funnel, treemap, bullet, gantt, sankey, geographic maps, waterfall, heatmap, box plot, histogram, bubble, scatter, KPI cards; zoom/pan, range navigator, downsampling, annotations, SVG/PNG export) | None (`{}`) |
+| `@pallattu/charts` | Standalone native SVG charts (33 chart families with both full bundle and modular per-family subpath imports like `@pallattu/charts/pie`, `@pallattu/charts/cartesian`, `@pallattu/charts/core`: zoom/pan, range navigator, downsampling, annotations, SVG/PNG export) | None (`{}`) |
 | `@pallattu/deck` | Embeddable dashboard studio composing tables, charts, multi-page reports, templates, semantic joins, scoped cross-filters, custom themes, diagnostics, comments, NL authoring adapter, async sources, and `<pallattu-deck>` Web Component | `@pallattu/*` workspace packages only |
 | `@pallattu/react` | Optional thin React wrappers (`PallattuTableView`, `PallattuChartView`, `PallattuIngestView`, `PallattuScheduleView`, `PallattuFlowView`, `PallattuQueryView`, `PallattuDiffView`, `PallattuFormView`, `PallattuDeckView`) with forwarded instance refs, Strict Mode cleanup, and SSR support | `@pallattu/*` + `react >= 18` peer |
 | `@pallattu/vue` | Optional thin Vue 3 wrappers (`PallattuTableView`, `PallattuChartView`, `PallattuIngestView`, `PallattuScheduleView`, `PallattuFlowView`, `PallattuQueryView`, `PallattuDiffView`, `PallattuFormView`, `PallattuDeckView`) with independent subpath imports, instance access, and SSR support | `@pallattu/*` + `vue >= 3.3` peer |
@@ -76,6 +76,7 @@ Copy-pasteable examples verified against `v1.4.0` TypeScript APIs in [docs/recip
 - [Import Change Review & Structured Approval Diffs (`@pallattu/diff`)](docs/recipes.md#17-import-change-review--structured-approval-diffs-pallattudiff)
 - [Multi-Step Onboarding Wizard & Draft Persistence (`@pallattu/forms`)](docs/recipes.md#18-multi-step-onboarding-wizard--draft-persistence-pallattuforms)
 - [Enterprise Grid Ergonomics, Collapsible Header Groups & Async Remote Set Filters (`@pallattu/table`)](docs/recipes.md#19-enterprise-grid-ergonomics-collapsible-header-groups--async-remote-set-filters-pallattutable)
+- [Single-Chart Subpath Bundle (`@pallattu/charts/pie` + `PallattuChartCore`)](docs/recipes.md#20-single-chart-subpath-bundle-pallattuchartspie--pallattuchartcore)
 
 ## React Quick Start
 

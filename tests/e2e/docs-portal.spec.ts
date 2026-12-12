@@ -209,11 +209,16 @@ test.describe('Docs Portal, Interactive Theme Builder, and Quick Search', () => 
     await selectProduct(page, 'charts');
     await expect(page.locator('[data-hero-product="charts"]')).toBeVisible();
     await expect(page.locator('#install-pill-cmd')).toHaveText('npm i @pallattu/charts');
+    await expect(page.locator('#app-sidebar [data-doc="charts-modular-api"]')).toBeVisible();
     await expect(page.locator('#app-sidebar [data-doc="charts-axes-api"]')).toBeVisible();
     await expect(page.locator('#app-sidebar [data-doc="charts-react"]')).toBeVisible();
     await expect(page.locator('#app-sidebar [data-doc="charts-vue"]')).toBeVisible();
     await expect(page.locator('#app-sidebar [data-doc="charts-angular"]')).toBeVisible();
     await expect(page.locator('#app-sidebar [data-doc="charts-web-component"]')).toBeVisible();
+    await page.locator('#app-sidebar [data-doc="charts-modular-api"]').click();
+    await expect(page.locator('#docs-content-root h2')).toHaveText('Modular Imports & Subpaths');
+    await expect(page.locator('#docs-content-root .docs-code-block pre').first()).toContainText('@pallattu/charts/pie');
+    await expect(page.locator('#docs-content-root .docs-table').first().locator('tbody tr')).toHaveCount(23);
     await page.locator('#app-sidebar [data-doc="charts-angular"]').click();
     await expect(page.locator('#docs-content-root h2')).toHaveText('Charts in Angular');
     await expect(page.locator('#docs-content-root .docs-code-block pre').nth(1)).toContainText('@pallattu/angular/charts');

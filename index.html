@@ -2025,6 +2025,7 @@
 
             <div class="sidebar-heading" style="margin-top:12px;"><span>Documentation</span><code>Charts API</code></div>
             <button type="button" class="sidebar-item" data-doc="charts-api">Charts API Overview</button>
+            <button type="button" class="sidebar-item" data-doc="charts-modular-api">Modular Imports &amp; Subpaths</button>
             <button type="button" class="sidebar-item" data-doc="charts-series-api">Data &amp; Series</button>
             <button type="button" class="sidebar-item" data-doc="charts-axes-api">Axes, Scales &amp; Format</button>
             <button type="button" class="sidebar-item" data-doc="charts-interactivity-api">Zoom, Brush &amp; Sync</button>
@@ -2428,10 +2429,11 @@
                 <span class="hero-eyebrow">Zero Runtime Dependencies · @pallattu/charts · Native SVG Toolkit</span>
                 <h1>33 Native SVG Chart Families with Built-In Exploration</h1>
                 <p>
-                  Crisp, responsive SVG visualizations and KPI cards built from scratch. Supports LTTB downsampling for 10,000+ points, zoom/pan, brush lasso, small multiples, error bars, and pure SVG/PNG export.
+                  Crisp, responsive SVG visualizations and KPI cards built from scratch. Import all 33 families together or pick a single tree-shakeable subpath like <code>@pallattu/charts/pie</code> (~24.5 kB gzip). Supports LTTB downsampling for 10,000+ points, zoom/pan, brush lasso, small multiples, error bars, and pure SVG/PNG export.
                 </p>
                 <div class="hero-frameworks">
                   <span class="hero-fw-badge">Vanilla TS</span>
+                  <span class="hero-fw-badge">@pallattu/charts/&lt;family&gt;</span>
                   <span class="hero-fw-badge">@pallattu/react/charts</span>
                   <span class="hero-fw-badge">@pallattu/vue/charts</span>
                   <span class="hero-fw-badge">@pallattu/angular/charts</span>
@@ -2441,6 +2443,7 @@
                 <div class="hero-ctas">
                   <button type="button" class="cta-primary" data-hero-scroll="standalone-explorer">Explore Interactive Charts ↓</button>
                   <button type="button" class="cta-secondary" data-hero-doc="charts-api">Charts API Guide</button>
+                  <button type="button" class="cta-secondary" data-hero-doc="charts-modular-api">Modular Subpaths (~24.5 kB)</button>
                   <button type="button" class="cta-secondary" data-hero-scroll="standalone-dense">10K Downsample</button>
                   <a class="cta-secondary" href="https://stackblitz.com/github/jacob-git/pallattu-deck/tree/main/starters/vue" target="_blank" rel="noopener">Vue StackBlitz ↗</a>
                 </div>
@@ -2448,15 +2451,15 @@
               <div class="hero-metrics">
                 <div class="metric-chip">
                   <div class="metric-val">33 types</div>
-                  <div class="metric-lbl">Cartesian to Treemap</div>
+                  <div class="metric-lbl">All or per-family subpath</div>
+                </div>
+                <div class="metric-chip">
+                  <div class="metric-val">~24.5 kB</div>
+                  <div class="metric-lbl">Donut-only /pie gzip</div>
                 </div>
                 <div class="metric-chip">
                   <div class="metric-val">~5 ms</div>
                   <div class="metric-lbl">10K LTTB downsample</div>
-                </div>
-                <div class="metric-chip">
-                  <div class="metric-val">0 deps</div>
-                  <div class="metric-lbl">Vector SVG &amp; PNG export</div>
                 </div>
               </div>
             </div>

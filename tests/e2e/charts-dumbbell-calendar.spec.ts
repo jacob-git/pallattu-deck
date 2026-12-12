@@ -149,7 +149,7 @@ test.describe('Charts CH3: Dumbbell & Calendar Heatmap Families', () => {
     );
     await page.locator('[data-code-toggle="standalone-dumbbell"]').click();
     await expect(page.locator('#standalone-dumbbell').locator('..').locator('.card-code-panel pre')).toContainText(
-      "type: 'dumbbell'"
+      "createDumbbellChart"
     );
 
     await page.goto(`${DEV_BASE}#example/standalone-calendar-heatmap`);

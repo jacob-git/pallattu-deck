@@ -184,16 +184,15 @@ export function RevenueChart({ data }: { data: Record<string, unknown>[] }) {
       },
       {
         id: 'charts-modular-subpaths',
-        heading: 'Modular Per-Chart Imports (PallattuChartCore & Subpaths)',
+        heading: 'Modular Per-Chart Imports (Tree-Shaking)',
         paragraphs: [
-          'Import only the chart family you need from @pallattu/charts/<family> instead of bundling all 33 renderers. For example, importing @pallattu/charts/pie bundles 85.85 kB raw / 24.54 kB gzip ESM across shared core chunks compared with 430.11 kB raw / 114.05 kB gzip for the full @pallattu/charts bundle, with zero bytes from unrelated renderers or geographic presets.',
-          'Root @pallattu/charts (PallattuChart) continues to preload all 33 chart families, <canvas> mode, and facets for full backwards compatibility.',
+          'Import only the chart family you need from @pallattu/charts/<family> instead of bundling all 33 renderers. Importing @pallattu/charts/pie bundles 85.85 kB raw / 24.54 kB gzip ESM across shared core chunks vs 430.11 kB raw / 114.05 kB gzip for the full @pallattu/charts bundle (~78% smaller), with zero bytes from unrelated renderers or geographic presets.',
+          'See [Modular Imports & Subpaths](#docs/charts-modular-api) for the complete 23-subpath reference table and PallattuChartCore registry API.',
         ],
-        codeTabs: [
-          {
-            label: 'Single Chart (@pallattu/charts/pie)',
-            language: 'ts',
-            content: `import { createDonutChart } from '@pallattu/charts/pie';
+        code: {
+          label: 'Single Chart (@pallattu/charts/pie)',
+          language: 'ts',
+          content: `import { createDonutChart } from '@pallattu/charts/pie';
 
 const donut = createDonutChart(document.getElementById('donut')!, {
   xField: 'segment',
@@ -204,32 +203,137 @@ const donut = createDonutChart(document.getElementById('donut')!, {
     { segment: 'Mid-Market', revenue: 260000 },
   ],
 });`,
+        },
+      },
+    ],
+  },
+  {
+    id: 'charts-modular-api',
+    title: 'Modular Imports & Subpaths',
+    parentTitle: 'Charts API',
+    category: 'API Reference',
+    summary:
+      'Import individual chart families from @pallattu/charts/<family> (~24.5 kB gzip for donut/pie) or compose selected families with PallattuChartCore and registerChartRenderers without bundling unused renderers.',
+    keywords: [
+      'modular',
+      'subpath',
+      'tree-shaking',
+      'bundle size',
+      'PallattuChartCore',
+      'createChart',
+      'createDonutChart',
+      'createPieChart',
+      'createGaugeChart',
+      'registerChartRenderers',
+      'registerChartInterceptor',
+      'isChartTypeRegistered',
+      'getRegisteredChartTypes',
+      '@pallattu/charts/core',
+      '@pallattu/charts/pie',
+      '@pallattu/charts/cartesian',
+      '@pallattu/charts/gauge',
+    ],
+    sections: [
+      {
+        id: 'modular-subpath-quickstart',
+        heading: 'Single-Family Factories & Core Composition',
+        paragraphs: [
+          'Every chart family exposes a tree-shakeable subpath entry point containing its typed helper (such as createDonutChart or createGaugeChart) and its ChartRendererEntry array. Rollup extracts shared core modules automatically so importing two subpaths does not duplicate core code.',
+          'Root @pallattu/charts (PallattuChart) continues to preload all 33 families, <canvas> mode, and facets with full backwards compatibility.',
+        ],
+        codeTabs: [
+          {
+            label: 'Single Chart (@pallattu/charts/pie)',
+            language: 'ts',
+            content: `// 85.85 kB raw / 24.54 kB gzip ESM closure (vs 114.05 kB gzip full bundle)
+import { createDonutChart } from '@pallattu/charts/pie';
+
+const donut = createDonutChart(document.getElementById('donut')!, {
+  xField: 'segment',
+  yField: 'revenue',
+  valueFormat: 'currency',
+  showLegend: true,
+  data: [
+    { segment: 'Enterprise', revenue: 420000 },
+    { segment: 'Mid-Market', revenue: 260000 },
+    { segment: 'Self-Serve', revenue: 145000 },
+  ],
+});`,
           },
           {
             label: 'Core + Selected Renderers',
             language: 'ts',
-            content: `import { PallattuChartCore, registerChartRenderers } from '@pallattu/charts/core';
+            content: `import { PallattuChartCore } from '@pallattu/charts/core';
 import { pieChartRenderers } from '@pallattu/charts/pie';
 import { gaugeChartRenderers } from '@pallattu/charts/gauge';
 
-// Option A: Per-instance renderers (tree-shakeable, zero global state)
+// Pass only the renderers needed by this chart instance
 const chart = new PallattuChartCore(
   document.getElementById('gauge')!,
   { type: 'gauge', gauge: { value: 84, max: 100, target: 80 }, data: [] },
   { renderers: [...pieChartRenderers, ...gaugeChartRenderers] }
-);
+);`,
+          },
+          {
+            label: 'Global Registry',
+            language: 'ts',
+            content: `import { PallattuChartCore, registerChartRenderers, registerChartInterceptor } from '@pallattu/charts/core';
+import { cartesianChartRenderers } from '@pallattu/charts/cartesian';
+import { facetsChartInterceptor } from '@pallattu/charts/facets';
 
-// Option B: Register once globally for shared PallattuChartCore instances
-registerChartRenderers([...pieChartRenderers, ...gaugeChartRenderers]);`,
+// Register shared families and interceptors once at app startup
+registerChartRenderers(cartesianChartRenderers);
+registerChartInterceptor(facetsChartInterceptor);
+
+const chart = new PallattuChartCore(document.getElementById('bar')!, {
+  type: 'bar',
+  xField: 'quarter',
+  yField: 'revenue',
+  data: [{ quarter: 'Q1', revenue: 310000 }, { quarter: 'Q2', revenue: 407000 }],
+});`,
           },
         ],
+      },
+      {
+        id: 'modular-subpath-catalog',
+        heading: 'Subpath Entry Points (23 Exports)',
+        table: {
+          headers: ['Subpath', 'Chart Types / Capabilities', 'Main Exports'],
+          rows: [
+            ['@pallattu/charts', 'All 33 chart families + facets + canvas + <pallattu-chart>', 'PallattuChart, PallattuChartCore, createChart, PallattuChartElement, registerPallattuChartElement'],
+            ['@pallattu/charts/core', 'Registry-based core controller, scales, sync, state, export', 'PallattuChartCore, createChart, registerChartRenderers, registerChartInterceptor, isChartTypeRegistered, getRegisteredChartTypes, CHART_PALETTES'],
+            ['@pallattu/charts/pie', 'pie, donut', 'createPieChart, createDonutChart, pieChartRenderers'],
+            ['@pallattu/charts/kpi', 'kpi', 'createKpiCard, kpiChartRenderers'],
+            ['@pallattu/charts/cartesian', 'bar, stackedBar, normalizedStackedBar, line, area, stackedArea, normalizedStackedArea, combo', 'createBarChart, createLineChart, createAreaChart, createComboChart, cartesianChartRenderers, curve & downsample helpers'],
+            ['@pallattu/charts/horizontal-bar', 'horizontalBar, horizontalStackedBar, horizontalNormalizedStackedBar, divergingBar', 'createHorizontalBarChart, createDivergingBarChart, horizontalBarChartRenderers, computeHorizontalBarLayout'],
+            ['@pallattu/charts/scatter', 'scatter', 'createScatterChart, scatterChartRenderers, computeLinearRegression'],
+            ['@pallattu/charts/analytical', 'histogram, bubble, heatmap, waterfall, boxPlot', 'createHistogramChart, createBubbleChart, createHeatmapChart, createWaterfallChart, createBoxPlotChart, analyticalChartRenderers'],
+            ['@pallattu/charts/funnel', 'funnel', 'createFunnelChart, funnelChartRenderers, computeFunnelStages'],
+            ['@pallattu/charts/treemap', 'treemap', 'createTreemapChart, treemapChartRenderers, computeTreemapLayout'],
+            ['@pallattu/charts/bullet', 'bullet', 'createBulletChart, bulletChartRenderers, computeBulletLayout'],
+            ['@pallattu/charts/gantt', 'gantt', 'createGanttChart, ganttChartRenderers, computeGanttLayout'],
+            ['@pallattu/charts/sankey', 'sankey', 'createSankeyChart, sankeyChartRenderers, computeSankeyLayout'],
+            ['@pallattu/charts/geo', 'geoMap (with zoom/pan)', 'createGeoMapChart, geoChartRenderers, computeGeoMapLayout, geo zoom helpers'],
+            ['@pallattu/charts/gauge', 'gauge', 'createGaugeChart, gaugeChartRenderers, computeGaugeLayout'],
+            ['@pallattu/charts/radar', 'radar', 'createRadarChart, radarChartRenderers, computeRadarLayout'],
+            ['@pallattu/charts/dumbbell', 'dumbbell', 'createDumbbellChart, dumbbellChartRenderers, computeDumbbellLayout'],
+            ['@pallattu/charts/calendar', 'calendarHeatmap', 'createCalendarHeatmapChart, calendarChartRenderers, computeCalendarHeatmapLayout'],
+            ['@pallattu/charts/candlestick', 'candlestick', 'createCandlestickChart, candlestickChartRenderers, computeCandlestickLayout'],
+            ['@pallattu/charts/sunburst', 'sunburst', 'createSunburstChart, sunburstChartRenderers, computeSunburstLayout'],
+            ['@pallattu/charts/facets', 'Small-multiples facet interceptor + grid math', 'facetsChartInterceptor, computeFacetGridLayout, partitionFacetPanels'],
+            ['@pallattu/charts/canvas', 'Opt-in <canvas> interceptor + spatial index', 'canvasPlotInterceptor, shouldUseCanvasRenderer, buildSpatialIndex, selectCanvasPointsInLasso'],
+            ['@pallattu/charts/geo-presets', 'Standalone US States & ISO-2/ISO-3 world polygons', 'BUILTIN_US_STATES, BUILTIN_WORLD_COUNTRIES, BUILTIN_US_REGIONS, BUILTIN_WORLD_REGIONS'],
+          ],
+        },
+      },
+      {
+        id: 'modular-registry-api',
+        heading: 'Core Registry & Interceptor API',
         apiRows: [
-          { name: 'PallattuChartCore / createChart', type: '@pallattu/charts/core', description: 'Modular chart controller accepting config?: { renderers, interceptors }. Renders an inline status fallback if an unregistered type is requested.' },
-          { name: 'registerChartRenderers / registerChartInterceptor', type: '@pallattu/charts/core', description: 'Registers ChartRendererEntry arrays or optional interceptors (facets, canvas) globally. Use isChartTypeRegistered() and getRegisteredChartTypes() to inspect.' },
-          { name: '@pallattu/charts/pie, /kpi, /cartesian, /horizontal-bar, /scatter, /analytical', type: 'family subpaths', description: 'Core chart families plus typed helpers (createPieChart, createDonutChart, createKpiCard, createBarChart, createLineChart, createAreaChart, createComboChart, createHorizontalBarChart, createDivergingBarChart, createScatterChart, createHistogramChart, createBubbleChart, createHeatmapChart, createWaterfallChart, createBoxPlotChart).' },
-          { name: '@pallattu/charts/funnel, /treemap, /bullet, /gantt, /sankey, /geo', type: 'specialized subpaths', description: 'Specialized and spatial families plus pure layout helpers (computeFunnelStages, computeTreemapLayout, computeBulletLayout, computeGanttLayout, computeSankeyLayout, computeGeoMapLayout).' },
-          { name: '@pallattu/charts/gauge, /radar, /dumbbell, /calendar, /candlestick, /sunburst', type: 'extended subpaths', description: 'Extended analytical families plus typed factories and pure geometry/stats functions.' },
-          { name: '@pallattu/charts/facets, /canvas, /geo-presets', type: 'capability subpaths', description: 'Opt-in facetsChartInterceptor, canvasPlotInterceptor + spatial math, and standalone US States / World Countries polygons.' },
+          { name: 'PallattuChartCore / createChart', type: '@pallattu/charts/core', description: 'Modular chart controller accepting config?: { renderers, interceptors }. Renders an accessible status fallback (data-pc-unregistered-type) when an unregistered ChartType is requested.' },
+          { name: 'registerChartRenderers(entries)', type: '@pallattu/charts/core', description: 'Registers ChartRendererEntry objects globally for shared PallattuChartCore instances.' },
+          { name: 'registerChartInterceptor(interceptor)', type: '@pallattu/charts/core', description: 'Registers priority-ordered render interceptors such as facetsChartInterceptor or canvasPlotInterceptor.' },
+          { name: 'isChartTypeRegistered / getRegisteredChartTypes', type: '@pallattu/charts/core', description: 'Inspects which ChartType renderers are currently registered in the global registry.' },
         ],
       },
     ],

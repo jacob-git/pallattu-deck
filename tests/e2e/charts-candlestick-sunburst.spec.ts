@@ -134,7 +134,7 @@ test.describe('Charts CH4: Candlestick / OHLC & Sunburst Families', () => {
     );
     await page.locator('[data-code-toggle="standalone-candlestick"]').click();
     await expect(page.locator('#standalone-candlestick').locator('..').locator('.card-code-panel pre')).toContainText(
-      "type: 'candlestick'"
+      "createCandlestickChart"
     );
 
     await page.goto(`${DEV_BASE}#example/standalone-sunburst`);
