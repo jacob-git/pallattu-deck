@@ -61,6 +61,8 @@ Pass new `data` when your React state changes. The wrapper updates and cleans up
 
 ## Quick Start
 
+Importing from the specific `@pallattu/charts/<family>` subpath is the recommended path for standalone charts so your app only bundles the chart family it uses. Use `PallattuChart` from `@pallattu/charts` only when an application renders arbitrary chart types dynamically.
+
 Give the chart a container with a height.
 
 ```html
@@ -68,10 +70,10 @@ Give the chart a container with a height.
 ```
 
 ```ts
-import { PallattuChart, CHART_PALETTES, type ChartOptions } from '@pallattu/charts';
+import { createBarChart, type ChartOptions } from '@pallattu/charts/cartesian';
+import { CHART_PALETTES } from '@pallattu/charts/core';
 
-const options: ChartOptions = {
-  type: 'stackedBar',
+const baseOptions: Omit<ChartOptions, 'type'> = {
   xField: 'month',
   series: [
     { key: 'platform', label: 'Platform' },
@@ -90,13 +92,17 @@ const options: ChartOptions = {
   },
 };
 
-const chart = new PallattuChart(document.querySelector('#chart')!, options);
+// Direct subpath import bundles only the cartesian chart family (use PallattuChart from '@pallattu/charts' for all 33 families).
+const chart = createBarChart(document.querySelector('#chart')!, {
+  ...baseOptions,
+  type: 'stackedBar',
+});
 ```
 
 Call `update()` to replace the chart options. Export the current chart as SVG or PNG and call `destroy()` when the host removes it.
 
 ```ts
-chart.update({ ...options, type: 'horizontalBar' });
+chart.update({ ...baseOptions, type: 'line' });
 const svgMarkup = chart.exportSvg();
 chart.downloadSvg('sales.svg');
 await chart.downloadPng('sales.png');
@@ -108,7 +114,7 @@ chart.destroy();
 Consumers who only need one chart family (such as a donut chart or KPI card) do not need to bundle all 33 renderers. Import from the chart family's subpath (`@pallattu/charts/pie`, `@pallattu/charts/gauge`, `@pallattu/charts/cartesian`, and so on) or compose selected families with `PallattuChartCore` from `@pallattu/charts/core`:
 
 ```ts
-// 1. Single-chart subpath factory (~24.54 kB gzip vs ~114.05 kB gzip for the full 33-chart ESM bundle)
+// 1. Single-chart subpath factory (~24.09 kB gzip vs ~140.44 kB gzip for the full 33-chart ESM bundle with shared chunks)
 import { createDonutChart } from '@pallattu/charts/pie';
 
 const donut = createDonutChart(document.querySelector('#donut')!, {

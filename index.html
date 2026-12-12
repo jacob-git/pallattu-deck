@@ -3841,14 +3841,14 @@
         <div class="standalone-grid">
           <div class="demo-card">
             <div class="demo-card-header">
-              <h2>Stacked Bar Chart (@pallattu/charts)</h2>
+              <h2>Stacked Bar Chart (@pallattu/charts/cartesian)</h2>
               <span class="badge">stackedBar</span>
             </div>
             <div id="standalone-stacked" class="demo-chart-box"></div>
           </div>
           <div class="demo-card">
             <div class="demo-card-header">
-              <h2>Horizontal Bar Chart (@pallattu/charts)</h2>
+              <h2>Horizontal Bar Chart (@pallattu/charts/horizontal-bar)</h2>
               <span class="badge">horizontalBar</span>
             </div>
             <div id="standalone-horizontal" class="demo-chart-box"></div>
@@ -3894,7 +3894,7 @@
           </div>
           <div class="demo-card">
             <div class="demo-card-header">
-              <h2>Donut Chart (@pallattu/charts)</h2>
+              <h2>Donut Chart (@pallattu/charts/pie)</h2>
               <span class="badge">donut</span>
             </div>
             <div id="standalone-donut" class="demo-chart-box"></div>
@@ -3917,7 +3917,7 @@
           </div>
           <div class="demo-card">
             <div class="demo-card-header">
-              <h2>Bar Chart (@pallattu/charts)</h2>
+              <h2>Bar Chart (@pallattu/charts/cartesian)</h2>
               <span class="badge">bar</span>
             </div>
             <p class="demo-card-subtitle">Category comparison with dynamic Y-axis margins, currency formatting, and keyboard selection.</p>
@@ -3925,7 +3925,7 @@
           </div>
           <div class="demo-card">
             <div class="demo-card-header">
-              <h2>Area Chart (@pallattu/charts)</h2>
+              <h2>Area Chart (@pallattu/charts/cartesian)</h2>
               <span class="badge">area</span>
             </div>
             <p class="demo-card-subtitle">Filled time-series trend with crosshair hover and smooth responsive SVG scaling.</p>
@@ -3933,7 +3933,7 @@
           </div>
           <div class="demo-card">
             <div class="demo-card-header">
-              <h2>Pie Chart (@pallattu/charts)</h2>
+              <h2>Pie Chart (@pallattu/charts/pie)</h2>
               <span class="badge">pie</span>
             </div>
             <p class="demo-card-subtitle">Part-to-whole breakdown with interactive slice selection and accessible SVG labels.</p>
@@ -3941,7 +3941,7 @@
           </div>
           <div class="demo-card">
             <div class="demo-card-header">
-              <h2>KPI Metric Card (@pallattu/charts)</h2>
+              <h2>KPI Metric Card (@pallattu/charts/kpi)</h2>
               <span class="badge">kpi</span>
             </div>
             <p class="demo-card-subtitle">Standalone headline metric with formatted value, label, and supporting delta subtext.</p>
@@ -3954,10 +3954,10 @@
             <span>Standalone @pallattu/charts Quick-Start Snippet</span>
             <span class="badge">Zero studio CSS</span>
           </summary>
-          <pre>import { PallattuChart } from '@pallattu/charts';
+          <pre>// Direct subpath import bundles only core + cartesian; use PallattuChart from '@pallattu/charts' for all 33 families.
+import { createComboChart } from '@pallattu/charts/cartesian';
 
-const chart = new PallattuChart(document.querySelector('#chart')!, {
-  type: 'combo',
+const chart = createComboChart(document.querySelector('#chart')!, {
   xField: 'date',
   xAxis: { type: 'time', timeZone: 'UTC' },
   yAxis: { title: 'Revenue', valueFormat: 'currency' },

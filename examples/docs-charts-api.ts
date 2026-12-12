@@ -60,11 +60,30 @@ export const CHARTS_API_PAGES: DocPage[] = [
         id: 'charts-quickstart',
         heading: 'Mounting a Chart (TypeScript & React)',
         paragraphs: [
-          'Install @pallattu/charts standalone with zero runtime dependencies, or use @pallattu/react/charts to mount charts in React without installing Table or Studio.',
+          'Install @pallattu/charts standalone with zero runtime dependencies, or use @pallattu/react/charts to mount charts in React without installing Table or Studio. Importing the specific @pallattu/charts/<family> subpath (such as @pallattu/charts/cartesian or @pallattu/charts/pie) is the recommended default so apps only bundle the chart family they use. Reserve PallattuChart from @pallattu/charts for dynamic multi-chart builders that need all 33 chart families.',
         ],
         codeTabs: [
           {
-            label: 'TypeScript',
+            label: 'TypeScript (Recommended: Single Chart)',
+            language: 'ts',
+            content: `// Imports only the cartesian family instead of all 33 chart renderers.
+import { createBarChart } from '@pallattu/charts/cartesian';
+
+const chart = createBarChart(document.getElementById('chart')!, {
+  xField: 'quarter',
+  yField: 'revenue',
+  valueFormat: 'currency',
+  interactiveZoom: true,
+  data: [
+    { quarter: 'Q1', revenue: 310000 },
+    { quarter: 'Q2', revenue: 407000 },
+    { quarter: 'Q3', revenue: 474000 },
+    { quarter: 'Q4', revenue: 571000 },
+  ],
+});`,
+          },
+          {
+            label: 'TypeScript (All 33 Charts)',
             language: 'ts',
             content: `import { PallattuChart } from '@pallattu/charts';
 
@@ -130,41 +149,41 @@ export function RevenueChart({ data }: { data: Record<string, unknown>[] }) {
         id: 'chart-types',
         heading: 'Supported Chart Types (33 Families)',
         table: {
-          headers: ['ChartType', 'Required Fields', 'Where Demonstrated'],
+          headers: ['ChartType', 'Direct Import', 'Required Fields', 'Where Demonstrated'],
           rows: [
-            ['bar', 'xField, yField', '[Bar Chart](#example/standalone-bar) & Studio'],
-            ['stackedBar', 'xField, series[]', '[Stacked Bar](#example/standalone-stacked)'],
-            ['normalizedStackedBar', 'xField, series[] (supports +/-)', '[Normalized Stack (+/-)](#example/standalone-normalized)'],
-            ['horizontalBar', 'xField, yField', '[Horizontal Bar](#example/standalone-horizontal)'],
-            ['horizontalStackedBar', 'xField, series[]', '[Horizontal Stacked](#example/standalone-horizontal-stacked) & Studio'],
-            ['horizontalNormalizedStackedBar', 'xField, series[] (100% normalized)', '[Horizontal Stacked](#example/standalone-horizontal-stacked) & Studio'],
-            ['divergingBar', 'xField, series[], optional divergingBar', '[Diverging Bar](#example/standalone-diverging-bar) & Studio'],
-            ['line', 'xField, yField or series[]', '[Line 10K Downsampling](#example/standalone-dense)'],
-            ['area', 'xField, yField or series[]', '[Area Chart](#example/standalone-area)'],
-            ['stackedArea', 'xField, series[]', '[Stacked Area](#example/standalone-stacked-area) & Studio'],
-            ['normalizedStackedArea', 'xField, series[] (0% safe when month total is 0)', '[100% Stacked Area](#example/standalone-stacked-area) & Studio'],
-            ['combo', 'xField, series[] (bar/line/area + yAxis)', '[Combo & Linked Sync](#example/standalone-explorer)'],
-            ['pie', 'xField, yField', '[Pie Chart](#example/standalone-pie)'],
-            ['donut', 'xField, yField', '[Donut Chart](#example/standalone-donut)'],
-            ['scatter', 'xField (numeric), yField', '[Scatter + Trendline](#example/standalone-scatter)'],
-            ['histogram', 'yField (or xField), optional bins', '[Histogram](#example/standalone-histogram)'],
-            ['bubble', 'xField, yField, sizeField', '[Bubble Chart](#example/standalone-bubble)'],
-            ['heatmap', 'xField, yField, valueField', '[Heatmap](#example/standalone-heatmap)'],
-            ['waterfall', 'xField, yField, optional totalField', '[Waterfall](#example/standalone-waterfall)'],
-            ['boxPlot', 'xField (group), yField (numeric)', '[Box Plot](#example/standalone-boxplot)'],
-            ['funnel', 'xField (stage), optional yField, funnel', '[Conversion Funnel](#example/standalone-funnel) & Studio'],
-            ['treemap', 'treemap.hierarchyFields, sizeField, optional colorField', '[Product Treemap](#example/standalone-treemap) & Studio'],
-            ['bullet', 'xField, yField, bullet.targetField, bullet.bands', '[Regional Bullet](#example/standalone-bullet) & Studio'],
-            ['gantt', 'xField, gantt.startField, gantt.endField, optional progressField/groupField/milestoneField', '[Gantt Timeline](#example/standalone-gantt) & Studio'],
-            ['sankey', 'sankey.sourceField, sankey.targetField, sankey.valueField', '[Sankey Flow](#example/standalone-sankey) & Studio'],
-            ['geoMap', 'geoMap (choropleth regionField/valueField or points latField/lonField)', '[Geographic Map](#example/standalone-geo-map) & Studio'],
-            ['gauge', 'yField or gauge.value, optional target, min/max, startAngle/endAngle, bands', '[Gauge Chart](#example/standalone-gauge) & Studio'],
-            ['radar', 'xField (spoke axis), series[]', '[Radar Chart](#example/standalone-radar) & Studio'],
-            ['dumbbell', 'xField, dumbbell.startField/endField (or 2 series)', '[Dumbbell & Range Bar](#example/standalone-dumbbell) & Studio'],
-            ['calendarHeatmap', 'calendarHeatmap.dateField/valueField (or xField, yField)', '[Calendar Heatmap](#example/standalone-calendar-heatmap) & Studio'],
-            ['candlestick', 'xField, candlestick (openField, highField, lowField, closeField)', '[Candlestick & OHLC](#example/standalone-candlestick) & Studio'],
-            ['sunburst', 'sunburst.hierarchyFields, sizeField', '[Sunburst Hierarchy](#example/standalone-sunburst) & Studio'],
-            ['kpi', 'yField, kpiLabel, kpiSubtext', '[KPI Card](#example/standalone-kpi) & Studio'],
+            ['bar', 'createBarChart (@pallattu/charts/cartesian)', 'xField, yField', '[Bar Chart](#example/standalone-bar) & Studio'],
+            ['stackedBar', "createBarChart (@pallattu/charts/cartesian, type: 'stackedBar')", 'xField, series[]', '[Stacked Bar](#example/standalone-stacked)'],
+            ['normalizedStackedBar', "createBarChart (@pallattu/charts/cartesian, type: 'normalizedStackedBar')", 'xField, series[] (supports +/-)', '[Normalized Stack (+/-)](#example/standalone-normalized)'],
+            ['horizontalBar', 'createHorizontalBarChart (@pallattu/charts/horizontal-bar)', 'xField, yField', '[Horizontal Bar](#example/standalone-horizontal)'],
+            ['horizontalStackedBar', "createHorizontalBarChart (@pallattu/charts/horizontal-bar, type: 'horizontalStackedBar')", 'xField, series[]', '[Horizontal Stacked](#example/standalone-horizontal-stacked) & Studio'],
+            ['horizontalNormalizedStackedBar', "createHorizontalBarChart (@pallattu/charts/horizontal-bar, type: 'horizontalNormalizedStackedBar')", 'xField, series[] (100% normalized)', '[Horizontal Stacked](#example/standalone-horizontal-stacked) & Studio'],
+            ['divergingBar', 'createDivergingBarChart (@pallattu/charts/horizontal-bar)', 'xField, series[], optional divergingBar', '[Diverging Bar](#example/standalone-diverging-bar) & Studio'],
+            ['line', 'createLineChart (@pallattu/charts/cartesian)', 'xField, yField or series[]', '[Line 10K Downsampling](#example/standalone-dense)'],
+            ['area', 'createAreaChart (@pallattu/charts/cartesian)', 'xField, yField or series[]', '[Area Chart](#example/standalone-area)'],
+            ['stackedArea', "createAreaChart (@pallattu/charts/cartesian, type: 'stackedArea')", 'xField, series[]', '[Stacked Area](#example/standalone-stacked-area) & Studio'],
+            ['normalizedStackedArea', "createAreaChart (@pallattu/charts/cartesian, type: 'normalizedStackedArea')", 'xField, series[] (0% safe when month total is 0)', '[100% Stacked Area](#example/standalone-stacked-area) & Studio'],
+            ['combo', 'createComboChart (@pallattu/charts/cartesian)', 'xField, series[] (bar/line/area + yAxis)', '[Combo & Linked Sync](#example/standalone-explorer)'],
+            ['pie', 'createPieChart (@pallattu/charts/pie)', 'xField, yField', '[Pie Chart](#example/standalone-pie)'],
+            ['donut', 'createDonutChart (@pallattu/charts/pie)', 'xField, yField', '[Donut Chart](#example/standalone-donut)'],
+            ['scatter', 'createScatterChart (@pallattu/charts/scatter)', 'xField (numeric), yField', '[Scatter + Trendline](#example/standalone-scatter)'],
+            ['histogram', 'createHistogramChart (@pallattu/charts/analytical)', 'yField (or xField), optional bins', '[Histogram](#example/standalone-histogram)'],
+            ['bubble', 'createBubbleChart (@pallattu/charts/analytical)', 'xField, yField, sizeField', '[Bubble Chart](#example/standalone-bubble)'],
+            ['heatmap', 'createHeatmapChart (@pallattu/charts/analytical)', 'xField, yField, valueField', '[Heatmap](#example/standalone-heatmap)'],
+            ['waterfall', 'createWaterfallChart (@pallattu/charts/analytical)', 'xField, yField, optional totalField', '[Waterfall](#example/standalone-waterfall)'],
+            ['boxPlot', 'createBoxPlotChart (@pallattu/charts/analytical)', 'xField (group), yField (numeric)', '[Box Plot](#example/standalone-boxplot)'],
+            ['funnel', 'createFunnelChart (@pallattu/charts/funnel)', 'xField (stage), optional yField, funnel', '[Conversion Funnel](#example/standalone-funnel) & Studio'],
+            ['treemap', 'createTreemapChart (@pallattu/charts/treemap)', 'treemap.hierarchyFields, sizeField, optional colorField', '[Product Treemap](#example/standalone-treemap) & Studio'],
+            ['bullet', 'createBulletChart (@pallattu/charts/bullet)', 'xField, yField, bullet.targetField, bullet.bands', '[Regional Bullet](#example/standalone-bullet) & Studio'],
+            ['gantt', 'createGanttChart (@pallattu/charts/gantt)', 'xField, gantt.startField, gantt.endField, optional progressField/groupField/milestoneField', '[Gantt Timeline](#example/standalone-gantt) & Studio'],
+            ['sankey', 'createSankeyChart (@pallattu/charts/sankey)', 'sankey.sourceField, sankey.targetField, sankey.valueField', '[Sankey Flow](#example/standalone-sankey) & Studio'],
+            ['geoMap', 'createGeoMapChart (@pallattu/charts/geo)', 'geoMap (choropleth regionField/valueField or points latField/lonField)', '[Geographic Map](#example/standalone-geo-map) & Studio'],
+            ['gauge', 'createGaugeChart (@pallattu/charts/gauge)', 'yField or gauge.value, optional target, min/max, startAngle/endAngle, bands', '[Gauge Chart](#example/standalone-gauge) & Studio'],
+            ['radar', 'createRadarChart (@pallattu/charts/radar)', 'xField (spoke axis), series[]', '[Radar Chart](#example/standalone-radar) & Studio'],
+            ['dumbbell', 'createDumbbellChart (@pallattu/charts/dumbbell)', 'xField, dumbbell.startField/endField (or 2 series)', '[Dumbbell & Range Bar](#example/standalone-dumbbell) & Studio'],
+            ['calendarHeatmap', 'createCalendarHeatmapChart (@pallattu/charts/calendar)', 'calendarHeatmap.dateField/valueField (or xField, yField)', '[Calendar Heatmap](#example/standalone-calendar-heatmap) & Studio'],
+            ['candlestick', 'createCandlestickChart (@pallattu/charts/candlestick)', 'xField, candlestick (openField, highField, lowField, closeField)', '[Candlestick & OHLC](#example/standalone-candlestick) & Studio'],
+            ['sunburst', 'createSunburstChart (@pallattu/charts/sunburst)', 'sunburst.hierarchyFields, sizeField', '[Sunburst Hierarchy](#example/standalone-sunburst) & Studio'],
+            ['kpi', 'createKpiCard (@pallattu/charts/kpi)', 'yField, kpiLabel, kpiSubtext', '[KPI Card](#example/standalone-kpi) & Studio'],
           ],
         },
       },
@@ -186,7 +205,7 @@ export function RevenueChart({ data }: { data: Record<string, unknown>[] }) {
         id: 'charts-modular-subpaths',
         heading: 'Modular Per-Chart Imports (Tree-Shaking)',
         paragraphs: [
-          'Import only the chart family you need from @pallattu/charts/<family> instead of bundling all 33 renderers. Importing @pallattu/charts/pie bundles 85.85 kB raw / 24.54 kB gzip ESM across shared core chunks vs 430.11 kB raw / 114.05 kB gzip for the full @pallattu/charts bundle (~78% smaller), with zero bytes from unrelated renderers or geographic presets.',
+          'Import only the chart family you need from @pallattu/charts/<family> instead of bundling all 33 renderers. Importing @pallattu/charts/pie bundles 84.12 kB raw / 24.09 kB gzip ESM across shared core chunks vs 442.56 kB raw / 140.44 kB gzip for the full @pallattu/charts bundle (~83% smaller), with zero bytes from unrelated renderers or geographic presets.',
           'See [Modular Imports & Subpaths](#docs/charts-modular-api) for the complete 23-subpath reference table and PallattuChartCore registry API.',
         ],
         code: {
@@ -213,7 +232,7 @@ const donut = createDonutChart(document.getElementById('donut')!, {
     parentTitle: 'Charts API',
     category: 'API Reference',
     summary:
-      'Import individual chart families from @pallattu/charts/<family> (~24.5 kB gzip for donut/pie) or compose selected families with PallattuChartCore and registerChartRenderers without bundling unused renderers.',
+      'Import individual chart families from @pallattu/charts/<family> (~24.1 kB gzip for donut/pie) or compose selected families with PallattuChartCore and registerChartRenderers without bundling unused renderers.',
     keywords: [
       'modular',
       'subpath',
@@ -245,7 +264,7 @@ const donut = createDonutChart(document.getElementById('donut')!, {
           {
             label: 'Single Chart (@pallattu/charts/pie)',
             language: 'ts',
-            content: `// 85.85 kB raw / 24.54 kB gzip ESM closure (vs 114.05 kB gzip full bundle)
+            content: `// 84.12 kB raw / 24.09 kB gzip ESM closure (vs 140.44 kB gzip full bundle)
 import { createDonutChart } from '@pallattu/charts/pie';
 
 const donut = createDonutChart(document.getElementById('donut')!, {
@@ -374,8 +393,9 @@ const chart = new PallattuChartCore(document.getElementById('bar')!, {
         code: {
           label: 'TypeScript',
           language: 'ts',
-          content: `const chart = new PallattuChart(container, {
-  type: 'combo',
+          content: `import { createComboChart } from '@pallattu/charts/cartesian';
+
+const chart = createComboChart(container, {
   xField: 'month',
   data: monthlyMetrics,
   series: [
@@ -396,8 +416,9 @@ const chart = new PallattuChartCore(document.getElementById('bar')!, {
         code: {
           label: 'TypeScript',
           language: 'ts',
-          content: `const chart = new PallattuChart(container, {
-  type: 'line',
+          content: `import { createLineChart } from '@pallattu/charts/cartesian';
+
+const chart = createLineChart(container, {
   xField: 'month',
   valueFormat: 'currency',
   data: actualsVsForecast,
@@ -420,28 +441,35 @@ const chart = new PallattuChartCore(document.getElementById('bar')!, {
         code: {
             label: 'TypeScript',
             language: 'ts',
-            content: `const chart = new PallattuChart(container, {
-  type: 'line',
-  xField: 'month',
-  valueFormat: 'currency',
-  showLegend: true,
-  crosshair: true,
-  sharedTooltip: true,
-  interactiveZoom: true,
-  facet: {
-    field: 'region',
-    values: ['North America', 'EMEA', 'APAC', 'LATAM'],
-    columns: 2,
-    yScale: 'shared',
-    xScale: 'shared',
-    emptyMessage: 'No regional bookings yet',
+            content: `import { createChart, cartesianChartRenderers } from '@pallattu/charts/cartesian';
+import { facetsChartInterceptor } from '@pallattu/charts/facets';
+
+const chart = createChart(
+  container,
+  {
+    type: 'line',
+    xField: 'month',
+    valueFormat: 'currency',
+    showLegend: true,
+    crosshair: true,
+    sharedTooltip: true,
+    interactiveZoom: true,
+    facet: {
+      field: 'region',
+      values: ['North America', 'EMEA', 'APAC', 'LATAM'],
+      columns: 2,
+      yScale: 'shared',
+      xScale: 'shared',
+      emptyMessage: 'No regional bookings yet',
+    },
+    series: [
+      { key: 'revenue', label: 'Actual Revenue', lineStyle: 'solid', marker: 'circle' },
+      { key: 'target', label: 'Target Plan', lineStyle: 'dashed', marker: { shape: 'diamond', hollow: true } },
+    ],
+    data: regionalMonthlyRows,
   },
-  series: [
-    { key: 'revenue', label: 'Actual Revenue', lineStyle: 'solid', marker: 'circle' },
-    { key: 'target', label: 'Target Plan', lineStyle: 'dashed', marker: { shape: 'diamond', hollow: true } },
-  ],
-          data: regionalMonthlyRows,
-});`,
+  { renderers: cartesianChartRenderers, interceptors: [facetsChartInterceptor] }
+);`,
           },
         },
         {
@@ -454,8 +482,9 @@ const chart = new PallattuChartCore(document.getElementById('bar')!, {
           code: {
             label: 'TypeScript',
             language: 'ts',
-            content: `const chart = new PallattuChart(container, {
-  type: 'combo',
+            content: `import { createComboChart } from '@pallattu/charts/cartesian';
+
+const chart = createComboChart(container, {
   xField: 'month',
   valueFormat: 'currency',
   series: [
@@ -565,8 +594,9 @@ const chart = new PallattuChartCore(document.getElementById('bar')!, {
         code: {
           label: 'TypeScript',
           language: 'ts',
-          content: `const chart = new PallattuChart(container, {
-  type: 'line',
+          content: `import { createLineChart } from '@pallattu/charts/cartesian';
+
+const chart = createLineChart(container, {
   xField: 'timestamp',
   yField: 'latencyMs',
   data: telemetryPoints,
@@ -643,9 +673,10 @@ const chart = new PallattuChartCore(document.getElementById('bar')!, {
         code: {
           label: 'TypeScript',
           language: 'ts',
-          content: `import { PallattuChart, createChartTableSyncAdapter } from '@pallattu/charts';
+          content: `import { createChartTableSyncAdapter, type PallattuChartCore } from '@pallattu/charts/core';
+import { createLineChart } from '@pallattu/charts/cartesian';
 
-let chart!: PallattuChart;
+let chart!: PallattuChartCore;
 const sync = createChartTableSyncAdapter({
   applyTableFilter(field, value) {
     table.setColumnFilter(field, value == null ? null : { type: 'set', values: [String(value)] });
@@ -658,8 +689,7 @@ const sync = createChartTableSyncAdapter({
   },
 });
 
-chart = new PallattuChart(container, {
-  type: 'line',
+chart = createLineChart(container, {
   xField: 'date',
   yField: 'orders',
   data: denseSeries,
@@ -684,8 +714,9 @@ chart = new PallattuChart(container, {
         code: {
           label: 'TypeScript',
           language: 'ts',
-          content: `const scatter = new PallattuChart(container, {
-  type: 'scatter',
+          content: `import { createScatterChart } from '@pallattu/charts/scatter';
+
+const scatter = createScatterChart(container, {
   xField: 'cycleDays',
   yField: 'dealValue',
   valueFormat: 'currency',
@@ -708,8 +739,9 @@ chart = new PallattuChart(container, {
         code: {
           label: 'TypeScript',
           language: 'ts',
-          content: `const telemetry = new PallattuChart(container, {
-  type: 'line',
+          content: `import { createLineChart } from '@pallattu/charts/cartesian';
+
+const telemetry = createLineChart(container, {
   xField: 'ts',
   xAxis: { type: 'time' },
   yAxis: { min: 0, max: 120 },
@@ -786,8 +818,9 @@ const patchResult = telemetry.patchLatestPoint({ latencyMs: 59 }, { matchX: ts }
         code: {
           label: 'TypeScript',
           language: 'ts',
-          content: `const chart = new PallattuChart(container, {
-  type: 'line',
+          content: `import { createLineChart } from '@pallattu/charts/cartesian';
+
+const chart = createLineChart(container, {
   xField: 'month',
   yField: 'returnRate',
   data: monthlyReturns,

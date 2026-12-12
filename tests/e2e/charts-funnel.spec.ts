@@ -259,7 +259,8 @@ test.describe('Charts: Funnel chart across standalone, Studio, and playground', 
     // </> Code drawer TypeScript + React tabs
     await page.locator('[data-code-toggle="standalone-funnel"]').click();
     const card = chartBox.locator('..');
-    await expect(card.locator('.card-code-panel pre')).toContainText("type: 'funnel'");
+    await expect(card.locator('.card-code-panel pre')).toContainText('@pallattu/charts/funnel');
+    await expect(card.locator('.card-code-panel pre')).toContainText('createFunnelChart');
     await card.locator('.card-code-tab', { hasText: 'React' }).click();
     await expect(card.locator('.card-code-panel pre')).toContainText('@pallattu/react/charts');
 

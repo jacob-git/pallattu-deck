@@ -86,16 +86,35 @@ function resolveMatchingRowIndex(
   return sourceMap.get(row) ?? fallbackIdx;
 }
 
-function countLoadedSelectableNonExcluded(rt: TableRuntime): number {
-  if (!rt.remoteModel) return 0;
-  let count = 0;
+function collectRemoteAllMatchingSelectedRows(rt: TableRuntime): TableRow[] {
+  if (!rt.remoteModel) return [];
+  const selected: TableRow[] = [];
+  const seenKeys = new Set<string>();
   for (const entry of getTableRemoteLoadedEntries(rt)) {
+    const rk = getTableRowKey(rt.options, entry.row, entry.index);
+    if (seenKeys.has(rk)) continue;
+    seenKeys.add(rk);
     if (!isTableRowSelectable(rt, entry.row, entry.index)) continue;
-    if (!rt.excludedRowKeys.has(getTableRowKey(rt.options, entry.row, entry.index))) {
-      count += 1;
+    if (!rt.excludedRowKeys.has(rk)) {
+      selected.push(entry.row);
     }
   }
-  return count;
+  if (rt.remoteModel.isGrouped()) {
+    for (const entry of rt.remoteModel.getLoadedRowEntries()) {
+      const rk = getTableRowKey(rt.options, entry.row, entry.index);
+      if (seenKeys.has(rk)) continue;
+      seenKeys.add(rk);
+      if (!isTableRowSelectable(rt, entry.row, entry.index)) continue;
+      if (!rt.excludedRowKeys.has(rk)) {
+        selected.push(entry.row);
+      }
+    }
+  }
+  return selected;
+}
+
+function countLoadedSelectableNonExcluded(rt: TableRuntime): number {
+  return collectRemoteAllMatchingSelectedRows(rt).length;
 }
 
 export function enforceTableSelectionRules(rt: TableRuntime): void {
@@ -479,28 +498,7 @@ export function getTableSelectedRows(rt: TableRuntime, enforce = true): TableRow
   if (!rt.options.selectable) return [];
   if (rt.selectionMode === 'allMatching') {
     if (rt.remoteModel) {
-      const selected: TableRow[] = [];
-      const seenKeys = new Set<string>();
-      for (const entry of getTableRemoteLoadedEntries(rt)) {
-        if (!isTableRowSelectable(rt, entry.row, entry.index)) continue;
-        const rk = getTableRowKey(rt.options, entry.row, entry.index);
-        if (!rt.excludedRowKeys.has(rk)) {
-          selected.push(entry.row);
-          seenKeys.add(rk);
-        }
-      }
-      if (rt.remoteModel.isGrouped()) {
-        for (const entry of rt.remoteModel.getLoadedRowEntries()) {
-          const rk = getTableRowKey(rt.options, entry.row, entry.index);
-          if (seenKeys.has(rk)) continue;
-          if (!isTableRowSelectable(rt, entry.row, entry.index)) continue;
-          if (!rt.excludedRowKeys.has(rk)) {
-            selected.push(entry.row);
-            seenKeys.add(rk);
-          }
-        }
-      }
-      return selected;
+      return collectRemoteAllMatchingSelectedRows(rt);
     }
     const sourceMap = buildLocalSourceIndexMap(rt);
     return rt.processedRows.filter((row, idx) => {
@@ -514,20 +512,22 @@ export function getTableSelectedRows(rt: TableRuntime, enforce = true): TableRow
     const selected: TableRow[] = [];
     const seenKeys = new Set<string>();
     for (const entry of getTableRemoteLoadedEntries(rt)) {
-      if (!isTableRowSelectable(rt, entry.row, entry.index)) continue;
       const rk = getTableRowKey(rt.options, entry.row, entry.index);
+      if (seenKeys.has(rk)) continue;
+      seenKeys.add(rk);
+      if (!isTableRowSelectable(rt, entry.row, entry.index)) continue;
       if (rt.selectedRowKeys.has(rk)) {
         selected.push(entry.row);
-        seenKeys.add(rk);
       }
     }
     if (rt.remoteModel.isGrouped() && selected.length < rt.selectedRowKeys.size) {
       for (const entry of rt.remoteModel.getLoadedRowEntries()) {
         const rk = getTableRowKey(rt.options, entry.row, entry.index);
         if (seenKeys.has(rk)) continue;
+        seenKeys.add(rk);
+        if (!isTableRowSelectable(rt, entry.row, entry.index)) continue;
         if (rt.selectedRowKeys.has(rk)) {
           selected.push(entry.row);
-          seenKeys.add(rk);
         }
       }
     }

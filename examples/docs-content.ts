@@ -102,7 +102,7 @@ const table = new PallattuTable(document.getElementById('grid')!, {
         ],
         codeTabs: [
           {
-            label: 'Single Chart Subpath (~24.5 kB gz)',
+            label: 'Recommended: Single Chart (~24.1 kB gz)',
             language: 'ts',
             content: `import { createDonutChart } from '@pallattu/charts/pie';
 

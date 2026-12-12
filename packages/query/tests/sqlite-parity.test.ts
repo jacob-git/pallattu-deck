@@ -8,6 +8,7 @@ import {
   type QueryFieldSchema,
   type QueryNode,
 } from '../src/index.js';
+import { foldQueryCase } from '../src/text-fold.js';
 
 interface TestRow extends Record<string, unknown> {
   id: number;
@@ -303,50 +304,101 @@ describe('@pallattu/query JS evaluator vs SQLite parity', () => {
 
     try {
       const sampleRows: Array<{ id: number; ch: string }> = [];
+      const jsIdsByFolded = new Map<string, number[]>();
+      const queryValues = new Set<string>();
       let nextId = 1;
-      for (const pair of [
-        ['A', 'a'],
-        ['É', 'é'],
-        ['ẞ', 'ß'],
-        ['Σ', 'σ'],
-        ['ς', 'σ'],
-        ['K', 'k'],
-        ['İ', 'i\u0307'],
-        ['Ω', 'ω'],
-        ['Å', 'å'],
-        ['𐐀', '𐐨'],
-      ]) {
-        const upId = nextId++;
-        const lowId = nextId++;
-        sampleRows.push({ id: upId, ch: pair[0]! }, { id: lowId, ch: pair[1]! });
-        insert.run(upId, pair[0]!);
-        insert.run(lowId, pair[1]!);
-      }
 
-      for (const row of sampleRows) {
-        for (const queryVal of [row.ch, row.ch.toLowerCase(), row.ch.toUpperCase()]) {
-          const ast: QueryAst = {
-            schemaVersion: QUERY_SCHEMA_VERSION,
-            root: {
-              id: 'root',
-              kind: 'group',
-              combinator: 'and',
-              children: [{ id: 'r1', kind: 'rule', field: 'ch', operator: 'eq', value: queryVal }],
-            },
-          };
-          const jsIds = evaluateQueryAst(ast, sampleRows, singleSchema).map((r) => r.id);
-          const compiled = compileToSql(ast, singleSchema, { dialect: 'sqlite' });
-          let stmt = stmtCache.get(compiled.sql);
-          if (!stmt) {
-            stmt = db.prepare(`SELECT id FROM chars WHERE ${compiled.sql} ORDER BY id ASC`);
-            stmtCache.set(compiled.sql, stmt);
-          }
-          const sqlIds = (stmt.all(...(compiled.params as string[])) as Array<{ id: number }>).map(
-            (r) => r.id
-          );
-          expect(sqlIds).toEqual(jsIds);
+      const addRow = (ch: string): void => {
+        const id = nextId++;
+        sampleRows.push({ id, ch });
+        insert.run(id, ch);
+        const folded = foldQueryCase(ch);
+        let ids = jsIdsByFolded.get(folded);
+        if (!ids) {
+          ids = [];
+          jsIdsByFolded.set(folded, ids);
+        }
+        ids.push(id);
+      };
+
+      for (let cp = 0; cp <= 0x10ffff; cp++) {
+        if (cp >= 0xd800 && cp <= 0xdfff) continue;
+        const ch = String.fromCodePoint(cp);
+        const lower = ch.toLowerCase();
+        const upper = ch.toUpperCase();
+        if (ch !== lower || ch !== upper || foldQueryCase(ch) !== ch) {
+          addRow(ch);
+          queryValues.add(ch);
+          queryValues.add(lower);
+          queryValues.add(upper);
         }
       }
+      addRow('i\u0307');
+      queryValues.add('i\u0307');
+
+      const buildEqAst = (val: string): QueryAst => ({
+        schemaVersion: QUERY_SCHEMA_VERSION,
+        root: {
+          id: 'root',
+          kind: 'group',
+          combinator: 'and',
+          children: [{ id: 'r1', kind: 'rule', field: 'ch', operator: 'eq', value: val }],
+        },
+      });
+
+      // Verify JS evaluator against the full dataset on key asymmetric and colliding characters
+      for (const spotlight of [
+        'µ', 'Μ', 'μ', 'ϴ', 'Θ', 'θ', 'Ω', 'Ω', 'ω', 'Å', 'Å', 'å',
+        'ϐ', 'Β', 'ᲀ', 'В', 'ẛ', 'Ṡ', 'İ', 'i\u0307', 'K', 'k', 'ẞ', 'ß', 'ς', 'Σ', 'σ',
+      ]) {
+        const directJsIds = evaluateQueryAst(buildEqAst(spotlight), sampleRows, singleSchema).map(
+          (r) => r.id
+        );
+        expect(directJsIds).toEqual(jsIdsByFolded.get(foldQueryCase(spotlight)) ?? []);
+      }
+
+      // Exhaustively verify all 3,110+ case-related equality filters against SQLite
+      expect(queryValues.size).toBeGreaterThanOrEqual(3100);
+      for (const queryVal of queryValues) {
+        const expectedIds = jsIdsByFolded.get(foldQueryCase(queryVal)) ?? [];
+        const compiled = compileToSql(buildEqAst(queryVal), singleSchema, { dialect: 'sqlite' });
+        let stmt = stmtCache.get(compiled.sql);
+        if (!stmt) {
+          stmt = db.prepare(`SELECT id FROM chars WHERE ${compiled.sql} ORDER BY id ASC`);
+          stmtCache.set(compiled.sql, stmt);
+        }
+        const sqlIds = (stmt.all(...(compiled.params as string[])) as Array<{ id: number }>).map(
+          (r) => r.id
+        );
+        expect(sqlIds, `Mismatch for query ${JSON.stringify(queryVal)}`).toEqual(expectedIds);
+      }
+
+      // Also verify neq, contains, and in parity on key asymmetric & colliding characters
+      const runSqlCheck = (operator: 'neq' | 'contains' | 'in', value: string | string[]): void => {
+        const ast: QueryAst = {
+          schemaVersion: QUERY_SCHEMA_VERSION,
+          root: {
+            id: 'root',
+            kind: 'group',
+            combinator: 'and',
+            children: [{ id: 'r1', kind: 'rule', field: 'ch', operator, value }],
+          },
+        };
+        const jsIds = evaluateQueryAst(ast, sampleRows, singleSchema).map((r) => r.id);
+        const compiled = compileToSql(ast, singleSchema, { dialect: 'sqlite' });
+        const sqlIds = (
+          db
+            .prepare(`SELECT id FROM chars WHERE ${compiled.sql} ORDER BY id ASC`)
+            .all(...(compiled.params as string[])) as Array<{ id: number }>
+        ).map((r) => r.id);
+        expect(sqlIds, `Mismatch for ${operator}(${JSON.stringify(value)})`).toEqual(jsIds);
+      };
+
+      for (const ch of ['µ', 'Μ', 'μ', 'ϴ', 'Θ', 'θ', 'Ω', 'Ω', 'ω', 'Å', 'Å', 'İ', 'i\u0307', 'K', 'ẞ', 'ς']) {
+        runSqlCheck('neq', ch);
+        runSqlCheck('contains', ch);
+      }
+      runSqlCheck('in', ['µ', 'ϴ', 'Ω', 'Å', 'İ', 'K', 'ẞ', 'ς']);
     } finally {
       db.close();
     }

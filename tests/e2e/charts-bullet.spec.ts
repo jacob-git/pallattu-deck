@@ -306,7 +306,8 @@ test.describe('Charts: Bullet chart across standalone, Studio, and playground', 
     // Open </> Code drawer and check TypeScript + React tabs
     await page.locator('[data-code-toggle="standalone-bullet"]').click();
     const card = chartBox.locator('..');
-    await expect(card.locator('.card-code-panel pre')).toContainText("type: 'bullet'");
+    await expect(card.locator('.card-code-panel pre')).toContainText('@pallattu/charts/bullet');
+    await expect(card.locator('.card-code-panel pre')).toContainText('createBulletChart');
     await card.locator('.card-code-tab', { hasText: 'React' }).click();
     await expect(card.locator('.card-code-panel pre')).toContainText('@pallattu/react/charts');
 

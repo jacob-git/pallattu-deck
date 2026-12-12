@@ -333,7 +333,8 @@ Enable `pivotable: true` on `PallattuTable`, persist full `TableState` (includin
 
 ```ts
 import { PallattuTable, type TableState } from '@pallattu/table';
-import { PallattuChart, createRangeChartAdapter } from '@pallattu/charts';
+import { createRangeChartAdapter, type PallattuChartCore } from '@pallattu/charts/core';
+import { createChart, cartesianChartRenderers } from '@pallattu/charts/cartesian';
 
 const VIEW_STORAGE_KEY = 'pallattu-pivot-named-views';
 
@@ -342,7 +343,7 @@ export function mountPivotAndRangeChart(
   chartHost: HTMLElement,
   rows: Record<string, unknown>[]
 ) {
-  let chart: PallattuChart | null = null;
+  let chart: PallattuChartCore | null = null;
   let table!: PallattuTable;
 
   const rangeAdapter = createRangeChartAdapter({
@@ -351,7 +352,7 @@ export function mountPivotAndRangeChart(
     getRangeData: () => table.getSelectedRangeData(),
     onOptions: (options) => {
       if (!chart) {
-        chart = new PallattuChart(chartHost, options);
+        chart = createChart(chartHost, options, { renderers: cartesianChartRenderers });
       } else {
         chart.update(options);
       }
@@ -418,7 +419,7 @@ npm install @pallattu/transport @pallattu/table @pallattu/charts @pallattu/deck
 Use `createTransport()` with `createTransportCache()` to build one shared `fetch`-compatible pipeline with base URL resolution, fresh per-request host auth headers, TTL + stale-while-revalidate caching, in-flight deduplication, concurrency limits, retries with `Retry-After`, and timeouts. Then pass it into `createHttpRemoteRowSource()`, `createHttpAsyncQueryAdapter()`, and `connectStreamToSink()` with `streamSse()`.
 
 ```ts
-import { PallattuChart } from '@pallattu/charts';
+import { createLineChart } from '@pallattu/charts/cartesian';
 import { PallattuDeck, createDefaultConfig } from '@pallattu/deck';
 import { PallattuTable } from '@pallattu/table';
 import {
@@ -480,8 +481,7 @@ export function mountConnectedAnalytics(
   }).mount(hosts.deckEl);
 
   // 3. POST SSE telemetry stream micro-batched into a live chart
-  const chart = new PallattuChart(hosts.chartEl, {
-    type: 'line',
+  const chart = createLineChart(hosts.chartEl, {
     xField: 'ts',
     yField: 'throughput',
     streaming: { maxPoints: 300, viewportPolicy: 'follow', keyField: 'ts' },
@@ -798,7 +798,9 @@ void table.applyTransactionAsync({ update: [{ id: 'W-101', mrr: 15250 }] });
 Combine built-in US state (`us-states`) and country (`world-countries`) maps with pan/zoom, native vector SVG rendering inside `.pdf`/`.pptx` reports, HTTP server-side pivot & aggregation adapters, and multi-view state synchronization across split tables and dashboards:
 
 ```ts
-import { PallattuChart } from '@pallattu/charts';
+import { createChart, scatterChartRenderers } from '@pallattu/charts/scatter';
+import { canvasPlotInterceptor } from '@pallattu/charts/canvas';
+import { createGeoMapChart } from '@pallattu/charts/geo';
 import { createTableStateSync, createMemoryTableSyncHub } from '@pallattu/table';
 import { createDeckStateSync, createMemoryDeckSyncHub } from '@pallattu/deck';
 import { createHttpRemotePivotSource, createHttpAggregationAdapter, createTransport } from '@pallattu/transport';
@@ -807,19 +809,22 @@ import { exportPdf } from '@pallattu/export/pdf';
 import { exportPptx } from '@pallattu/export/pptx';
 
 // Headless generation or 100K-point high-density canvas scatter plot
-const scatter = new PallattuChart(document.getElementById('dense-scatter')!, {
-  type: 'scatter',
-  renderer: 'auto', // switches to HiDPI <canvas> above 5,000 points while keeping SVG axes & tooltips
-  canvasThreshold: 5000,
-  xField: 'x',
-  series: [{ key: 'y', label: 'Observation', color: '#2563eb' }],
-  data: points,
-});
+const scatter = createChart(
+  document.getElementById('dense-scatter')!,
+  {
+    type: 'scatter',
+    renderer: 'auto', // switches to HiDPI <canvas> above 5,000 points while keeping SVG axes & tooltips
+    canvasThreshold: 5000,
+    xField: 'x',
+    series: [{ key: 'y', label: 'Observation', color: '#2563eb' }],
+    data: points,
+  },
+  { renderers: scatterChartRenderers, interceptors: [canvasPlotInterceptor] }
+);
 console.log(scatter.getRenderMeta().renderer);
 
 // 1. Standalone US States map with pan/zoom and click-to-zoom
-const map = new PallattuChart(document.getElementById('us-map')!, {
-  type: 'geoMap',
+const map = createGeoMapChart(document.getElementById('us-map')!, {
   valueFormat: 'currency',
   geoMap: {
     map: 'us-states', // or 'world-countries'
@@ -1260,7 +1265,7 @@ const remoteGrid = new PallattuTable(document.getElementById('remote-set-grid')!
 
 ## 20. Single-Chart Subpath Bundle (`@pallattu/charts/pie` + `PallattuChartCore`)
 
-Import only the chart family you need instead of pulling all 33 renderers into your app bundle (`@pallattu/charts/pie` measures `24.54 kB` ESM gzipped with shared core chunks vs `114.05 kB` ESM gzipped for the full root bundle):
+Import only the chart family you need instead of pulling all 33 renderers into your app bundle (`@pallattu/charts/pie` measures `24.09 kB` ESM gzipped with shared core chunks vs `140.44 kB` ESM gzipped for the full root bundle):
 
 ```ts
 import { createDonutChart } from '@pallattu/charts/pie';

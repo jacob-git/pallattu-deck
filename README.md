@@ -214,10 +214,10 @@ npm install @pallattu/charts
 Add `<div id="chart" style="height: 320px"></div>` to the page.
 
 ```ts
-import { PallattuChart } from '@pallattu/charts';
+// Import a single chart family from @pallattu/charts/<family>, or PallattuChart from '@pallattu/charts' for all 33 families.
+import { createBarChart } from '@pallattu/charts/cartesian';
 
-const chart = new PallattuChart(document.querySelector('#chart')!, {
-  type: 'bar',
+const chart = createBarChart(document.querySelector('#chart')!, {
   xField: 'region',
   yField: 'revenue',
   valueFormat: 'currency',
@@ -231,7 +231,7 @@ const chart = new PallattuChart(document.querySelector('#chart')!, {
 });
 ```
 
-Call `chart.destroy()` when removing the chart from the page.
+Call `chart.destroy()` when removing the chart from the page. See [`packages/charts/README.md`](packages/charts/README.md#modular-per-chart-imports-tree-shaking) for all 23 per-family subpaths.
 
 ### Web Component (`<pallattu-deck>`)
 

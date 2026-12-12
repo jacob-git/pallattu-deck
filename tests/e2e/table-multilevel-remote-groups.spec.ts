@@ -499,3 +499,163 @@ test('retains cached selected rows in getSelectedCount, getSelectedRowKeys, and 
     rows: [{ id: 'A1', grp: 'A', value: 10 }],
   });
 });
+
+test('keeps remote Select All selectedCount consistent through group collapse and reopen when selectableTotalRows is omitted', async ({
+  page,
+}) => {
+  await page.goto(DEV_BASE);
+  await page.evaluate(async () => {
+    const { PallattuTable } = await import('/packages/table/src/index.ts');
+    const host = document.createElement('div');
+    host.id = 'remote-collapse-allmatching-host';
+    host.style.cssText = 'position:fixed;inset:0;height:600px;background:#fff;z-index:10000;';
+    document.body.innerHTML = '';
+    document.body.appendChild(host);
+
+    const table = new PallattuTable(host, {
+      rows: [],
+      rowKey: 'id',
+      selectable: 'multiple',
+      groupBy: ['grp'],
+      searchable: false,
+      exportable: false,
+      isRowSelectable: (row) => row.eligible === true,
+      selectionEligibility: { rule: 'eligible = true' },
+      columns: [
+        { key: 'id', label: 'ID', width: 120 },
+        { key: 'grp', label: 'Group', width: 120 },
+      ],
+      remoteRowSource: {
+        blockSize: 10,
+        async getRows(req) {
+          const path = req.groupPath ?? [];
+          if (path.length === 0) {
+            return {
+              rows: [],
+              totalRows: 4,
+              groups: [
+                { groupKey: 'grp=A', label: 'Group A', path: ['A'], childCount: 2 },
+                { groupKey: 'grp=B', label: 'Group B', path: ['B'], childCount: 2 },
+              ],
+            };
+          }
+          const g = path[0]!;
+          return {
+            rows: [
+              { id: `${g}1`, grp: g, eligible: true },
+              { id: `${g}2`, grp: g, eligible: false },
+            ],
+            totalRows: 2,
+          };
+        },
+      },
+    });
+    (window as unknown as Record<string, unknown>).__remoteCollapseAll = table;
+  });
+
+  const host = page.locator('#remote-collapse-allmatching-host');
+  await expect(host).toContainText('Group A');
+  await expect(host).toContainText('Group B');
+
+  await host.getByRole('row', { name: /Group A/ }).click();
+  await expect(host).toContainText('A1');
+  await host.getByRole('row', { name: /Group B/ }).click();
+  await expect(host).toContainText('B1');
+
+  await expect(host.locator('input[aria-label="Select row A1"]')).toBeEnabled();
+  await expect(host.locator('input[aria-label="Select row A2"]')).toBeDisabled();
+  await expect(host.locator('input[aria-label="Select row B1"]')).toBeEnabled();
+  await expect(host.locator('input[aria-label="Select row B2"]')).toBeDisabled();
+
+  const readState = (selectAllFirst = false) =>
+    page.evaluate((runSelectAll) => {
+      const t = (window as unknown as {
+        __remoteCollapseAll: {
+          selectAllMatching: () => void;
+          getSelectedCount: () => number;
+          getSelectedRows: () => Array<{ id: string }>;
+          getSelectionDescriptor: () => {
+            mode: string;
+            selectedCount: number;
+            selectedCountExact: boolean;
+            excludedRowKeys: string[];
+          };
+        };
+      }).__remoteCollapseAll;
+      if (runSelectAll) t.selectAllMatching();
+      const desc = t.getSelectionDescriptor();
+      return {
+        count: t.getSelectedCount(),
+        descCount: desc.selectedCount,
+        descExact: desc.selectedCountExact,
+        mode: desc.mode,
+        excluded: desc.excludedRowKeys,
+        rows: t.getSelectedRows().map((r) => r.id).sort(),
+      };
+    }, selectAllFirst);
+
+  // Select all eligible rows across both open groups (A1 and B1)
+  expect(await readState(true)).toEqual({
+    count: 2,
+    descCount: 2,
+    descExact: false,
+    mode: 'allMatching',
+    excluded: [],
+    rows: ['A1', 'B1'],
+  });
+
+  // Collapse Group A: selectedCount remains 2 (not 1)
+  await host.getByRole('row', { name: /Group A/ }).click();
+  await expect(host.locator('input[aria-label="Select row A1"]')).toHaveCount(0);
+  expect(await readState(false)).toEqual({
+    count: 2,
+    descCount: 2,
+    descExact: false,
+    mode: 'allMatching',
+    excluded: [],
+    rows: ['A1', 'B1'],
+  });
+
+  // Collapse Group B too: selectedCount remains 2 (not 0)
+  await host.getByRole('row', { name: /Group B/ }).click();
+  await expect(host.locator('input[aria-label="Select row B1"]')).toHaveCount(0);
+  expect(await readState(false)).toEqual({
+    count: 2,
+    descCount: 2,
+    descExact: false,
+    mode: 'allMatching',
+    excluded: [],
+    rows: ['A1', 'B1'],
+  });
+
+  // Reopen both groups: checkboxes and selection counts stay consistent
+  await host.getByRole('row', { name: /Group A/ }).click();
+  await host.getByRole('row', { name: /Group B/ }).click();
+  await expect(host.locator('input[aria-label="Select row A1"]')).toBeChecked();
+  await expect(host.locator('input[aria-label="Select row B1"]')).toBeChecked();
+  await expect(host.locator('input[aria-label="Select row A2"]')).toBeDisabled();
+  await expect(host.locator('input[aria-label="Select row B2"]')).toBeDisabled();
+  expect(await readState(false)).toEqual({
+    count: 2,
+    descCount: 2,
+    descExact: false,
+    mode: 'allMatching',
+    excluded: [],
+    rows: ['A1', 'B1'],
+  });
+
+  // Exclude A1 and collapse both groups again: selectedCount stays 1 and rows=['B1']
+  await host.locator('input[aria-label="Select row A1"]').uncheck();
+  await host.getByRole('row', { name: /Group A/ }).click();
+  await host.getByRole('row', { name: /Group B/ }).click();
+  await expect(host.locator('input[aria-label="Select row A1"]')).toHaveCount(0);
+  await expect(host.locator('input[aria-label="Select row B1"]')).toHaveCount(0);
+  expect(await readState(false)).toEqual({
+    count: 1,
+    descCount: 1,
+    descExact: false,
+    mode: 'allMatching',
+    excluded: ['A1'],
+    rows: ['B1'],
+  });
+});

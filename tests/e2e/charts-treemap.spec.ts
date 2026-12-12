@@ -275,7 +275,8 @@ test.describe('Charts: Treemap chart across standalone, Studio, and playground',
     // </> Code drawer TypeScript + React tabs
     await page.locator('[data-code-toggle="standalone-treemap"]').click();
     const card = chartBox.locator('..');
-    await expect(card.locator('.card-code-panel pre')).toContainText("type: 'treemap'");
+    await expect(card.locator('.card-code-panel pre')).toContainText('@pallattu/charts/treemap');
+    await expect(card.locator('.card-code-panel pre')).toContainText('createTreemapChart');
     await card.locator('.card-code-tab', { hasText: 'React' }).click();
     await expect(card.locator('.card-code-panel pre')).toContainText('@pallattu/react/charts');
 

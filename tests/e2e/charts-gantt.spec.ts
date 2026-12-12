@@ -45,7 +45,8 @@ test.describe('Read-Only Gantt Chart Family (@pallattu/charts)', () => {
     // Inline Code toggle
     await page.locator('[data-code-toggle="standalone-gantt"]').click();
     const card = gantt.locator('..');
-    await expect(card.locator('.card-code-panel pre')).toContainText("type: 'gantt'");
+    await expect(card.locator('.card-code-panel pre')).toContainText('@pallattu/charts/gantt');
+    await expect(card.locator('.card-code-panel pre')).toContainText('createGanttChart');
 
     expect(consoleErrors).toEqual([]);
     expect(pageErrors).toEqual([]);
