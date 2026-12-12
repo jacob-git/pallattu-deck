@@ -2117,11 +2117,13 @@
 
             <div class="sidebar-heading" style="margin-top:10px;"><span>Interactive Examples</span><code>Zero Deps</code></div>
             <button type="button" class="sidebar-item" data-tab-jump="flow" data-scroll-target="standalone-flow-canvas">Visual Pipeline Canvas</button>
+            <button type="button" class="sidebar-item" data-tab-jump="flow" data-scroll-target="standalone-flow-dsl">Declarative Flow DSL</button>
             <button type="button" class="sidebar-item" data-tab-jump="flow" data-scroll-target="standalone-flow-wc">&lt;pallattu-flow&gt; Element</button>
 
             <div class="sidebar-heading" style="margin-top:12px;"><span>Documentation</span><code>Flow API</code></div>
             <button type="button" class="sidebar-item" data-doc="flow-api">Flow API Overview</button>
             <button type="button" class="sidebar-item" data-doc="flow-layout-routing-api">Auto-Layout &amp; Routing</button>
+            <button type="button" class="sidebar-item" data-doc="flow-dsl-api">Flow DSL (@pallattu/flow/dsl)</button>
             <button type="button" class="sidebar-item" data-doc="flow-ui-wc-api">Canvas &amp; Web Component</button>
 
             <div class="sidebar-heading" style="margin-top:12px;"><span>Frameworks</span><code>Adapters</code></div>
@@ -2801,29 +2803,29 @@
                 <span class="hero-eyebrow">Zero Runtime Dependencies · @pallattu/flow</span>
                 <h1>Visual Node &amp; Flow Canvas</h1>
                 <p>
-                  Build interactive node editors, ETL pipelines, and approval workflows with typed port compatibility, cycle-safe hierarchical auto-layout, orthogonal/Bezier edge routing, alignment guides, and standalone SVG export.
+                  Build interactive node editors, ETL pipelines, state machines, and ER schema diagrams with 8 node shapes, typed port compatibility, group-aware hierarchical auto-layout, orthogonal/Bezier routing, and optional two-way text parsing via <code>@pallattu/flow/dsl</code>.
                 </p>
                 <div class="hero-frameworks">
-                  <span class="hero-fw-badge">@pallattu/flow (~19.2 kB gzip)</span>
-                  <span class="hero-fw-badge">Auto-Layout &amp; Ports</span>
-                  <span class="hero-fw-badge">PallattuFlow</span>
+                  <span class="hero-fw-badge">@pallattu/flow (26.5 kB gzip)</span>
+                  <span class="hero-fw-badge">@pallattu/flow/dsl (10.1 kB gzip)</span>
+                  <span class="hero-fw-badge">8 Shapes &amp; ER Fields</span>
                   <span class="hero-fw-badge">&lt;pallattu-flow&gt;</span>
                 </div>
                 <div class="hero-ctas">
                   <button type="button" class="cta-primary" data-hero-scroll="standalone-flow-canvas">Try Live Canvas ↓</button>
+                  <button type="button" class="cta-secondary" data-hero-scroll="standalone-flow-dsl">Try Flow DSL ↓</button>
                   <button type="button" class="cta-secondary" data-hero-doc="flow-api">Flow API Docs</button>
-                  <button type="button" class="cta-secondary" data-hero-doc="flow-layout-routing-api">Auto-Layout &amp; Routing Docs</button>
-                  <button type="button" class="cta-secondary" data-hero-doc="flow-ui-wc-api">Canvas &amp; Web Component Docs</button>
+                  <button type="button" class="cta-secondary" data-hero-doc="flow-dsl-api">Flow DSL Docs</button>
                 </div>
               </div>
               <div class="hero-metrics">
                 <div class="metric-chip">
-                  <div class="metric-val">19.2 kB</div>
-                  <div class="metric-lbl">ESM gzipped</div>
+                  <div class="metric-val">26.5 kB</div>
+                  <div class="metric-lbl">Core ESM gzipped</div>
                 </div>
                 <div class="metric-chip">
-                  <div class="metric-val">0 deps</div>
-                  <div class="metric-lbl">Zero dependencies</div>
+                  <div class="metric-val">10.1 kB</div>
+                  <div class="metric-lbl">Optional /dsl subpath</div>
                 </div>
                 <div class="metric-chip">
                   <div class="metric-val">WCAG AA</div>
@@ -4424,6 +4426,20 @@ const table = new PallattuTable(document.querySelector('#table')!, {
             </div>
           </div>
           <div id="standalone-flow-canvas"></div>
+        </div>
+
+        <div class="demo-card" style="margin-bottom:16px;">
+          <div class="demo-card-header">
+            <div>
+              <h2>Declarative Flow DSL &amp; Diagram Shapes (@pallattu/flow/dsl)</h2>
+              <p class="demo-card-subtitle">Edit flowcharts, state machines, and ER schemas in plain text with live group-aware auto-layout, 8 node shapes, edge line/marker styles, and two-way Sync Canvas to DSL.</p>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="demo-btn" data-doc="flow-dsl-api">Flow DSL Docs →</button>
+              <span class="badge">@pallattu/flow/dsl</span>
+            </div>
+          </div>
+          <div id="standalone-flow-dsl"></div>
         </div>
 
         <div class="demo-card">

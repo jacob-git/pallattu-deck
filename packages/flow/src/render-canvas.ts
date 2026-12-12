@@ -5,11 +5,20 @@ import {
   computeGroupBounds,
 } from './layout.js';
 import { resolvePortAnchor, routeAllFlowEdges } from './routing.js';
+import {
+  FLOW_EDGE_MARKER_TYPES,
+  getEdgeMarkerSpec,
+  getNodeShapePrimitives,
+  resolveNodeSize,
+  sanitizeFlowColor,
+  strokeDashArrayForLineStyle,
+} from './shapes.js';
 import type {
   FlowEdge,
   FlowGroup,
   FlowLayoutDirection,
   FlowNode,
+  FlowNodeShape,
   FlowPoint,
   FlowPortSide,
   FlowRect,
@@ -63,6 +72,7 @@ export interface FlowRenderContext {
 }
 
 export interface FlowDomHandles {
+  svgIdPrefix: string;
   root: HTMLElement;
   toolbar: HTMLElement;
   viewport: HTMLElement;
@@ -74,6 +84,8 @@ export interface FlowDomHandles {
   minimap: HTMLElement;
   liveRegion: HTMLElement;
 }
+
+let domInstanceCounter = 0;
 
 export function portCandidateKey(nodeId: string, portId: string | undefined): string {
   return `${nodeId}::${portId ?? ''}`;
@@ -95,8 +107,7 @@ export function computeAlignmentGuides(
   let maxMx = -Infinity;
   let maxMy = -Infinity;
   for (const n of moving) {
-    const w = n.width ?? DEFAULT_NODE_WIDTH;
-    const h = n.height ?? DEFAULT_NODE_HEIGHT;
+    const { width: w, height: h } = resolveNodeSize(n, DEFAULT_NODE_WIDTH, DEFAULT_NODE_HEIGHT);
     minMx = Math.min(minMx, n.x);
     minMy = Math.min(minMy, n.y);
     maxMx = Math.max(maxMx, n.x + w);
@@ -118,8 +129,7 @@ export function computeAlignmentGuides(
   let bestYStationary: FlowRect | null = null;
 
   for (const s of stationary) {
-    const sw = s.width ?? DEFAULT_NODE_WIDTH;
-    const sh = s.height ?? DEFAULT_NODE_HEIGHT;
+    const { width: sw, height: sh } = resolveNodeSize(s, DEFAULT_NODE_WIDTH, DEFAULT_NODE_HEIGHT);
     const sRect: FlowRect = { x: s.x, y: s.y, width: sw, height: sh };
     const sxTargets = [s.x, s.x + sw / 2, s.x + sw];
     const syTargets = [s.y, s.y + sh / 2, s.y + sh];
@@ -249,7 +259,9 @@ export function createFlowDom(doc: Document): FlowDomHandles {
   root.appendChild(viewport);
   root.appendChild(liveRegion);
 
+  domInstanceCounter += 1;
   return {
+    svgIdPrefix: `pf-m-${domInstanceCounter}-`,
     root,
     toolbar,
     viewport,
@@ -351,8 +363,7 @@ function renderMinimap(doc: Document, dom: FlowDomHandles, ctx: FlowRenderContex
   });
 
   for (const node of ctx.nodes) {
-    const nw = node.width ?? DEFAULT_NODE_WIDTH;
-    const nh = node.height ?? DEFAULT_NODE_HEIGHT;
+    const { width: nw, height: nh } = resolveNodeSize(node, DEFAULT_NODE_WIDTH, DEFAULT_NODE_HEIGHT);
     svg.appendChild(
       createSvgEl(doc, 'rect', {
         class: 'pf-minimap-node',
@@ -422,44 +433,84 @@ export function renderFlowCanvas(dom: FlowDomHandles, ctx: FlowRenderContext): v
   // Edges SVG + Draft + Guides
   dom.edgesSvg.replaceChildren();
   const defs = createSvgEl(doc, 'defs');
-  const markerDefault = createSvgEl(doc, 'marker', {
-    id: 'pf-marker-arrow',
-    viewBox: '0 0 10 10',
-    refX: '9',
-    refY: '5',
-    markerWidth: '7',
-    markerHeight: '7',
-    orient: 'auto-start-reverse',
-  });
-  markerDefault.appendChild(
-    createSvgEl(doc, 'path', { d: 'M 0 1 L 10 5 L 0 9 z', fill: 'var(--pf-edge-stroke)' })
-  );
-  const markerSelected = createSvgEl(doc, 'marker', {
-    id: 'pf-marker-arrow-selected',
-    viewBox: '0 0 10 10',
-    refX: '9',
-    refY: '5',
-    markerWidth: '7',
-    markerHeight: '7',
-    orient: 'auto-start-reverse',
-  });
-  markerSelected.appendChild(
-    createSvgEl(doc, 'path', { d: 'M 0 1 L 10 5 L 0 9 z', fill: 'var(--pf-edge-selected)' })
-  );
-  defs.appendChild(markerDefault);
-  defs.appendChild(markerSelected);
+  const appendMarkerSet = (idSuffix: string, strokeColor: string): void => {
+    for (const kind of FLOW_EDGE_MARKER_TYPES) {
+      const spec = getEdgeMarkerSpec(kind);
+      const markerEl = createSvgEl(doc, 'marker', {
+        id: `${dom.svgIdPrefix}${idSuffix}${kind}`,
+        viewBox: '0 0 10 10',
+        refX: spec.refX,
+        refY: spec.refY,
+        markerWidth: spec.markerWidth,
+        markerHeight: spec.markerHeight,
+        orient: 'auto-start-reverse',
+      });
+      for (const prim of spec.primitives) {
+        const fill =
+          prim.fillMode === 'stroke'
+            ? strokeColor
+            : prim.fillMode === 'bg'
+              ? 'var(--pf-bg)'
+              : 'none';
+        const attrs: Record<string, string | number> = {
+          ...prim.attrs,
+          fill,
+        };
+        if (prim.strokeMode === 'stroke') attrs.stroke = strokeColor;
+        if (prim.strokeWidth !== undefined) attrs['stroke-width'] = prim.strokeWidth;
+        markerEl.appendChild(createSvgEl(doc, prim.tag, attrs));
+      }
+      defs.appendChild(markerEl);
+    }
+  };
+  appendMarkerSet('', 'var(--pf-edge-stroke)');
+  appendMarkerSet('sel-', 'var(--pf-edge-selected)');
   dom.edgesSvg.appendChild(defs);
+
+  const renderEdgePillLabel = (
+    g: SVGGElement,
+    text: string,
+    pos: FlowPoint,
+    extraClass?: string
+  ): void => {
+    const textWidth = Math.max(24, text.length * 7 + 12);
+    g.appendChild(
+      createSvgEl(doc, 'rect', {
+        class: extraClass ? `pf-edge-label-bg ${extraClass}` : 'pf-edge-label-bg',
+        x: pos.x - textWidth / 2,
+        y: pos.y - 10,
+        width: textWidth,
+        height: 20,
+        rx: 4,
+      })
+    );
+    const labelEl = createSvgEl(doc, 'text', {
+      class: 'pf-edge-label',
+      x: pos.x,
+      y: pos.y,
+    });
+    labelEl.textContent = text;
+    g.appendChild(labelEl);
+  };
 
   const routed = routeAllFlowEdges(ctx.nodes, ctx.edges, { direction: ctx.direction });
   const edgeById = new Map(ctx.edges.map((e) => [e.id, e]));
   for (const r of routed) {
     const edge = edgeById.get(r.edgeId);
     const selected = ctx.selectedEdgeIds.has(r.edgeId);
+    const lineStyle = edge?.lineStyle ?? 'solid';
+    const strokeWidth = edge?.strokeWidth ?? 'normal';
+    const markerStart = edge?.markerStart ?? 'none';
+    const markerEnd = edge?.markerEnd ?? 'arrow';
     const g = createSvgEl(doc, 'g', {
       class: 'pf-edge-group',
       'data-edge-id': r.edgeId,
       'data-selected': selected ? 'true' : 'false',
       'data-animated': edge?.animated ? 'true' : 'false',
+      'data-line-style': lineStyle,
+      'data-stroke-width': strokeWidth,
+      'data-marker-start': markerStart,
+      'data-marker-end': markerEnd,
     });
 
     g.appendChild(
@@ -469,33 +520,29 @@ export function renderFlowCanvas(dom: FlowDomHandles, ctx: FlowRenderContext): v
         'data-edge-id': r.edgeId,
       })
     );
-    g.appendChild(
-      createSvgEl(doc, 'path', {
-        class: 'pf-edge-path',
-        d: r.svgPath,
-        'marker-end': selected ? 'url(#pf-marker-arrow-selected)' : 'url(#pf-marker-arrow)',
-      })
-    );
+    const pathAttrs: Record<string, string | number> = {
+      class: 'pf-edge-path',
+      d: r.svgPath,
+    };
+    const dashArray = !edge?.animated ? strokeDashArrayForLineStyle(lineStyle) : undefined;
+    if (dashArray) pathAttrs['stroke-dasharray'] = dashArray;
+    const selPrefix = selected ? 'sel-' : '';
+    if (markerStart !== 'none') {
+      pathAttrs['marker-start'] = `url(#${dom.svgIdPrefix}${selPrefix}${markerStart})`;
+    }
+    if (markerEnd !== 'none') {
+      pathAttrs['marker-end'] = `url(#${dom.svgIdPrefix}${selPrefix}${markerEnd})`;
+    }
+    g.appendChild(createSvgEl(doc, 'path', pathAttrs));
 
     if (edge?.label) {
-      const textWidth = Math.max(28, edge.label.length * 7 + 12);
-      g.appendChild(
-        createSvgEl(doc, 'rect', {
-          class: 'pf-edge-label-bg',
-          x: r.labelPosition.x - textWidth / 2,
-          y: r.labelPosition.y - 10,
-          width: textWidth,
-          height: 20,
-          rx: 4,
-        })
-      );
-      const labelEl = createSvgEl(doc, 'text', {
-        class: 'pf-edge-label',
-        x: r.labelPosition.x,
-        y: r.labelPosition.y,
-      });
-      labelEl.textContent = edge.label;
-      g.appendChild(labelEl);
+      renderEdgePillLabel(g, edge.label, r.labelPosition);
+    }
+    if (edge?.sourceLabel && r.sourceLabelPosition) {
+      renderEdgePillLabel(g, edge.sourceLabel, r.sourceLabelPosition, 'pf-edge-end-label-bg');
+    }
+    if (edge?.targetLabel && r.targetLabelPosition) {
+      renderEdgePillLabel(g, edge.targetLabel, r.targetLabelPosition, 'pf-edge-end-label-bg');
     }
 
     dom.edgesSvg.appendChild(g);
@@ -528,10 +575,12 @@ export function renderFlowCanvas(dom: FlowDomHandles, ctx: FlowRenderContext): v
 
   // Nodes & Ports
   dom.nodesLayer.replaceChildren();
+  const vectorShapes = new Set<FlowNodeShape>(['diamond', 'hexagon', 'cylinder', 'circle']);
   for (const node of ctx.nodes) {
-    const nw = node.width ?? DEFAULT_NODE_WIDTH;
-    const nh = node.height ?? DEFAULT_NODE_HEIGHT;
+    const { width: nw, height: nh } = resolveNodeSize(node, DEFAULT_NODE_WIDTH, DEFAULT_NODE_HEIGHT);
     const selected = ctx.selectedNodeIds.has(node.id);
+    const shape: FlowNodeShape = node.shape ?? 'rounded';
+    const accentColor = sanitizeFlowColor(node.color);
 
     const card = doc.createElement('div');
     card.className = 'pf-node';
@@ -540,6 +589,11 @@ export function renderFlowCanvas(dom: FlowDomHandles, ctx: FlowRenderContext): v
     card.dataset.pfFocusKey = `node:${node.id}`;
     card.dataset.selected = selected ? 'true' : 'false';
     card.dataset.locked = node.locked ? 'true' : 'false';
+    card.dataset.shape = shape;
+    if (accentColor) {
+      card.dataset.hasColor = 'true';
+      card.style.setProperty('--pf-node-accent', accentColor);
+    }
     card.setAttribute('role', 'button');
     card.setAttribute('aria-roledescription', ctx.messages.nodeAriaRoleDescription);
     card.setAttribute('aria-pressed', selected ? 'true' : 'false');
@@ -549,27 +603,95 @@ export function renderFlowCanvas(dom: FlowDomHandles, ctx: FlowRenderContext): v
     card.style.width = `${nw}px`;
     card.style.height = `${nh}px`;
 
-    const titleEl = doc.createElement('div');
-    titleEl.className = 'pf-node-title';
-    titleEl.textContent = node.label;
-    card.appendChild(titleEl);
+    if (vectorShapes.has(shape)) {
+      const shapeSvg = createSvgEl(doc, 'svg', {
+        class: 'pf-node-shape-svg',
+        viewBox: `0 0 ${nw} ${nh}`,
+        'aria-hidden': 'true',
+      });
+      for (const prim of getNodeShapePrimitives(shape, 0, 0, nw, nh)) {
+        shapeSvg.appendChild(
+          createSvgEl(doc, prim.tag, {
+            class: 'pf-shape-prim',
+            'data-role': prim.role,
+            ...prim.attrs,
+          })
+        );
+      }
+      card.appendChild(shapeSvg);
+    }
 
-    if (node.type || node.locked) {
-      const metaEl = doc.createElement('div');
-      metaEl.className = 'pf-node-meta';
+    if (shape === 'entity') {
+      const header = doc.createElement('div');
+      header.className = 'pf-entity-header';
+      const titleEl = doc.createElement('div');
+      titleEl.className = 'pf-node-title';
+      titleEl.textContent = node.label;
+      header.appendChild(titleEl);
       if (node.type) {
         const typeBadge = doc.createElement('span');
         typeBadge.className = 'pf-node-type';
         typeBadge.textContent = node.type;
-        metaEl.appendChild(typeBadge);
+        header.appendChild(typeBadge);
       }
-      if (node.locked) {
-        const lockEl = doc.createElement('span');
-        lockEl.className = 'pf-node-lock';
-        lockEl.textContent = 'Locked';
-        metaEl.appendChild(lockEl);
+      card.appendChild(header);
+
+      const fieldsList = doc.createElement('div');
+      fieldsList.className = 'pf-entity-fields';
+      for (const field of node.fields ?? []) {
+        const row = doc.createElement('div');
+        row.className = 'pf-entity-field-row';
+        const left = doc.createElement('span');
+        left.className = 'pf-entity-field-left';
+        if (field.key) {
+          const keyBadge = doc.createElement('span');
+          keyBadge.className = 'pf-entity-key';
+          keyBadge.textContent = field.key;
+          left.appendChild(keyBadge);
+        }
+        const nameSpan = doc.createElement('span');
+        nameSpan.className = 'pf-entity-name';
+        nameSpan.textContent = field.name;
+        left.appendChild(nameSpan);
+        row.appendChild(left);
+
+        if (field.type) {
+          const typeSpan = doc.createElement('span');
+          typeSpan.className = 'pf-entity-type';
+          typeSpan.textContent = field.nullable ? `${field.type}?` : field.type;
+          row.appendChild(typeSpan);
+        }
+        fieldsList.appendChild(row);
       }
-      card.appendChild(metaEl);
+      card.appendChild(fieldsList);
+    } else {
+      const content = doc.createElement('div');
+      content.className = 'pf-node-content';
+
+      const titleEl = doc.createElement('div');
+      titleEl.className = 'pf-node-title';
+      titleEl.textContent = node.label;
+      content.appendChild(titleEl);
+
+      if (node.type || node.locked) {
+        const metaEl = doc.createElement('div');
+        metaEl.className = 'pf-node-meta';
+        if (node.type) {
+          const typeBadge = doc.createElement('span');
+          typeBadge.className = 'pf-node-type';
+          typeBadge.textContent = node.type;
+          metaEl.appendChild(typeBadge);
+        }
+        if (node.locked) {
+          const lockEl = doc.createElement('span');
+          lockEl.className = 'pf-node-lock';
+          lockEl.textContent = 'Locked';
+          metaEl.appendChild(lockEl);
+        }
+        content.appendChild(metaEl);
+      }
+
+      card.appendChild(content);
     }
 
     for (const port of node.ports ?? []) {

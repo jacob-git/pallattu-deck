@@ -331,4 +331,154 @@ test.describe('Standalone PallattuFlow E2E & WCAG 2.2 AA (@pallattu/flow)', () =
 
     expect(consoleErrors).toEqual([]);
   });
+
+  test('renders diagram shapes, edge markers, and group-aware layout across light and dark themes', async ({
+    page,
+  }) => {
+    const consoleErrors: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') consoleErrors.push(msg.text());
+    });
+
+    await page.goto('http://127.0.0.1:4173/');
+    const svgCheck = await page.evaluate(async () => {
+      const { PallattuFlow } = await import('/packages/flow/src/index.ts');
+      const { parseFlowDsl } = await import('/packages/flow/src/dsl.ts');
+
+      const parsed = parseFlowDsl(`
+        er LR
+        group core "Core" {
+          entity customers "Customers" {
+            PK id uuid
+            UK email string
+            bio text?
+          }
+          entity orders "Orders" {
+            PK id uuid
+            FK customer_id uuid
+          }
+        }
+        group ops "Ops" {
+          start([Webhook])::trigger
+          gate{Valid?}
+          db[(Archive)]
+        }
+        customers ||--o{ orders : places
+        start --> gate -.-> db
+      `);
+
+      const host = document.createElement('div');
+      host.id = 'flow-shapes-host';
+      host.style.cssText = 'position:fixed;inset:0;width:960px;height:520px;background:#fff;z-index:10000;';
+      document.body.innerHTML = '';
+      document.body.appendChild(host);
+
+      const flow = new PallattuFlow(host, {
+        nodes: parsed.config.nodes,
+        edges: parsed.config.edges,
+        groups: parsed.config.groups,
+        direction: parsed.config.direction,
+        theme: 'light',
+      });
+      flow.fitView();
+      (window as unknown as Record<string, unknown>).__flowShapes = flow;
+      return {
+        svg: flow.exportSvg(),
+        groupBounds: parsed.layout?.groupBounds ?? [],
+      };
+    });
+
+    expect(svgCheck.groupBounds).toHaveLength(2);
+    const [g1, g2] = svgCheck.groupBounds;
+    const groupsOverlap =
+      g1.x < g2.x + g2.width &&
+      g2.x < g1.x + g1.width &&
+      g1.y < g2.y + g2.height &&
+      g2.y < g1.y + g1.height;
+    expect(groupsOverlap).toBe(false);
+
+    expect(svgCheck.svg).toContain('<polygon');
+    expect(svgCheck.svg).toContain('<ellipse');
+    expect(svgCheck.svg).toContain('PK  id');
+    expect(svgCheck.svg).toContain('id="pf-marker-zeroOrMany"');
+
+    const host = page.locator('#flow-shapes-host');
+    await expect(host.locator('.pf-node[data-shape="entity"]')).toHaveCount(2);
+    await expect(host.locator('.pf-node[data-shape="diamond"]')).toHaveCount(1);
+    await expect(host.locator('.pf-node[data-shape="cylinder"]')).toHaveCount(1);
+    await expect(host.locator('.pf-node[data-shape="stadium"]')).toHaveCount(1);
+    await expect(host.locator('.pf-edge-group[data-line-style="dashed"]')).toHaveCount(1);
+    await expect(host.locator('.pf-edge-group[data-marker-end="zeroOrMany"]')).toHaveCount(1);
+
+    await expectContrastAtLeast(host.locator('.pf-node[data-shape="entity"] .pf-entity-name').first(), 4.5);
+    await expectContrastAtLeast(host.locator('.pf-node[data-shape="diamond"] .pf-node-title').first(), 4.5);
+
+    // Switch to dark theme and re-verify contrast
+    await page.evaluate(() => {
+      document.documentElement.setAttribute('data-theme', 'dark');
+      const flow = (window as unknown as Record<string, { update: (o: { theme: string }) => void }>).__flowShapes;
+      flow.update({ theme: 'dark' });
+    });
+    await expectContrastAtLeast(host.locator('.pf-node[data-shape="entity"] .pf-entity-name').first(), 4.5);
+    await expectContrastAtLeast(host.locator('.pf-node[data-shape="diamond"] .pf-node-title').first(), 4.5);
+
+    expect(consoleErrors).toEqual([]);
+  });
+
+  test('operates two-way Flow DSL showcase in Docs Portal with presets, live edit, errors, and sync', async ({
+    page,
+  }) => {
+    const consoleErrors: string[] = [];
+    const pageErrors: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') consoleErrors.push(msg.text());
+    });
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+
+    await page.goto('http://127.0.0.1:4173/#example/standalone-flow-dsl');
+    const dslCard = page.locator('#standalone-flow-dsl');
+    await dslCard.locator('#flow-dsl-canvas .pf-root').waitFor();
+
+    // Initial Approval Flowchart preset rendered
+    await expect(dslCard.locator('#flow-dsl-canvas .pf-node[data-shape="diamond"]')).toHaveCount(1);
+    await expect(dslCard.locator('#flow-dsl-canvas .pf-node[data-shape="cylinder"]')).toHaveCount(1);
+    await expect(dslCard.locator('#flow-dsl-canvas .pf-node[data-shape="hexagon"]')).toHaveCount(1);
+
+    // Switch to Analytics ER Schema preset
+    await dslCard.locator('button[data-dsl-preset="er"]').click();
+    await expect(dslCard.locator('#flow-dsl-canvas .pf-node[data-shape="entity"]')).toHaveCount(3);
+    await expect(dslCard.locator('#flow-dsl-status')).toContainText('Parsed er diagram');
+
+    // Switch to Order State Machine preset
+    await dslCard.locator('button[data-dsl-preset="state"]').click();
+    await expect(dslCard.locator('#flow-dsl-canvas .pf-node[data-shape="circle"]')).toHaveCount(2);
+
+    // Live edit valid flow DSL
+    const input = dslCard.locator('#flow-dsl-input');
+    await input.fill('flow TB\na([Start]) --> b{Ready?}\nb -->|yes| c((Done))');
+    await expect(dslCard.locator('#flow-dsl-canvas .pf-node')).toHaveCount(3);
+    await expect(dslCard.locator('#flow-dsl-status')).toContainText('Parsed flow diagram: 3 nodes, 2 edges');
+
+    // Sync Canvas back to DSL preserves TB direction and structure
+    await dslCard.locator('#btn-flow-dsl-sync').click();
+    const syncedText = await input.inputValue();
+    expect(syncedText).toContain('flow TB');
+    expect(syncedText).toContain('b{Ready?}');
+
+    // Invalid DSL reports line error cleanly without crashing canvas
+    await input.fill('flow LR\nbad[Unclosed');
+    await expect(dslCard.locator('#flow-dsl-status')).toContainText('Line 2:');
+
+    // Restore valid ER preset and verify dark theme contrast
+    await dslCard.locator('button[data-dsl-preset="er"]').click();
+    await page.locator('#btn-toggle-theme').click();
+    await expect(dslCard.locator('#flow-dsl-canvas .pf-root')).toHaveAttribute('data-theme', 'dark');
+    await expectContrastAtLeast(
+      dslCard.locator('#flow-dsl-canvas .pf-node[data-shape="entity"] .pf-entity-name').first(),
+      4.5
+    );
+
+    expect(consoleErrors).toEqual([]);
+    expect(pageErrors).toEqual([]);
+  });
 });

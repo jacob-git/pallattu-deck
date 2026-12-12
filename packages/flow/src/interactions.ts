@@ -1,6 +1,7 @@
 import { DEFAULT_NODE_HEIGHT, DEFAULT_NODE_WIDTH } from './layout.js';
 import { computeAlignmentGuides, portCandidateKey, type DraftEdgePreview, type FlowDomHandles } from './render-canvas.js';
 import { resolvePortAnchor } from './routing.js';
+import { resolveNodeSize } from './shapes.js';
 import type { FlowEdge, FlowLayoutDirection, FlowNode, FlowPoint, FlowPortSide, FlowRect } from './types.js';
 import type { FlowAlignmentGuide, FlowViewport } from './ui-types.js';
 import { canConnectPorts } from './validate.js';
@@ -528,8 +529,7 @@ export function attachFlowInteractions(
 
       const hitIds: string[] = [];
       for (const n of s.nodes) {
-        const nw = n.width ?? DEFAULT_NODE_WIDTH;
-        const nh = n.height ?? DEFAULT_NODE_HEIGHT;
+        const { width: nw, height: nh } = resolveNodeSize(n, DEFAULT_NODE_WIDTH, DEFAULT_NODE_HEIGHT);
         const intersects =
           n.x < worldRight && n.x + nw > worldLeft && n.y < worldBottom && n.y + nh > worldTop;
         if (intersects) hitIds.push(n.id);

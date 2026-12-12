@@ -1297,5 +1297,43 @@ const gauge = new PallattuChartCore(
 );
 ```
 
+---
+
+## 21. Declarative Flow DSL, Diagram Shapes & ER Schemas (`@pallattu/flow/dsl`)
+
+Parse declarative text diagrams into a validated, group-laid-out `FlowGraphConfig` and round-trip visual edits back into DSL text (`@pallattu/flow/dsl` is an optional `10.13 kB` ESM gzip subpath excluded from the root `@pallattu/flow` bundle):
+
+```ts
+import { PallattuFlow } from '@pallattu/flow';
+import { parseFlowDsl, serializeFlowDsl } from '@pallattu/flow/dsl';
+
+const parsed = parseFlowDsl(`
+  flow LR
+  group intake "Intake Layer" {
+    start([Receive Order])::trigger
+    db[(Orders DB)]::storage
+  }
+  gate{Amount > $1,000?}
+  done((Fulfill))
+
+  start --> db -->|validated| gate
+  gate -.->|review| done
+`);
+
+const flow = new PallattuFlow(document.getElementById('flow-dsl')!, {
+  nodes: parsed.config.nodes,
+  edges: parsed.config.edges,
+  groups: parsed.config.groups,
+  direction: parsed.config.direction,
+  showMinimap: true,
+});
+
+// Round-trip canvas edits back into Flow DSL text
+const updatedDsl = serializeFlowDsl({
+  schemaVersion: 1,
+  direction: parsed.config.direction,
+  ...flow.getState(),
+});
+```
 
 

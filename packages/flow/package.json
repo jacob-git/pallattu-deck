@@ -12,6 +12,11 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.es.js",
       "require": "./dist/index.umd.cjs"
+    },
+    "./dsl": {
+      "types": "./dist/dsl.d.ts",
+      "import": "./dist/dsl.es.js",
+      "require": "./dist/dsl.cjs"
     }
   },
   "files": [
@@ -30,7 +35,7 @@
   "homepage": "https://deck.pallattu.dev",
   "bugs": "https://github.com/jacob-git/pallattu-deck/issues",
   "scripts": {
-    "build": "vite build && tsc --emitDeclarationOnly --declarationDir dist",
+    "build": "vite build && vite build --config vite.subpaths.config.ts && tsc --emitDeclarationOnly --declarationDir dist",
     "typecheck": "tsc --noEmit"
   },
   "author": "Jacob George",

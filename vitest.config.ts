@@ -12,6 +12,7 @@ export default defineConfig({
       '@pallattu/export/pdf': resolve(__dirname, 'packages/export/src/pdf.ts'),
       '@pallattu/export': resolve(__dirname, 'packages/export/src/index.ts'),
       '@pallattu/schedule': resolve(__dirname, 'packages/schedule/src/index.ts'),
+      '@pallattu/flow/dsl': resolve(__dirname, 'packages/flow/src/dsl.ts'),
       '@pallattu/flow': resolve(__dirname, 'packages/flow/src/index.ts'),
       '@pallattu/query': resolve(__dirname, 'packages/query/src/index.ts'),
       '@pallattu/diff': resolve(__dirname, 'packages/diff/src/index.ts'),

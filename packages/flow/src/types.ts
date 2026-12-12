@@ -6,6 +6,38 @@ export type FlowLayoutDirection = 'LR' | 'RL' | 'TB' | 'BT';
 
 export type FlowEdgeRouting = 'bezier' | 'orthogonal' | 'straight';
 
+export type FlowNodeShape =
+  | 'rect'
+  | 'rounded'
+  | 'stadium'
+  | 'diamond'
+  | 'cylinder'
+  | 'hexagon'
+  | 'circle'
+  | 'entity';
+
+export interface FlowEntityField {
+  name: string;
+  type?: string;
+  key?: 'PK' | 'FK' | 'UK';
+  nullable?: boolean;
+}
+
+export type FlowEdgeLineStyle = 'solid' | 'dashed' | 'dotted';
+
+export type FlowEdgeStrokeWidth = 'normal' | 'thick';
+
+export type FlowEdgeMarker =
+  | 'none'
+  | 'arrow'
+  | 'openArrow'
+  | 'diamond'
+  | 'circle'
+  | 'one'
+  | 'many'
+  | 'zeroOrOne'
+  | 'zeroOrMany';
+
 export interface FlowPort {
   id: string;
   label?: string;
@@ -19,6 +51,9 @@ export interface FlowNode {
   id: string;
   label: string;
   type?: string;
+  shape?: FlowNodeShape;
+  fields?: FlowEntityField[];
+  color?: string;
   x: number;
   y: number;
   width?: number;
@@ -47,7 +82,13 @@ export interface FlowEdge {
   targetNodeId: string;
   targetPortId?: string;
   label?: string;
+  sourceLabel?: string;
+  targetLabel?: string;
   routing?: FlowEdgeRouting;
+  lineStyle?: FlowEdgeLineStyle;
+  strokeWidth?: FlowEdgeStrokeWidth;
+  markerStart?: FlowEdgeMarker;
+  markerEnd?: FlowEdgeMarker;
   animated?: boolean;
   data?: Record<string, unknown>;
 }
@@ -106,6 +147,8 @@ export interface FlowRoutedEdge {
   points: FlowPoint[];
   svgPath: string;
   labelPosition: FlowPoint;
+  sourceLabelPosition?: FlowPoint;
+  targetLabelPosition?: FlowPoint;
 }
 
 export interface FlowAutoLayoutOptions {
@@ -117,6 +160,8 @@ export interface FlowAutoLayoutOptions {
   defaultWidth?: number;
   defaultHeight?: number;
   sweeps?: number;
+  respectGroups?: boolean;
+  groupGap?: number;
 }
 
 export interface FlowGroupBounds {

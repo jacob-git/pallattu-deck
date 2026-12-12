@@ -1,4 +1,8 @@
-import { DEFAULT_NODE_HEIGHT, DEFAULT_NODE_WIDTH } from './layout.js';
+import {
+  DEFAULT_FLOW_NODE_HEIGHT,
+  DEFAULT_FLOW_NODE_WIDTH,
+  resolveNodeSize,
+} from './shapes.js';
 import type {
   FlowEdge,
   FlowLayoutDirection,
@@ -23,11 +27,10 @@ export function resolvePortAnchor(
   node: FlowNode,
   portId: string | undefined,
   fallbackSide: FlowPortSide,
-  defaultWidth = DEFAULT_NODE_WIDTH,
-  defaultHeight = DEFAULT_NODE_HEIGHT
+  defaultWidth = DEFAULT_FLOW_NODE_WIDTH,
+  defaultHeight = DEFAULT_FLOW_NODE_HEIGHT
 ): FlowPortAnchor {
-  const width = node.width ?? defaultWidth;
-  const height = node.height ?? defaultHeight;
+  const { width, height } = resolveNodeSize(node, defaultWidth, defaultHeight);
   const ports = node.ports ?? [];
   const targetPort = portId ? ports.find((p) => p.id === portId) : undefined;
   const side: FlowPortSide = targetPort?.side ?? fallbackSide;
@@ -75,6 +78,17 @@ function cubicPoint(p0: FlowPoint, c1: FlowPoint, c2: FlowPoint, p3: FlowPoint, 
   };
 }
 
+function endpointLabelPosition(anchor: FlowPortAnchor, distance = 22): FlowPoint {
+  const v = sideUnitVector(anchor.side);
+  // Offset along edge exit vector and slightly above/beside the line for legibility
+  const perpX = v.y !== 0 ? 12 : 0;
+  const perpY = v.x !== 0 ? -12 : 0;
+  return {
+    x: anchor.x + v.x * distance + perpX,
+    y: anchor.y + v.y * distance + perpY,
+  };
+}
+
 export function routeFlowEdge(
   edge: FlowEdge,
   source: FlowPortAnchor,
@@ -83,6 +97,8 @@ export function routeFlowEdge(
 ): FlowRoutedEdge {
   const routing = edge.routing ?? 'bezier';
   const safeStub = Math.max(12, stubPx);
+  const sourceLabelPosition = edge.sourceLabel ? endpointLabelPosition(source) : undefined;
+  const targetLabelPosition = edge.targetLabel ? endpointLabelPosition(target) : undefined;
 
   if (routing === 'straight') {
     const points: FlowPoint[] = [{ x: source.x, y: source.y }, { x: target.x, y: target.y }];
@@ -94,6 +110,8 @@ export function routeFlowEdge(
       points,
       svgPath: `M ${source.x} ${source.y} L ${target.x} ${target.y}`,
       labelPosition: { x: (source.x + target.x) / 2, y: (source.y + target.y) / 2 },
+      sourceLabelPosition,
+      targetLabelPosition,
     };
   }
 
@@ -116,6 +134,8 @@ export function routeFlowEdge(
       points: [p0, c1, c2, p3],
       svgPath: `M ${p0.x} ${p0.y} C ${c1.x} ${c1.y}, ${c2.x} ${c2.y}, ${p3.x} ${p3.y}`,
       labelPosition: cubicPoint(p0, c1, c2, p3, 0.5),
+      sourceLabelPosition,
+      targetLabelPosition,
     };
   }
 
@@ -167,6 +187,8 @@ export function routeFlowEdge(
     points,
     svgPath,
     labelPosition: { x: (prevPt.x + currPt.x) / 2, y: (prevPt.y + currPt.y) / 2 },
+    sourceLabelPosition,
+    targetLabelPosition,
   };
 }
 
@@ -181,8 +203,8 @@ export function routeAllFlowEdges(
   } = {}
 ): FlowRoutedEdge[] {
   const direction = options.direction ?? 'LR';
-  const defaultWidth = options.defaultWidth ?? DEFAULT_NODE_WIDTH;
-  const defaultHeight = options.defaultHeight ?? DEFAULT_NODE_HEIGHT;
+  const defaultWidth = options.defaultWidth ?? DEFAULT_FLOW_NODE_WIDTH;
+  const defaultHeight = options.defaultHeight ?? DEFAULT_FLOW_NODE_HEIGHT;
   const { outSide, inSide } = defaultSidesForDirection(direction);
   const nodeMap = new Map(nodes.map((n) => [n.id, n]));
 

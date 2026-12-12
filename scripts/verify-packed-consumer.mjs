@@ -2449,6 +2449,17 @@ if (typeof PallattuSchedule !== 'function' || typeof PallattuScheduleElement !==
   type FlowAutoLayoutResult,
   type FlowGraphConfig,
 } from '@pallattu/flow';
+import {
+  FlowDslError,
+  parseFlowDsl,
+  serializeFlowDsl,
+  type FlowDiagramKind,
+} from '@pallattu/flow/dsl';
+
+const dslKind: FlowDiagramKind = 'er';
+const dslParsed = parseFlowDsl('er LR\\nentity orders {\\n  PK id uuid\\n}');
+const dslText = serializeFlowDsl(dslParsed.config, { kind: dslKind });
+void [FlowDslError, dslText];
 
 const config: FlowGraphConfig = {
   schemaVersion: FLOW_SCHEMA_VERSION,
@@ -2487,6 +2498,7 @@ void [validation, compat, routed, bounds, cycles, restored, history, guides, svg
   serializeFlowConfig,
   validateFlowGraph,
 } from '@pallattu/flow';
+import { parseFlowDsl, serializeFlowDsl } from '@pallattu/flow/dsl';
 const config = {
   schemaVersion: 1,
   direction: 'LR',
@@ -2505,21 +2517,31 @@ const restored = parseFlowConfig(serializeFlowConfig({ ...config, nodes: laidOut
 if (laidOut.layers.length !== 2 || routed.length !== 1 || restored.nodes.length !== 2) {
   throw new Error('ESM @pallattu/flow layout/routing failed');
 }
+const dslParsed = parseFlowDsl('flow LR\\na([Start]) --> b{Check}');
+const dslOut = serializeFlowDsl(dslParsed.config);
+if (dslParsed.config.nodes.length !== 2 || !dslOut.includes('-->')) {
+  throw new Error('ESM @pallattu/flow/dsl round-trip failed');
+}
 `
   );
   writeFileSync(
     join(flowDir, 'consumer-cjs.cjs'),
     `const { autoLayoutFlowGraph, routeAllFlowEdges, serializeFlowConfig } = require('@pallattu/flow');
+const { parseFlowDsl, serializeFlowDsl } = require('@pallattu/flow/dsl');
 const nodes = [{ id: 'a', label: 'A', x: 0, y: 0 }, { id: 'b', label: 'B', x: 0, y: 0 }];
 const edges = [{ id: 'e1', sourceNodeId: 'a', targetNodeId: 'b' }];
 const laidOut = autoLayoutFlowGraph(nodes, edges);
 const routed = routeAllFlowEdges(laidOut.nodes, edges);
 const json = serializeFlowConfig({ schemaVersion: 1, nodes: laidOut.nodes, edges });
-if (laidOut.nodes.length !== 2 || routed.length !== 1 || !json.includes('e1')) {
+const dslRes = parseFlowDsl('er LR\\nentity users {\\n  PK id uuid\\n}');
+const dslStr = serializeFlowDsl(dslRes.config);
+if (laidOut.nodes.length !== 2 || routed.length !== 1 || !json.includes('e1') || !dslStr.includes('entity users')) {
   throw new Error('CJS/UMD @pallattu/flow verification failed');
 }
 `
   );
+  const flowRootBundle = readFileSync(join(flowDir, 'node_modules/@pallattu/flow/dist/index.es.js'), 'utf8');
+  assert(!flowRootBundle.includes('parseFlowDsl'), '@pallattu/flow root ESM bundle must exclude @pallattu/flow/dsl parser');
   run(process.execPath, ['consumer-esm.mjs'], flowDir);
   run(process.execPath, ['consumer-cjs.cjs'], flowDir);
 

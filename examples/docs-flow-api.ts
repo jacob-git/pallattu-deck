@@ -6,13 +6,16 @@ export const FLOW_API_PAGES: DocPage[] = [
     title: 'Flow API (@pallattu/flow)',
     category: 'API Reference',
     summary:
-      'Zero-dependency visual node & flow canvas with typed port validation, cycle-safe hierarchical auto-layout, orthogonal/Bezier edge routing, alignment guides, minimap, SVG/PNG export, and <pallattu-flow>.',
+      'Zero-dependency visual node & flow canvas with 8 diagram shapes, edge markers, typed port validation, group-aware hierarchical auto-layout, orthogonal/Bezier routing, minimap, SVG/PNG export, <pallattu-flow>, and optional @pallattu/flow/dsl.',
     keywords: [
       'flow',
       'graph',
       'dag',
       'workflow',
       'pipeline',
+      'shapes',
+      'er',
+      'entity',
       'PallattuFlow',
       'pallattu-flow',
       'autoLayoutFlowGraph',
@@ -97,8 +100,9 @@ const restored = parseFlowConfig(json);`,
         apiRows: [
           { name: 'PallattuFlow', type: 'Class', description: 'Interactive SVG/DOM canvas with pan/zoom, minimap, alignment guides, port snap, Shift+drag marquee select, undo/redo, keyboard editing, and SVG/PNG export.' },
           { name: 'PallattuFlowElement', type: 'CustomElement', description: 'SSR-safe <pallattu-flow> Web Component with JSON config slots, live attributes, reconnect snapshot restore, and pf-* custom events.' },
-          { name: 'autoLayoutFlowGraph()', type: 'Function', description: 'Cycle-safe Sugiyama-style hierarchical rank assignment and barycenter crossing reduction across LR, RL, TB, and BT directions.' },
-          { name: 'canConnectPorts() / detectFlowCycles() / validateFlowGraph()', type: 'Functions', description: 'Typed port compatibility checks, duplicate/self-loop guards, and structural graph validation.' },
+          { name: 'autoLayoutFlowGraph()', type: 'Function', description: 'Cycle-safe Sugiyama-style hierarchical rank assignment, barycenter crossing reduction, and group-aware separation across LR, RL, TB, and BT directions.' },
+          { name: 'resolveNodeSize() / sanitizeFlowColor()', type: 'Functions', description: 'Computes field-aware node bounds (such as entity tables) and validates safe CSS/SVG accent colors.' },
+          { name: 'canConnectPorts() / detectFlowCycles() / validateFlowGraph()', type: 'Functions', description: 'Typed port compatibility checks, duplicate/self-loop guards, node shape/field validation, and edge style checks.' },
           { name: 'routeAllFlowEdges() / resolvePortAnchor()', type: 'Functions', description: 'Multi-port slot distribution and Bezier, orthogonal, or straight edge path generation.' },
           { name: 'computeAlignmentGuides() / buildFlowSvgMarkup()', type: 'Functions', description: 'Zero-DOM alignment snapping calculation and standalone SVG export generation.' },
           { name: 'serializeFlowConfig() / parseFlowConfig()', type: 'Functions', description: 'Schema-validated JSON persistence with prototype-pollution protection.' },
@@ -112,20 +116,122 @@ const restored = parseFlowConfig(json);`,
     category: 'API Reference',
     parentTitle: 'Flow API',
     summary:
-      'Configure typed port compatibility rules, multi-direction hierarchical layout, orthogonal and Bezier routing, and group framing.',
-    keywords: ['autoLayoutFlowGraph', 'canConnectPorts', 'routeFlowEdge', 'orthogonal', 'bezier', 'computeAlignmentGuides'],
+      'Configure diagram shapes, edge line/marker styles, typed port compatibility rules, multi-direction group-aware hierarchical layout, orthogonal and Bezier routing, and alignment guides.',
+    keywords: [
+      'autoLayoutFlowGraph',
+      'canConnectPorts',
+      'routeFlowEdge',
+      'orthogonal',
+      'bezier',
+      'computeAlignmentGuides',
+      'FlowNodeShape',
+      'FlowEntityField',
+      'FlowEdgeMarker',
+      'respectGroups',
+    ],
     sections: [
       {
         id: 'layout-routing',
-        heading: 'Hierarchical Auto-Layout & Routing Options',
+        heading: 'Diagram Shapes, Edge Markers & Group-Aware Layout',
         paragraphs: [
-          'autoLayoutFlowGraph breaks feedback cycles deterministically before assigning ranks and sweeps crossings across layers, then restores original edges for rendering and routing.',
+          'autoLayoutFlowGraph breaks feedback cycles deterministically before assigning ranks, clusters group members along each layer, and separates distinct group bounding boxes before restoring original edges for rendering and routing.',
         ],
         apiRows: [
+          { name: 'shape / fields / color', type: 'FlowNode fields', description: 'Choose rect, rounded, stadium, diamond, cylinder, hexagon, circle, or entity (with PK/FK/UK fields and nullable types) plus sanitized accent colors.' },
+          { name: 'lineStyle / strokeWidth / markerStart / markerEnd', type: 'FlowEdge fields', description: 'Configure solid/dashed/dotted strokes, normal/thick weights, and 9 endpoint markers (none, arrow, openArrow, diamond, circle, one, many, zeroOrOne, zeroOrMany) with sourceLabel/targetLabel.' },
+          { name: 'respectGroups / groupGap', type: 'FlowAutoLayoutOptions', description: 'Keep group members contiguous per layer and separate distinct group containers by groupGap (default 48 px).' },
           { name: 'direction', type: "'LR' | 'RL' | 'TB' | 'BT'", description: 'Flow layout orientation; controls default input/output port sides and rank progression.' },
           { name: 'routing', type: "'bezier' | 'orthogonal' | 'straight'", description: 'Per-edge or canvas default routing geometry computed with port-exit stubs.' },
           { name: 'dataType / maxConnections', type: 'FlowPort fields', description: 'Enforces typed port compatibility and optional fan-in/fan-out limits during pointer connections.' },
           { name: 'computeAlignmentGuides()', type: 'Function', description: 'Snaps moving node bounds to nearby stationary edges and centers within the configured pixel threshold.' },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'flow-dsl-api',
+    title: 'Flow DSL (@pallattu/flow/dsl)',
+    category: 'API Reference',
+    parentTitle: 'Flow API',
+    summary:
+      'Optional zero-dependency declarative text-to-graph parser and serializer for flowcharts, state machines, and ER schemas, tree-shaken into its own subpath.',
+    keywords: ['dsl', 'parseFlowDsl', 'serializeFlowDsl', 'FlowDslError', 'flowchart', 'state', 'er', 'entity'],
+    sections: [
+      {
+        id: 'flow-dsl-quickstart',
+        heading: 'Two-Way Text & Visual Diagram Authoring',
+        paragraphs: [
+          'Import from @pallattu/flow/dsl only when you want text-to-graph parsing or serialization. Root @pallattu/flow excludes the DSL parser so JSON-only consumers pay zero extra bundle bytes.',
+        ],
+        codeTabs: [
+          {
+            label: 'Parse & Render',
+            language: 'ts',
+            content: `import { PallattuFlow } from '@pallattu/flow';
+import { parseFlowDsl, serializeFlowDsl } from '@pallattu/flow/dsl';
+
+const parsed = parseFlowDsl(\`
+  flow LR
+  group intake "Intake" {
+    start([Receive])::trigger
+    orders[(Orders DB)]::storage
+  }
+  gate{Approved?}
+  start --> orders --> gate
+\`);
+
+const flow = new PallattuFlow(document.getElementById('flow')!, {
+  nodes: parsed.config.nodes,
+  edges: parsed.config.edges,
+  groups: parsed.config.groups,
+  direction: parsed.config.direction,
+});
+
+// Round-trip visual edits back to Flow DSL
+const dslText = serializeFlowDsl({
+  schemaVersion: 1,
+  direction: 'LR',
+  ...flow.getState(),
+});`,
+          },
+          {
+            label: 'ER & State Syntax',
+            language: 'ts',
+            content: `import { parseFlowDsl } from '@pallattu/flow/dsl';
+
+const er = parseFlowDsl(\`
+  er LR
+  entity customers "Customers" {
+    PK id uuid
+    UK email string
+  }
+  entity orders "Orders" {
+    PK id uuid
+    FK customer_id uuid
+    notes text?
+  }
+  customers ||--o{ orders : places
+\`);
+
+const state = parseFlowDsl(\`
+  state LR
+  [*] --> draft : create
+  draft --> approved : approve
+  approved --> [*]
+\`);`,
+          },
+        ],
+      },
+      {
+        id: 'flow-dsl-exports',
+        heading: 'DSL Exports & Supported Subset',
+        paragraphs: [
+          'Supports flow/flowchart/graph, state, and er headers (LR, RL, TB, TD, BT), comments (%%, #, //), brace groups and subgraph...end blocks, node shapes ([] rect, () rounded, ([]) stadium, {} diamond, [()] cylinder, {{}} hexagon, (()) circle, entity blocks), chained edges (-->, ---, -.->, -.-, ==>, ===, ..>, ..., <--> , <==>, <-.->, --o, --*), inline pipe/arrow/colon labels, and ER cardinality connectors (||, |o, }|, }o).',
+        ],
+        apiRows: [
+          { name: 'parseFlowDsl(source, options?)', type: 'Function', description: 'Parses flow, state, or ER DSL text into a validated FlowGraphConfig and runs group-aware auto-layout by default.' },
+          { name: 'serializeFlowDsl(config, options?)', type: 'Function', description: 'Serializes a FlowGraphConfig back into canonical Pallattu Flow DSL text with round-trip fidelity.' },
+          { name: 'FlowDslError', type: 'Error Class', description: 'Typed parse error exposing line, column, and machine-readable code (UNCLOSED_BLOCK, SELF_LOOP, DUPLICATE_EDGE, etc.).' },
         ],
       },
     ],

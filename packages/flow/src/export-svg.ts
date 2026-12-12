@@ -1,6 +1,21 @@
 import { DEFAULT_NODE_HEIGHT, DEFAULT_NODE_WIDTH, computeGraphBounds, computeGroupBounds } from './layout.js';
 import { resolvePortAnchor, routeAllFlowEdges } from './routing.js';
-import type { FlowEdge, FlowGroup, FlowLayoutDirection, FlowNode, FlowPortSide } from './types.js';
+import {
+  buildEdgeMarkerSvgDefs,
+  buildNodeShapeSvgElements,
+  resolveNodeSize,
+  sanitizeFlowColor,
+  strokeDashArrayForLineStyle,
+} from './shapes.js';
+import type {
+  FlowEdge,
+  FlowEdgeMarker,
+  FlowGroup,
+  FlowLayoutDirection,
+  FlowNode,
+  FlowNodeShape,
+  FlowPortSide,
+} from './types.js';
 import type { FlowTheme } from './ui-types.js';
 
 export interface BuildFlowSvgOptions {
@@ -48,7 +63,10 @@ export function buildFlowSvgMarkup(
           groupBg: '#1e293b',
           groupBorder: '#64748b',
           nodeBg: '#1e293b',
+          nodeHeader: '#0f172a',
           nodeBorder: '#64748b',
+          badgeBg: '#334155',
+          badgeText: '#f8fafc',
           text: '#f8fafc',
           textMuted: '#cbd5e1',
           edge: '#cbd5e1',
@@ -60,7 +78,10 @@ export function buildFlowSvgMarkup(
           groupBg: '#f8fafc',
           groupBorder: '#94a3b8',
           nodeBg: '#ffffff',
+          nodeHeader: '#f1f5f9',
           nodeBorder: '#94a3b8',
+          badgeBg: '#e2e8f0',
+          badgeText: '#0f172a',
           text: '#0f172a',
           textMuted: '#475569',
           edge: '#475569',
@@ -68,13 +89,17 @@ export function buildFlowSvgMarkup(
           portBorder: '#334155',
         };
 
+  const usedMarkers: Exclude<FlowEdgeMarker, 'none'>[] = ['arrow'];
+  for (const edge of graph.edges) {
+    if (edge.markerStart && edge.markerStart !== 'none') usedMarkers.push(edge.markerStart);
+    if (edge.markerEnd && edge.markerEnd !== 'none') usedMarkers.push(edge.markerEnd);
+  }
+
   const parts: string[] = [];
   parts.push(
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${minX} ${minY} ${width} ${height}" width="${width}" height="${height}" role="img" aria-label="${escapeXml(options.title ?? 'Flow graph')}">`
   );
-  parts.push(
-    `<defs><marker id="pf-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="${colors.edge}"/></marker></defs>`
-  );
+  parts.push(`<defs>${buildEdgeMarkerSvgDefs('pf-marker-', colors.edge, colors.bg, usedMarkers)}</defs>`);
   parts.push(`<rect x="${minX}" y="${minY}" width="${width}" height="${height}" fill="${colors.bg}"/>`);
 
   const groupBounds = computeGroupBounds(graph.nodes, groups, DEFAULT_NODE_WIDTH, DEFAULT_NODE_HEIGHT);
@@ -91,31 +116,90 @@ export function buildFlowSvgMarkup(
   const edgeMap = new Map(graph.edges.map((e) => [e.id, e]));
   for (const routed of routedEdges) {
     const edge = edgeMap.get(routed.edgeId);
+    const dash = strokeDashArrayForLineStyle(edge?.lineStyle);
+    const strokeWidth = edge?.strokeWidth === 'thick' ? 3.5 : 2;
+    const markerStart = edge?.markerStart && edge.markerStart !== 'none'
+      ? ` marker-start="url(#pf-marker-${escapeXml(edge.markerStart)})"`
+      : '';
+    const markerEndKind = edge?.markerEnd ?? 'arrow';
+    const markerEnd = markerEndKind !== 'none'
+      ? ` marker-end="url(#pf-marker-${escapeXml(markerEndKind)})"`
+      : '';
+    const dashAttr = dash ? ` stroke-dasharray="${dash}"` : '';
+
     parts.push(
       `<g data-edge-id="${escapeXml(routed.edgeId)}">` +
-        `<path d="${routed.svgPath}" fill="none" stroke="${colors.edge}" stroke-width="2" marker-end="url(#pf-arrow)"/>`
+        `<path d="${routed.svgPath}" fill="none" stroke="${colors.edge}" stroke-width="${strokeWidth}"${dashAttr}${markerStart}${markerEnd}/>`
     );
     if (edge?.label) {
       parts.push(
         `<text x="${routed.labelPosition.x}" y="${routed.labelPosition.y - 6}" fill="${colors.text}" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11">${escapeXml(edge.label)}</text>`
       );
     }
+    if (edge?.sourceLabel && routed.sourceLabelPosition) {
+      parts.push(
+        `<text x="${routed.sourceLabelPosition.x}" y="${routed.sourceLabelPosition.y}" fill="${colors.textMuted}" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" font-weight="600">${escapeXml(edge.sourceLabel)}</text>`
+      );
+    }
+    if (edge?.targetLabel && routed.targetLabelPosition) {
+      parts.push(
+        `<text x="${routed.targetLabelPosition.x}" y="${routed.targetLabelPosition.y}" fill="${colors.textMuted}" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5" font-weight="600">${escapeXml(edge.targetLabel)}</text>`
+      );
+    }
     parts.push('</g>');
   }
 
   for (const node of graph.nodes) {
-    const nw = node.width ?? DEFAULT_NODE_WIDTH;
-    const nh = node.height ?? DEFAULT_NODE_HEIGHT;
+    const { width: nw, height: nh } = resolveNodeSize(node, DEFAULT_NODE_WIDTH, DEFAULT_NODE_HEIGHT);
+    const shape: FlowNodeShape = node.shape ?? 'rounded';
+    const strokeColor = sanitizeFlowColor(node.color) ?? colors.nodeBorder;
+    const dashAttr = node.locked ? '5 3' : undefined;
+
     parts.push(
-      `<g data-node-id="${escapeXml(node.id)}">` +
-        `<rect x="${node.x}" y="${node.y}" width="${nw}" height="${nh}" rx="8" fill="${colors.nodeBg}" stroke="${colors.nodeBorder}" stroke-width="1.5"/>` +
-        `<text x="${node.x + 12}" y="${node.y + 24}" fill="${colors.text}" font-family="system-ui, sans-serif" font-size="13" font-weight="600">${escapeXml(node.label)}</text>`
+      `<g data-node-id="${escapeXml(node.id)}" data-shape="${escapeXml(shape)}">` +
+        buildNodeShapeSvgElements(shape, node.x, node.y, nw, nh, colors.nodeBg, strokeColor, 1.5, dashAttr)
     );
-    if (node.type) {
+
+    if (shape === 'entity') {
       parts.push(
-        `<text x="${node.x + 12}" y="${node.y + 44}" fill="${colors.textMuted}" font-family="system-ui, sans-serif" font-size="11">${escapeXml(node.type)}</text>`
+        `<text x="${node.x + 10}" y="${node.y + 21}" fill="${colors.text}" font-family="system-ui, sans-serif" font-size="12.5" font-weight="700">${escapeXml(node.label)}</text>`
       );
+      const fields = node.fields ?? [];
+      for (let idx = 0; idx < fields.length; idx++) {
+        const field = fields[idx]!;
+        const fy = node.y + 48 + idx * 22;
+        const leftText = field.key ? `${field.key}  ${field.name}` : field.name;
+        parts.push(
+          `<text x="${node.x + 10}" y="${fy}" fill="${colors.text}" font-family="system-ui, sans-serif" font-size="11" font-weight="600">${escapeXml(leftText)}</text>`
+        );
+        if (field.type) {
+          const typeLabel = field.nullable ? `${field.type}?` : field.type;
+          parts.push(
+            `<text x="${node.x + nw - 10}" y="${fy}" fill="${colors.textMuted}" text-anchor="end" font-family="monospace" font-size="10.5">${escapeXml(typeLabel)}</text>`
+          );
+        }
+      }
+    } else if (shape === 'diamond' || shape === 'hexagon' || shape === 'circle' || shape === 'stadium' || shape === 'cylinder') {
+      const textY = shape === 'cylinder' ? node.y + nh / 2 + 4 : node.y + nh / 2 + (node.type ? -2 : 4);
+      parts.push(
+        `<text x="${node.x + nw / 2}" y="${textY}" fill="${colors.text}" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12.5" font-weight="600">${escapeXml(node.label)}</text>`
+      );
+      if (node.type) {
+        parts.push(
+          `<text x="${node.x + nw / 2}" y="${textY + 15}" fill="${colors.textMuted}" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10.5">${escapeXml(node.type)}</text>`
+        );
+      }
+    } else {
+      parts.push(
+        `<text x="${node.x + 12}" y="${node.y + 24}" fill="${colors.text}" font-family="system-ui, sans-serif" font-size="13" font-weight="600">${escapeXml(node.label)}</text>`
+      );
+      if (node.type) {
+        parts.push(
+          `<text x="${node.x + 12}" y="${node.y + 44}" fill="${colors.textMuted}" font-family="system-ui, sans-serif" font-size="11">${escapeXml(node.type)}</text>`
+        );
+      }
     }
+
     for (const port of node.ports ?? []) {
       const anchor = resolvePortAnchor(
         node,

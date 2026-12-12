@@ -4950,6 +4950,14 @@ if (qsDialog && qsInput && qsList) {
       onSelect: () => activateExamplePage('flow', 'standalone-flow-canvas', 'Visual Pipeline Canvas'),
     },
     {
+      id: 'demo-flow-dsl',
+      title: 'Declarative Flow DSL & Diagram Shapes (@pallattu/flow/dsl)',
+      subtitle: 'Two-way text-to-graph parser & serializer for flowcharts, state machines, and ER schemas',
+      kind: 'Demo',
+      keywords: 'flow dsl parseFlowDsl serializeFlowDsl er entity diamond cylinder stadium state diagram',
+      onSelect: () => activateExamplePage('flow', 'standalone-flow-dsl', 'Declarative Flow DSL'),
+    },
+    {
       id: 'demo-flow-wc',
       title: '<pallattu-flow> Web Component (@pallattu/flow)',
       subtitle: 'Declarative flow canvas attributes, reconnect state restoration, and pf-* custom DOM events',

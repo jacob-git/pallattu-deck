@@ -2,12 +2,17 @@ export type {
   FlowAutoLayoutOptions,
   FlowAutoLayoutResult,
   FlowEdge,
+  FlowEdgeLineStyle,
+  FlowEdgeMarker,
   FlowEdgeRouting,
+  FlowEdgeStrokeWidth,
+  FlowEntityField,
   FlowGraphConfig,
   FlowGroup,
   FlowGroupBounds,
   FlowLayoutDirection,
   FlowNode,
+  FlowNodeShape,
   FlowPoint,
   FlowPort,
   FlowPortAnchor,
@@ -50,6 +55,8 @@ export {
   computeGraphBounds,
   computeGroupBounds,
 } from './layout.js';
+
+export { resolveNodeSize, sanitizeFlowColor } from './shapes.js';
 
 export {
   resolvePortAnchor,

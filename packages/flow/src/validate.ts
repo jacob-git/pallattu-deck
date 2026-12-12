@@ -1,3 +1,9 @@
+import {
+  VALID_FLOW_EDGE_LINE_STYLES,
+  VALID_FLOW_EDGE_MARKERS,
+  VALID_FLOW_EDGE_STROKE_WIDTHS,
+  VALID_FLOW_NODE_SHAPES,
+} from './shapes.js';
 import type {
   FlowEdge,
   FlowGraphConfig,
@@ -7,6 +13,12 @@ import type {
   FlowValidationIssue,
   FlowValidationResult,
 } from './types.js';
+
+const NODE_SHAPE_SET = new Set<string>(VALID_FLOW_NODE_SHAPES);
+const EDGE_LINE_STYLE_SET = new Set<string>(VALID_FLOW_EDGE_LINE_STYLES);
+const EDGE_STROKE_WIDTH_SET = new Set<string>(VALID_FLOW_EDGE_STROKE_WIDTHS);
+const EDGE_MARKER_SET = new Set<string>(VALID_FLOW_EDGE_MARKERS);
+const ENTITY_KEY_SET = new Set<string>(['PK', 'FK', 'UK']);
 
 export function detectFlowCycles(
   nodes: readonly FlowNode[],
@@ -169,6 +181,31 @@ export function validateFlowGraph(
     if (node.groupId && !groupIds.has(node.groupId)) {
       issues.push({ path: `nodes[${i}].groupId`, code: 'UNKNOWN_GROUP', message: `Node "${node.id}" references unknown group "${node.groupId}".` });
     }
+    if (node.shape !== undefined && !NODE_SHAPE_SET.has(node.shape)) {
+      issues.push({ path: `nodes[${i}].shape`, code: 'INVALID_SHAPE', message: `Node "${node.id}" has unsupported shape "${String(node.shape)}".` });
+    }
+    if (node.fields !== undefined) {
+      if (!Array.isArray(node.fields)) {
+        issues.push({ path: `nodes[${i}].fields`, code: 'INVALID_FIELD', message: `Node "${node.id}" fields must be an array.` });
+      } else {
+        for (let f = 0; f < node.fields.length; f++) {
+          const field = node.fields[f];
+          if (!field || typeof field !== 'object' || typeof field.name !== 'string' || !field.name.trim()) {
+            issues.push({ path: `nodes[${i}].fields[${f}].name`, code: 'INVALID_FIELD', message: `Field at index ${f} requires a non-empty name.` });
+            continue;
+          }
+          if (field.type !== undefined && typeof field.type !== 'string') {
+            issues.push({ path: `nodes[${i}].fields[${f}].type`, code: 'INVALID_FIELD', message: `Field "${field.name}" type must be a string.` });
+          }
+          if (field.key !== undefined && !ENTITY_KEY_SET.has(field.key)) {
+            issues.push({ path: `nodes[${i}].fields[${f}].key`, code: 'INVALID_FIELD', message: `Field "${field.name}" key must be PK, FK, or UK.` });
+          }
+          if (field.nullable !== undefined && typeof field.nullable !== 'boolean') {
+            issues.push({ path: `nodes[${i}].fields[${f}].nullable`, code: 'INVALID_FIELD', message: `Field "${field.name}" nullable must be a boolean.` });
+          }
+        }
+      }
+    }
 
     const portIds = new Set<string>();
     for (let j = 0; j < (node.ports ?? []).length; j++) {
@@ -197,6 +234,19 @@ export function validateFlowGraph(
       issues.push({ path: `edges[${i}].id`, code: 'DUPLICATE_ID', message: `Duplicate edge id "${edge.id}".` });
     } else {
       edgeIds.add(edge.id);
+    }
+
+    if (edge.lineStyle !== undefined && !EDGE_LINE_STYLE_SET.has(edge.lineStyle)) {
+      issues.push({ path: `edges[${i}].lineStyle`, code: 'INVALID_EDGE_STYLE', message: `Edge "${edge.id}" has unsupported lineStyle "${String(edge.lineStyle)}".` });
+    }
+    if (edge.strokeWidth !== undefined && !EDGE_STROKE_WIDTH_SET.has(edge.strokeWidth)) {
+      issues.push({ path: `edges[${i}].strokeWidth`, code: 'INVALID_EDGE_STYLE', message: `Edge "${edge.id}" has unsupported strokeWidth "${String(edge.strokeWidth)}".` });
+    }
+    if (edge.markerStart !== undefined && !EDGE_MARKER_SET.has(edge.markerStart)) {
+      issues.push({ path: `edges[${i}].markerStart`, code: 'INVALID_EDGE_STYLE', message: `Edge "${edge.id}" has unsupported markerStart "${String(edge.markerStart)}".` });
+    }
+    if (edge.markerEnd !== undefined && !EDGE_MARKER_SET.has(edge.markerEnd)) {
+      issues.push({ path: `edges[${i}].markerEnd`, code: 'INVALID_EDGE_STYLE', message: `Edge "${edge.id}" has unsupported markerEnd "${String(edge.markerEnd)}".` });
     }
 
     const compat = canConnectPorts(

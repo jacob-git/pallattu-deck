@@ -1,6 +1,6 @@
 # @pallattu/flow
 
-Zero-dependency TypeScript visual node and flow graph engine and interactive SVG/DOM canvas (`PallattuFlow`) with typed port compatibility, cycle-safe hierarchical auto-layout, orthogonal and Bezier edge routing, alignment guides, minimap, undo/redo, SVG/PNG export, and schema-validated JSON serialization.
+Zero-dependency TypeScript visual node and flow graph engine and interactive SVG/DOM canvas (`PallattuFlow`) with 8 diagram shapes (including ER entity cards), edge line/marker semantics, typed port compatibility, group-aware cycle-safe hierarchical auto-layout, orthogonal and Bezier edge routing, alignment guides, minimap, undo/redo, SVG/PNG export, schema-validated JSON serialization, and an optional text-to-graph DSL subpath (`@pallattu/flow/dsl`).
 
 ## Install
 
@@ -92,6 +92,43 @@ const svg = buildFlowSvgMarkup({ nodes: laidOut.nodes, edges: config.edges });
 const restored = parseFlowConfig(serializeFlowConfig({ ...config, nodes: laidOut.nodes }));
 ```
 
+## Declarative Text-to-Graph DSL (`@pallattu/flow/dsl`)
+
+Import the optional `@pallattu/flow/dsl` subpath for two-way text parsing and serialization (excluded from the root `@pallattu/flow` bundle so JSON-only consumers pay zero extra bytes):
+
+```ts
+import { PallattuFlow } from '@pallattu/flow';
+import { parseFlowDsl, serializeFlowDsl } from '@pallattu/flow/dsl';
+
+const parsed = parseFlowDsl(`
+  er LR
+  entity customers "Customers" {
+    PK id uuid
+    UK email string
+  }
+  entity orders "Orders" {
+    PK id uuid
+    FK customer_id uuid
+    notes text?
+  }
+  customers ||--o{ orders : places
+`);
+
+const flow = new PallattuFlow(document.getElementById('flow')!, {
+  nodes: parsed.config.nodes,
+  edges: parsed.config.edges,
+  groups: parsed.config.groups,
+  direction: parsed.config.direction,
+});
+
+// Round-trip canvas edits back to DSL text
+const dslText = serializeFlowDsl({
+  schemaVersion: 1,
+  direction: 'LR',
+  ...flow.getState(),
+});
+```
+
 ## `<pallattu-flow>` Web Component & Framework Adapters
 
 ```html
@@ -117,10 +154,11 @@ Optional thin adapters are also available from `@pallattu/react/flow`, `@pallatt
 ## Key Exports
 
 - **Interactive Canvas & Web Component (`flow.ts`, `web-component.ts`, `history.ts`, `render-canvas.ts`, `export-svg.ts`)**: `PallattuFlow`, `PallattuFlowElement`, `registerPallattuFlowElement`, `FlowHistoryStack`, `computeAlignmentGuides`, `buildFlowSvgMarkup`, `exportFlowPngDataUrl`, `ensureFlowStyles`, `defaultFlowMessages`.
-- **Validation & Ports (`validate.ts`)**: `detectFlowCycles`, `canConnectPorts`, `validateFlowGraph`.
-- **Hierarchical Layout & Bounds (`layout.ts`)**: `DEFAULT_NODE_WIDTH`, `DEFAULT_NODE_HEIGHT`, `autoLayoutFlowGraph`, `computeGroupBounds`, `computeGraphBounds`.
+- **Shapes & Validation (`shapes.ts`, `validate.ts`)**: `resolveNodeSize`, `sanitizeFlowColor`, `detectFlowCycles`, `canConnectPorts`, `validateFlowGraph`, `FlowNodeShape`, `FlowEntityField`, `FlowEdgeLineStyle`, `FlowEdgeStrokeWidth`, `FlowEdgeMarker`.
+- **Hierarchical Layout & Bounds (`layout.ts`)**: `DEFAULT_NODE_WIDTH`, `DEFAULT_NODE_HEIGHT`, `autoLayoutFlowGraph` (with `respectGroups` / `groupGap`), `computeGroupBounds`, `computeGraphBounds`.
 - **Edge Routing (`routing.ts`)**: `resolvePortAnchor`, `routeFlowEdge`, `routeAllFlowEdges`.
 - **Serialization (`serialize.ts`)**: `FLOW_SCHEMA_VERSION`, `FlowConfigError`, `cloneFlowConfig`, `serializeFlowConfig`, `parseFlowConfig`.
+- **Optional Text DSL Subpath (`@pallattu/flow/dsl`)**: `parseFlowDsl`, `serializeFlowDsl`, `FlowDslError`, `FlowDiagramKind`, `ParseFlowDslOptions`, `ParseFlowDslResult`, `SerializeFlowDslOptions`.
 
 ## Host Integration Boundary
 
