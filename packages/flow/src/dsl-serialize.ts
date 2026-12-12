@@ -1,4 +1,5 @@
 import { serializeGitGraphDsl as formatGitGraphDslLines } from './dsl-gitgraph.js';
+import { serializeJourneyDsl as formatJourneyDslLines } from './dsl-journey.js';
 import { serializeSequenceDsl as formatSequenceDslLines } from './dsl-sequence.js';
 import { serializeTimelineDsl as formatTimelineDslLines } from './dsl-timeline.js';
 import type { FlowDiagramKind } from './dsl-parser.js';
@@ -18,6 +19,9 @@ export interface SerializeFlowDslOptions {
 const ER_MARKERS = new Set<FlowEdgeMarker>(['one', 'many', 'zeroOrOne', 'zeroOrMany']);
 
 function inferDiagramKind(config: FlowGraphConfig): FlowDiagramKind {
+  if (config.journey) {
+    return 'journey';
+  }
   if (config.timeline) {
     return 'timeline';
   }
@@ -258,6 +262,10 @@ export function serializeFlowDsl(
   const kind = options.kind ?? inferDiagramKind(config);
   const direction = config.direction ?? 'LR';
 
+  if (kind === 'journey' && config.journey) {
+    return formatJourneyDslLines(config.journey, options.includeHeader !== false);
+  }
+
   if (kind === 'timeline' && config.timeline) {
     return formatTimelineDslLines(config.timeline, options.includeHeader !== false);
   }
@@ -276,7 +284,12 @@ export function serializeFlowDsl(
   }
 
   const effectiveKind: FlowDiagramKind =
-    kind === 'mindmap' || kind === 'orgchart' || kind === 'sequence' || kind === 'gitgraph' || kind === 'timeline'
+    kind === 'mindmap' ||
+    kind === 'orgchart' ||
+    kind === 'sequence' ||
+    kind === 'gitgraph' ||
+    kind === 'timeline' ||
+    kind === 'journey'
       ? 'flow'
       : kind;
   const lines: string[] = [];

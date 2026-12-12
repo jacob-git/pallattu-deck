@@ -16,6 +16,9 @@ export type {
   FlowGraphConfig,
   FlowGroup,
   FlowGroupBounds,
+  FlowJourneyDiagram,
+  FlowJourneySection,
+  FlowJourneyTask,
   FlowLayoutDirection,
   FlowLayoutMode,
   FlowNode,
@@ -125,6 +128,15 @@ export {
   type TimelinePeriodLayout,
   type TimelineSectionLayout,
 } from './timeline.js';
+export {
+  layoutJourneyDiagram,
+  buildJourneySvgMarkup,
+  type BuildJourneySvgOptions,
+  type JourneyActorLegendItem,
+  type JourneyDiagramLayout,
+  type JourneySectionLayout,
+  type JourneyTaskLayout,
+} from './journey.js';
 export { PallattuFlow } from './flow.js';
 export {
   PallattuFlowElement,

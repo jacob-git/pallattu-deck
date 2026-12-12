@@ -2,6 +2,7 @@ import { buildFlowSvgMarkup, exportFlowPngDataUrl } from './export-svg.js';
 import { layoutGitGraph } from './gitgraph.js';
 import { FlowHistoryStack } from './history.js';
 import { attachFlowInteractions } from './interactions.js';
+import { layoutJourneyDiagram } from './journey.js';
 import { DEFAULT_NODE_HEIGHT, DEFAULT_NODE_WIDTH, autoLayoutFlowGraph, computeGraphBounds } from './layout.js';
 import { createFlowDom, renderFlowCanvas, type DraftEdgePreview, type FlowDomHandles } from './render-canvas.js';
 import { layoutSequenceDiagram } from './sequence.js';
@@ -11,6 +12,7 @@ import type {
   FlowEdge,
   FlowGitGraph,
   FlowGroup,
+  FlowJourneyDiagram,
   FlowLayoutDirection,
   FlowLayoutMode,
   FlowNode,
@@ -43,6 +45,7 @@ export class PallattuFlow {
   private sequence: FlowSequenceDiagram | undefined;
   private gitGraph: FlowGitGraph | undefined;
   private timeline: FlowTimelineDiagram | undefined;
+  private journey: FlowJourneyDiagram | undefined;
   private layoutMode: FlowLayoutMode | undefined;
   private minimapVisible: boolean;
   private fullscreen = false;
@@ -84,6 +87,7 @@ export class PallattuFlow {
       sequence: options.sequence,
       gitGraph: options.gitGraph,
       timeline: options.timeline,
+      journey: options.journey,
       layoutMode: options.layoutMode,
     });
     this.nodes = snap.nodes;
@@ -92,6 +96,7 @@ export class PallattuFlow {
     this.sequence = snap.sequence;
     this.gitGraph = snap.gitGraph;
     this.timeline = snap.timeline;
+    this.journey = snap.journey;
     this.layoutMode = snap.layoutMode;
     this.viewport = {
       x: options.viewport?.x ?? 24,
@@ -369,6 +374,7 @@ export class PallattuFlow {
       'sequence' in nextOptions ||
       'gitGraph' in nextOptions ||
       'timeline' in nextOptions ||
+      'journey' in nextOptions ||
       'layoutMode' in nextOptions
     ) {
       const snap = cloneFlowSnapshot({
@@ -378,6 +384,7 @@ export class PallattuFlow {
         sequence: 'sequence' in nextOptions ? nextOptions.sequence : this.sequence,
         gitGraph: 'gitGraph' in nextOptions ? nextOptions.gitGraph : this.gitGraph,
         timeline: 'timeline' in nextOptions ? nextOptions.timeline : this.timeline,
+        journey: 'journey' in nextOptions ? nextOptions.journey : this.journey,
         layoutMode: 'layoutMode' in nextOptions ? nextOptions.layoutMode : this.layoutMode,
       });
       this.nodes = snap.nodes;
@@ -386,6 +393,7 @@ export class PallattuFlow {
       this.sequence = snap.sequence;
       this.gitGraph = snap.gitGraph;
       this.timeline = snap.timeline;
+      this.journey = snap.journey;
       this.layoutMode = snap.layoutMode;
       this.history.clear();
     }
@@ -413,6 +421,7 @@ export class PallattuFlow {
       sequence: this.sequence,
       gitGraph: this.gitGraph,
       timeline: this.timeline,
+      journey: this.journey,
       layoutMode: this.layoutMode,
     });
     return {
@@ -422,6 +431,7 @@ export class PallattuFlow {
       ...(snap.sequence ? { sequence: snap.sequence } : {}),
       ...(snap.gitGraph ? { gitGraph: snap.gitGraph } : {}),
       ...(snap.timeline ? { timeline: snap.timeline } : {}),
+      ...(snap.journey ? { journey: snap.journey } : {}),
       ...(snap.layoutMode ? { layoutMode: snap.layoutMode } : {}),
       viewport: { ...this.viewport },
       showMinimap: this.minimapVisible,
@@ -521,10 +531,12 @@ export class PallattuFlow {
         ? layoutGitGraph(this.gitGraph).bounds
         : this.timeline
           ? layoutTimelineDiagram(this.timeline).bounds
-          : computeGraphBounds(this.nodes, this.groups, DEFAULT_NODE_WIDTH, DEFAULT_NODE_HEIGHT, {
-              layoutMode: this.layoutMode,
-              direction: this.getDirection(),
-            });
+          : this.journey
+            ? layoutJourneyDiagram(this.journey).bounds
+            : computeGraphBounds(this.nodes, this.groups, DEFAULT_NODE_WIDTH, DEFAULT_NODE_HEIGHT, {
+                layoutMode: this.layoutMode,
+                direction: this.getDirection(),
+              });
     const rect = this.dom.viewport.getBoundingClientRect();
     const viewW = Math.max(240, rect.width);
     const viewH = Math.max(180, rect.height);
@@ -542,7 +554,7 @@ export class PallattuFlow {
   }
 
   autoLayout(options: FlowAutoLayoutOptions = {}): void {
-    if (this.destroyed || !this.isEditable() || this.sequence || this.gitGraph || this.timeline) return;
+    if (this.destroyed || !this.isEditable() || this.sequence || this.gitGraph || this.timeline || this.journey) return;
     this.history.push({ nodes: this.nodes, edges: this.edges, groups: this.groups });
     const laidOut = autoLayoutFlowGraph(
       this.nodes,
@@ -613,6 +625,7 @@ export class PallattuFlow {
         sequence: this.sequence,
         gitGraph: this.gitGraph,
         timeline: this.timeline,
+        journey: this.journey,
       },
       { direction: this.getDirection(), theme: this.getTheme() }
     );
@@ -635,6 +648,7 @@ export class PallattuFlow {
       sequence: this.sequence,
       gitGraph: this.gitGraph,
       timeline: this.timeline,
+      journey: this.journey,
       layoutMode: this.layoutMode,
       direction: this.getDirection(),
       theme: this.getTheme(),

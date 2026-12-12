@@ -147,7 +147,10 @@ export function canConnectPorts(
 }
 
 export function validateFlowGraph(
-  config: Pick<FlowGraphConfig, 'nodes' | 'edges' | 'groups' | 'layoutMode' | 'sequence' | 'gitGraph' | 'timeline'>
+  config: Pick<
+    FlowGraphConfig,
+    'nodes' | 'edges' | 'groups' | 'layoutMode' | 'sequence' | 'gitGraph' | 'timeline' | 'journey'
+  >
 ): FlowValidationResult {
   const issues: FlowValidationIssue[] = [];
   if (config.layoutMode !== undefined && !LAYOUT_MODE_SET.has(config.layoutMode)) {
@@ -486,6 +489,70 @@ export function validateFlowGraph(
               path: `timeline.sections[${i}].periods[${p}].events`,
               code: 'INVALID_TIMELINE',
               message: 'Timeline period events must be an array.',
+            });
+          }
+        }
+      }
+    }
+  }
+
+  if (config.journey !== undefined) {
+    const jr = config.journey;
+    if (!jr || typeof jr !== 'object' || !Array.isArray(jr.sections) || jr.sections.length === 0) {
+      issues.push({
+        path: 'journey.sections',
+        code: 'INVALID_JOURNEY',
+        message: 'Journey diagram requires a non-empty sections array.',
+      });
+    } else {
+      const secIds = new Set<string>();
+      const taskIds = new Set<string>();
+      for (let i = 0; i < jr.sections.length; i++) {
+        const sec = jr.sections[i];
+        if (!sec || typeof sec.id !== 'string' || !sec.id || typeof sec.title !== 'string' || !sec.title) {
+          issues.push({
+            path: `journey.sections[${i}]`,
+            code: 'INVALID_JOURNEY',
+            message: 'Journey section requires non-empty id and title.',
+          });
+        } else if (secIds.has(sec.id)) {
+          issues.push({ path: `journey.sections[${i}].id`, code: 'DUPLICATE_ID', message: `Duplicate journey section id "${sec.id}".` });
+        } else {
+          secIds.add(sec.id);
+        }
+        if (!sec || !Array.isArray(sec.tasks) || sec.tasks.length === 0) {
+          issues.push({
+            path: `journey.sections[${i}].tasks`,
+            code: 'INVALID_JOURNEY',
+            message: 'Journey section must include at least one task.',
+          });
+          continue;
+        }
+        for (let t = 0; t < sec.tasks.length; t++) {
+          const task = sec.tasks[t];
+          if (!task || typeof task.id !== 'string' || !task.id || typeof task.label !== 'string' || !task.label) {
+            issues.push({
+              path: `journey.sections[${i}].tasks[${t}]`,
+              code: 'INVALID_JOURNEY',
+              message: 'Journey task requires non-empty id and label.',
+            });
+          } else if (taskIds.has(task.id)) {
+            issues.push({ path: `journey.sections[${i}].tasks[${t}].id`, code: 'DUPLICATE_ID', message: `Duplicate journey task id "${task.id}".` });
+          } else {
+            taskIds.add(task.id);
+          }
+          if (!task || !Number.isInteger(task.score) || task.score < 1 || task.score > 5) {
+            issues.push({
+              path: `journey.sections[${i}].tasks[${t}].score`,
+              code: 'INVALID_JOURNEY',
+              message: 'Journey task score must be an integer between 1 and 5.',
+            });
+          }
+          if (!task || !Array.isArray(task.actors)) {
+            issues.push({
+              path: `journey.sections[${i}].tasks[${t}].actors`,
+              code: 'INVALID_JOURNEY',
+              message: 'Journey task actors must be an array.',
             });
           }
         }

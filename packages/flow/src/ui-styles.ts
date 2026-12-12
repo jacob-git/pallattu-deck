@@ -380,6 +380,80 @@ const FLOW_CSS = `
   font-size: 11.5px;
   font-weight: 600;
 }
+.pf-jr-title {
+  fill: var(--pf-text);
+  font-size: 16px;
+  font-weight: 700;
+}
+.pf-jr-pill,
+.pf-jr-header,
+.pf-jr-card {
+  fill: var(--pf-node-bg);
+  stroke: var(--pf-border);
+  stroke-width: 1.25px;
+}
+.pf-jr-header {
+  stroke-width: 1.75px;
+}
+.pf-jr-pill-text,
+.pf-jr-task-text,
+.pf-jr-header-text {
+  fill: var(--pf-text);
+  font-size: 12px;
+  font-weight: 600;
+}
+.pf-jr-header-text {
+  font-weight: 700;
+}
+.pf-jr-score-text {
+  fill: var(--pf-text-muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11px;
+  font-weight: 700;
+}
+.pf-jr-track {
+  fill: var(--pf-bg-subtle);
+  stroke: var(--pf-border);
+  stroke-width: 1.25px;
+}
+.pf-jr-midline,
+.pf-jr-stem {
+  stroke: var(--pf-border);
+  stroke-width: 1px;
+  stroke-dasharray: 5 4;
+}
+.pf-jr-curve {
+  fill: none;
+  stroke: #0284c7;
+  stroke-width: 2.5px;
+  stroke-linecap: round;
+}
+.pf-root[data-theme="dark"] .pf-jr-curve,
+[data-theme="dark"] .pf-root .pf-jr-curve {
+  stroke: #38bdf8;
+}
+.pf-jr-mood {
+  fill: var(--pf-node-bg);
+  stroke-width: 2px;
+}
+.pf-jr-mood[data-sentiment="positive"] {
+  stroke: #16a34a;
+}
+.pf-jr-mood[data-sentiment="neutral"] {
+  stroke: #d97706;
+}
+.pf-jr-mood[data-sentiment="negative"] {
+  stroke: #dc2626;
+}
+.pf-jr-face-feature {
+  fill: var(--pf-text);
+}
+.pf-jr-mouth {
+  fill: none;
+  stroke: var(--pf-text);
+  stroke-width: 1.6px;
+  stroke-linecap: round;
+}
 .pf-group-label {
   position: absolute;
   top: 6px;

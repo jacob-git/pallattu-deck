@@ -686,6 +686,26 @@ test.describe('Standalone PallattuFlow E2E & WCAG 2.2 AA (@pallattu/flow)', () =
     await tlCard.locator('#btn-flow-tab-json-timeline').click();
     expect(await tlCard.locator('#flow-dsl-input-timeline').inputValue()).toContain('"timeline"');
 
+    // 10d. Dedicated User Journey Map page + dark SVG contrast + top alignment
+    await page.goto('http://127.0.0.1:4173/#example/standalone-flow-journey');
+    const jrCard = page.locator('#standalone-flow-journey');
+    await jrCard.locator('#flow-dsl-canvas-journey .pf-root').waitFor();
+    await expect(jrCard.locator('[data-jr-section]')).toHaveCount(3);
+    await expect(jrCard.locator('[data-jr-task]')).toHaveCount(5);
+    await expect(jrCard.locator('[data-jr-actor]')).toHaveCount(3);
+    await expect(jrCard.locator('[data-jr-score="5"]')).toHaveCount(2);
+    await expect(jrCard.locator('#flow-dsl-status-journey')).toContainText('3 stages, 5 steps');
+    const jrTextFill = await jrCard
+      .locator('[data-jr-task] text')
+      .first()
+      .evaluate((el) => getComputedStyle(el).fill);
+    expect(jrTextFill).not.toBe('rgb(15, 23, 42)');
+    const jrTextareaBox = await jrCard.locator('#flow-dsl-input-journey').boundingBox();
+    const jrCanvasBox = await jrCard.locator('#flow-dsl-canvas-journey .pf-root').boundingBox();
+    expect(Math.abs(jrTextareaBox!.y - jrCanvasBox!.y)).toBeLessThanOrEqual(2);
+    await jrCard.locator('#btn-flow-tab-json-journey').click();
+    expect(await jrCard.locator('#flow-dsl-input-journey').inputValue()).toContain('"journey"');
+
     // 11. Split Flow API documentation sidebar entries
     const flowSidebar = page.locator('.sidebar-product-panel[data-sidebar-product="flow"]');
     await flowSidebar.locator('button[data-doc="flow-shapes-edges-api"]').click();
@@ -698,6 +718,8 @@ test.describe('Standalone PallattuFlow E2E & WCAG 2.2 AA (@pallattu/flow)', () =
     await expect(page.locator('#docs-content-root')).toContainText('layoutGitGraph');
     await flowSidebar.locator('button[data-doc="flow-timeline-api"]').click();
     await expect(page.locator('#docs-content-root')).toContainText('layoutTimelineDiagram');
+    await flowSidebar.locator('button[data-doc="flow-journey-api"]').click();
+    await expect(page.locator('#docs-content-root')).toContainText('layoutJourneyDiagram');
     await flowSidebar.locator('button[data-doc="flow-ui-wc-api"]').click();
     const wcDocs = page.locator('#docs-content-root');
     await expect(wcDocs).toContainText('showMinimap');

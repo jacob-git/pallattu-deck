@@ -157,6 +157,12 @@ export function parseFlowConfig(raw: string | unknown): FlowGraphConfig {
     ]);
   }
 
+  if (parsed.journey !== undefined && !isPlainRecord(parsed.journey)) {
+    throw new FlowConfigError('Flow config "journey" must be an object when provided.', [
+      { path: 'journey', code: 'INVALID_TYPE', message: 'Expected a journey diagram object.' },
+    ]);
+  }
+
   const candidate = parsed as unknown as FlowGraphConfig;
   const validation = validateFlowGraph(candidate);
   if (!validation.valid) {

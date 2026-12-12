@@ -214,6 +214,25 @@ export interface FlowTimelineDiagram {
   sections: FlowTimelineSection[];
 }
 
+export interface FlowJourneyTask {
+  id: string;
+  label: string;
+  score: number;
+  actors: string[];
+}
+
+export interface FlowJourneySection {
+  id: string;
+  title: string;
+  color?: string;
+  tasks: FlowJourneyTask[];
+}
+
+export interface FlowJourneyDiagram {
+  title?: string;
+  sections: FlowJourneySection[];
+}
+
 export interface FlowGraphConfig {
   schemaVersion: 1;
   id?: string;
@@ -226,6 +245,7 @@ export interface FlowGraphConfig {
   sequence?: FlowSequenceDiagram;
   gitGraph?: FlowGitGraph;
   timeline?: FlowTimelineDiagram;
+  journey?: FlowJourneyDiagram;
 }
 
 export interface FlowValidationIssue {

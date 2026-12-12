@@ -1,11 +1,12 @@
 import { layoutGitGraph } from './gitgraph.js';
+import { layoutJourneyDiagram } from './journey.js';
 import {
   DEFAULT_NODE_HEIGHT,
   DEFAULT_NODE_WIDTH,
   computeGraphBounds,
   computeGroupBounds,
 } from './layout.js';
-import { renderGitGraphCanvas, renderTimelineCanvas } from './render-special.js';
+import { renderGitGraphCanvas, renderJourneyCanvas, renderTimelineCanvas } from './render-special.js';
 import { resolvePortAnchor, routeAllFlowEdges } from './routing.js';
 import { layoutSequenceDiagram } from './sequence.js';
 import { layoutTimelineDiagram } from './timeline.js';
@@ -21,6 +22,7 @@ import type {
   FlowEdge,
   FlowGitGraph,
   FlowGroup,
+  FlowJourneyDiagram,
   FlowLayoutDirection,
   FlowLayoutMode,
   FlowNode,
@@ -60,6 +62,7 @@ export interface FlowRenderContext {
   sequence?: FlowSequenceDiagram;
   gitGraph?: FlowGitGraph;
   timeline?: FlowTimelineDiagram;
+  journey?: FlowJourneyDiagram;
   layoutMode?: FlowLayoutMode;
   direction: FlowLayoutDirection;
   theme: FlowTheme;
@@ -343,7 +346,7 @@ function renderToolbar(doc: Document, dom: FlowDomHandles, ctx: FlowRenderContex
 
   const rightGroup = doc.createElement('div');
   rightGroup.className = 'pf-toolbar-group';
-  const isSpecialMode = Boolean(ctx.sequence || ctx.gitGraph || ctx.timeline);
+  const isSpecialMode = Boolean(ctx.sequence || ctx.gitGraph || ctx.timeline || ctx.journey);
   addButton(rightGroup, 'auto-layout', ctx.messages.autoLayout, !ctx.editable || isSpecialMode);
   addButton(rightGroup, 'undo', ctx.messages.undo, !ctx.editable || isSpecialMode || !ctx.canUndo);
   addButton(rightGroup, 'redo', ctx.messages.redo, !ctx.editable || isSpecialMode || !ctx.canRedo);
@@ -413,16 +416,19 @@ function renderMinimap(doc: Document, dom: FlowDomHandles, ctx: FlowRenderContex
   const seqLayout = ctx.sequence ? layoutSequenceDiagram(ctx.sequence) : null;
   const gitLayout = !seqLayout && ctx.gitGraph ? layoutGitGraph(ctx.gitGraph) : null;
   const tlLayout = !seqLayout && !gitLayout && ctx.timeline ? layoutTimelineDiagram(ctx.timeline) : null;
+  const jrLayout = !seqLayout && !gitLayout && !tlLayout && ctx.journey ? layoutJourneyDiagram(ctx.journey) : null;
   const bounds = seqLayout
     ? seqLayout.bounds
     : gitLayout
       ? gitLayout.bounds
       : tlLayout
         ? tlLayout.bounds
-        : computeGraphBounds(ctx.nodes, ctx.groups, DEFAULT_NODE_WIDTH, DEFAULT_NODE_HEIGHT, {
-            layoutMode: ctx.layoutMode,
-            direction: ctx.direction,
-          });
+        : jrLayout
+          ? jrLayout.bounds
+          : computeGraphBounds(ctx.nodes, ctx.groups, DEFAULT_NODE_WIDTH, DEFAULT_NODE_HEIGHT, {
+              layoutMode: ctx.layoutMode,
+              direction: ctx.direction,
+            });
   const pad = 40;
   const minX = bounds.x - pad;
   const minY = bounds.y - pad;
@@ -477,6 +483,22 @@ function renderMinimap(doc: Document, dom: FlowDomHandles, ctx: FlowRenderContex
             y: p.badgeRect.y,
             width: p.badgeRect.width,
             height: p.badgeRect.height,
+            rx: 4,
+            'data-selected': 'false',
+          })
+        );
+      }
+    }
+  } else if (jrLayout) {
+    for (const sec of jrLayout.sections) {
+      for (const task of sec.tasks) {
+        svg.appendChild(
+          createSvgEl(doc, 'rect', {
+            class: 'pf-minimap-node',
+            x: task.cardRect.x,
+            y: task.cardRect.y,
+            width: task.cardRect.width,
+            height: task.cardRect.height,
             rx: 4,
             'data-selected': 'false',
           })
@@ -829,6 +851,15 @@ export function renderFlowCanvas(dom: FlowDomHandles, ctx: FlowRenderContext): v
     dom.nodesLayer.replaceChildren();
     dom.marqueeEl.hidden = true;
     renderTimelineCanvas(doc, dom.edgesSvg, layoutTimelineDiagram(ctx.timeline));
+    renderMinimap(doc, dom, ctx);
+    restoreFocusKey(dom.root, focusKey);
+    return;
+  }
+
+  if (ctx.journey) {
+    dom.nodesLayer.replaceChildren();
+    dom.marqueeEl.hidden = true;
+    renderJourneyCanvas(doc, dom.edgesSvg, layoutJourneyDiagram(ctx.journey));
     renderMinimap(doc, dom, ctx);
     restoreFocusKey(dom.root, focusKey);
     return;

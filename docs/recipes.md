@@ -1427,6 +1427,37 @@ const flow = new PallattuFlow(document.getElementById('flow-timeline')!, {
 const svg = buildTimelineSvgMarkup(parsed.config.timeline!, { theme: 'light' });
 ```
 
+---
+
+## 25. User Journey Maps (`@pallattu/flow`)
+
+Render stage headers, task cards with `1-5` satisfaction ratings, actor badges, and sentiment curves from `journey` DSL or JSON:
+
+```ts
+import { PallattuFlow, buildJourneySvgMarkup } from '@pallattu/flow';
+import { parseFlowDsl } from '@pallattu/flow/dsl';
+
+const parsed = parseFlowDsl(`
+  journey
+  title Customer Onboarding Journey
+  section Discovery
+    Find API Docs: 5: Developer
+    Compare Pricing: 3: Developer, Buyer
+  section Activation
+    Configure SAML: 2: Admin
+    Deploy First Chart: 5: Developer, Admin
+`);
+
+const flow = new PallattuFlow(document.getElementById('flow-journey')!, {
+  nodes: [],
+  edges: [],
+  journey: parsed.config.journey,
+});
+
+const svg = buildJourneySvgMarkup(parsed.config.journey!, { theme: 'light' });
+```
+
+
 
 
 

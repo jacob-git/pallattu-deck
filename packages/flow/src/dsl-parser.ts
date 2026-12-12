@@ -1,4 +1,5 @@
 import { parseGitGraphDslLines } from './dsl-gitgraph.js';
+import { parseJourneyDslLines } from './dsl-journey.js';
 import { parseSequenceDslLines } from './dsl-sequence.js';
 import { parseTimelineDslLines } from './dsl-timeline.js';
 import { autoLayoutFlowGraph } from './layout.js';
@@ -33,7 +34,8 @@ export type FlowDiagramKind =
   | 'swimlane'
   | 'orgchart'
   | 'gitgraph'
-  | 'timeline';
+  | 'timeline'
+  | 'journey';
 
 export class FlowDslError extends Error {
   readonly line: number;
@@ -716,11 +718,31 @@ export function parseFlowDsl(
     if (!headerSeen) {
       headerSeen = true;
       const headerMatch =
-        /^(flow|flowchart|graph|state|er|class|arch|architecture|mindmap|sequence|sequenceDiagram|swimlane|orgchart|gitgraph|gitGraph|timeline)(?:\s+([A-Za-z]{2}))?$/i.exec(
+        /^(flow|flowchart|graph|state|er|class|arch|architecture|mindmap|sequence|sequenceDiagram|swimlane|orgchart|gitgraph|gitGraph|timeline|journey)(?:\s+([A-Za-z]{2}))?$/i.exec(
           stripped
         );
       if (headerMatch) {
         const kw = headerMatch[1]!.toLowerCase();
+        if (kw === 'journey') {
+          const journey = parseJourneyDslLines(lines, lineIdx + 1, {
+            stripComment: stripLineComment,
+            unquote: unquoteText,
+            createError: (msg, ln, col, code) => new FlowDslError(msg, ln, col, code),
+          });
+          const jrConfig: FlowGraphConfig = {
+            schemaVersion: 1,
+            direction,
+            nodes: [],
+            edges: [],
+            journey,
+          };
+          const jrValidation = validateFlowGraph(jrConfig);
+          if (!jrValidation.valid) {
+            const first = jrValidation.issues[0]!;
+            throw new FlowDslError(first.message, 1, 1, first.code);
+          }
+          return { kind: 'journey', config: jrConfig };
+        }
         if (kw === 'timeline') {
           const timeline = parseTimelineDslLines(lines, lineIdx + 1, {
             stripComment: stripLineComment,

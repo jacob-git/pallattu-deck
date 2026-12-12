@@ -13,6 +13,7 @@ import {
   type FlowNode,
   type FlowSequenceDiagram,
   type FlowTimelineDiagram,
+  type FlowJourneyDiagram,
   type PallattuFlowElement,
 } from '@pallattu/flow';
 import {
@@ -399,6 +400,17 @@ section Visual Diagrams
   2026 Q4 : Git Branch Graph
     : Timeline Roadmap`;
 
+const JOURNEY_DSL = `journey
+title Customer Onboarding Journey
+section Discovery
+  Find API Docs: 5: Developer
+  Compare Pricing: 3: Developer, Buyer
+section Signup & SSO
+  Create Workspace: 4: Buyer
+  Configure SAML: 2: Admin
+section Activation
+  Deploy First Chart: 5: Developer, Admin`;
+
 interface DualFormatCardSpec {
   hostId: string;
   key: string;
@@ -417,7 +429,12 @@ function describeConfigSummary(cfg: {
   sequence?: FlowSequenceDiagram;
   gitGraph?: FlowGitGraph;
   timeline?: FlowTimelineDiagram;
+  journey?: FlowJourneyDiagram;
 }): string {
+  if (cfg.journey) {
+    const tasks = cfg.journey.sections.reduce((acc, s) => acc + s.tasks.length, 0);
+    return `${cfg.journey.sections.length} stages, ${tasks} steps`;
+  }
   if (cfg.timeline) {
     const periods = cfg.timeline.sections.reduce((acc, s) => acc + s.periods.length, 0);
     return `${cfg.timeline.sections.length} sections, ${periods} periods`;
@@ -446,6 +463,7 @@ function buildConfigFromFlow(
     ...(st.sequence ? { sequence: st.sequence } : {}),
     ...(st.gitGraph ? { gitGraph: st.gitGraph } : {}),
     ...(st.timeline ? { timeline: st.timeline } : {}),
+    ...(st.journey ? { journey: st.journey } : {}),
   };
 }
 
@@ -521,6 +539,7 @@ function mountDualFormatFlowCard(spec: DualFormatCardSpec, allFlows: PallattuFlo
     sequence: initialParsed.config.sequence,
     gitGraph: initialParsed.config.gitGraph,
     timeline: initialParsed.config.timeline,
+    journey: initialParsed.config.journey,
     direction: activeDirection,
     theme: currentTheme(),
     snapToGrid: true,
@@ -574,6 +593,7 @@ function mountDualFormatFlowCard(spec: DualFormatCardSpec, allFlows: PallattuFlo
           sequence: parsed.config.sequence,
           gitGraph: parsed.config.gitGraph,
           timeline: parsed.config.timeline,
+          journey: parsed.config.journey,
           direction: activeDirection,
           theme: currentTheme(),
         });
@@ -591,6 +611,7 @@ function mountDualFormatFlowCard(spec: DualFormatCardSpec, allFlows: PallattuFlo
           sequence: parsedJson.sequence,
           gitGraph: parsedJson.gitGraph,
           timeline: parsedJson.timeline,
+          journey: parsedJson.journey,
           direction: activeDirection,
           theme: currentTheme(),
         });
@@ -627,6 +648,7 @@ function mountDualFormatFlowCard(spec: DualFormatCardSpec, allFlows: PallattuFlo
       sequence: fresh.config.sequence,
       gitGraph: fresh.config.gitGraph,
       timeline: fresh.config.timeline,
+      journey: fresh.config.journey,
       direction: activeDirection,
       theme: currentTheme(),
     });
@@ -843,6 +865,16 @@ export function initStandaloneFlow(): void {
       label: 'Timeline Roadmap',
       kind: 'timeline',
       initialDsl: TIMELINE_DSL,
+    },
+    allFlows
+  );
+  mountDualFormatFlowCard(
+    {
+      hostId: 'standalone-flow-journey',
+      key: 'journey',
+      label: 'User Journey Map',
+      kind: 'journey',
+      initialDsl: JOURNEY_DSL,
     },
     allFlows
   );

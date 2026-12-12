@@ -5046,6 +5046,14 @@ if (qsDialog && qsInput && qsList) {
       onSelect: () => activateExamplePage('flow', 'standalone-flow-timeline', 'Timeline Roadmap'),
     },
     {
+      id: 'demo-flow-journey',
+      title: 'User Journey Map (Flow DSL & JSON)',
+      subtitle: 'Stage sections, task scores (1-5), actor pills, and sentiment curve editable in Flow DSL and JSON',
+      kind: 'Demo',
+      keywords: 'flow dsl json journey map user experience actor sentiment score stages',
+      onSelect: () => activateExamplePage('flow', 'standalone-flow-journey', 'User Journey Map'),
+    },
+    {
       id: 'demo-flow-wc',
       title: '<pallattu-flow> Web Component (@pallattu/flow)',
       subtitle: 'Declarative flow canvas attributes, reconnect state restoration, and pf-* custom DOM events',

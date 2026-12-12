@@ -233,8 +233,8 @@ const flow = new PallattuFlow(document.getElementById('flow')!, {
     category: 'API Reference',
     parentTitle: 'Flow API',
     summary:
-      'Optional zero-dependency declarative text-to-graph parser and serializer for flowcharts, state machines, ER schemas, UML class diagrams, system architectures, mindmaps, sequence diagrams, swimlane processes, org charts, git branch graphs, and timelines, tree-shaken into its own subpath.',
-    keywords: ['dsl', 'parseFlowDsl', 'serializeFlowDsl', 'FlowDslError', 'flowchart', 'state', 'er', 'entity', 'class', 'architecture', 'mindmap', 'sequence', 'sequenceDiagram', 'swimlane', 'orgchart', 'gitgraph', 'timeline'],
+      'Optional zero-dependency declarative text-to-graph parser and serializer for flowcharts, state machines, ER schemas, UML class diagrams, system architectures, mindmaps, sequence diagrams, swimlane processes, org charts, git branch graphs, timelines, and user journeys, tree-shaken into its own subpath.',
+    keywords: ['dsl', 'parseFlowDsl', 'serializeFlowDsl', 'FlowDslError', 'flowchart', 'state', 'er', 'entity', 'class', 'architecture', 'mindmap', 'sequence', 'sequenceDiagram', 'swimlane', 'orgchart', 'gitgraph', 'timeline', 'journey'],
     sections: [
       {
         id: 'flow-dsl-quickstart',
@@ -618,6 +618,73 @@ const parsed = parseFlowDsl(\`
     ],
   },
   {
+    id: 'flow-journey-api',
+    title: 'User Journey Map (@pallattu/flow)',
+    category: 'API Reference',
+    parentTitle: 'Flow API',
+    summary:
+      'Stage sections, 1-5 satisfaction scores, actor legends, smooth sentiment curves, facial markers, and standalone light/dark SVG export.',
+    keywords: [
+      'journey',
+      'FlowJourneyDiagram',
+      'FlowJourneySection',
+      'FlowJourneyTask',
+      'layoutJourneyDiagram',
+      'buildJourneySvgMarkup',
+    ],
+    sections: [
+      {
+        id: 'journey-api-overview',
+        heading: 'User Journey Configuration & Sentiment Layout',
+        paragraphs: [
+          'Pass journey: FlowJourneyDiagram to PallattuFlow or buildJourneySvgMarkup(), or parse journey scripts via @pallattu/flow/dsl using title, section, and <task>: <score 1..5>: <actors> statements.',
+        ],
+        codeTabs: [
+          {
+            label: 'Headless & SVG',
+            language: 'ts',
+            content: `import { layoutJourneyDiagram, buildJourneySvgMarkup } from '@pallattu/flow';
+
+const journey = {
+  title: 'Onboarding Journey',
+  sections: [
+    {
+      id: 'discover',
+      title: 'Discovery',
+      tasks: [
+        { id: 'docs', label: 'Find API Docs', score: 5, actors: ['Developer'] },
+        { id: 'sso', label: 'Configure SSO', score: 2, actors: ['Admin'] },
+      ],
+    },
+  ],
+};
+
+const layout = layoutJourneyDiagram(journey);
+const svg = buildJourneySvgMarkup(journey, { theme: 'light' });`,
+          },
+          {
+            label: 'Flow DSL',
+            language: 'ts',
+            content: `import { parseFlowDsl } from '@pallattu/flow/dsl';
+
+const parsed = parseFlowDsl(\`
+  journey
+  title Onboarding Journey
+  section Discovery
+    Find API Docs: 5: Developer
+    Configure SSO: 2: Admin
+\`);`,
+          },
+        ],
+        apiRows: [
+          { name: 'layoutJourneyDiagram(journey)', type: 'Function', description: 'Zero-DOM layout engine computing actor legend pills, section headers, task cards, score-mapped Y coordinates, sentiment curve path, and bounds.' },
+          { name: 'buildJourneySvgMarkup(journey, options?)', type: 'Function', description: 'Generates self-contained light or dark SVG markup directly from a FlowJourneyDiagram object.' },
+          { name: 'FlowJourneySection / FlowJourneyTask', type: 'Types', description: 'Typed journey stages, task satisfaction scores (1-5), and associated actor names.' },
+        ],
+      },
+    ],
+  },
+  {
     id: 'flow-ui-wc-api',
     title: 'Interactive Canvas & <pallattu-flow> Element',
     category: 'API Reference',
@@ -657,7 +724,7 @@ const parsed = parseFlowDsl(\`
         ],
         apiRows: [
           { name: 'nodes / edges / groups', type: 'FlowNode[] / FlowEdge[] / FlowGroup[]', description: 'Graph data arrays rendered cleanly in both DOM card mode and standalone SVG export.' },
-          { name: 'sequence / gitGraph / timeline / layoutMode', type: 'FlowSequenceDiagram / FlowGitGraph / FlowTimelineDiagram / FlowLayoutMode', description: 'Optional sequence diagram model, git branch commit graph model, chronological timeline model, or layoutMode ("hierarchical" | "swimlane").' },
+          { name: 'sequence / gitGraph / timeline / journey / layoutMode', type: 'FlowSequenceDiagram / FlowGitGraph / FlowTimelineDiagram / FlowJourneyDiagram / FlowLayoutMode', description: 'Optional sequence diagram, git branch graph, timeline roadmap, user journey map, or layoutMode ("hierarchical" | "swimlane").' },
           { name: 'direction / defaultRouting', type: "'LR' | 'RL' | 'TB' | 'BT' / 'bezier' | 'orthogonal' | 'straight'", description: 'Default layout orientation and edge curve geometry.' },
           { name: 'theme / dir', type: "'light' | 'dark' / 'ltr' | 'rtl'", description: 'Palette theme (aligned with --pd-* CSS custom properties) and right-to-left canvas mirroring.' },
           { name: 'editable / snapToGrid / gridSize', type: 'boolean / boolean / number', description: 'Enables interactive node drag/connect/delete (default true), grid snapping (default true), and grid step in px (default 16).' },
