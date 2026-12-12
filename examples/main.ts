@@ -5030,6 +5030,14 @@ if (qsDialog && qsInput && qsList) {
       onSelect: () => activateExamplePage('flow', 'standalone-flow-orgchart', 'Org Chart'),
     },
     {
+      id: 'demo-flow-gitgraph',
+      title: 'Git Branch Graph (Flow DSL & JSON)',
+      subtitle: 'Branch lanes, commits, merges, cherry-picks, release tags, and highlight/reverse markers in Flow DSL and JSON',
+      kind: 'Demo',
+      keywords: 'flow dsl json gitgraph git branch commit merge cherry-pick tag release',
+      onSelect: () => activateExamplePage('flow', 'standalone-flow-gitgraph', 'Git Branch Graph'),
+    },
+    {
       id: 'demo-flow-wc',
       title: '<pallattu-flow> Web Component (@pallattu/flow)',
       subtitle: 'Declarative flow canvas attributes, reconnect state restoration, and pf-* custom DOM events',

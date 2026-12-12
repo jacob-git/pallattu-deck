@@ -9,6 +9,10 @@ export type {
   FlowEdgeRouting,
   FlowEdgeStrokeWidth,
   FlowEntityField,
+  FlowGitBranch,
+  FlowGitCommit,
+  FlowGitCommitType,
+  FlowGitGraph,
   FlowGraphConfig,
   FlowGroup,
   FlowGroupBounds,
@@ -100,6 +104,15 @@ export {
   type SequenceNoteLayout,
   type SequenceParticipantLayout,
 } from './sequence.js';
+export {
+  layoutGitGraph,
+  buildGitGraphSvgMarkup,
+  type BuildGitGraphSvgOptions,
+  type GitBranchTrackLayout,
+  type GitCommitLayout,
+  type GitEdgeLayout,
+  type GitGraphLayout,
+} from './gitgraph.js';
 export { PallattuFlow } from './flow.js';
 export {
   PallattuFlowElement,

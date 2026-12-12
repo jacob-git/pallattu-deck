@@ -1,6 +1,7 @@
 import type {
   FlowEdge,
   FlowEdgeRouting,
+  FlowGitGraph,
   FlowGraphConfig,
   FlowGroup,
   FlowLayoutDirection,
@@ -127,6 +128,7 @@ export interface PallattuFlowOptions {
   edges: FlowEdge[];
   groups?: FlowGroup[];
   sequence?: FlowSequenceDiagram;
+  gitGraph?: FlowGitGraph;
   layoutMode?: FlowLayoutMode;
   direction?: FlowLayoutDirection;
   defaultRouting?: FlowEdgeRouting;
@@ -156,6 +158,7 @@ export interface PallattuFlowState {
   edges: FlowEdge[];
   groups: FlowGroup[];
   sequence?: FlowSequenceDiagram;
+  gitGraph?: FlowGitGraph;
   layoutMode?: FlowLayoutMode;
   viewport: FlowViewport;
   showMinimap: boolean;
@@ -171,6 +174,7 @@ export interface FlowSnapshot {
   edges: FlowEdge[];
   groups: FlowGroup[];
   sequence?: FlowSequenceDiagram;
+  gitGraph?: FlowGitGraph;
   layoutMode?: FlowLayoutMode;
 }
 
@@ -182,6 +186,7 @@ export function cloneFlowSnapshot(snapshot: FlowSnapshot): FlowSnapshot {
     groups: snapshot.groups,
     ...(snapshot.layoutMode ? { layoutMode: snapshot.layoutMode } : {}),
     ...(snapshot.sequence ? { sequence: snapshot.sequence } : {}),
+    ...(snapshot.gitGraph ? { gitGraph: snapshot.gitGraph } : {}),
   };
   return JSON.parse(
     JSON.stringify({
@@ -190,6 +195,7 @@ export function cloneFlowSnapshot(snapshot: FlowSnapshot): FlowSnapshot {
       groups: config.groups ?? [],
       ...(config.layoutMode ? { layoutMode: config.layoutMode } : {}),
       ...(config.sequence ? { sequence: config.sequence } : {}),
+      ...(config.gitGraph ? { gitGraph: config.gitGraph } : {}),
     })
   ) as FlowSnapshot;
 }

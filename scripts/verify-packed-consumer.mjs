@@ -2436,12 +2436,14 @@ if (typeof PallattuSchedule !== 'function' || typeof PallattuScheduleElement !==
   PallattuFlowElement,
   autoLayoutFlowGraph,
   buildFlowSvgMarkup,
+  buildGitGraphSvgMarkup,
   buildSequenceSvgMarkup,
   canConnectPorts,
   cloneFlowConfig,
   computeAlignmentGuides,
   computeGraphBounds,
   detectFlowCycles,
+  layoutGitGraph,
   layoutSequenceDiagram,
   parseFlowConfig,
   registerPallattuFlowElement,
@@ -2449,6 +2451,7 @@ if (typeof PallattuSchedule !== 'function' || typeof PallattuScheduleElement !==
   serializeFlowConfig,
   validateFlowGraph,
   type FlowAutoLayoutResult,
+  type FlowGitGraph,
   type FlowGraphConfig,
   type FlowLayoutMode,
   type FlowSequenceDiagram,
@@ -2464,11 +2467,15 @@ const dslKind: FlowDiagramKind = 'sequence';
 const seqLayoutMode: FlowLayoutMode = 'swimlane';
 const dslParsed = parseFlowDsl('er LR\\nentity orders {\\n  PK id uuid\\n}');
 const seqDslParsed = parseFlowDsl('sequence\\nparticipant a\\nparticipant b\\na ->> b: Ping');
+const gitDslParsed = parseFlowDsl('gitgraph LR\\ncommit id: "init"\\nbranch feat\\ncommit id: "f1"');
 const dslText = serializeFlowDsl(seqDslParsed.config, { kind: dslKind });
 const seqData: FlowSequenceDiagram = seqDslParsed.config.sequence!;
 const seqLayout = layoutSequenceDiagram(seqData);
 const seqSvg = buildSequenceSvgMarkup(seqData, { theme: 'light' });
-void [FlowDslError, dslParsed, dslText, seqLayoutMode, seqLayout, seqSvg];
+const gitData: FlowGitGraph = gitDslParsed.config.gitGraph!;
+const gitGeo = layoutGitGraph(gitData);
+const gitSvg = buildGitGraphSvgMarkup(gitData, { theme: 'light' });
+void [FlowDslError, dslParsed, dslText, seqLayoutMode, seqLayout, seqSvg, gitGeo, gitSvg];
 
 const config: FlowGraphConfig = {
   schemaVersion: FLOW_SCHEMA_VERSION,
@@ -2501,8 +2508,10 @@ void [validation, compat, routed, bounds, cycles, restored, history, guides, svg
     join(flowDir, 'consumer-esm.mjs'),
     `import {
   autoLayoutFlowGraph,
+  buildGitGraphSvgMarkup,
   buildSequenceSvgMarkup,
   canConnectPorts,
+  layoutGitGraph,
   layoutSequenceDiagram,
   parseFlowConfig,
   routeAllFlowEdges,
@@ -2535,8 +2544,11 @@ const mindParsed = parseFlowDsl('mindmap LR\\nRoot\\n  Branch A\\n  Branch B');
 const seqParsed = parseFlowDsl('sequence\\nactor user\\nservice api\\nuser ->>+ api: Call\\napi -->>- user: Reply');
 const swimParsed = parseFlowDsl('swimlane LR\\nlane ops \"Ops\" {\\n  a([Step 1])\\n}\\na --> b([Step 2])');
 const orgParsed = parseFlowDsl('orgchart\\nCEO | Board\\n  VP Eng | Platform');
+const gitParsed = parseFlowDsl('gitgraph LR\\ncommit id: "init" tag: "v0.1"\\nbranch dev\\ncommit id: "d1"\\ncheckout main\\nmerge dev');
 const seqGeo = layoutSequenceDiagram(seqParsed.config.sequence);
 const seqSvg = buildSequenceSvgMarkup(seqParsed.config.sequence);
+const gitGeo = layoutGitGraph(gitParsed.config.gitGraph);
+const gitSvg = buildGitGraphSvgMarkup(gitParsed.config.gitGraph);
 if (
   dslParsed.config.nodes.length !== 2 ||
   !dslOut.includes('-->') ||
@@ -2546,7 +2558,10 @@ if (
   seqGeo.messages.length !== 2 ||
   !seqSvg.includes('Call') ||
   swimParsed.config.layoutMode !== 'swimlane' ||
-  orgParsed.config.direction !== 'TB'
+  orgParsed.config.direction !== 'TB' ||
+  gitParsed.kind !== 'gitgraph' ||
+  gitGeo.commits.length !== 3 ||
+  !gitSvg.includes('v0.1')
 ) {
   throw new Error('ESM @pallattu/flow/dsl round-trip failed');
 }

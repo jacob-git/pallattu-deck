@@ -233,8 +233,8 @@ const flow = new PallattuFlow(document.getElementById('flow')!, {
     category: 'API Reference',
     parentTitle: 'Flow API',
     summary:
-      'Optional zero-dependency declarative text-to-graph parser and serializer for flowcharts, state machines, ER schemas, UML class diagrams, system architectures, mindmaps, sequence diagrams, swimlane processes, and org charts, tree-shaken into its own subpath.',
-    keywords: ['dsl', 'parseFlowDsl', 'serializeFlowDsl', 'FlowDslError', 'flowchart', 'state', 'er', 'entity', 'class', 'architecture', 'mindmap', 'sequence', 'sequenceDiagram', 'swimlane', 'orgchart'],
+      'Optional zero-dependency declarative text-to-graph parser and serializer for flowcharts, state machines, ER schemas, UML class diagrams, system architectures, mindmaps, sequence diagrams, swimlane processes, org charts, and git branch graphs, tree-shaken into its own subpath.',
+    keywords: ['dsl', 'parseFlowDsl', 'serializeFlowDsl', 'FlowDslError', 'flowchart', 'state', 'er', 'entity', 'class', 'architecture', 'mindmap', 'sequence', 'sequenceDiagram', 'swimlane', 'orgchart', 'gitgraph'],
     sections: [
       {
         id: 'flow-dsl-quickstart',
@@ -480,6 +480,77 @@ const laidOut = autoLayoutFlowGraph(nodes, edges, {
     ],
   },
   {
+    id: 'flow-gitgraph-api',
+    title: 'Git Branch & Commit Graph (@pallattu/flow)',
+    category: 'API Reference',
+    parentTitle: 'Flow API',
+    summary:
+      'Chronological branch rails, normal/highlight/reverse commit shapes, merges, dashed cherry-picks, release tags, LR/TB orientations, and standalone SVG export.',
+    keywords: [
+      'gitgraph',
+      'gitGraph',
+      'FlowGitGraph',
+      'FlowGitBranch',
+      'FlowGitCommit',
+      'layoutGitGraph',
+      'buildGitGraphSvgMarkup',
+      'cherry-pick',
+      'merge',
+    ],
+    sections: [
+      {
+        id: 'gitgraph-api-overview',
+        heading: 'Git Branch Graph Configuration & Layout',
+        paragraphs: [
+          'Pass gitGraph: FlowGitGraph to PallattuFlow or buildGitGraphSvgMarkup(), or parse gitgraph LR / gitgraph TB scripts via @pallattu/flow/dsl using branch, checkout, commit, merge, and cherry-pick commands.',
+        ],
+        codeTabs: [
+          {
+            label: 'Headless & SVG',
+            language: 'ts',
+            content: `import { layoutGitGraph, buildGitGraphSvgMarkup } from '@pallattu/flow';
+
+const gitGraph = {
+  mainBranchName: 'main',
+  orientation: 'LR' as const,
+  branches: [
+    { name: 'main', order: 0 },
+    { name: 'feature/auth', order: 1 },
+  ],
+  commits: [
+    { id: 'c1', branch: 'main', label: 'Init', tag: 'v0.1' },
+    { id: 'c2', branch: 'feature/auth', label: 'PKCE', parents: ['c1'], type: 'highlight' as const },
+    { id: 'c3', branch: 'main', label: 'Merge auth', parents: ['c1', 'c2'], tag: 'v1.0' },
+  ],
+};
+
+const layout = layoutGitGraph(gitGraph);
+const svg = buildGitGraphSvgMarkup(gitGraph, { theme: 'light', title: 'Release Flow' });`,
+          },
+          {
+            label: 'Flow DSL',
+            language: 'ts',
+            content: `import { parseFlowDsl } from '@pallattu/flow/dsl';
+
+const parsed = parseFlowDsl(\`
+  gitgraph LR
+  commit id: "c1" msg: "Init" tag: "v0.1"
+  branch develop order: 1
+  commit id: "c2" msg: "Core API"
+  checkout main
+  merge develop id: "c3" tag: "v1.0"
+\`);`,
+          },
+        ],
+        apiRows: [
+          { name: 'layoutGitGraph(graph)', type: 'Function', description: 'Zero-DOM layout engine computing branch rail tracks, commit coordinates, Bezier merge/cherry-pick curves, tag badge bounds, and graph bounds.' },
+          { name: 'buildGitGraphSvgMarkup(graph, options?)', type: 'Function', description: 'Generates self-contained light or dark SVG markup directly from a FlowGitGraph object.' },
+          { name: 'FlowGitBranch / FlowGitCommit / FlowGitCommitType', type: 'Types', description: 'Typed branch lane ordering/color metadata and commits with parents, cherryPickFrom, tag, label, and normal/reverse/highlight shapes.' },
+        ],
+      },
+    ],
+  },
+  {
     id: 'flow-ui-wc-api',
     title: 'Interactive Canvas & <pallattu-flow> Element',
     category: 'API Reference',
@@ -519,7 +590,7 @@ const laidOut = autoLayoutFlowGraph(nodes, edges, {
         ],
         apiRows: [
           { name: 'nodes / edges / groups', type: 'FlowNode[] / FlowEdge[] / FlowGroup[]', description: 'Graph data arrays rendered cleanly in both DOM card mode and standalone SVG export.' },
-          { name: 'sequence / layoutMode', type: 'FlowSequenceDiagram / FlowLayoutMode', description: 'Optional sequence diagram model (lifelines, frames, notes) or layoutMode ("hierarchical" | "swimlane").' },
+          { name: 'sequence / gitGraph / layoutMode', type: 'FlowSequenceDiagram / FlowGitGraph / FlowLayoutMode', description: 'Optional sequence diagram model (lifelines, frames, notes), git branch commit graph model, or layoutMode ("hierarchical" | "swimlane").' },
           { name: 'direction / defaultRouting', type: "'LR' | 'RL' | 'TB' | 'BT' / 'bezier' | 'orthogonal' | 'straight'", description: 'Default layout orientation and edge curve geometry.' },
           { name: 'theme / dir', type: "'light' | 'dark' / 'ltr' | 'rtl'", description: 'Palette theme (aligned with --pd-* CSS custom properties) and right-to-left canvas mirroring.' },
           { name: 'editable / snapToGrid / gridSize', type: 'boolean / boolean / number', description: 'Enables interactive node drag/connect/delete (default true), grid snapping (default true), and grid step in px (default 16).' },

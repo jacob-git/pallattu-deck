@@ -145,6 +145,12 @@ export function parseFlowConfig(raw: string | unknown): FlowGraphConfig {
     ]);
   }
 
+  if (parsed.gitGraph !== undefined && !isPlainRecord(parsed.gitGraph)) {
+    throw new FlowConfigError('Flow config "gitGraph" must be an object when provided.', [
+      { path: 'gitGraph', code: 'INVALID_TYPE', message: 'Expected a gitGraph diagram object.' },
+    ]);
+  }
+
   const candidate = parsed as unknown as FlowGraphConfig;
   const validation = validateFlowGraph(candidate);
   if (!validation.valid) {

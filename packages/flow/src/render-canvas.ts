@@ -1,9 +1,11 @@
+import { layoutGitGraph } from './gitgraph.js';
 import {
   DEFAULT_NODE_HEIGHT,
   DEFAULT_NODE_WIDTH,
   computeGraphBounds,
   computeGroupBounds,
 } from './layout.js';
+import { renderGitGraphCanvas } from './render-special.js';
 import { resolvePortAnchor, routeAllFlowEdges } from './routing.js';
 import { layoutSequenceDiagram } from './sequence.js';
 import {
@@ -16,6 +18,7 @@ import {
 } from './shapes.js';
 import type {
   FlowEdge,
+  FlowGitGraph,
   FlowGroup,
   FlowLayoutDirection,
   FlowLayoutMode,
@@ -53,6 +56,7 @@ export interface FlowRenderContext {
   edges: readonly FlowEdge[];
   groups: readonly FlowGroup[];
   sequence?: FlowSequenceDiagram;
+  gitGraph?: FlowGitGraph;
   layoutMode?: FlowLayoutMode;
   direction: FlowLayoutDirection;
   theme: FlowTheme;
@@ -336,10 +340,10 @@ function renderToolbar(doc: Document, dom: FlowDomHandles, ctx: FlowRenderContex
 
   const rightGroup = doc.createElement('div');
   rightGroup.className = 'pf-toolbar-group';
-  const isSeq = Boolean(ctx.sequence);
-  addButton(rightGroup, 'auto-layout', ctx.messages.autoLayout, !ctx.editable || isSeq);
-  addButton(rightGroup, 'undo', ctx.messages.undo, !ctx.editable || isSeq || !ctx.canUndo);
-  addButton(rightGroup, 'redo', ctx.messages.redo, !ctx.editable || isSeq || !ctx.canRedo);
+  const isSpecialMode = Boolean(ctx.sequence || ctx.gitGraph);
+  addButton(rightGroup, 'auto-layout', ctx.messages.autoLayout, !ctx.editable || isSpecialMode);
+  addButton(rightGroup, 'undo', ctx.messages.undo, !ctx.editable || isSpecialMode || !ctx.canUndo);
+  addButton(rightGroup, 'redo', ctx.messages.redo, !ctx.editable || isSpecialMode || !ctx.canRedo);
   addButton(rightGroup, 'export-svg', ctx.messages.exportSvg);
 
   const mmBtn = doc.createElement('button');
@@ -404,12 +408,15 @@ function renderMinimap(doc: Document, dom: FlowDomHandles, ctx: FlowRenderContex
   dom.minimap.setAttribute('aria-label', ctx.messages.minimapLabel);
 
   const seqLayout = ctx.sequence ? layoutSequenceDiagram(ctx.sequence) : null;
+  const gitLayout = !seqLayout && ctx.gitGraph ? layoutGitGraph(ctx.gitGraph) : null;
   const bounds = seqLayout
     ? seqLayout.bounds
-    : computeGraphBounds(ctx.nodes, ctx.groups, DEFAULT_NODE_WIDTH, DEFAULT_NODE_HEIGHT, {
-        layoutMode: ctx.layoutMode,
-        direction: ctx.direction,
-      });
+    : gitLayout
+      ? gitLayout.bounds
+      : computeGraphBounds(ctx.nodes, ctx.groups, DEFAULT_NODE_WIDTH, DEFAULT_NODE_HEIGHT, {
+          layoutMode: ctx.layoutMode,
+          direction: ctx.direction,
+        });
   const pad = 40;
   const minX = bounds.x - pad;
   const minY = bounds.y - pad;
@@ -435,6 +442,20 @@ function renderMinimap(doc: Document, dom: FlowDomHandles, ctx: FlowRenderContex
           y: pl.topBox.y,
           width: pl.topBox.width,
           height: pl.topBox.height,
+          rx: 4,
+          'data-selected': 'false',
+        })
+      );
+    }
+  } else if (gitLayout) {
+    for (const cm of gitLayout.commits) {
+      svg.appendChild(
+        createSvgEl(doc, 'rect', {
+          class: 'pf-minimap-node',
+          x: cm.x - cm.radius,
+          y: cm.y - cm.radius,
+          width: cm.radius * 2,
+          height: cm.radius * 2,
           rx: 4,
           'data-selected': 'false',
         })
@@ -768,6 +789,15 @@ export function renderFlowCanvas(dom: FlowDomHandles, ctx: FlowRenderContext): v
       dom.edgesSvg.appendChild(mg);
     }
 
+    renderMinimap(doc, dom, ctx);
+    restoreFocusKey(dom.root, focusKey);
+    return;
+  }
+
+  if (ctx.gitGraph) {
+    dom.nodesLayer.replaceChildren();
+    dom.marqueeEl.hidden = true;
+    renderGitGraphCanvas(doc, dom.edgesSvg, layoutGitGraph(ctx.gitGraph));
     renderMinimap(doc, dom, ctx);
     restoreFocusKey(dom.root, focusKey);
     return;

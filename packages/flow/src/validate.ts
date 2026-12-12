@@ -25,6 +25,7 @@ const SEQ_PARTICIPANT_KIND_SET = new Set<string>(['participant', 'actor', 'datab
 const SEQ_ARROW_STYLE_SET = new Set<string>(['sync', 'async', 'reply', 'replyAsync']);
 const SEQ_FRAME_KIND_SET = new Set<string>(['alt', 'opt', 'loop', 'par', 'critical']);
 const SEQ_NOTE_PLACEMENT_SET = new Set<string>(['left', 'right', 'over']);
+const GIT_COMMIT_TYPE_SET = new Set<string>(['normal', 'reverse', 'highlight']);
 
 export function detectFlowCycles(
   nodes: readonly FlowNode[],
@@ -146,7 +147,7 @@ export function canConnectPorts(
 }
 
 export function validateFlowGraph(
-  config: Pick<FlowGraphConfig, 'nodes' | 'edges' | 'groups' | 'layoutMode' | 'sequence'>
+  config: Pick<FlowGraphConfig, 'nodes' | 'edges' | 'groups' | 'layoutMode' | 'sequence' | 'gitGraph'>
 ): FlowValidationResult {
   const issues: FlowValidationIssue[] = [];
   if (config.layoutMode !== undefined && !LAYOUT_MODE_SET.has(config.layoutMode)) {
@@ -366,6 +367,65 @@ export function validateFlowGraph(
           }
           if (note.participants.some((pid) => !pIds.has(pid))) {
             issues.push({ path: `sequence.notes[${i}].participants`, code: 'INVALID_SEQUENCE', message: 'Sequence note references unknown participant.' });
+          }
+        }
+      }
+    }
+  }
+
+  if (config.gitGraph !== undefined) {
+    const gg = config.gitGraph;
+    if (!gg || typeof gg !== 'object' || !Array.isArray(gg.branches) || gg.branches.length === 0) {
+      issues.push({
+        path: 'gitGraph.branches',
+        code: 'INVALID_GIT_GRAPH',
+        message: 'Git graph requires a non-empty branches array.',
+      });
+    } else {
+      if (gg.orientation !== undefined && gg.orientation !== 'LR' && gg.orientation !== 'TB') {
+        issues.push({
+          path: 'gitGraph.orientation',
+          code: 'INVALID_GIT_GRAPH',
+          message: `Unsupported gitGraph orientation "${String(gg.orientation)}".`,
+        });
+      }
+      const bNames = new Set<string>();
+      for (let i = 0; i < gg.branches.length; i++) {
+        const br = gg.branches[i];
+        if (!br || typeof br.name !== 'string' || !br.name) {
+          issues.push({ path: `gitGraph.branches[${i}].name`, code: 'INVALID_GIT_GRAPH', message: 'Branch name is required.' });
+        } else if (bNames.has(br.name)) {
+          issues.push({ path: `gitGraph.branches[${i}].name`, code: 'DUPLICATE_ID', message: `Duplicate branch name "${br.name}".` });
+        } else {
+          bNames.add(br.name);
+        }
+      }
+      if (!Array.isArray(gg.commits)) {
+        issues.push({ path: 'gitGraph.commits', code: 'INVALID_GIT_GRAPH', message: 'Git graph commits must be an array.' });
+      } else {
+        const cIds = new Set<string>();
+        for (let i = 0; i < gg.commits.length; i++) {
+          const c = gg.commits[i];
+          if (!c || typeof c.id !== 'string' || !c.id) {
+            issues.push({ path: `gitGraph.commits[${i}].id`, code: 'INVALID_GIT_GRAPH', message: 'Commit id is required.' });
+          } else if (cIds.has(c.id)) {
+            issues.push({ path: `gitGraph.commits[${i}].id`, code: 'DUPLICATE_ID', message: `Duplicate commit id "${c.id}".` });
+          } else {
+            cIds.add(c.id);
+          }
+          if (!c || !bNames.has(c.branch)) {
+            issues.push({ path: `gitGraph.commits[${i}].branch`, code: 'INVALID_GIT_GRAPH', message: 'Commit references unknown branch.' });
+          }
+          if (c?.type !== undefined && !GIT_COMMIT_TYPE_SET.has(c.type)) {
+            issues.push({ path: `gitGraph.commits[${i}].type`, code: 'INVALID_GIT_GRAPH', message: `Unsupported commit type "${String(c.type)}".` });
+          }
+          for (const pid of c?.parents ?? []) {
+            if (!cIds.has(pid)) {
+              issues.push({ path: `gitGraph.commits[${i}].parents`, code: 'INVALID_GIT_GRAPH', message: `Commit parent "${pid}" must precede commit "${c?.id ?? ''}".` });
+            }
+          }
+          if (c?.cherryPickFrom && !cIds.has(c.cherryPickFrom)) {
+            issues.push({ path: `gitGraph.commits[${i}].cherryPickFrom`, code: 'INVALID_GIT_GRAPH', message: `Cherry-pick source "${c.cherryPickFrom}" must precede commit "${c.id}".` });
           }
         }
       }

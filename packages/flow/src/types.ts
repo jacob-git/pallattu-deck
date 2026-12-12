@@ -171,6 +171,31 @@ export interface FlowSequenceDiagram {
   notes?: FlowSequenceNote[];
 }
 
+export type FlowGitCommitType = 'normal' | 'reverse' | 'highlight';
+
+export interface FlowGitBranch {
+  name: string;
+  color?: string;
+  order?: number;
+}
+
+export interface FlowGitCommit {
+  id: string;
+  branch: string;
+  label?: string;
+  type?: FlowGitCommitType;
+  tag?: string;
+  parents?: string[];
+  cherryPickFrom?: string;
+}
+
+export interface FlowGitGraph {
+  mainBranchName?: string;
+  orientation?: 'LR' | 'TB';
+  branches: FlowGitBranch[];
+  commits: FlowGitCommit[];
+}
+
 export interface FlowGraphConfig {
   schemaVersion: 1;
   id?: string;
@@ -181,6 +206,7 @@ export interface FlowGraphConfig {
   edges: FlowEdge[];
   groups?: FlowGroup[];
   sequence?: FlowSequenceDiagram;
+  gitGraph?: FlowGitGraph;
 }
 
 export interface FlowValidationIssue {

@@ -6,6 +6,7 @@ import {
   parseFlowConfig,
   registerPallattuFlowElement,
   type FlowEdge,
+  type FlowGitGraph,
   type FlowGraphConfig,
   type FlowGroup,
   type FlowLayoutDirection,
@@ -372,6 +373,20 @@ Maya Lin | Chief Executive Officer
     Enterprise UX | Accessibility
     Developer Docs | SDK & Guides`;
 
+const GITGRAPH_DSL = `gitgraph LR
+commit id: "c1" msg: "Init core" tag: "v0.1"
+branch develop order: 1
+commit id: "c2" msg: "Add router"
+branch feature/auth order: 2
+commit id: "c3" msg: "OAuth2 PKCE" type: HIGHLIGHT
+commit id: "c4" msg: "Drop debug flag" type: REVERSE
+checkout develop
+merge feature/auth id: "c5" msg: "Merge auth" tag: "rc.1"
+checkout main
+merge develop id: "c6" msg: "Release 1.0" tag: "v1.0"
+branch hotfix order: 3
+cherry-pick id: "c3" tag: "v1.0.1" msg: "Security patch"`;
+
 interface DualFormatCardSpec {
   hostId: string;
   key: string;
@@ -388,7 +403,11 @@ function describeConfigSummary(cfg: {
   nodes: readonly FlowNode[];
   edges: readonly FlowEdge[];
   sequence?: FlowSequenceDiagram;
+  gitGraph?: FlowGitGraph;
 }): string {
+  if (cfg.gitGraph) {
+    return `${cfg.gitGraph.branches.length} branches, ${cfg.gitGraph.commits.length} commits`;
+  }
   if (cfg.sequence) {
     return `${cfg.sequence.participants.length} participants, ${cfg.sequence.messages.length} messages`;
   }
@@ -408,6 +427,7 @@ function buildConfigFromFlow(
     edges: st.edges,
     ...(st.groups.length > 0 ? { groups: st.groups } : {}),
     ...(st.sequence ? { sequence: st.sequence } : {}),
+    ...(st.gitGraph ? { gitGraph: st.gitGraph } : {}),
   };
 }
 
@@ -481,6 +501,7 @@ function mountDualFormatFlowCard(spec: DualFormatCardSpec, allFlows: PallattuFlo
     groups: initialParsed.config.groups ?? [],
     layoutMode: initialParsed.config.layoutMode,
     sequence: initialParsed.config.sequence,
+    gitGraph: initialParsed.config.gitGraph,
     direction: activeDirection,
     theme: currentTheme(),
     snapToGrid: true,
@@ -532,6 +553,7 @@ function mountDualFormatFlowCard(spec: DualFormatCardSpec, allFlows: PallattuFlo
           groups: parsed.config.groups ?? [],
           layoutMode: parsed.config.layoutMode,
           sequence: parsed.config.sequence,
+          gitGraph: parsed.config.gitGraph,
           direction: activeDirection,
           theme: currentTheme(),
         });
@@ -547,6 +569,7 @@ function mountDualFormatFlowCard(spec: DualFormatCardSpec, allFlows: PallattuFlo
           groups: parsedJson.groups ?? [],
           layoutMode: parsedJson.layoutMode,
           sequence: parsedJson.sequence,
+          gitGraph: parsedJson.gitGraph,
           direction: activeDirection,
           theme: currentTheme(),
         });
@@ -581,6 +604,7 @@ function mountDualFormatFlowCard(spec: DualFormatCardSpec, allFlows: PallattuFlo
       groups: fresh.config.groups ?? [],
       layoutMode: fresh.config.layoutMode,
       sequence: fresh.config.sequence,
+      gitGraph: fresh.config.gitGraph,
       direction: activeDirection,
       theme: currentTheme(),
     });
@@ -777,6 +801,16 @@ export function initStandaloneFlow(): void {
       label: 'Org Chart',
       kind: 'orgchart',
       initialDsl: ORGCHART_DSL,
+    },
+    allFlows
+  );
+  mountDualFormatFlowCard(
+    {
+      hostId: 'standalone-flow-gitgraph',
+      key: 'gitgraph',
+      label: 'Git Branch Graph',
+      kind: 'gitgraph',
+      initialDsl: GITGRAPH_DSL,
     },
     allFlows
   );

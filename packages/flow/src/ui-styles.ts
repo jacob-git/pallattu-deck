@@ -290,6 +290,48 @@ const FLOW_CSS = `
   font-size: 10.5px;
   font-weight: 600;
 }
+.pf-git-rail {
+  stroke: var(--pf-border);
+  stroke-width: 2px;
+  stroke-dasharray: 4 4;
+}
+.pf-git-branch-box {
+  fill: var(--pf-node-bg);
+  stroke-width: 1.75px;
+}
+.pf-git-branch-text {
+  fill: var(--pf-text);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.pf-git-edge {
+  fill: none;
+  stroke-width: 2.5px;
+  stroke-linecap: round;
+}
+.pf-git-commit-dot {
+  stroke: var(--pf-bg);
+  stroke-width: 2.5px;
+}
+.pf-git-commit-reverse {
+  fill: var(--pf-bg);
+  stroke-width: 3px;
+}
+.pf-git-tag-box {
+  fill: var(--pf-bg-subtle);
+  stroke-width: 1.25px;
+}
+.pf-git-tag-text {
+  fill: var(--pf-text);
+  font-size: 10px;
+  font-weight: 700;
+}
+.pf-git-commit-label {
+  fill: var(--pf-text);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11px;
+  font-weight: 600;
+}
 .pf-group-label {
   position: absolute;
   top: 6px;

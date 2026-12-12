@@ -1,3 +1,4 @@
+import { buildGitGraphSvgMarkup } from './gitgraph.js';
 import { DEFAULT_NODE_HEIGHT, DEFAULT_NODE_WIDTH, computeGraphBounds, computeGroupBounds } from './layout.js';
 import { resolvePortAnchor, routeAllFlowEdges } from './routing.js';
 import { buildSequenceSvgMarkup } from './sequence.js';
@@ -12,6 +13,7 @@ import {
 import type {
   FlowEdge,
   FlowEdgeMarker,
+  FlowGitGraph,
   FlowGroup,
   FlowLayoutDirection,
   FlowLayoutMode,
@@ -52,6 +54,7 @@ export function buildFlowSvgMarkup(
     groups?: readonly FlowGroup[];
     layoutMode?: FlowLayoutMode;
     sequence?: FlowSequenceDiagram;
+    gitGraph?: FlowGitGraph;
   },
   options: BuildFlowSvgOptions = {}
 ): string {
@@ -59,6 +62,13 @@ export function buildFlowSvgMarkup(
   const direction: FlowLayoutDirection = options.direction ?? 'LR';
   if (graph.sequence) {
     return buildSequenceSvgMarkup(graph.sequence, {
+      theme,
+      padding: options.padding,
+      title: options.title,
+    });
+  }
+  if (graph.gitGraph) {
+    return buildGitGraphSvgMarkup(graph.gitGraph, {
       theme,
       padding: options.padding,
       title: options.title,

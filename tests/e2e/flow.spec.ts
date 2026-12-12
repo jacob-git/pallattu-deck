@@ -647,6 +647,26 @@ test.describe('Standalone PallattuFlow E2E & WCAG 2.2 AA (@pallattu/flow)', () =
     await orgCard.locator('#btn-flow-tab-json-orgchart').click();
     expect(await orgCard.locator('#flow-dsl-input-orgchart').inputValue()).toContain('"direction": "TB"');
 
+    // 10b. Dedicated Git Branch Graph page + dark SVG contrast + toolbar/top alignment
+    await page.goto('http://127.0.0.1:4173/#example/standalone-flow-gitgraph');
+    const gitCard = page.locator('#standalone-flow-gitgraph');
+    await gitCard.locator('#flow-dsl-canvas-gitgraph .pf-root').waitFor();
+    await expect(gitCard.locator('[data-git-branch]')).toHaveCount(4);
+    await expect(gitCard.locator('[data-git-commit]')).toHaveCount(7);
+    await expect(gitCard.locator('[data-git-tag]')).toHaveCount(4);
+    await expect(gitCard.locator('[data-git-edge-kind="merge"]')).toHaveCount(2);
+    await expect(gitCard.locator('[data-git-edge-kind="cherry-pick"]')).toHaveCount(1);
+    await expect(gitCard.locator('#flow-dsl-status-gitgraph')).toContainText('4 branches, 7 commits');
+    const gitTextFill = await gitCard
+      .locator('[data-git-branch="main"] text')
+      .evaluate((el) => getComputedStyle(el).fill);
+    expect(gitTextFill).not.toBe('rgb(15, 23, 42)');
+    const gitTextareaBox = await gitCard.locator('#flow-dsl-input-gitgraph').boundingBox();
+    const gitCanvasBox = await gitCard.locator('#flow-dsl-canvas-gitgraph .pf-root').boundingBox();
+    expect(Math.abs(gitTextareaBox!.y - gitCanvasBox!.y)).toBeLessThanOrEqual(2);
+    await gitCard.locator('#btn-flow-tab-json-gitgraph').click();
+    expect(await gitCard.locator('#flow-dsl-input-gitgraph').inputValue()).toContain('"gitGraph"');
+
     // 11. Split Flow API documentation sidebar entries
     const flowSidebar = page.locator('.sidebar-product-panel[data-sidebar-product="flow"]');
     await flowSidebar.locator('button[data-doc="flow-shapes-edges-api"]').click();
@@ -655,6 +675,8 @@ test.describe('Standalone PallattuFlow E2E & WCAG 2.2 AA (@pallattu/flow)', () =
     await expect(page.locator('#docs-content-root')).toContainText('Two-Way Text & Visual Diagram Authoring');
     await flowSidebar.locator('button[data-doc="flow-sequence-swimlane-api"]').click();
     await expect(page.locator('#docs-content-root')).toContainText('Fullscreen Canvas Mode');
+    await flowSidebar.locator('button[data-doc="flow-gitgraph-api"]').click();
+    await expect(page.locator('#docs-content-root')).toContainText('layoutGitGraph');
     await flowSidebar.locator('button[data-doc="flow-ui-wc-api"]').click();
     const wcDocs = page.locator('#docs-content-root');
     await expect(wcDocs).toContainText('showMinimap');

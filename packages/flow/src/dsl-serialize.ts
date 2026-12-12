@@ -1,3 +1,4 @@
+import { serializeGitGraphDsl as formatGitGraphDslLines } from './dsl-gitgraph.js';
 import { serializeSequenceDsl as formatSequenceDslLines } from './dsl-sequence.js';
 import type { FlowDiagramKind } from './dsl-parser.js';
 import type {
@@ -16,6 +17,9 @@ export interface SerializeFlowDslOptions {
 const ER_MARKERS = new Set<FlowEdgeMarker>(['one', 'many', 'zeroOrOne', 'zeroOrMany']);
 
 function inferDiagramKind(config: FlowGraphConfig): FlowDiagramKind {
+  if (config.gitGraph) {
+    return 'gitgraph';
+  }
   if (config.sequence) {
     return 'sequence';
   }
@@ -250,6 +254,10 @@ export function serializeFlowDsl(
   const kind = options.kind ?? inferDiagramKind(config);
   const direction = config.direction ?? 'LR';
 
+  if (kind === 'gitgraph' && config.gitGraph) {
+    return formatGitGraphDslLines(config.gitGraph, options.includeHeader !== false, formatDslText);
+  }
+
   if (kind === 'sequence' && config.sequence) {
     return formatSequenceDslLines(config.sequence, options.includeHeader !== false, formatDslText);
   }
@@ -260,7 +268,7 @@ export function serializeFlowDsl(
   }
 
   const effectiveKind: FlowDiagramKind =
-    kind === 'mindmap' || kind === 'orgchart' || kind === 'sequence' ? 'flow' : kind;
+    kind === 'mindmap' || kind === 'orgchart' || kind === 'sequence' || kind === 'gitgraph' ? 'flow' : kind;
   const lines: string[] = [];
 
   if (options.includeHeader !== false) {

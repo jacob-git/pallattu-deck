@@ -1,3 +1,4 @@
+import { parseGitGraphDslLines } from './dsl-gitgraph.js';
 import { parseSequenceDslLines } from './dsl-sequence.js';
 import { autoLayoutFlowGraph } from './layout.js';
 import type {
@@ -29,7 +30,8 @@ export type FlowDiagramKind =
   | 'mindmap'
   | 'sequence'
   | 'swimlane'
-  | 'orgchart';
+  | 'orgchart'
+  | 'gitgraph';
 
 export class FlowDslError extends Error {
   readonly line: number;
@@ -712,11 +714,37 @@ export function parseFlowDsl(
     if (!headerSeen) {
       headerSeen = true;
       const headerMatch =
-        /^(flow|flowchart|graph|state|er|class|arch|architecture|mindmap|sequence|sequenceDiagram|swimlane|orgchart)(?:\s+([A-Za-z]{2}))?$/i.exec(
+        /^(flow|flowchart|graph|state|er|class|arch|architecture|mindmap|sequence|sequenceDiagram|swimlane|orgchart|gitgraph|gitGraph)(?:\s+([A-Za-z]{2}))?$/i.exec(
           stripped
         );
       if (headerMatch) {
         const kw = headerMatch[1]!.toLowerCase();
+        if (kw === 'gitgraph') {
+          const orient = headerMatch[2]?.toUpperCase() === 'TB' ? 'TB' : 'LR';
+          const gitGraph = parseGitGraphDslLines(
+            lines,
+            lineIdx + 1,
+            {
+              stripComment: stripLineComment,
+              unquote: unquoteText,
+              createError: (msg, ln, col, code) => new FlowDslError(msg, ln, col, code),
+            },
+            orient
+          );
+          const gitConfig: FlowGraphConfig = {
+            schemaVersion: 1,
+            direction: gitGraph.orientation === 'TB' ? 'TB' : 'LR',
+            nodes: [],
+            edges: [],
+            gitGraph,
+          };
+          const gitValidation = validateFlowGraph(gitConfig);
+          if (!gitValidation.valid) {
+            const first = gitValidation.issues[0]!;
+            throw new FlowDslError(first.message, 1, 1, first.code);
+          }
+          return { kind: 'gitgraph', config: gitConfig };
+        }
         if (kw === 'sequence' || kw === 'sequencediagram') {
           const sequence = parseSequenceDslLines(lines, lineIdx + 1, {
             stripComment: stripLineComment,

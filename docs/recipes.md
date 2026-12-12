@@ -1369,5 +1369,34 @@ const flow = new PallattuFlow(document.getElementById('flow-seq')!, {
 const svg = buildSequenceSvgMarkup(seq.config.sequence!, { theme: 'light' });
 ```
 
+---
+
+## 23. Git Branch & Release Commit Graphs (`@pallattu/flow`)
+
+Render branch tracks, release tags, merges, cherry-picks, and highlighted/reverted commits from `gitgraph` DSL or JSON:
+
+```ts
+import { PallattuFlow, buildGitGraphSvgMarkup } from '@pallattu/flow';
+import { parseFlowDsl } from '@pallattu/flow/dsl';
+
+const parsed = parseFlowDsl(`
+  gitgraph LR
+  commit id: "c1" msg: "Init" tag: "v0.1"
+  branch develop order: 1
+  commit id: "c2" msg: "API core" type: HIGHLIGHT
+  checkout main
+  merge develop id: "c3" tag: "v1.0"
+`);
+
+const flow = new PallattuFlow(document.getElementById('flow-git')!, {
+  nodes: [],
+  edges: [],
+  gitGraph: parsed.config.gitGraph,
+});
+
+const svg = buildGitGraphSvgMarkup(parsed.config.gitGraph!, { theme: 'light' });
+```
+
+
 
 
