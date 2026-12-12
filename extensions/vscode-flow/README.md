@@ -35,9 +35,12 @@ From the monorepo root:
 ```bash
 npm --prefix extensions/vscode-flow run typecheck
 npm --prefix extensions/vscode-flow run build
+npm --prefix extensions/vscode-flow run package
 ```
 
 Launch an Extension Development Host in VS Code (`code --extensionDevelopmentPath="$PWD/extensions/vscode-flow"`) and open any `.md` file's Markdown Preview (`Cmd+Shift+V` / `Ctrl+Shift+V`).
+
+To upload manually to the VS Code Marketplace (`https://marketplace.visualstudio.com/manage`), make sure `"publisher"` in `extensions/vscode-flow/package.json` matches your Marketplace Publisher ID, then run `npm --prefix extensions/vscode-flow run package` to generate the `.vsix` file.
 
 ## Offline & Security Boundary
 

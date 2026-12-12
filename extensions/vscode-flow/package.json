@@ -3,8 +3,13 @@
   "displayName": "Pallattu Flow Markdown Preview",
   "description": "Renders fenced pallattu-flow, pflow, and pallattu-flow-json code blocks live inside VS Code's built-in Markdown preview with automatic theme adaptation and syntax highlighting.",
   "version": "1.4.0",
-  "publisher": "pallattu",
+  "publisher": "Pallattu",
   "license": "MIT",
+  "icon": "media/icon.png",
+  "galleryBanner": {
+    "color": "#0f172a",
+    "theme": "dark"
+  },
   "repository": {
     "type": "git",
     "url": "https://github.com/jacob-git/pallattu-deck.git"
@@ -85,7 +90,8 @@
   },
   "scripts": {
     "build": "vite build --config vite.config.ts",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "package": "npm run build && npx --yes @vscode/vsce package --no-dependencies"
   },
   "dependencies": {}
 }

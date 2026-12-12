@@ -3,4 +3,5 @@ tests/
 tsconfig.json
 vite.config.ts
 **/*.map
+*.vsix
 .DS_Store
