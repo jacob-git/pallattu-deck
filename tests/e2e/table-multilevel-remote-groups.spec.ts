@@ -362,9 +362,26 @@ test('grouped remote selection aligns display-order isRowSelectable indices acro
     selectedCount: 1,
   });
 
-  // Collapse Group A -> B1 becomes display index 0; clearing and selecting all now targets B1
+  // Collapse Group A -> cached A1 stays available in getSelectedCount, getSelectedRowKeys, and getSelectedRows
   await host.getByRole('row', { name: /Group A/ }).click();
   await expect(host.locator('input[aria-label="Select row B1"]')).toBeEnabled();
+  const whileACollapsed = await page.evaluate(() => {
+    const t = (window as unknown as {
+      __remoteGrpSel: {
+        getSelectedCount: () => number;
+        getSelectedRowKeys: () => string[];
+        getSelectedRows: () => Array<{ id: string }>;
+      };
+    }).__remoteGrpSel;
+    return {
+      count: t.getSelectedCount(),
+      keys: t.getSelectedRowKeys(),
+      rows: t.getSelectedRows().map((r) => r.id),
+    };
+  });
+  expect(whileACollapsed).toEqual({ count: 1, keys: ['A1'], rows: ['A1'] });
+
+  // Clearing and selecting all now targets B1 (display index 0)
   await host.locator('input[aria-label="Select all rows"]').uncheck();
   await host.locator('input[aria-label="Select all rows"]').check();
   const afterCollapseA = await page.evaluate(() => {
@@ -381,4 +398,104 @@ test('grouped remote selection aligns display-order isRowSelectable indices acro
   });
   expect(afterCollapseA.keys).toEqual(['B1']);
   expect(afterCollapseA.desc.includedRowKeys).toEqual(['B1']);
+});
+
+test('retains cached selected rows in getSelectedCount, getSelectedRowKeys, and getSelectedRows through collapse and reopen', async ({
+  page,
+}) => {
+  await page.goto(DEV_BASE);
+  await page.evaluate(async () => {
+    const { PallattuTable } = await import('/packages/table/src/index.ts');
+    const host = document.createElement('div');
+    host.id = 'remote-collapse-sel-host';
+    host.style.cssText = 'position:fixed;inset:0;height:600px;background:#fff;z-index:10000;';
+    document.body.innerHTML = '';
+    document.body.appendChild(host);
+
+    const table = new PallattuTable(host, {
+      rows: [],
+      rowKey: 'id',
+      selectable: 'multiple',
+      groupBy: ['grp'],
+      searchable: false,
+      exportable: false,
+      columns: [
+        { key: 'id', label: 'ID', width: 120 },
+        { key: 'grp', label: 'Group', width: 120 },
+      ],
+      remoteRowSource: {
+        blockSize: 10,
+        async getRows(req) {
+          const path = req.groupPath ?? [];
+          if (path.length === 0) {
+            return {
+              rows: [],
+              totalRows: 4,
+              groups: [
+                { groupKey: 'grp=A', label: 'Group A', path: ['A'], childCount: 2 },
+                { groupKey: 'grp=B', label: 'Group B', path: ['B'], childCount: 2 },
+              ],
+            };
+          }
+          const g = path[0]!;
+          return {
+            rows: [
+              { id: `${g}1`, grp: g, value: 10 },
+              { id: `${g}2`, grp: g, value: 20 },
+            ],
+            totalRows: 2,
+          };
+        },
+      },
+    });
+    (window as unknown as Record<string, unknown>).__remoteCollapseSel = table;
+  });
+
+  const host = page.locator('#remote-collapse-sel-host');
+  await expect(host).toContainText('Group A');
+
+  // Open Group A and select A1
+  await host.getByRole('row', { name: /Group A/ }).click();
+  await expect(host).toContainText('A1');
+  await host.locator('input[aria-label="Select row A1"]').check();
+
+  const readSelection = () =>
+    page.evaluate(() => {
+      const t = (window as unknown as {
+        __remoteCollapseSel: {
+          getSelectedCount: () => number;
+          getSelectedRowKeys: () => string[];
+          getSelectedRows: () => Array<{ id: string; grp: string; value: number }>;
+        };
+      }).__remoteCollapseSel;
+      return {
+        count: t.getSelectedCount(),
+        keys: t.getSelectedRowKeys(),
+        rows: t.getSelectedRows(),
+      };
+    });
+
+  expect(await readSelection()).toEqual({
+    count: 1,
+    keys: ['A1'],
+    rows: [{ id: 'A1', grp: 'A', value: 10 }],
+  });
+
+  // Collapse Group A: count, keys, and cached row objects stay intact
+  await host.getByRole('row', { name: /Group A/ }).click();
+  await expect(host.locator('input[aria-label="Select row A1"]')).toHaveCount(0);
+  expect(await readSelection()).toEqual({
+    count: 1,
+    keys: ['A1'],
+    rows: [{ id: 'A1', grp: 'A', value: 10 }],
+  });
+
+  // Reopen Group A: selection and UI checkbox remain consistent
+  await host.getByRole('row', { name: /Group A/ }).click();
+  await expect(host.locator('input[aria-label="Select row A1"]')).toBeChecked();
+  expect(await readSelection()).toEqual({
+    count: 1,
+    keys: ['A1'],
+    rows: [{ id: 'A1', grp: 'A', value: 10 }],
+  });
 });

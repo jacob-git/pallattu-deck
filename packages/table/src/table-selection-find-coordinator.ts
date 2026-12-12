@@ -480,10 +480,24 @@ export function getTableSelectedRows(rt: TableRuntime, enforce = true): TableRow
   if (rt.selectionMode === 'allMatching') {
     if (rt.remoteModel) {
       const selected: TableRow[] = [];
+      const seenKeys = new Set<string>();
       for (const entry of getTableRemoteLoadedEntries(rt)) {
         if (!isTableRowSelectable(rt, entry.row, entry.index)) continue;
-        if (!rt.excludedRowKeys.has(getTableRowKey(rt.options, entry.row, entry.index))) {
+        const rk = getTableRowKey(rt.options, entry.row, entry.index);
+        if (!rt.excludedRowKeys.has(rk)) {
           selected.push(entry.row);
+          seenKeys.add(rk);
+        }
+      }
+      if (rt.remoteModel.isGrouped()) {
+        for (const entry of rt.remoteModel.getLoadedRowEntries()) {
+          const rk = getTableRowKey(rt.options, entry.row, entry.index);
+          if (seenKeys.has(rk)) continue;
+          if (!isTableRowSelectable(rt, entry.row, entry.index)) continue;
+          if (!rt.excludedRowKeys.has(rk)) {
+            selected.push(entry.row);
+            seenKeys.add(rk);
+          }
         }
       }
       return selected;
@@ -498,10 +512,23 @@ export function getTableSelectedRows(rt: TableRuntime, enforce = true): TableRow
   if (rt.selectedRowKeys.size === 0) return [];
   if (rt.remoteModel) {
     const selected: TableRow[] = [];
+    const seenKeys = new Set<string>();
     for (const entry of getTableRemoteLoadedEntries(rt)) {
       if (!isTableRowSelectable(rt, entry.row, entry.index)) continue;
-      if (rt.selectedRowKeys.has(getTableRowKey(rt.options, entry.row, entry.index))) {
+      const rk = getTableRowKey(rt.options, entry.row, entry.index);
+      if (rt.selectedRowKeys.has(rk)) {
         selected.push(entry.row);
+        seenKeys.add(rk);
+      }
+    }
+    if (rt.remoteModel.isGrouped() && selected.length < rt.selectedRowKeys.size) {
+      for (const entry of rt.remoteModel.getLoadedRowEntries()) {
+        const rk = getTableRowKey(rt.options, entry.row, entry.index);
+        if (seenKeys.has(rk)) continue;
+        if (rt.selectedRowKeys.has(rk)) {
+          selected.push(entry.row);
+          seenKeys.add(rk);
+        }
       }
     }
     return selected;

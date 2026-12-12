@@ -13,6 +13,7 @@ import type {
   SqlCompileOptions,
   SqlDialect,
 } from './types.js';
+import { foldQueryCase } from './text-fold.js';
 import { resolveRelativeDateRange, VALID_RELATIVE_DATE_PRESETS } from './validate.js';
 
 const SAFE_IDENTIFIER_RE = /^[a-zA-Z_][a-zA-Z0-9_]*(\.[a-zA-Z_][a-zA-Z0-9_]*)?$/;
@@ -46,7 +47,9 @@ const POSTGRES_TRIM_WHITESPACE =
   " \\t\\n\\r\\f\\v\\u00a0\\u1680\\u2000\\u2001\\u2002\\u2003\\u2004\\u2005\\u2006\\u2007\\u2008\\u2009\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff";
 
 const SQLITE_ASYMMETRIC_UPPER_FOR_LOWER: Readonly<Record<string, readonly string[]>> = {
+  k: ['K'],
   ß: ['ẞ'],
+  σ: ['Σ', 'ς'],
   θ: ['ϴ'],
   ω: ['Ω'],
   å: ['Å'],
@@ -97,14 +100,15 @@ function collectSqliteNonAsciiFoldPairs(values: readonly string[]): Array<[strin
   const seen = new Map<string, string>();
   for (const val of values) {
     for (const ch of val) {
-      if (ch.charCodeAt(0) <= 0x7f) continue;
-      const lower = ch.toLowerCase();
+      const lower = foldQueryCase(ch);
       const upper = ch.toUpperCase();
-      if (lower !== ch && !seen.has(ch)) {
-        seen.set(ch, lower);
-      }
-      if (upper !== ch && upper.length === 1 && lower.length === 1 && !seen.has(upper)) {
-        seen.set(upper, lower);
+      if ((ch.codePointAt(0) ?? 0) > 0x7f) {
+        if (lower !== ch && !seen.has(ch)) {
+          seen.set(ch, lower);
+        }
+        if (upper !== ch && [...upper].length === 1 && [...lower].length === 1 && !seen.has(upper)) {
+          seen.set(upper, lower);
+        }
       }
       const extraUppers = SQLITE_ASYMMETRIC_UPPER_FOR_LOWER[lower];
       if (extraUppers) {
@@ -114,9 +118,9 @@ function collectSqliteNonAsciiFoldPairs(values: readonly string[]): Array<[strin
           }
         }
       }
-    }
-    if (val.toLowerCase().includes('i\u0307') && !seen.has('İ')) {
-      seen.set('İ', 'i\u0307');
+      if ((lower === 'i' || lower === '\u0307') && !seen.has('İ')) {
+        seen.set('İ', 'i\u0307');
+      }
     }
   }
   return [...seen.entries()];
@@ -185,7 +189,7 @@ export function compileToSql(
       !caseSensitive &&
       dialect === 'sqlite' &&
       collectSqliteNonAsciiFoldPairs([rawPattern]).length > 0;
-    const escaped = escapeSqlLike(useSqliteUnicodeFold ? rawPattern.toLowerCase() : rawPattern);
+    const escaped = escapeSqlLike(useSqliteUnicodeFold ? foldQueryCase(rawPattern) : rawPattern);
     const pattern =
       position === 'contains'
         ? `%${escaped}%`
@@ -242,7 +246,7 @@ export function compileToSql(
         } else if (caseInsensitiveText && typeof rule.value === 'string') {
           if (dialect === 'sqlite' && collectSqliteNonAsciiFoldPairs([rule.value]).length > 0) {
             const lhs = foldSqliteColumn(col, [rule.value]);
-            expr = `${lhs} = ${nextPlaceholder(rule.value.toLowerCase())}`;
+            expr = `${lhs} = ${nextPlaceholder(foldQueryCase(rule.value))}`;
           } else {
             expr = `LOWER(${col}) = LOWER(${nextPlaceholder(rule.value)})`;
           }
@@ -257,7 +261,7 @@ export function compileToSql(
         } else if (caseInsensitiveText && typeof rule.value === 'string') {
           if (dialect === 'sqlite' && collectSqliteNonAsciiFoldPairs([rule.value]).length > 0) {
             const lhs = foldSqliteColumn(col, [rule.value]);
-            expr = `(${col} IS NULL OR ${lhs} <> ${nextPlaceholder(rule.value.toLowerCase())})`;
+            expr = `(${col} IS NULL OR ${lhs} <> ${nextPlaceholder(foldQueryCase(rule.value))})`;
           } else {
             expr = `(${col} IS NULL OR LOWER(${col}) <> LOWER(${nextPlaceholder(rule.value)}))`;
           }
@@ -330,7 +334,7 @@ export function compileToSql(
         const placeholders = nonNull
           .map((v) => {
             if (useSqliteUnicodeFold && typeof v === 'string') {
-              return nextPlaceholder(v.toLowerCase());
+              return nextPlaceholder(foldQueryCase(v));
             }
             const p = nextPlaceholder(v);
             return useLower && typeof v === 'string' ? `LOWER(${p})` : p;

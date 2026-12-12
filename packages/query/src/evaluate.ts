@@ -6,6 +6,7 @@ import type {
   QueryRule,
   RelativeDatePreset,
 } from './types.js';
+import { foldQueryCase } from './text-fold.js';
 import { VALID_RELATIVE_DATE_PRESETS, resolveRelativeDateRange } from './validate.js';
 
 function isValueEmpty(val: unknown): boolean {
@@ -83,7 +84,7 @@ function equalsValue(
     return lb === rb;
   }
   if (typeof left === 'string' && typeof right === 'string' && !(fieldDef?.caseSensitive ?? false)) {
-    return left.toLowerCase() === right.toLowerCase();
+    return foldQueryCase(left) === foldQueryCase(right);
   }
   return left === right;
 }
@@ -141,8 +142,8 @@ function matchesRule(
         result = rule.operator === 'notContains';
         break;
       }
-      const haystack = caseSensitive ? String(raw) : String(raw).toLowerCase();
-      const needle = caseSensitive ? String(rule.value) : String(rule.value).toLowerCase();
+      const haystack = caseSensitive ? String(raw) : foldQueryCase(String(raw));
+      const needle = caseSensitive ? String(rule.value) : foldQueryCase(String(rule.value));
       if (rule.operator === 'contains') result = haystack.includes(needle);
       else if (rule.operator === 'notContains') result = !haystack.includes(needle);
       else if (rule.operator === 'startsWith') result = haystack.startsWith(needle);
