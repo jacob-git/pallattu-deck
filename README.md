@@ -85,7 +85,7 @@ In an existing React 18 or newer app, install `@pallattu/react` and the product 
 | Product | Install | Import | Working example |
 | --- | --- | --- | --- |
 | Table | `npm install @pallattu/table @pallattu/react` | `PallattuTableView` from `@pallattu/react/table` | [Editable orders table](packages/table/README.md#react-quick-start) |
-| Charts | `npm install @pallattu/charts @pallattu/react` | `PallattuChartView` from `@pallattu/react/charts` | [Revenue chart with SVG export](packages/charts/README.md#react-quick-start) |
+| Charts | `npm install @pallattu/charts @pallattu/react` | `BarChartView` from `@pallattu/react/charts/cartesian` (or `PallattuChartView` from `@pallattu/react/charts`) | [Revenue chart with SVG export](packages/charts/README.md#react-quick-start) |
 | Ingest | `npm install @pallattu/ingest @pallattu/react` | `PallattuIngestView` from `@pallattu/react/ingest` | [Import wizard (`PallattuIngestView`)](packages/react/README.md#ingest-only-react-app) |
 | Studio | `npm install @pallattu/deck @pallattu/react` | `PallattuDeckView` from `@pallattu/react/deck` | [Dashboard with save and reopen](packages/deck/README.md#react-quick-start) |
 

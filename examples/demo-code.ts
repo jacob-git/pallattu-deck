@@ -67,14 +67,13 @@ const chart = createComboChart(document.getElementById('standalone-explorer')!, 
   ],
   data,
 });`,
-    react: `// npm install @pallattu/charts @pallattu/react react react-dom
-import { PallattuChartView } from '@pallattu/react/charts';
+    react: `// Recommended: import only the chart family you need (or PallattuChartView from '@pallattu/react/charts' for all 33)
+import { ComboChartView } from '@pallattu/react/charts/cartesian';
 
 export function RevenueExplorer({ data }: { data: Record<string, unknown>[] }) {
   return (
     <div style={{ height: 360 }}>
-      <PallattuChartView
-        type="combo"
+      <ComboChartView
         xField="month"
         series={[
           { key: 'revenue', label: 'Revenue', type: 'bar', yAxis: 'left' },
@@ -102,13 +101,12 @@ const chart = createLineChart(document.getElementById('standalone-dense')!, {
   data: tenThousandPoints, // automatically preserves spikes & troughs
 });`,
     react: `// npm install @pallattu/charts @pallattu/react react react-dom
-import { PallattuChartView } from '@pallattu/react/charts';
+import { LineChartView } from '@pallattu/react/charts/cartesian';
 
 export function DenseTelemetry({ data }: { data: Record<string, unknown>[] }) {
   return (
     <div style={{ height: 260 }}>
-      <PallattuChartView
-        type="line"
+      <LineChartView
         xField="tick"
         yField="latency"
         downsample={{ enabled: true, maxPoints: 500, strategy: 'minmax' }}
@@ -136,13 +134,12 @@ createWaterfallChart(document.getElementById('standalone-waterfall')!, {
   ],
 });`,
     react: `// npm install @pallattu/charts @pallattu/react react react-dom
-import { PallattuChartView } from '@pallattu/react/charts';
+import { WaterfallChartView } from '@pallattu/react/charts/analytical';
 
 export function ArrBridge({ data }: { data: Record<string, unknown>[] }) {
   return (
     <div style={{ height: 260 }}>
-      <PallattuChartView
-        type="waterfall"
+      <WaterfallChartView
         xField="stage"
         yField="amount"
         totalField="isTotal"
@@ -163,12 +160,12 @@ createBoxPlotChart(document.getElementById('standalone-boxplot')!, {
   data: latencySamples, // computes min, Q1, median, Q3, max & outliers
 });`,
     react: `// npm install @pallattu/charts @pallattu/react react react-dom
-import { PallattuChartView } from '@pallattu/react/charts';
+import { BoxPlotChartView } from '@pallattu/react/charts/analytical';
 
 export function ServiceLatencyBoxPlot({ data }: { data: Record<string, unknown>[] }) {
   return (
     <div style={{ height: 260 }}>
-      <PallattuChartView type="boxPlot" xField="service" yField="ms" data={data} />
+      <BoxPlotChartView xField="service" yField="ms" data={data} />
     </div>
   );
 }`,
@@ -184,13 +181,12 @@ createHeatmapChart(document.getElementById('standalone-heatmap')!, {
   data: sessionMatrix,
 });`,
     react: `// npm install @pallattu/charts @pallattu/react react react-dom
-import { PallattuChartView } from '@pallattu/react/charts';
+import { HeatmapChartView } from '@pallattu/react/charts/analytical';
 
 export function SessionHeatmap({ data }: { data: Record<string, unknown>[] }) {
   return (
     <div style={{ height: 260 }}>
-      <PallattuChartView
-        type="heatmap"
+      <HeatmapChartView
         xField="day"
         yField="slot"
         valueField="sessions"
@@ -210,12 +206,12 @@ createHistogramChart(document.getElementById('standalone-histogram')!, {
   data: responseTimes,
 });`,
     react: `// npm install @pallattu/charts @pallattu/react react react-dom
-import { PallattuChartView } from '@pallattu/react/charts';
+import { HistogramChartView } from '@pallattu/react/charts/analytical';
 
 export function LatencyHistogram({ data }: { data: Record<string, unknown>[] }) {
   return (
     <div style={{ height: 260 }}>
-      <PallattuChartView type="histogram" yField="ms" bins={8} data={data} />
+      <HistogramChartView yField="ms" bins={8} data={data} />
     </div>
   );
 }`,
@@ -236,12 +232,12 @@ createBarChart(document.getElementById('standalone-stacked')!, {
   data: quarterlyData,
 });`,
     react: `// npm install @pallattu/charts @pallattu/react react react-dom
-import { PallattuChartView } from '@pallattu/react/charts';
+import { BarChartView } from '@pallattu/react/charts/cartesian';
 
 export function QuarterlyMix({ data }: { data: Record<string, unknown>[] }) {
   return (
     <div style={{ height: 260 }}>
-      <PallattuChartView
+      <BarChartView
         type="stackedBar"
         xField="quarter"
         series={[
@@ -267,13 +263,12 @@ createHorizontalBarChart(document.getElementById('standalone-horizontal')!, {
   data: repLeaderboard,
 });`,
     react: `// npm install @pallattu/charts @pallattu/react react react-dom
-import { PallattuChartView } from '@pallattu/react/charts';
+import { HorizontalBarChartView } from '@pallattu/react/charts/horizontal-bar';
 
 export function RepLeaderboard({ data }: { data: Record<string, unknown>[] }) {
   return (
     <div style={{ height: 260 }}>
-      <PallattuChartView
-        type="horizontalBar"
+      <HorizontalBarChartView
         xField="rep"
         yField="revenue"
         valueFormat="currency"
@@ -301,12 +296,12 @@ createHorizontalBarChart(document.getElementById('standalone-horizontal-stacked'
   data: regionalRevenueRows,
 });`,
     react: `// npm install @pallattu/charts @pallattu/react react react-dom
-import { PallattuChartView } from '@pallattu/react/charts';
+import { HorizontalBarChartView } from '@pallattu/react/charts/horizontal-bar';
 
 export function HorizontalStackedRevenue({ data }: { data: Record<string, unknown>[] }) {
   return (
     <div style={{ height: 260 }}>
-      <PallattuChartView
+      <HorizontalBarChartView
         type="horizontalStackedBar"
         xField="region"
         valueFormat="currency"
@@ -344,13 +339,12 @@ createDivergingBarChart(document.getElementById('standalone-diverging-bar')!, {
   data: sentimentRows,
 });`,
     react: `// npm install @pallattu/charts @pallattu/react react react-dom
-import { PallattuChartView } from '@pallattu/react/charts';
+import { DivergingBarChartView } from '@pallattu/react/charts/horizontal-bar';
 
 export function SentimentTornado({ data }: { data: Record<string, unknown>[] }) {
   return (
     <div style={{ height: 260 }}>
-      <PallattuChartView
-        type="divergingBar"
+      <DivergingBarChartView
         xField="feature"
         showLegend
         divergingBar={{
@@ -383,13 +377,12 @@ createScatterChart(document.getElementById('standalone-scatter')!, {
   data: salesRows,
 });`,
     react: `// npm install @pallattu/charts @pallattu/react react react-dom
-import { PallattuChartView } from '@pallattu/react/charts';
+import { ScatterChartView } from '@pallattu/react/charts/scatter';
 
 export function UnitsVsRevenue({ data }: { data: Record<string, unknown>[] }) {
   return (
     <div style={{ height: 260 }}>
-      <PallattuChartView
-        type="scatter"
+      <ScatterChartView
         xField="units"
         yField="revenue"
         valueFormat="currency"
@@ -412,13 +405,12 @@ createDonutChart(document.getElementById('standalone-donut')!, {
   data: categoryTotals,
 });`,
     react: `// npm install @pallattu/charts @pallattu/react react react-dom
-import { PallattuChartView } from '@pallattu/react/charts';
+import { DonutChartView } from '@pallattu/react/charts/pie';
 
 export function CategoryShare({ data }: { data: Record<string, unknown>[] }) {
   return (
     <div style={{ height: 260 }}>
-      <PallattuChartView
-        type="donut"
+      <DonutChartView
         xField="category"
         yField="revenue"
         valueFormat="currency"
@@ -441,13 +433,12 @@ createBubbleChart(document.getElementById('standalone-bubble')!, {
   data: segmentMetrics,
 });`,
     react: `// npm install @pallattu/charts @pallattu/react react react-dom
-import { PallattuChartView } from '@pallattu/react/charts';
+import { BubbleChartView } from '@pallattu/react/charts/analytical';
 
 export function SegmentBubbles({ data }: { data: Record<string, unknown>[] }) {
   return (
     <div style={{ height: 260 }}>
-      <PallattuChartView
-        type="bubble"
+      <BubbleChartView
         xField="deals"
         yField="revenue"
         sizeField="teamSize"
@@ -476,12 +467,12 @@ createBarChart(document.getElementById('standalone-normalized')!, {
   data: quarterlyChanges,
 });`,
     react: `// npm install @pallattu/charts @pallattu/react react react-dom
-import { PallattuChartView } from '@pallattu/react/charts';
+import { BarChartView } from '@pallattu/react/charts/cartesian';
 
 export function NormalizedMix({ data }: { data: Record<string, unknown>[] }) {
   return (
     <div style={{ height: 260 }}>
-      <PallattuChartView
+      <BarChartView
         type="normalizedStackedBar"
         xField="quarter"
         yAxis={{ title: 'Share (%)', valueFormat: 'percent' }}
@@ -509,12 +500,12 @@ createBarChart(document.getElementById('standalone-bar')!, {
   data: quarterlyRevenue,
 });`,
     react: `// npm install @pallattu/charts @pallattu/react react react-dom
-import { PallattuChartView } from '@pallattu/react/charts';
+import { BarChartView } from '@pallattu/react/charts/cartesian';
 
 export function QuarterlyBar({ data }: { data: Record<string, unknown>[] }) {
   return (
     <div style={{ height: 260 }}>
-      <PallattuChartView type="bar" xField="quarter" yField="revenue" valueFormat="currency" data={data} />
+      <BarChartView xField="quarter" yField="revenue" valueFormat="currency" data={data} />
     </div>
   );
 }`,
@@ -538,13 +529,12 @@ createLineChart(document.getElementById('standalone-series-styling')!, {
   data: actualsVsForecastRows,
 });`,
     react: `// npm install @pallattu/charts @pallattu/react react react-dom
-import { PallattuChartView } from '@pallattu/react/charts';
+import { LineChartView } from '@pallattu/react/charts/cartesian';
 
 export function ActualsVsForecast({ data }: { data: Record<string, unknown>[] }) {
   return (
     <div style={{ height: 280 }}>
-      <PallattuChartView
-        type="line"
+      <LineChartView
         xField="month"
         valueFormat="currency"
         showLegend
@@ -593,19 +583,20 @@ createChart(
   { renderers: cartesianChartRenderers, interceptors: [facetsChartInterceptor] }
 );`,
     react: `// npm install @pallattu/charts @pallattu/react react react-dom
-import { PallattuChartView } from '@pallattu/react/charts';
+import { LineChartView } from '@pallattu/react/charts/cartesian';
+import { facetsChartInterceptor } from '@pallattu/charts/facets';
 
 export function RegionalSmallMultiples({ data }: { data: Record<string, unknown>[] }) {
   return (
     <div style={{ height: 440 }}>
-      <PallattuChartView
-        type="line"
+      <LineChartView
         xField="month"
         valueFormat="currency"
         showLegend
         crosshair
         sharedTooltip
         interactiveZoom
+        interceptors={[facetsChartInterceptor]}
         facet={{
           field: 'region',
           values: ['North America', 'EMEA', 'APAC', 'LATAM'],
@@ -653,13 +644,12 @@ createComboChart(document.getElementById('standalone-intervals')!, {
   data: uncertaintyRows,
 });`,
     react: `// npm install @pallattu/charts @pallattu/react react react-dom
-import { PallattuChartView } from '@pallattu/react/charts';
+import { ComboChartView } from '@pallattu/react/charts/cartesian';
 
 export function ForecastUncertainty({ data }: { data: Record<string, unknown>[] }) {
   return (
     <div style={{ height: 340 }}>
-      <PallattuChartView
-        type="combo"
+      <ComboChartView
         xField="month"
         valueFormat="currency"
         showLegend
@@ -701,13 +691,12 @@ const chart = createScatterChart(document.getElementById('standalone-point-selec
   },
 });`,
     react: `// npm install @pallattu/charts @pallattu/react react react-dom
-import { PallattuChartView } from '@pallattu/react/charts';
+import { ScatterChartView } from '@pallattu/react/charts/scatter';
 
 export function DealClusterExplorer({ data }: { data: Record<string, unknown>[] }) {
   return (
     <div style={{ height: 340 }}>
-      <PallattuChartView
-        type="scatter"
+      <ScatterChartView
         xField="cycleDays"
         yField="dealValue"
         valueFormat="currency"
@@ -742,11 +731,11 @@ chart.appendPoints({ id: 'tick-151', ts: nextIso, latencyMs: 51, p95Ms: 79 });
 chart.patchLatestPoint({ latencyMs: 63, p95Ms: 92 }, { matchX: nextIso });`,
     react: `// npm install @pallattu/charts @pallattu/react react react-dom
 import { useRef } from 'react';
-import { PallattuChartView } from '@pallattu/react/charts';
-import type { PallattuChart } from '@pallattu/charts';
+import { LineChartView } from '@pallattu/react/charts/cartesian';
+import type { PallattuChartCore } from '@pallattu/charts/core';
 
 export function LiveTelemetry({ initialTelemetry }: { initialTelemetry: Record<string, unknown>[] }) {
-  const chartRef = useRef<PallattuChart | null>(null);
+  const chartRef = useRef<PallattuChartCore | null>(null);
 
   return (
     <div>
@@ -754,9 +743,8 @@ export function LiveTelemetry({ initialTelemetry }: { initialTelemetry: Record<s
         Append Sample
       </button>
       <div style={{ height: 300 }}>
-        <PallattuChartView
+        <LineChartView
           ref={chartRef}
-          type="line"
           xField="ts"
           xAxis={{ type: 'time' }}
           yAxis={{ title: 'Latency (ms)', min: 0, max: 120 }}
@@ -792,13 +780,12 @@ createFunnelChart(document.getElementById('standalone-funnel')!, {
   },
 });`,
     react: `// npm install @pallattu/charts @pallattu/react react react-dom
-import { PallattuChartView } from '@pallattu/react/charts';
+import { FunnelChartView } from '@pallattu/react/charts/funnel';
 
 export function ConversionFunnel({ data }: { data: Record<string, unknown>[] }) {
   return (
     <div style={{ height: 320 }}>
-      <PallattuChartView
-        type="funnel"
+      <FunnelChartView
         xField="stage"
         yField="users"
         funnel={{
@@ -832,13 +819,12 @@ createTreemapChart(document.getElementById('standalone-treemap')!, {
   onSelect: (ev) => console.log(ev.value, ev.datum),
 });`,
     react: `// npm install @pallattu/charts @pallattu/react react react-dom
-import { PallattuChartView } from '@pallattu/react/charts';
+import { TreemapChartView } from '@pallattu/react/charts/treemap';
 
 export function ProductPortfolioTreemap({ data }: { data: Record<string, unknown>[] }) {
   return (
     <div style={{ height: 350 }}>
-      <PallattuChartView
-        type="treemap"
+      <TreemapChartView
         valueFormat="currency"
         treemap={{
           hierarchyFields: ['category', 'product'],
@@ -875,12 +861,12 @@ createAreaChart(document.getElementById('standalone-stacked-area')!, {
   data: monthlyProductRevenue,
 });`,
     react: `// npm install @pallattu/charts @pallattu/react react react-dom
-import { PallattuChartView } from '@pallattu/react/charts';
+import { AreaChartView } from '@pallattu/react/charts/cartesian';
 
 export function ProductRevenueShare({ data }: { data: Record<string, unknown>[] }) {
   return (
     <div style={{ height: 320 }}>
-      <PallattuChartView
+      <AreaChartView
         type="normalizedStackedArea"
         xField="month"
         valueFormat="currency"
@@ -928,13 +914,12 @@ createBulletChart(document.getElementById('standalone-bullet')!, {
   onSelect: (ev) => console.log(ev.value, ev.datum),
 });`,
     react: `// npm install @pallattu/charts @pallattu/react react react-dom
-import { PallattuChartView } from '@pallattu/react/charts';
+import { BulletChartView } from '@pallattu/react/charts/bullet';
 
 export function RegionalBulletChart({ data }: { data: Record<string, unknown>[] }) {
   return (
     <div style={{ height: 310 }}>
-      <PallattuChartView
-        type="bullet"
+      <BulletChartView
         xField="region"
         yField="actual"
         valueFormat="currency"
@@ -978,13 +963,12 @@ createGanttChart(document.getElementById('standalone-gantt')!, {
   ],
 });`,
     react: `// npm install @pallattu/charts @pallattu/react react react-dom
-import { PallattuChartView } from '@pallattu/react/charts';
+import { GanttChartView } from '@pallattu/react/charts/gantt';
 
 export function DeliveryGanttChart({ data }: { data: Record<string, unknown>[] }) {
   return (
     <div style={{ height: 290 }}>
-      <PallattuChartView
-        type="gantt"
+      <GanttChartView
         xField="task"
         gantt={{ startField: 'start', endField: 'end', groupField: 'phase', progressField: 'progress', milestoneField: 'milestone' }}
         data={data}
@@ -1016,13 +1000,12 @@ createGaugeChart(document.getElementById('standalone-gauge')!, {
   data: [{ metric: 'SLA Attainment', value: 86 }],
 });`,
     react: `// npm install @pallattu/charts @pallattu/react react react-dom
-import { PallattuChartView } from '@pallattu/react/charts';
+import { GaugeChartView } from '@pallattu/react/charts/gauge';
 
 export function SlaGauge({ value }: { value: number }) {
   return (
     <div style={{ height: 270 }}>
-      <PallattuChartView
-        type="gauge"
+      <GaugeChartView
         xField="metric"
         yField="value"
         gauge={{
@@ -1062,13 +1045,12 @@ createRadarChart(document.getElementById('standalone-radar')!, {
   ],
 });`,
     react: `// npm install @pallattu/charts @pallattu/react react react-dom
-import { PallattuChartView } from '@pallattu/react/charts';
+import { RadarChartView } from '@pallattu/react/charts/radar';
 
 export function CapabilityRadar({ data }: { data: Record<string, unknown>[] }) {
   return (
     <div style={{ height: 270 }}>
-      <PallattuChartView
-        type="radar"
+      <RadarChartView
         xField="dimension"
         showLegend
         radar={{ gridShape: 'polygon', levels: 4, min: 0, max: 100 }}
@@ -1105,13 +1087,12 @@ createDumbbellChart(document.getElementById('standalone-dumbbell')!, {
   ],
 });`,
     react: `// npm install @pallattu/charts @pallattu/react react react-dom
-import { PallattuChartView } from '@pallattu/react/charts';
+import { DumbbellChartView } from '@pallattu/react/charts/dumbbell';
 
 export function AdoptionDumbbell({ data }: { data: Record<string, unknown>[] }) {
   return (
     <div style={{ height: 270 }}>
-      <PallattuChartView
-        type="dumbbell"
+      <DumbbellChartView
         xField="region"
         valueFormat="percent"
         dumbbell={{ startField: 'q1', endField: 'q4', startLabel: 'Q1', endLabel: 'Q4', colorByDirection: true }}
@@ -1137,13 +1118,12 @@ createCalendarHeatmapChart(document.getElementById('standalone-calendar-heatmap'
   data: dailyActivityRows,
 });`,
     react: `// npm install @pallattu/charts @pallattu/react react react-dom
-import { PallattuChartView } from '@pallattu/react/charts';
+import { CalendarHeatmapChartView } from '@pallattu/react/charts/calendar';
 
 export function DailyActivityCalendar({ data }: { data: Record<string, unknown>[] }) {
   return (
     <div style={{ height: 270 }}>
-      <PallattuChartView
-        type="calendarHeatmap"
+      <CalendarHeatmapChartView
         xField="date"
         valueField="deploys"
         calendarHeatmap={{ dateField: 'date', valueField: 'deploys', weekStart: 0, colorScale: 'sequential' }}
@@ -1171,13 +1151,12 @@ createCandlestickChart(document.getElementById('standalone-candlestick')!, {
   data: ohlcRows,
 });`,
     react: `// npm install @pallattu/charts @pallattu/react react react-dom
-import { PallattuChartView } from '@pallattu/react/charts';
+import { CandlestickChartView } from '@pallattu/react/charts/candlestick';
 
 export function PriceCandlestick({ data }: { data: Record<string, unknown>[] }) {
   return (
     <div style={{ height: 270 }}>
-      <PallattuChartView
-        type="candlestick"
+      <CandlestickChartView
         xField="day"
         valueFormat="currency"
         candlestick={{ openField: 'open', highField: 'high', lowField: 'low', closeField: 'close', hollowUp: true }}
@@ -1202,13 +1181,12 @@ createSunburstChart(document.getElementById('standalone-sunburst')!, {
   data: portfolioRows,
 });`,
     react: `// npm install @pallattu/charts @pallattu/react react react-dom
-import { PallattuChartView } from '@pallattu/react/charts';
+import { SunburstChartView } from '@pallattu/react/charts/sunburst';
 
 export function RevenueSunburst({ data }: { data: Record<string, unknown>[] }) {
   return (
     <div style={{ height: 270 }}>
-      <PallattuChartView
-        type="sunburst"
+      <SunburstChartView
         valueFormat="currency"
         sunburst={{ hierarchyFields: ['division', 'product'], sizeField: 'revenue', showLabels: true }}
         data={data}
@@ -1241,13 +1219,12 @@ createSankeyChart(document.getElementById('standalone-sankey')!, {
   onSelect: (ev) => console.log(ev.value, ev.seriesKey, ev.records),
 });`,
     react: `// npm install @pallattu/charts @pallattu/react react react-dom
-import { PallattuChartView } from '@pallattu/react/charts';
+import { SankeyChartView } from '@pallattu/react/charts/sankey';
 
 export function ConversionSankeyChart({ data }: { data: Record<string, unknown>[] }) {
   return (
     <div style={{ height: 320 }}>
-      <PallattuChartView
-        type="sankey"
+      <SankeyChartView
         valueFormat="compact"
         sankey={{ sourceField: 'source', targetField: 'target', valueField: 'value', showValues: true }}
         data={data}
@@ -1283,13 +1260,12 @@ createGeoMapChart(document.getElementById('standalone-geo-map')!, {
   onSelect: (ev) => console.log(ev.value, ev.records),
 });`,
     react: `// npm install @pallattu/charts @pallattu/react react react-dom
-import { PallattuChartView } from '@pallattu/react/charts';
+import { GeoMapChartView } from '@pallattu/react/charts/geo';
 
 export function RegionalRevenueMap({ data }: { data: Record<string, unknown>[] }) {
   return (
     <div style={{ height: 320 }}>
-      <PallattuChartView
-        type="geoMap"
+      <GeoMapChartView
         valueFormat="currency"
         geoMap={{ mode: 'choropleth', map: 'world', regionField: 'region', valueField: 'revenue', showDiagnostics: true }}
         data={data}
@@ -1311,12 +1287,12 @@ createAreaChart(document.getElementById('standalone-area')!, {
   data: monthlyActiveUsers,
 });`,
     react: `// npm install @pallattu/charts @pallattu/react react react-dom
-import { PallattuChartView } from '@pallattu/react/charts';
+import { AreaChartView } from '@pallattu/react/charts/cartesian';
 
 export function ActiveUsersArea({ data }: { data: Record<string, unknown>[] }) {
   return (
     <div style={{ height: 260 }}>
-      <PallattuChartView type="area" xField="month" yField="activeUsers" valueFormat="compact" crosshair data={data} />
+      <AreaChartView xField="month" yField="activeUsers" valueFormat="compact" crosshair data={data} />
     </div>
   );
 }`,
@@ -1333,12 +1309,12 @@ createPieChart(document.getElementById('standalone-pie')!, {
   data: channelRevenue,
 });`,
     react: `// npm install @pallattu/charts @pallattu/react react react-dom
-import { PallattuChartView } from '@pallattu/react/charts';
+import { PieChartView } from '@pallattu/react/charts/pie';
 
 export function ChannelPie({ data }: { data: Record<string, unknown>[] }) {
   return (
     <div style={{ height: 260 }}>
-      <PallattuChartView type="pie" xField="channel" yField="revenue" valueFormat="currency" data={data} />
+      <PieChartView xField="channel" yField="revenue" valueFormat="currency" data={data} />
     </div>
   );
 }`,
@@ -1355,13 +1331,12 @@ createKpiCard(document.getElementById('standalone-kpi')!, {
   data: [{ arr: 2480000 }],
 });`,
     react: `// npm install @pallattu/charts @pallattu/react react react-dom
-import { PallattuChartView } from '@pallattu/react/charts';
+import { KpiCardView } from '@pallattu/react/charts/kpi';
 
 export function ArrKpi({ arr }: { arr: number }) {
   return (
     <div style={{ height: 220 }}>
-      <PallattuChartView
-        type="kpi"
+      <KpiCardView
         yField="arr"
         valueFormat="currency"
         kpiLabel="Annual Recurring Revenue"
@@ -2095,13 +2070,14 @@ const chart = createChart(
   },
   { renderers: scatterChartRenderers, interceptors: [canvasPlotInterceptor] }
 );`,
-    react: `import { PallattuChartView } from '@pallattu/react/charts';
+    react: `import { ScatterChartView } from '@pallattu/react/charts/scatter';
+import { canvasPlotInterceptor } from '@pallattu/charts/canvas';
 
 export function HighDensityPlot({ data }: { data: Record<string, unknown>[] }) {
   return (
-    <PallattuChartView
-      type="scatter"
+    <ScatterChartView
       renderer="canvas"
+      interceptors={[canvasPlotInterceptor]}
       xField="x"
       series={[{ key: 'signal', label: 'Sensor A', color: '#2563eb' }]}
       data={data}

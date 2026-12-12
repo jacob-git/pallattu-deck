@@ -33,7 +33,8 @@ test.describe('Charts Sankey flow diagram & Studio parity', () => {
     await page.locator('[data-code-toggle="standalone-sankey"]').click();
     await expect(page.locator('#standalone-sankey').locator('..').locator('.card-code-panel')).toBeVisible();
     await page.locator('#standalone-sankey').locator('..').locator('.card-code-tab', { hasText: 'React' }).click();
-    await expect(page.locator('#standalone-sankey').locator('..').locator('.card-code-panel pre')).toContainText('PallattuChartView');
+    await expect(page.locator('#standalone-sankey').locator('..').locator('.card-code-panel pre')).toContainText('SankeyChartView');
+    await expect(page.locator('#standalone-sankey').locator('..').locator('.card-code-panel pre')).toContainText('@pallattu/react/charts/sankey');
 
     // Dark theme toggle
     const themeToggle = page.locator('#btn-theme-toggle');

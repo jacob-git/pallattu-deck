@@ -102,3 +102,23 @@ test('all React wrappers detach replaced object and callback refs without recrea
   }
   expect(errors).toEqual([]);
 });
+
+test('modular @pallattu/react/charts/core and per-family components render, update, export, and unmount cleanly in StrictMode', async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on('pageerror', (err) => errors.push(err.message));
+  await page.goto(HARNESS_URL);
+  const result = await page.evaluate(() => window.__reactHarness!.runModularChartsVerification());
+  expect(errors).toEqual([]);
+  expect(result).toEqual({
+    donutSliceCount: 3,
+    barRectCountBeforeUpdate: 2,
+    barRectCountAfterUpdate: 3,
+    gaugeValueText: '84',
+    hasDonutSvgExport: true,
+    hasBarState: true,
+    refsNullAfterUnmount: true,
+    domCleanedOnUnmount: true,
+  });
+});

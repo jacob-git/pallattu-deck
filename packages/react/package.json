@@ -8,6 +8,7 @@
   "main": "./dist/index.cjs",
   "module": "./dist/index.es.js",
   "types": "./dist/index.d.ts",
+  "sideEffects": false,
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -23,6 +24,101 @@
       "types": "./dist/charts.d.ts",
       "import": "./dist/charts.es.js",
       "require": "./dist/charts.cjs"
+    },
+    "./charts/core": {
+      "types": "./dist/charts/core.d.ts",
+      "import": "./dist/charts/core.es.js",
+      "require": "./dist/charts/core.cjs"
+    },
+    "./charts/pie": {
+      "types": "./dist/charts/pie.d.ts",
+      "import": "./dist/charts/pie.es.js",
+      "require": "./dist/charts/pie.cjs"
+    },
+    "./charts/kpi": {
+      "types": "./dist/charts/kpi.d.ts",
+      "import": "./dist/charts/kpi.es.js",
+      "require": "./dist/charts/kpi.cjs"
+    },
+    "./charts/cartesian": {
+      "types": "./dist/charts/cartesian.d.ts",
+      "import": "./dist/charts/cartesian.es.js",
+      "require": "./dist/charts/cartesian.cjs"
+    },
+    "./charts/horizontal-bar": {
+      "types": "./dist/charts/horizontal-bar.d.ts",
+      "import": "./dist/charts/horizontal-bar.es.js",
+      "require": "./dist/charts/horizontal-bar.cjs"
+    },
+    "./charts/scatter": {
+      "types": "./dist/charts/scatter.d.ts",
+      "import": "./dist/charts/scatter.es.js",
+      "require": "./dist/charts/scatter.cjs"
+    },
+    "./charts/analytical": {
+      "types": "./dist/charts/analytical.d.ts",
+      "import": "./dist/charts/analytical.es.js",
+      "require": "./dist/charts/analytical.cjs"
+    },
+    "./charts/funnel": {
+      "types": "./dist/charts/funnel.d.ts",
+      "import": "./dist/charts/funnel.es.js",
+      "require": "./dist/charts/funnel.cjs"
+    },
+    "./charts/treemap": {
+      "types": "./dist/charts/treemap.d.ts",
+      "import": "./dist/charts/treemap.es.js",
+      "require": "./dist/charts/treemap.cjs"
+    },
+    "./charts/bullet": {
+      "types": "./dist/charts/bullet.d.ts",
+      "import": "./dist/charts/bullet.es.js",
+      "require": "./dist/charts/bullet.cjs"
+    },
+    "./charts/gantt": {
+      "types": "./dist/charts/gantt.d.ts",
+      "import": "./dist/charts/gantt.es.js",
+      "require": "./dist/charts/gantt.cjs"
+    },
+    "./charts/sankey": {
+      "types": "./dist/charts/sankey.d.ts",
+      "import": "./dist/charts/sankey.es.js",
+      "require": "./dist/charts/sankey.cjs"
+    },
+    "./charts/geo": {
+      "types": "./dist/charts/geo.d.ts",
+      "import": "./dist/charts/geo.es.js",
+      "require": "./dist/charts/geo.cjs"
+    },
+    "./charts/gauge": {
+      "types": "./dist/charts/gauge.d.ts",
+      "import": "./dist/charts/gauge.es.js",
+      "require": "./dist/charts/gauge.cjs"
+    },
+    "./charts/radar": {
+      "types": "./dist/charts/radar.d.ts",
+      "import": "./dist/charts/radar.es.js",
+      "require": "./dist/charts/radar.cjs"
+    },
+    "./charts/dumbbell": {
+      "types": "./dist/charts/dumbbell.d.ts",
+      "import": "./dist/charts/dumbbell.es.js",
+      "require": "./dist/charts/dumbbell.cjs"
+    },
+    "./charts/calendar": {
+      "types": "./dist/charts/calendar.d.ts",
+      "import": "./dist/charts/calendar.es.js",
+      "require": "./dist/charts/calendar.cjs"
+    },
+    "./charts/candlestick": {
+      "types": "./dist/charts/candlestick.d.ts",
+      "import": "./dist/charts/candlestick.es.js",
+      "require": "./dist/charts/candlestick.cjs"
+    },
+    "./charts/sunburst": {
+      "types": "./dist/charts/sunburst.d.ts",
+      "import": "./dist/charts/sunburst.es.js",
+      "require": "./dist/charts/sunburst.cjs"
     },
     "./ingest": {
       "types": "./dist/ingest.d.ts",

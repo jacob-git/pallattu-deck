@@ -3275,11 +3275,20 @@ if (!html.includes('isolated-react-table')) throw new Error('Isolated @pallattu/
   linkReactPeers(reactChartsDir);
   writeFileSync(
     join(reactChartsDir, 'consumer.mjs'),
-    `import { createElement } from 'react';
+    `import { readFileSync } from 'node:fs';
+import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { PallattuChartView } from '@pallattu/react/charts';
+import { PallattuChartCoreView } from '@pallattu/react/charts/core';
+import { DonutChartView } from '@pallattu/react/charts/pie';
 const html = renderToString(createElement(PallattuChartView, { type: 'bar', xField: 'x', yField: 'y', data: [{ x: 'A', y: 1 }], className: 'isolated-react-chart' }));
 if (!html.includes('isolated-react-chart')) throw new Error('Isolated @pallattu/react/charts SSR failed');
+const coreHtml = renderToString(createElement(PallattuChartCoreView, { type: 'gauge', gauge: { value: 84, max: 100 }, data: [], className: 'isolated-react-chart-core' }));
+if (!coreHtml.includes('isolated-react-chart-core')) throw new Error('Isolated @pallattu/react/charts/core SSR failed');
+const pieHtml = renderToString(createElement(DonutChartView, { xField: 'segment', yField: 'revenue', data: [{ segment: 'A', revenue: 10 }], className: 'isolated-react-chart-pie' }));
+if (!pieHtml.includes('isolated-react-chart-pie')) throw new Error('Isolated @pallattu/react/charts/pie SSR failed');
+const pieBundle = readFileSync(new URL('./node_modules/@pallattu/react/dist/charts/pie.es.js', import.meta.url), 'utf8');
+if (/from\\s+["']@pallattu\\/charts["']/.test(pieBundle)) throw new Error('Packed @pallattu/react/charts/pie must not import root @pallattu/charts');
 `
   );
   run(process.execPath, ['consumer.mjs'], reactChartsDir);

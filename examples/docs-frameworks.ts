@@ -232,17 +232,19 @@ export class OrdersGridComponent {
     productTitle: 'Charts',
     pkg: '@pallattu/charts',
     parentTitle: 'Charts API',
-    reactComponent: 'PallattuChartView',
-    reactSubpath: '@pallattu/react/charts',
-    reactExample: `import { useRef } from 'react';
-import { PallattuChartView } from '@pallattu/react/charts';
-import type { PallattuChart } from '@pallattu/charts';
+    reactComponent: 'BarChartView',
+    reactSubpath: '@pallattu/react/charts/cartesian',
+    reactExample: `// Recommended: import only the chart family you need (@pallattu/react/charts/<family>),
+// or use PallattuChartCoreView (@pallattu/react/charts/core) / PallattuChartView (@pallattu/react/charts).
+import { useRef } from 'react';
+import { BarChartView } from '@pallattu/react/charts/cartesian';
+import type { PallattuChartCore } from '@pallattu/charts/core';
 
 export function RevenueChart({ data }: { data: Record<string, unknown>[] }) {
-  const chartRef = useRef<PallattuChart | null>(null);
+  const chartRef = useRef<PallattuChartCore | null>(null);
   return (
     <div style={{ height: 320 }}>
-      <PallattuChartView ref={chartRef} type="bar" xField="quarter" yField="revenue" data={data} valueFormat="currency" />
+      <BarChartView ref={chartRef} xField="quarter" yField="revenue" data={data} valueFormat="currency" />
     </div>
   );
 }`,

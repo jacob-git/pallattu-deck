@@ -16,12 +16,12 @@ In an existing React app, install both packages.
 npm install @pallattu/charts @pallattu/react
 ```
 
-Render `RevenueChart` in your app. The chart gets its data and options from props and exposes export methods through its ref.
+Render `RevenueChart` in your app using the recommended per-family import (`@pallattu/react/charts/<family>`). Use `PallattuChartCoreView` from `@pallattu/react/charts/core` to compose custom renderers, or `PallattuChartView` from `@pallattu/react/charts` when rendering arbitrary chart families dynamically. The chart gets its data and options from props and exposes export methods through its ref.
 
 ```tsx
 import { useRef, useState } from 'react';
-import { PallattuChartView } from '@pallattu/react/charts';
-import type { PallattuChart } from '@pallattu/charts';
+import { BarChartView } from '@pallattu/react/charts/cartesian';
+import type { PallattuChartCore } from '@pallattu/charts/core';
 
 const data = [
   { quarter: 'Q1', revenue: 42000 },
@@ -29,15 +29,14 @@ const data = [
 ];
 
 export function RevenueChart() {
-  const chartRef = useRef<PallattuChart | null>(null);
+  const chartRef = useRef<PallattuChartCore | null>(null);
   const [selectedQuarter, setSelectedQuarter] = useState('');
 
   return (
     <section>
-      <PallattuChartView
+      <BarChartView
         ref={chartRef}
         style={{ height: 320 }}
-        type="bar"
         xField="quarter"
         yField="revenue"
         valueFormat="currency"

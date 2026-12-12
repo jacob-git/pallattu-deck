@@ -29,24 +29,49 @@ export function OrdersGrid({ rows }: { rows: Record<string, unknown>[] }) {
 
 Pass rows with unique `id` values. See the [editable Table example](https://github.com/jacob-git/pallattu-deck/blob/main/packages/table/README.md#react-quick-start) for keeping React state in sync with accepted edits.
 
-### Charts-only React app
+### Charts-only React app (Recommended: per-family subpaths)
 ```bash
 npm install @pallattu/react @pallattu/charts react react-dom
 ```
 ```tsx
 import { useRef } from 'react';
-import { PallattuChartView } from '@pallattu/react/charts';
-import type { PallattuChart } from '@pallattu/charts';
+import { BarChartView } from '@pallattu/react/charts/cartesian';
+import type { PallattuChartCore } from '@pallattu/charts/core';
 
 export function RevenueChart({ data }: { data: Record<string, unknown>[] }) {
-  const chartRef = useRef<PallattuChart | null>(null);
+  const chartRef = useRef<PallattuChartCore | null>(null);
   return (
     <div style={{ height: 320 }}>
-      <PallattuChartView ref={chartRef} type="bar" xField="quarter" yField="revenue" data={data} />
+      <BarChartView ref={chartRef} xField="quarter" yField="revenue" data={data} />
     </div>
   );
 }
 ```
+
+Import `@pallattu/react/charts/core` (`PallattuChartCoreView`) when composing custom renderer lists or interceptors (`facetsChartInterceptor`, `canvasPlotInterceptor`), or `@pallattu/react/charts` (`PallattuChartView`) only when an app renders arbitrary chart families dynamically:
+
+| Import Subpath | Exported Components |
+| --- | --- |
+| `@pallattu/react/charts/core` | `PallattuChartCoreView`, `createFamilyChartView` |
+| `@pallattu/react/charts/cartesian` | `BarChartView`, `LineChartView`, `AreaChartView`, `ComboChartView` |
+| `@pallattu/react/charts/horizontal-bar` | `HorizontalBarChartView`, `DivergingBarChartView` |
+| `@pallattu/react/charts/pie` | `PieChartView`, `DonutChartView` |
+| `@pallattu/react/charts/kpi` | `KpiCardView` |
+| `@pallattu/react/charts/scatter` | `ScatterChartView` |
+| `@pallattu/react/charts/analytical` | `HistogramChartView`, `BubbleChartView`, `HeatmapChartView`, `WaterfallChartView`, `BoxPlotChartView` |
+| `@pallattu/react/charts/funnel` | `FunnelChartView` |
+| `@pallattu/react/charts/treemap` | `TreemapChartView` |
+| `@pallattu/react/charts/bullet` | `BulletChartView` |
+| `@pallattu/react/charts/gantt` | `GanttChartView` |
+| `@pallattu/react/charts/sankey` | `SankeyChartView` |
+| `@pallattu/react/charts/geo` | `GeoMapChartView` |
+| `@pallattu/react/charts/gauge` | `GaugeChartView` |
+| `@pallattu/react/charts/radar` | `RadarChartView` |
+| `@pallattu/react/charts/dumbbell` | `DumbbellChartView` |
+| `@pallattu/react/charts/calendar` | `CalendarHeatmapChartView` |
+| `@pallattu/react/charts/candlestick` | `CandlestickChartView` |
+| `@pallattu/react/charts/sunburst` | `SunburstChartView` |
+| `@pallattu/react/charts` | `PallattuChartView` (preloads all 33 families) |
 
 See the [Charts example](https://github.com/jacob-git/pallattu-deck/blob/main/packages/charts/README.md#react-quick-start) for keyboard selection and a download button.
 
@@ -130,7 +155,7 @@ See the [Studio example](https://github.com/jacob-git/pallattu-deck/blob/main/pa
 
 ### Instance refs
 
-Each wrapper forwards a ref to its product instance (`PallattuTable`, `PallattuChart`, or `PallattuDeck`). Object refs start at `null`, receive the instance after mount, and reset on unmount. Callback refs receive the instance and are detached on replacement or unmount. In React 19, a callback ref can return a cleanup function.
+Each wrapper forwards a ref to its product instance (`PallattuTable`, `PallattuChartCore` / `PallattuChart`, or `PallattuDeck`). Object refs start at `null`, receive the instance after mount, and reset on unmount. Callback refs receive the instance and are detached on replacement or unmount. In React 19, a callback ref can return a cleanup function.
 
 ### Server rendering
 

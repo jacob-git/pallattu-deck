@@ -105,16 +105,15 @@ const chart = new PallattuChart(document.getElementById('chart')!, {
             label: 'React',
             language: 'tsx',
             content: `import { useRef } from 'react';
-import { PallattuChartView } from '@pallattu/react/charts';
-import type { PallattuChart } from '@pallattu/charts';
+import { BarChartView } from '@pallattu/react/charts/cartesian';
+import type { PallattuChartCore } from '@pallattu/charts/core';
 
 export function RevenueChart({ data }: { data: Record<string, unknown>[] }) {
-  const chartRef = useRef<PallattuChart | null>(null);
+  const chartRef = useRef<PallattuChartCore | null>(null);
 
   return (
-    <PallattuChartView
+    <BarChartView
       ref={chartRef}
-      type="bar"
       xField="quarter"
       yField="revenue"
       valueFormat="currency"
@@ -280,6 +279,47 @@ const donut = createDonutChart(document.getElementById('donut')!, {
 });`,
           },
           {
+            label: 'React (Single Chart)',
+            language: 'tsx',
+            content: `import { DonutChartView } from '@pallattu/react/charts/pie';
+
+export function SegmentShare({ data }: { data: Record<string, unknown>[] }) {
+  return (
+    <div style={{ height: 260 }}>
+      <DonutChartView
+        xField="segment"
+        yField="revenue"
+        valueFormat="currency"
+        showLegend
+        data={data}
+      />
+    </div>
+  );
+}`,
+          },
+          {
+            label: 'React (Core + Renderers)',
+            language: 'tsx',
+            content: `import { PallattuChartCoreView } from '@pallattu/react/charts/core';
+import { pieChartRenderers } from '@pallattu/charts/pie';
+import { gaugeChartRenderers } from '@pallattu/charts/gauge';
+
+const sharedRenderers = [...pieChartRenderers, ...gaugeChartRenderers];
+
+export function MetricGauge({ value }: { value: number }) {
+  return (
+    <div style={{ height: 260 }}>
+      <PallattuChartCoreView
+        type="gauge"
+        renderers={sharedRenderers}
+        gauge={{ value, max: 100, target: 80 }}
+        data={[]}
+      />
+    </div>
+  );
+}`,
+          },
+          {
             label: 'Core + Selected Renderers',
             language: 'ts',
             content: `import { PallattuChartCore } from '@pallattu/charts/core';
@@ -353,6 +393,13 @@ const chart = new PallattuChartCore(document.getElementById('bar')!, {
           { name: 'registerChartRenderers(entries)', type: '@pallattu/charts/core', description: 'Registers ChartRendererEntry objects globally for shared PallattuChartCore instances.' },
           { name: 'registerChartInterceptor(interceptor)', type: '@pallattu/charts/core', description: 'Registers priority-ordered render interceptors such as facetsChartInterceptor or canvasPlotInterceptor.' },
           { name: 'isChartTypeRegistered / getRegisteredChartTypes', type: '@pallattu/charts/core', description: 'Inspects which ChartType renderers are currently registered in the global registry.' },
+        ],
+      },
+      {
+        id: 'modular-react-subpaths',
+        heading: 'Modular React Chart Subpaths (@pallattu/react/charts/*)',
+        paragraphs: [
+          'In React, import per-family components from @pallattu/react/charts/<family> (such as BarChartView from @pallattu/react/charts/cartesian or DonutChartView from @pallattu/react/charts/pie), or use PallattuChartCoreView from @pallattu/react/charts/core to compose selected renderer arrays without bundling all 33 chart families.',
         ],
       },
     ],
