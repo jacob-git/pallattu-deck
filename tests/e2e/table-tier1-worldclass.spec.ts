@@ -705,4 +705,78 @@ test.describe('Table World-Class Tier 1 Ergonomics & Async Set Filter', () => {
     await expect(host.locator('[data-pt-row-key]')).toHaveCount(3);
     expect(errors).toEqual([]);
   });
+
+  test('local header Select All with isRowSelectable scales linearly at 2,000 and 4,000 rows', async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (err) => errors.push(err.message));
+
+    await page.goto('http://127.0.0.1:4173/');
+    await page.waitForSelector('.pd-root');
+
+    const bench = async (rowCount: number) => {
+      await page.evaluate(async (count) => {
+        const { PallattuTable } = await import('/packages/table/src/index.ts');
+        const host = document.createElement('div');
+        host.id = 'wc-select-scale-host';
+        host.style.cssText = 'position:fixed;inset:0;height:360px;background:#fff;z-index:10000;';
+        document.getElementById('wc-select-scale-host')?.remove();
+        document.body.appendChild(host);
+
+        let keyCalls = 0;
+        const rows = Array.from({ length: count }, (_, i) => ({ id: `K-${i}`, n: i }));
+        const table = new PallattuTable(host, {
+          rows,
+          rowKey: (row) => {
+            keyCalls += 1;
+            return String(row.id);
+          },
+          selectable: 'multiple',
+          isRowSelectable: (row) => Number(row.n) % 2 === 0,
+          searchable: false,
+          exportable: false,
+          onSelectionChange: () => {},
+          onSelectionDescriptorChange: () => {},
+          columns: [
+            { key: 'id', label: 'ID', width: 120 },
+            { key: 'n', label: 'Index', width: 100 },
+          ],
+        });
+        (window as unknown as Record<string, unknown>).__scaleTest = {
+          table,
+          resetCalls: () => { keyCalls = 0; },
+          getCalls: () => keyCalls,
+        };
+      }, rowCount);
+
+      await page.evaluate(() => {
+        (window as unknown as { __scaleTest: { resetCalls: () => void } }).__scaleTest.resetCalls();
+      });
+      await page.locator('#wc-select-scale-host input[aria-label="Select all rows"]').check();
+
+      return page.evaluate(() => {
+        const s = (window as unknown as {
+          __scaleTest: {
+            table: { getSelectedCount: () => number; destroy: () => void };
+            getCalls: () => number;
+          };
+        }).__scaleTest;
+        const calls = s.getCalls();
+        const selectedCount = s.table.getSelectedCount();
+        s.table.destroy();
+        document.getElementById('wc-select-scale-host')?.remove();
+        return { calls, selectedCount };
+      });
+    };
+
+    const r2k = await bench(2000);
+    const r4k = await bench(4000);
+
+    expect(r2k.selectedCount).toBe(1000);
+    expect(r4k.selectedCount).toBe(2000);
+    expect(r4k.calls).toBeLessThan(40_000);
+    expect(r4k.calls / Math.max(1, r2k.calls)).toBeLessThan(2.5);
+    expect(errors).toEqual([]);
+  });
 });

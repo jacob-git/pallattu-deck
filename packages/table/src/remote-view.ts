@@ -7,6 +7,7 @@ import type {
   TableFilterExpression,
   TableRemoteGroupRow,
   TableRow,
+  TableSelectionEligibility,
   TableSort,
 } from './types.js';
 
@@ -24,6 +25,7 @@ export function buildRemoteQueryParams(state: {
   sorts: TableSort[];
   searchQuery: string;
   filterExpression: TableFilterExpression | null;
+  selectionEligibility?: TableSelectionEligibility;
 }): RemoteQueryParams {
   const columnFilters: Record<string, TableColumnFilter> = {};
   for (const [k, v] of state.columnFilterValues.entries()) {
@@ -47,6 +49,7 @@ export function buildRemoteQueryParams(state: {
     filterExpression: structuredClone(state.filterExpression),
     groupKeys: groupKeys && groupKeys.length > 0 ? groupKeys : undefined,
     measures: measures.length > 0 ? measures : undefined,
+    ...(state.selectionEligibility ? { selectionEligibility: structuredClone(state.selectionEligibility) } : {}),
   };
 }
 

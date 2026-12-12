@@ -152,17 +152,18 @@ test.describe('Table Remote Selection: Select All Matching Records', () => {
     });
   });
 
-  test('remote selectAllMatching excludes loaded rows rejected by isRowSelectable in descriptor and UI', async ({
+  test('remote selectAllMatching excludes ineligible rows safely with and without selectionEligibility', async ({
     page,
   }) => {
     await page.goto(DEV_BASE);
     await page.waitForSelector('.pd-root');
 
-    await page.evaluate(async () => {
+    // Part A: 100 rows, 50 eligible, 20 loaded, WITHOUT selectionEligibility -> falls back to loaded eligible rows
+    const noRule = await page.evaluate(async () => {
       const { PallattuTable } = await import('/packages/table/src/index.ts');
       const host = document.createElement('div');
-      host.id = 'remote-is-selectable-host';
-      host.style.cssText = 'position:fixed;inset:0;height:360px;background:#fff;z-index:10000;';
+      host.id = 'remote-no-elig-host';
+      host.style.cssText = 'position:fixed;inset:0;height:320px;background:#fff;z-index:10000;';
       document.body.appendChild(host);
 
       const table = new PallattuTable(host, {
@@ -171,50 +172,197 @@ test.describe('Table Remote Selection: Select All Matching Records', () => {
         selectable: true,
         searchable: false,
         exportable: false,
-        isRowSelectable: (row) => row.id !== 'R-2',
+        isRowSelectable: (row) => row.eligible === true,
         columns: [
           { key: 'id', label: 'ID', width: 110 },
-          { key: 'region', label: 'Region', width: 120 },
+          { key: 'eligible', label: 'Eligible', width: 100 },
         ],
         remoteRowSource: {
-          blockSize: 10,
+          blockSize: 20,
           async getRows(req) {
-            const totalMatching = 50;
+            const totalMatching = 100;
             const count = Math.max(0, Math.min(req.endRow, totalMatching) - req.startRow);
             const rows = Array.from({ length: count }, (_, idx) => {
               const num = req.startRow + idx + 1;
-              return { id: `R-${num}`, region: 'West' };
+              return { id: `R-${num}`, eligible: num % 2 === 1 };
             });
             return { rows, totalRows: totalMatching };
           },
         },
       });
+      await new Promise((r) => setTimeout(r, 80));
+      table.selectAllMatching();
+      const desc = table.getSelectionDescriptor();
+      const r1 = table.isRowSelected('R-1');
+      const r2 = table.isRowSelected('R-2');
+      table.destroy();
+      host.remove();
+      return { desc, r1, r2 };
+    });
+
+    expect(noRule.r1).toBe(true);
+    expect(noRule.r2).toBe(false);
+    expect(noRule.desc).toMatchObject({
+      mode: 'explicit',
+      selectionScope: 'loaded',
+      excludedRowKeys: [],
+      totalMatchingRows: 100,
+      selectedCount: 10,
+      selectedCountExact: true,
+    });
+    expect((noRule.desc.includedRowKeys as string[]).length).toBe(10);
+
+    // Part B: WITH selectionEligibility + server selectableTotalRows: 50 -> full allMatching across 100 rows reports 50 (not 90)
+    await page.evaluate(async () => {
+      const { PallattuTable } = await import('/packages/table/src/index.ts');
+      const host = document.createElement('div');
+      host.id = 'remote-is-selectable-host';
+      host.style.cssText = 'position:fixed;inset:0;height:320px;background:#fff;z-index:10001;';
+      document.body.appendChild(host);
+
+      const receivedRequests: unknown[] = [];
+      const table = new PallattuTable(host, {
+        rows: [],
+        rowKey: 'id',
+        selectable: true,
+        searchable: false,
+        exportable: false,
+        isRowSelectable: (row) => row.eligible === true,
+        selectionEligibility: {
+          filterExpression: { field: 'eligible', operator: 'eq', value: true },
+        },
+        columns: [
+          { key: 'id', label: 'ID', width: 110 },
+          { key: 'eligible', label: 'Eligible', width: 100 },
+        ],
+        remoteRowSource: {
+          blockSize: 20,
+          async getRows(req) {
+            receivedRequests.push(req.selectionEligibility);
+            const totalMatching = 100;
+            const count = Math.max(0, Math.min(req.endRow, totalMatching) - req.startRow);
+            const rows = Array.from({ length: count }, (_, idx) => {
+              const num = req.startRow + idx + 1;
+              return { id: `R-${num}`, eligible: num % 2 === 1 };
+            });
+            return { rows, totalRows: totalMatching, selectableTotalRows: 50 };
+          },
+        },
+      });
       (window as unknown as Record<string, unknown>).__remoteRuleTable = table;
+      (window as unknown as Record<string, unknown>).__remoteRuleReqs = receivedRequests;
     });
 
     const host = page.locator('#remote-is-selectable-host');
-    await expect(host).toContainText('50 rows');
+    await expect(host).toContainText('100 rows');
     await expect(host).toContainText('R-2');
 
-    const desc = await page.evaluate(() => {
+    await host.locator('input[aria-label="Select all rows"]').check();
+    await expect(host).toContainText('100 rows (50 selected)');
+
+    const descBeforeExclude = await page.evaluate(() => {
       const t = (window as unknown as Record<string, unknown>).__remoteRuleTable as {
-        selectAllMatching: () => void;
         isRowSelected: (k: string) => boolean;
         getSelectionDescriptor: () => Record<string, unknown>;
       };
-      t.selectAllMatching();
       return {
-        r2Selected: t.isRowSelected('R-2'),
+        r1: t.isRowSelected('R-1'),
+        r2: t.isRowSelected('R-2'),
         descriptor: t.getSelectionDescriptor(),
+        requests: (window as unknown as Record<string, unknown>).__remoteRuleReqs,
       };
     });
 
-    expect(desc.r2Selected).toBe(false);
-    expect(desc.descriptor).toMatchObject({
-      mode: 'allMatching',
-      excludedRowKeys: ['R-2'],
-      selectedCount: 49,
+    expect(descBeforeExclude.r1).toBe(true);
+    expect(descBeforeExclude.r2).toBe(false);
+    expect(descBeforeExclude.requests).toContainEqual({
+      filterExpression: { field: 'eligible', operator: 'eq', value: true },
     });
-    await expect(host.locator('input[aria-label="Select row R-2"]')).not.toBeChecked();
+    expect(descBeforeExclude.descriptor).toMatchObject({
+      mode: 'allMatching',
+      selectionScope: 'allMatching',
+      excludedRowKeys: [],
+      totalMatchingRows: 100,
+      selectableTotalRows: 50,
+      selectedCount: 50,
+      selectedCountExact: true,
+      eligibility: {
+        filterExpression: { field: 'eligible', operator: 'eq', value: true },
+      },
+    });
+
+    // Exclude eligible R-1 -> excludedRowKeys has only R-1, selectedCount = 49; scroll to load block 2 -> still 49 & R-22 not added
+    await host.locator('input[aria-label="Select row R-1"]').uncheck();
+    await expect(host).toContainText('100 rows (49 selected, 1 excluded)');
+    await page.evaluate(() => {
+      const t = (window as unknown as Record<string, unknown>).__remoteRuleTable as {
+        scrollToRow: (k: string) => boolean;
+      };
+      t.scrollToRow('R-25');
+    });
+    const afterExclude = await page.evaluate(() => {
+      const t = (window as unknown as Record<string, unknown>).__remoteRuleTable as {
+        getSelectionDescriptor: () => Record<string, unknown>;
+        destroy: () => void;
+      };
+      const d = t.getSelectionDescriptor();
+      t.destroy();
+      document.getElementById('remote-is-selectable-host')?.remove();
+      return d;
+    });
+    expect(afterExclude).toMatchObject({
+      mode: 'allMatching',
+      excludedRowKeys: ['R-1'],
+      selectedCount: 49,
+      selectableTotalRows: 50,
+    });
+
+    // Part C: WITH selectionEligibility when server omits selectableTotalRows -> selectedCountExact: false, not 90
+    const unknownTotal = await page.evaluate(async () => {
+      const { PallattuTable } = await import('/packages/table/src/index.ts');
+      const host = document.createElement('div');
+      host.id = 'remote-unknown-total-host';
+      host.style.cssText = 'position:fixed;inset:0;height:280px;background:#fff;z-index:10002;';
+      document.body.appendChild(host);
+
+      const table = new PallattuTable(host, {
+        rows: [],
+        rowKey: 'id',
+        selectable: true,
+        searchable: false,
+        exportable: false,
+        isRowSelectable: (row) => row.eligible === true,
+        selectionEligibility: { rule: 'eligible = true' },
+        columns: [{ key: 'id', label: 'ID', width: 110 }],
+        remoteRowSource: {
+          blockSize: 20,
+          async getRows(req) {
+            const count = Math.max(0, Math.min(req.endRow, 100) - req.startRow);
+            const rows = Array.from({ length: count }, (_, idx) => {
+              const num = req.startRow + idx + 1;
+              return { id: `R-${num}`, eligible: num % 2 === 1 };
+            });
+            return { rows, totalRows: 100 };
+          },
+        },
+      });
+      await new Promise((r) => setTimeout(r, 80));
+      table.selectAllMatching();
+      const desc = table.getSelectionDescriptor();
+      const banner = host.textContent ?? '';
+      table.destroy();
+      host.remove();
+      return { desc, banner };
+    });
+
+    expect(unknownTotal.desc).toMatchObject({
+      mode: 'allMatching',
+      selectionScope: 'allMatching',
+      excludedRowKeys: [],
+      selectedCount: 10,
+      selectedCountExact: false,
+      eligibility: { rule: 'eligible = true' },
+    });
+    expect(unknownTotal.banner).toContain('all eligible selected');
   });
 });

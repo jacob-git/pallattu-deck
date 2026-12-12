@@ -33,10 +33,18 @@ import type {
   TableSelectionSummary,
 } from './types.js';
 
-export function emitTableSelectionChange(rt: TableRuntime, hooks: TableCoordinatorHooks): void {
-  enforceTableSelectionRules(rt);
-  rt.options.onSelectionChange?.(hooks.getSelectedRows());
-  rt.options.onSelectionDescriptorChange?.(getTableSelectionDescriptor(rt, hooks));
+export function emitTableSelectionChange(
+  rt: TableRuntime,
+  hooks: TableCoordinatorHooks,
+  enforce = true
+): void {
+  if (enforce) enforceTableSelectionRules(rt);
+  if (rt.options.onSelectionChange) {
+    rt.options.onSelectionChange(getTableSelectedRows(rt, false));
+  }
+  if (rt.options.onSelectionDescriptorChange) {
+    rt.options.onSelectionDescriptorChange(getTableSelectionDescriptor(rt, hooks, false));
+  }
 }
 
 function buildLocalSourceIndexMap(rt: TableRuntime): Map<TableRow, number> {
@@ -45,6 +53,27 @@ function buildLocalSourceIndexMap(rt: TableRuntime): Map<TableRow, number> {
     map.set(rt.options.rows[i]!, i);
   }
   return map;
+}
+
+function buildRowByKeyIndex(rt: TableRuntime): Map<string, { row: TableRow; index: number }> {
+  const byKey = new Map<string, { row: TableRow; index: number }>();
+  if (!rt.remoteModel) {
+    for (let i = 0; i < rt.options.rows.length; i++) {
+      const row = rt.options.rows[i]!;
+      const rk = getTableRowKey(rt.options, row, i);
+      if (!byKey.has(rk)) byKey.set(rk, { row, index: i });
+    }
+    return byKey;
+  }
+  for (const entry of rt.remoteModel.getLoadedRowEntries()) {
+    const rk = getTableRowKey(rt.options, entry.row, entry.index);
+    if (!byKey.has(rk)) byKey.set(rk, entry);
+  }
+  return byKey;
+}
+
+function hasUnsafeRemoteEligibility(rt: TableRuntime): boolean {
+  return Boolean(rt.remoteModel && rt.options.isRowSelectable && !rt.options.selectionEligibility);
 }
 
 function resolveMatchingRowIndex(
@@ -56,11 +85,16 @@ function resolveMatchingRowIndex(
   return sourceMap.get(row) ?? fallbackIdx;
 }
 
-function isTableRowKeySelectable(rt: TableRuntime, rowKey: string): boolean {
-  if (!rt.options.selectable) return false;
-  if (!rt.options.isRowSelectable) return true;
-  const entry = findTableDataRowByKey(rt, rowKey);
-  return entry ? isTableRowSelectable(rt, entry.row, entry.index) : true;
+function countLoadedSelectableNonExcluded(rt: TableRuntime): number {
+  if (!rt.remoteModel) return 0;
+  let count = 0;
+  for (const entry of rt.remoteModel.getLoadedRowEntries()) {
+    if (!isTableRowSelectable(rt, entry.row, entry.index)) continue;
+    if (!rt.excludedRowKeys.has(getTableRowKey(rt.options, entry.row, entry.index))) {
+      count += 1;
+    }
+  }
+  return count;
 }
 
 export function enforceTableSelectionRules(rt: TableRuntime): void {
@@ -73,39 +107,73 @@ export function enforceTableSelectionRules(rt: TableRuntime): void {
   }
 
   const mode = getTableRowSelectionMode(rt.options);
+  const needsRowLookup =
+    Boolean(rt.options.isRowSelectable) &&
+    (rt.selectedRowKeys.size > 0 ||
+      Boolean(rt.lastSelectedRowKey) ||
+      (rt.remoteModel !== null && rt.selectionMode === 'allMatching' && rt.excludedRowKeys.size > 0));
+  const rowByKey = needsRowLookup ? buildRowByKeyIndex(rt) : null;
+  const isKeySelectable = (rk: string): boolean => {
+    if (!rowByKey) return true;
+    const entry = rowByKey.get(rk);
+    return entry ? isTableRowSelectable(rt, entry.row, entry.index) : true;
+  };
+
   if (mode === 'single') {
     rt.selectionMode = 'explicit';
     rt.excludedRowKeys.clear();
     let kept: string | null = null;
     for (const rk of rt.selectedRowKeys) {
-      if (isTableRowKeySelectable(rt, rk)) {
-        kept = rk;
-      }
+      if (isKeySelectable(rk)) kept = rk;
     }
     rt.selectedRowKeys.clear();
-    if (kept !== null) {
-      rt.selectedRowKeys.add(kept);
-    }
+    if (kept !== null) rt.selectedRowKeys.add(kept);
     rt.lastSelectedRowKey = kept;
     return;
   }
 
-  for (const rk of [...rt.selectedRowKeys]) {
-    if (!isTableRowKeySelectable(rt, rk)) {
-      rt.selectedRowKeys.delete(rk);
+  if (rt.options.isRowSelectable) {
+    for (const rk of [...rt.selectedRowKeys]) {
+      if (!isKeySelectable(rk)) rt.selectedRowKeys.delete(rk);
+    }
+    if (rt.lastSelectedRowKey && !isKeySelectable(rt.lastSelectedRowKey)) {
+      rt.lastSelectedRowKey = null;
     }
   }
-  if (rt.lastSelectedRowKey && !isTableRowKeySelectable(rt, rt.lastSelectedRowKey)) {
-    rt.lastSelectedRowKey = null;
-  }
 
-  if (rt.selectionMode === 'allMatching' && rt.options.isRowSelectable) {
-    const sourceMap = rt.remoteModel ? null : buildLocalSourceIndexMap(rt);
-    for (let i = 0; i < rt.processedRows.length; i++) {
-      const row = rt.processedRows[i]!;
-      const dataIndex = resolveMatchingRowIndex(row, i, sourceMap);
-      if (!isTableRowSelectable(rt, row, dataIndex)) {
-        rt.excludedRowKeys.add(getTableRowKey(rt.options, row, dataIndex));
+  if (rt.selectionMode === 'allMatching') {
+    if (!rt.remoteModel) {
+      if (rt.options.isRowSelectable) {
+        const sourceMap = buildLocalSourceIndexMap(rt);
+        for (let i = 0; i < rt.processedRows.length; i++) {
+          const row = rt.processedRows[i]!;
+          const dataIndex = resolveMatchingRowIndex(row, i, sourceMap);
+          if (!isTableRowSelectable(rt, row, dataIndex)) {
+            rt.excludedRowKeys.add(getTableRowKey(rt.options, row, dataIndex));
+          }
+        }
+      }
+      return;
+    }
+
+    if (hasUnsafeRemoteEligibility(rt)) {
+      const priorExclusions = new Set(rt.excludedRowKeys);
+      rt.selectionMode = 'explicit';
+      rt.selectedRowKeys.clear();
+      rt.excludedRowKeys.clear();
+      for (const entry of rt.remoteModel.getLoadedRowEntries()) {
+        if (!isTableRowSelectable(rt, entry.row, entry.index)) continue;
+        const rk = getTableRowKey(rt.options, entry.row, entry.index);
+        if (!priorExclusions.has(rk)) {
+          rt.selectedRowKeys.add(rk);
+        }
+      }
+      return;
+    }
+
+    if (rt.options.isRowSelectable && rt.excludedRowKeys.size > 0) {
+      for (const rk of [...rt.excludedRowKeys]) {
+        if (!isKeySelectable(rk)) rt.excludedRowKeys.delete(rk);
       }
     }
   }
@@ -247,7 +315,14 @@ export function setTableSelectedRowKeys(rt: TableRuntime, hooks: TableCoordinato
   }
   rt.selectionMode = 'explicit';
   rt.excludedRowKeys.clear();
-  const allowed = keys.filter((rk) => isTableRowKeySelectable(rt, rk));
+  let allowed = keys;
+  if (rt.options.isRowSelectable && keys.length > 0) {
+    const rowByKey = buildRowByKeyIndex(rt);
+    allowed = keys.filter((rk) => {
+      const entry = rowByKey.get(rk);
+      return entry ? isTableRowSelectable(rt, entry.row, entry.index) : true;
+    });
+  }
   if (getTableRowSelectionMode(rt.options) === 'single') {
     const last = allowed[allowed.length - 1];
     rt.selectedRowKeys = last !== undefined ? new Set([last]) : new Set();
@@ -256,26 +331,33 @@ export function setTableSelectedRowKeys(rt: TableRuntime, hooks: TableCoordinato
     rt.selectedRowKeys = new Set(allowed);
     rt.lastSelectedRowKey = allowed[allowed.length - 1] ?? null;
   }
-  enforceTableSelectionRules(rt);
   hooks.updateCountText();
   hooks.renderHeader();
   hooks.renderVisibleRows();
   hooks.syncPanels();
-  hooks.emitSelectionChange();
+  emitTableSelectionChange(rt, hooks, false);
   hooks.emitStateChange();
 }
 
 export function selectAllTableMatching(rt: TableRuntime, hooks: TableCoordinatorHooks): void {
   if (!rt.options.selectable || getTableRowSelectionMode(rt.options) === 'single') return;
-  rt.selectionMode = 'allMatching';
-  rt.selectedRowKeys.clear();
   rt.excludedRowKeys.clear();
-  enforceTableSelectionRules(rt);
+  rt.selectedRowKeys.clear();
+  if (hasUnsafeRemoteEligibility(rt) && rt.remoteModel) {
+    rt.selectionMode = 'explicit';
+    for (const entry of rt.remoteModel.getLoadedRowEntries()) {
+      if (!isTableRowSelectable(rt, entry.row, entry.index)) continue;
+      rt.selectedRowKeys.add(getTableRowKey(rt.options, entry.row, entry.index));
+    }
+  } else {
+    rt.selectionMode = 'allMatching';
+    enforceTableSelectionRules(rt);
+  }
   hooks.updateCountText();
   hooks.renderHeader();
   hooks.renderVisibleRows();
   hooks.syncPanels();
-  hooks.emitSelectionChange();
+  emitTableSelectionChange(rt, hooks, false);
   hooks.emitStateChange();
 }
 
@@ -292,8 +374,21 @@ export function clearTableSelection(rt: TableRuntime, hooks: TableCoordinatorHoo
   hooks.emitStateChange();
 }
 
-export function isTableRowSelected(rt: TableRuntime, rowKey: string): boolean {
-  if (!isTableRowKeySelectable(rt, rowKey)) return false;
+export function isTableRowSelected(
+  rt: TableRuntime,
+  rowKey: string,
+  row?: TableRow,
+  rowIndex?: number
+): boolean {
+  if (!rt.options.selectable) return false;
+  if (rt.options.isRowSelectable) {
+    if (row !== undefined && rowIndex !== undefined) {
+      if (!isTableRowSelectable(rt, row, rowIndex)) return false;
+    } else {
+      const entry = findTableDataRowByKey(rt, rowKey);
+      if (entry && !isTableRowSelectable(rt, entry.row, entry.index)) return false;
+    }
+  }
   if (getTableRowSelectionMode(rt.options) === 'single') {
     return rt.selectedRowKeys.has(rowKey);
   }
@@ -305,11 +400,14 @@ export function getTableSelectedRowKeys(rt: TableRuntime): string[] {
   return [...rt.selectedRowKeys];
 }
 
-export function getTableSelectedCount(rt: TableRuntime): number {
-  enforceTableSelectionRules(rt);
+export function getTableSelectedCount(rt: TableRuntime, enforce = true): number {
+  if (enforce) enforceTableSelectionRules(rt);
   if (!rt.options.selectable) return 0;
   if (rt.selectionMode === 'allMatching') {
     if (!rt.remoteModel) {
+      if (!rt.options.isRowSelectable) {
+        return Math.max(0, rt.processedRows.length - rt.excludedRowKeys.size);
+      }
       const sourceMap = buildLocalSourceIndexMap(rt);
       let count = 0;
       for (let i = 0; i < rt.processedRows.length; i++) {
@@ -320,16 +418,41 @@ export function getTableSelectedCount(rt: TableRuntime): number {
       }
       return count;
     }
+    if (rt.options.isRowSelectable && rt.options.selectionEligibility) {
+      const selectableTotal = rt.remoteModel.getSelectableTotalRows();
+      if (selectableTotal !== null) {
+        return Math.max(0, selectableTotal - rt.excludedRowKeys.size);
+      }
+      return countLoadedSelectableNonExcluded(rt);
+    }
     return Math.max(0, getTableTotalMatchingRows(rt) - rt.excludedRowKeys.size);
   }
   return rt.selectedRowKeys.size;
 }
 
-export function getTableSelectionDescriptor(rt: TableRuntime, hooks: TableCoordinatorHooks): TableSelectionDescriptor {
-  enforceTableSelectionRules(rt);
+export function getTableSelectionDescriptor(
+  rt: TableRuntime,
+  _hooks: TableCoordinatorHooks,
+  enforce = true
+): TableSelectionDescriptor {
+  if (enforce) enforceTableSelectionRules(rt);
   const columnFilters: Record<string, TableColumnFilter> = {};
   for (const [k, v] of rt.columnFilterValues.entries()) columnFilters[k] = v;
   const groupKeys = rt.groupBy ? (Array.isArray(rt.groupBy) ? [...rt.groupBy] : [rt.groupBy]) : undefined;
+  const remoteEligibility = rt.remoteModel ? rt.options.selectionEligibility : undefined;
+  const remoteSelectableTotal =
+    rt.remoteModel && remoteEligibility ? rt.remoteModel.getSelectableTotalRows() : null;
+  const unsafeRemote = hasUnsafeRemoteEligibility(rt);
+  const selectedCountExact =
+    rt.selectionMode === 'allMatching' && rt.remoteModel && rt.options.isRowSelectable
+      ? remoteSelectableTotal !== null
+      : true;
+  const selectionScope: 'allMatching' | 'loaded' | undefined = unsafeRemote
+    ? 'loaded'
+    : rt.selectionMode === 'allMatching'
+      ? 'allMatching'
+      : undefined;
+
   return {
     mode: rt.selectionMode,
     includedRowKeys: rt.selectionMode === 'explicit' ? [...rt.selectedRowKeys] : [],
@@ -342,15 +465,29 @@ export function getTableSelectionDescriptor(rt: TableRuntime, hooks: TableCoordi
       ...(groupKeys && groupKeys.length > 0 ? { groupKeys } : {}),
     },
     totalMatchingRows: getTableTotalMatchingRows(rt),
-    selectedCount: hooks.getSelectedCount(),
+    selectedCount: getTableSelectedCount(rt, false),
+    ...(remoteEligibility ? { eligibility: structuredClone(remoteEligibility) } : {}),
+    ...(remoteSelectableTotal !== null ? { selectableTotalRows: remoteSelectableTotal } : {}),
+    selectedCountExact,
+    ...(selectionScope ? { selectionScope } : {}),
   };
 }
 
-export function getTableSelectedRows(rt: TableRuntime): TableRow[] {
-  enforceTableSelectionRules(rt);
+export function getTableSelectedRows(rt: TableRuntime, enforce = true): TableRow[] {
+  if (enforce) enforceTableSelectionRules(rt);
   if (!rt.options.selectable) return [];
   if (rt.selectionMode === 'allMatching') {
-    const sourceMap = rt.remoteModel ? null : buildLocalSourceIndexMap(rt);
+    if (rt.remoteModel) {
+      const selected: TableRow[] = [];
+      for (const entry of rt.remoteModel.getLoadedRowEntries()) {
+        if (!isTableRowSelectable(rt, entry.row, entry.index)) continue;
+        if (!rt.excludedRowKeys.has(getTableRowKey(rt.options, entry.row, entry.index))) {
+          selected.push(entry.row);
+        }
+      }
+      return selected;
+    }
+    const sourceMap = buildLocalSourceIndexMap(rt);
     return rt.processedRows.filter((row, idx) => {
       const dataIndex = resolveMatchingRowIndex(row, idx, sourceMap);
       if (!isTableRowSelectable(rt, row, dataIndex)) return false;
@@ -358,8 +495,17 @@ export function getTableSelectedRows(rt: TableRuntime): TableRow[] {
     });
   }
   if (rt.selectedRowKeys.size === 0) return [];
-  const pool = rt.remoteModel ? rt.processedRows : rt.options.rows;
-  return pool.filter((row, idx) => {
+  if (rt.remoteModel) {
+    const selected: TableRow[] = [];
+    for (const entry of rt.remoteModel.getLoadedRowEntries()) {
+      if (!isTableRowSelectable(rt, entry.row, entry.index)) continue;
+      if (rt.selectedRowKeys.has(getTableRowKey(rt.options, entry.row, entry.index))) {
+        selected.push(entry.row);
+      }
+    }
+    return selected;
+  }
+  return rt.options.rows.filter((row, idx) => {
     if (!isTableRowSelectable(rt, row, idx)) return false;
     return rt.selectedRowKeys.has(getTableRowKey(rt.options, row, idx));
   });

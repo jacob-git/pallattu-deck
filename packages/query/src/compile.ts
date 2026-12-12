@@ -36,6 +36,31 @@ function escapeSqlGlob(raw: string): string {
   return raw.replace(/[[*?]/g, (m) => `[${m}]`);
 }
 
+function trimmedBlankExpr(col: string, dialect: SqlDialect): string {
+  if (dialect === 'sqlite') {
+    return `TRIM(${col}, ' ' || CHAR(9) || CHAR(10) || CHAR(11) || CHAR(12) || CHAR(13) || CHAR(160))`;
+  }
+  if (dialect === 'mysql') {
+    return `TRIM(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(${col}, CHAR(9), ''), CHAR(10), ''), CHAR(11), ''), CHAR(12), ''), CHAR(13), ''))`;
+  }
+  return `BTRIM(${col}, E' \\t\\n\\r\\f\\v')`;
+}
+
+function collectSqliteNonAsciiFoldPairs(values: readonly string[]): Array<[string, string]> {
+  const seen = new Map<string, string>();
+  for (const val of values) {
+    for (const ch of val) {
+      if (ch.charCodeAt(0) <= 0x7f) continue;
+      const lower = ch.toLowerCase();
+      const upper = ch.toUpperCase();
+      if (lower !== upper && lower.length === 1 && upper.length === 1 && !seen.has(upper)) {
+        seen.set(upper, lower);
+      }
+    }
+  }
+  return [...seen.entries()];
+}
+
 export function compileToSql(
   ast: QueryAst,
   schema: readonly QueryFieldSchema[],
@@ -64,6 +89,17 @@ export function compileToSql(
   const isTextLikeField = (fieldDef: QueryFieldSchema): boolean =>
     fieldDef.type === 'string' || fieldDef.type === 'enum';
 
+  const foldSqliteColumn = (col: string, values: readonly string[]): string => {
+    let expr = `LOWER(${col})`;
+    if (dialect !== 'sqlite') return expr;
+    for (const [upper, lower] of collectSqliteNonAsciiFoldPairs(values)) {
+      const pUp = nextPlaceholder(upper);
+      const pLow = nextPlaceholder(lower);
+      expr = `REPLACE(${expr}, ${pUp}, ${pLow})`;
+    }
+    return expr;
+  };
+
   const compileLikeMatch = (
     col: string,
     fieldDef: QueryFieldSchema,
@@ -84,16 +120,28 @@ export function compileToSql(
       return negate ? `(${col} IS NULL OR ${col} NOT GLOB ${p})` : `${col} GLOB ${p}`;
     }
 
-    const escaped = escapeSqlLike(rawPattern);
+    const useSqliteUnicodeFold =
+      !caseSensitive &&
+      dialect === 'sqlite' &&
+      collectSqliteNonAsciiFoldPairs([rawPattern]).length > 0;
+    const escaped = escapeSqlLike(useSqliteUnicodeFold ? rawPattern.toLowerCase() : rawPattern);
     const pattern =
       position === 'contains'
         ? `%${escaped}%`
         : position === 'startsWith'
           ? `${escaped}%`
           : `%${escaped}`;
-    const p = nextPlaceholder(pattern);
     const escapeClause = dialect === 'mysql' ? "ESCAPE '\\\\'" : "ESCAPE '\\'";
 
+    if (useSqliteUnicodeFold) {
+      const lhs = foldSqliteColumn(col, [rawPattern]);
+      const p = nextPlaceholder(pattern);
+      return negate
+        ? `(${col} IS NULL OR ${lhs} NOT LIKE ${p} ${escapeClause})`
+        : `${lhs} LIKE ${p} ${escapeClause}`;
+    }
+
+    const p = nextPlaceholder(pattern);
     if (!caseSensitive) {
       return negate
         ? `(${col} IS NULL OR LOWER(${col}) NOT LIKE LOWER(${p}) ${escapeClause})`
@@ -117,17 +165,26 @@ export function compileToSql(
 
     let expr: string;
     switch (rule.operator) {
-      case 'isEmpty':
-        expr = isTextLike ? `(${col} IS NULL OR TRIM(${col}) = '')` : `${col} IS NULL`;
+      case 'isEmpty': {
+        const blank = trimmedBlankExpr(col, dialect);
+        expr = isTextLike ? `(${col} IS NULL OR ${blank} = '')` : `${col} IS NULL`;
         break;
-      case 'isNotEmpty':
-        expr = isTextLike ? `(${col} IS NOT NULL AND TRIM(${col}) <> '')` : `${col} IS NOT NULL`;
+      }
+      case 'isNotEmpty': {
+        const blank = trimmedBlankExpr(col, dialect);
+        expr = isTextLike ? `(${col} IS NOT NULL AND ${blank} <> '')` : `${col} IS NOT NULL`;
         break;
+      }
       case 'eq': {
         if (rule.value === null || rule.value === undefined) {
           expr = `${col} IS NULL`;
         } else if (caseInsensitiveText && typeof rule.value === 'string') {
-          expr = `LOWER(${col}) = LOWER(${nextPlaceholder(rule.value)})`;
+          if (dialect === 'sqlite' && collectSqliteNonAsciiFoldPairs([rule.value]).length > 0) {
+            const lhs = foldSqliteColumn(col, [rule.value]);
+            expr = `${lhs} = ${nextPlaceholder(rule.value.toLowerCase())}`;
+          } else {
+            expr = `LOWER(${col}) = LOWER(${nextPlaceholder(rule.value)})`;
+          }
         } else {
           expr = `${col} = ${nextPlaceholder(rule.value)}`;
         }
@@ -137,7 +194,12 @@ export function compileToSql(
         if (rule.value === null || rule.value === undefined) {
           expr = `${col} IS NOT NULL`;
         } else if (caseInsensitiveText && typeof rule.value === 'string') {
-          expr = `(${col} IS NULL OR LOWER(${col}) <> LOWER(${nextPlaceholder(rule.value)}))`;
+          if (dialect === 'sqlite' && collectSqliteNonAsciiFoldPairs([rule.value]).length > 0) {
+            const lhs = foldSqliteColumn(col, [rule.value]);
+            expr = `(${col} IS NULL OR ${lhs} <> ${nextPlaceholder(rule.value.toLowerCase())})`;
+          } else {
+            expr = `(${col} IS NULL OR LOWER(${col}) <> LOWER(${nextPlaceholder(rule.value)}))`;
+          }
         } else {
           expr = `(${col} IS NULL OR ${col} <> ${nextPlaceholder(rule.value)})`;
         }
@@ -192,10 +254,23 @@ export function compileToSql(
           expr = rule.operator === 'in' ? `${col} IS NULL` : `${col} IS NOT NULL`;
           break;
         }
-        const useLower = caseInsensitiveText && nonNull.some((v) => typeof v === 'string');
-        const lhs = useLower ? `LOWER(${col})` : col;
+        const stringItems = nonNull.filter((v): v is string => typeof v === 'string');
+        const useSqliteUnicodeFold =
+          caseInsensitiveText &&
+          dialect === 'sqlite' &&
+          stringItems.length > 0 &&
+          collectSqliteNonAsciiFoldPairs(stringItems).length > 0;
+        const useLower = caseInsensitiveText && stringItems.length > 0;
+        const lhs = useSqliteUnicodeFold
+          ? foldSqliteColumn(col, stringItems)
+          : useLower
+            ? `LOWER(${col})`
+            : col;
         const placeholders = nonNull
           .map((v) => {
+            if (useSqliteUnicodeFold && typeof v === 'string') {
+              return nextPlaceholder(v.toLowerCase());
+            }
             const p = nextPlaceholder(v);
             return useLower && typeof v === 'string' ? `LOWER(${p})` : p;
           })

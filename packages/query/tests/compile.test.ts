@@ -101,4 +101,19 @@ describe('@pallattu/query safe compilers', () => {
 
     expect(formatQuerySummary(ast, schema)).toBe('(Status is "open" AND Amount >= 1000)');
   });
+
+  it('compiles dialect-specific whitespace isEmpty checks', () => {
+    const emptyAst: QueryAst = {
+      schemaVersion: QUERY_SCHEMA_VERSION,
+      root: {
+        id: 'root',
+        kind: 'group',
+        combinator: 'and',
+        children: [{ id: 'r1', kind: 'rule', field: 'note', operator: 'isEmpty' }],
+      },
+    };
+    expect(compileToSql(emptyAst, schema, { dialect: 'postgres' }).sql).toContain('BTRIM("orders"."note"');
+    expect(compileToSql(emptyAst, schema, { dialect: 'mysql' }).sql).toContain('CHAR(9)');
+    expect(compileToSql(emptyAst, schema, { dialect: 'sqlite' }).sql).toContain('CHAR(9)');
+  });
 });

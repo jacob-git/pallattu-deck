@@ -483,14 +483,15 @@ export function getTableTotalWidth(rt: TableRuntime): number {
 }
 
 export function findTableDataRowByKey(rt: TableRuntime, rowKey: string): { row: TableRow; index: number } | null {
-  for (let i = 0; i < rt.options.rows.length; i++) {
-    const row = rt.options.rows[i]!;
-    if (getTableRowKey(rt.options, row, i) === rowKey) return { row, index: i };
-  }
-  for (const entry of rt.displayRows) {
-    if (entry.kind === 'data' && getTableRowKey(rt.options, entry.row, entry.dataIndex) === rowKey) {
-      return { row: entry.row, index: entry.dataIndex };
+  if (!rt.remoteModel) {
+    for (let i = 0; i < rt.options.rows.length; i++) {
+      const row = rt.options.rows[i]!;
+      if (getTableRowKey(rt.options, row, i) === rowKey) return { row, index: i };
     }
+    return null;
+  }
+  for (const entry of rt.remoteModel.getLoadedRowEntries()) {
+    if (getTableRowKey(rt.options, entry.row, entry.index) === rowKey) return entry;
   }
   return null;
 }

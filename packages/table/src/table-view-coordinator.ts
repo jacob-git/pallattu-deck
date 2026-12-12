@@ -13,7 +13,7 @@ import {
 import { renderTablePagination } from './table-controls.js';
 import type { TableExportContext } from './table-export-helpers.js';
 import { renderTableTotalsAndPinnedBottom } from './table-panel-popups.js';
-import { enforceTableSelectionRules } from './table-selection-find-coordinator.js';
+import { enforceTableSelectionRules, getTableSelectedCount } from './table-selection-find-coordinator.js';
 import {
   formatTableCount,
   getOrderedTableLocalRows,
@@ -43,6 +43,7 @@ export function getTableRemoteQueryParams(rt: TableRuntime): RemoteQueryParams {
     sorts: rt.sorts,
     searchQuery: rt.searchQuery,
     filterExpression: rt.filterExpression,
+    selectionEligibility: rt.options.selectionEligibility,
   });
 }
 
@@ -231,7 +232,7 @@ export function syncTableFocusedIndexFromKey(rt: TableRuntime): void {
   );
 }
 
-export function updateTableCountText(rt: TableRuntime, hooks: TableCoordinatorHooks): void {
+export function updateTableCountText(rt: TableRuntime, _hooks: TableCoordinatorHooks, enforce = false): void {
   const baseText = rt.remoteModel
     ? rt.messages.rowCount(formatTableCount(rt, rt.remoteModel.getTotalRows()))
     : isTablePivotActive(rt)
@@ -239,7 +240,25 @@ export function updateTableCountText(rt: TableRuntime, hooks: TableCoordinatorHo
       : rt.processedRows.length === rt.options.rows.length
         ? rt.messages.rowCount(formatTableCount(rt, rt.processedRows.length))
         : rt.messages.filteredRowCount(formatTableCount(rt, rt.processedRows.length), formatTableCount(rt, rt.options.rows.length));
-  const selectedCount = hooks.getSelectedCount();
+  if (
+    rt.options.selectable &&
+    rt.remoteModel &&
+    rt.selectionMode === 'allMatching' &&
+    rt.options.isRowSelectable &&
+    rt.options.selectionEligibility &&
+    rt.remoteModel.getSelectableTotalRows() === null
+  ) {
+    rt.dom.countEl.textContent =
+      rt.excludedRowKeys.size > 0
+        ? rt.messages.selectedAndExcludedRows(
+            baseText,
+            rt.messages.allEligible,
+            formatTableCount(rt, rt.excludedRowKeys.size)
+          )
+        : rt.messages.selectedRows(baseText, rt.messages.allEligible);
+    return;
+  }
+  const selectedCount = getTableSelectedCount(rt, enforce);
   if (rt.options.selectable && selectedCount > 0) {
     rt.dom.countEl.textContent =
       rt.selectionMode === 'allMatching' && rt.excludedRowKeys.size > 0

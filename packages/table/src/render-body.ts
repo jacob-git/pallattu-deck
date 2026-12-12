@@ -43,7 +43,7 @@ export interface TableViewportContext {
   rightOffsets: Map<string, number>;
   columnMaxValues: Map<string, number>;
   selectedRowKeys: Set<string>;
-  isRowSelected?: (rowKey: string) => boolean;
+  isRowSelected?: (rowKey: string, row?: TableRow, rowIndex?: number) => boolean;
   rowSelectionMode?: TableRowSelectionMode;
   isRowSelectable?: (row: TableRow, rowIndex: number) => boolean;
   focusedDisplayIndex: number;
@@ -285,9 +285,16 @@ export function renderTableViewport(ctx: TableViewportContext): void {
     const row = entry.row;
     const rowKey = ctx.getRowKey(row, entry.dataIndex);
     rowEl.dataset.ptRowKey = rowKey;
+    const canSelectRow = !ctx.options.selectable
+      ? false
+      : ctx.isRowSelectable
+        ? ctx.isRowSelectable(row, entry.dataIndex)
+        : true;
     const isSelected = Boolean(
-      ctx.options.selectable &&
-        (ctx.isRowSelected ? ctx.isRowSelected(rowKey) : ctx.selectedRowKeys.has(rowKey))
+      canSelectRow &&
+        (ctx.isRowSelected
+          ? ctx.isRowSelected(rowKey, row, entry.dataIndex)
+          : ctx.selectedRowKeys.has(rowKey))
     );
     if (ctx.options.selectable) {
       rowEl.setAttribute('aria-selected', String(isSelected));
@@ -374,7 +381,6 @@ export function renderTableViewport(ctx: TableViewportContext): void {
       selCell.style.justifyContent = 'center';
       selCell.style.background = rowBg;
 
-      const canSelectRow = ctx.isRowSelectable ? ctx.isRowSelectable(row, entry.dataIndex) : true;
       const chk = document.createElement('input');
       chk.type = 'checkbox';
       chk.checked = isSelected;

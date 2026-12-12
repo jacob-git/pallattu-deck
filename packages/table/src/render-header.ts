@@ -36,6 +36,9 @@ export interface TableHeaderContext {
   selectionMode?: 'explicit' | 'allMatching';
   rowSelectionMode?: TableRowSelectionMode;
   isRowSelectable?: (row: TableRow, index: number) => boolean;
+  hasRemoteModel?: boolean;
+  hasSelectionEligibility?: boolean;
+  selectableTotalRows?: number | null;
   excludedRowKeys?: Set<string>;
   sorts: TableSort[];
   columnFilterValues: Map<string, TableColumnFilter>;
@@ -246,7 +249,18 @@ export function renderTableHeader(ctx: TableHeaderContext): void {
       allChk.setAttribute('aria-label', ctx.messages.selectAllRows);
       const totalCount = ctx.totalMatchingRows ?? ctx.processedRows.length;
       if (ctx.selectionMode === 'allMatching') {
-        if (ctx.isRowSelectable && ctx.getDisplayRowKey && totalCount === ctx.processedRows.length) {
+        if (ctx.hasRemoteModel && ctx.isRowSelectable && ctx.hasSelectionEligibility) {
+          const excludedCount = ctx.excludedRowKeys?.size ?? 0;
+          const selectableTotal = ctx.selectableTotalRows;
+          if (typeof selectableTotal === 'number') {
+            allChk.disabled = selectableTotal === 0;
+            allChk.checked = selectableTotal > 0 && excludedCount === 0;
+            allChk.indeterminate = selectableTotal > 0 && excludedCount > 0 && excludedCount < selectableTotal;
+          } else {
+            allChk.checked = totalCount > 0 && excludedCount === 0;
+            allChk.indeterminate = totalCount > 0 && excludedCount > 0;
+          }
+        } else if (ctx.isRowSelectable && ctx.getDisplayRowKey && totalCount === ctx.processedRows.length) {
           let selectableCount = 0;
           let selectedSelectableCount = 0;
           ctx.processedRows.forEach((row, idx) => {
@@ -265,7 +279,11 @@ export function renderTableHeader(ctx: TableHeaderContext): void {
           allChk.checked = totalCount > 0 && excludedCount === 0;
           allChk.indeterminate = totalCount > 0 && excludedCount > 0 && excludedCount < totalCount;
         }
-      } else if (ctx.isRowSelectable && ctx.getDisplayRowKey && totalCount === ctx.processedRows.length) {
+      } else if (
+        ctx.isRowSelectable &&
+        ctx.getDisplayRowKey &&
+        (totalCount === ctx.processedRows.length || (ctx.hasRemoteModel && !ctx.hasSelectionEligibility))
+      ) {
         let selectableCount = 0;
         let selectedSelectableCount = 0;
         ctx.processedRows.forEach((row, idx) => {
@@ -279,9 +297,13 @@ export function renderTableHeader(ctx: TableHeaderContext): void {
         allChk.checked = selectableCount > 0 && selectedSelectableCount >= selectableCount;
         allChk.indeterminate = selectedSelectableCount > 0 && selectedSelectableCount < selectableCount;
       } else {
-        allChk.checked = totalCount > 0 && ctx.selectedRowKeys.size >= totalCount;
+        const targetTotal =
+          ctx.hasRemoteModel && ctx.isRowSelectable && ctx.hasSelectionEligibility && typeof ctx.selectableTotalRows === 'number'
+            ? ctx.selectableTotalRows
+            : totalCount;
+        allChk.checked = targetTotal > 0 && ctx.selectedRowKeys.size >= targetTotal;
         allChk.indeterminate =
-          ctx.selectedRowKeys.size > 0 && ctx.selectedRowKeys.size < totalCount;
+          ctx.selectedRowKeys.size > 0 && ctx.selectedRowKeys.size < targetTotal;
       }
       allChk.addEventListener('change', () => ctx.onToggleSelectAll(allChk.checked));
       selCell.appendChild(allChk);

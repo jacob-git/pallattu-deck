@@ -438,6 +438,13 @@ export interface TableSelectionQuerySnapshot {
   groupKeys?: string[];
 }
 
+export interface TableSelectionEligibility {
+  /** Serialized filter expression matching the same predicate as isRowSelectable for remote datasets. */
+  filterExpression?: TableFilterExpression;
+  /** Host-defined opaque eligibility predicate or rule identifier sent to remote selection consumers. */
+  rule?: string | Record<string, unknown>;
+}
+
 export interface TableSelectionDescriptor {
   mode: TableSelectionMode;
   includedRowKeys: string[];
@@ -445,6 +452,14 @@ export interface TableSelectionDescriptor {
   query: TableSelectionQuerySnapshot;
   totalMatchingRows: number;
   selectedCount: number;
+  /** Host-provided eligibility rule metadata forwarded when selectionEligibility is configured. */
+  eligibility?: TableSelectionEligibility;
+  /** Total selectable rows reported by the remote source across all matching records, if available. */
+  selectableTotalRows?: number;
+  /** False when remote allMatching cannot compute an exact total count across unloaded rows. */
+  selectedCountExact?: boolean;
+  /** Scope of the selection: 'allMatching' for full query scope, or 'loaded' when restricted to loaded eligible rows. */
+  selectionScope?: 'allMatching' | 'loaded';
 }
 
 export type TablePivotAggFunc = 'sum' | 'avg' | 'min' | 'max' | 'count' | 'countDistinct';
@@ -553,12 +568,16 @@ export interface TableRemoteBlockRequest {
   measures?: TableRemoteMeasureSpec[];
   /** Optional pivot metadata forwarded to server-side row models. */
   pivot?: TableRemotePivotMetadata;
+  /** Optional host-defined eligibility rule matching isRowSelectable for server-side allMatching requests. */
+  selectionEligibility?: TableSelectionEligibility;
   signal?: AbortSignal;
 }
 
 export interface TableRemoteBlockResult {
   rows: TableRow[];
   totalRows: number;
+  /** Optional server-computed count of selectable matching rows when selectionEligibility is supplied. */
+  selectableTotalRows?: number;
   /** Optional server-computed group rows at the requested groupPath. */
   groups?: TableRemoteGroupRow[];
   /** Optional server-computed grand totals over all matching (including unloaded) rows. */
@@ -666,6 +685,11 @@ export interface TableOptions {
   rowSelectionMode?: TableRowSelectionMode;
   /** Per-row predicate controlling whether a row checkbox can be toggled. */
   isRowSelectable?: (row: TableRow, rowIndex: number) => boolean;
+  /**
+   * Declarative server-evaluatable eligibility rule matching `isRowSelectable`.
+   * Required on remote tables so `selectAllMatching()` can safely operate across unloaded rows.
+   */
+  selectionEligibility?: TableSelectionEligibility;
   /** Show group/parent checkboxes that select or clear all selectable descendant rows. */
   groupSelectsChildren?: boolean;
   /** Optional configuration for collapsible or labeled multi-tier column header groups. */

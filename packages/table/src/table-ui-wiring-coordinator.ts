@@ -32,7 +32,11 @@ import {
   type TableRuntime,
 } from './table-runtime.js';
 import { computeTableActiveColumnWindow } from './table-view-coordinator.js';
-import { enforceTableSelectionRules } from './table-selection-find-coordinator.js';
+import {
+  emitTableSelectionChange,
+  enforceTableSelectionRules,
+  isTableRowSelected,
+} from './table-selection-find-coordinator.js';
 import {
   findAdjacentEditableTableCell,
   renderTableBodySection,
@@ -305,6 +309,8 @@ export function renderTableHeaderUi(rt: TableRuntime, hooks: TableCoordinatorHoo
     columnFilterValues: rt.columnFilterValues,
     pivotActive: isTablePivotActive(rt),
     hasRemoteModel: Boolean(rt.remoteModel),
+    hasSelectionEligibility: Boolean(rt.options.selectionEligibility),
+    selectableTotalRows: rt.remoteModel ? rt.remoteModel.getSelectableTotalRows() : null,
     groupBy: rt.groupBy,
     collapsedColumnGroups: rt.collapsedColumnGroups,
     columnGroupConfigs: buildColumnGroupConfigMap(rt.options.columnGroups),
@@ -327,7 +333,7 @@ export function renderTableHeaderUi(rt: TableRuntime, hooks: TableCoordinatorHoo
       hooks.renderHeader();
       hooks.renderVisibleRows();
       hooks.syncPanels();
-      hooks.emitSelectionChange();
+      emitTableSelectionChange(rt, hooks, false);
       hooks.emitStateChange();
     },
     onSortsUpdated: (nextSorts) => {
@@ -377,7 +383,7 @@ export function renderTableVisibleRowsUi(rt: TableRuntime, hooks: TableCoordinat
     columnWindow: computeTableActiveColumnWindow(rt, visibleCols, pins),
     columnMaxValues: rt.columnMaxValues,
     selectedRowKeys: rt.selectedRowKeys,
-    isRowSelected: hooks.isRowSelected,
+    isRowSelected: (rk, row, idx) => isTableRowSelected(rt, rk, row, idx),
     rowSelectionMode: getTableRowSelectionMode(rt.options),
     isRowSelectable: rt.options.isRowSelectable ? (row, idx) => isTableRowSelectable(rt, row, idx) : undefined,
     focusedDisplayIndex: rt.focusedDisplayIndex,

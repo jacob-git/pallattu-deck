@@ -11,6 +11,7 @@ import type {
   TableRemoteRowSource,
   TableRow,
   TableRowTransaction,
+  TableSelectionEligibility,
   TableSort,
 } from './types.js';
 
@@ -175,6 +176,7 @@ export interface RemoteQueryParams {
   groupKeys?: string[];
   measures?: TableRemoteMeasureSpec[];
   pivot?: TableRemotePivotMetadata;
+  selectionEligibility?: TableSelectionEligibility;
 }
 
 interface FailedGroupBlock {
@@ -212,6 +214,7 @@ export class RemoteRowModel {
   private failedGroupBlocks = new Map<string, FailedGroupBlock>();
   private grandAggregates: Record<string, number> | null = null;
   private totalRows = 0;
+  private selectableTotalRows: number | null = null;
   private initialized = false;
   private queryEpoch = 0;
   private lruClock = 0;
@@ -227,6 +230,10 @@ export class RemoteRowModel {
 
   getTotalRows(): number {
     return this.totalRows;
+  }
+
+  getSelectableTotalRows(): number | null {
+    return this.selectableTotalRows;
   }
 
   isInitialized(): boolean {
@@ -406,6 +413,9 @@ export class RemoteRowModel {
       groupPath: [...groupPath],
       measures: params.measures ? params.measures.map((m) => ({ ...m })) : undefined,
       pivot: params.pivot ? { ...params.pivot } : undefined,
+      selectionEligibility: params.selectionEligibility
+        ? structuredClone(params.selectionEligibility)
+        : undefined,
       signal: controller?.signal,
     };
 
@@ -468,6 +478,30 @@ export class RemoteRowModel {
     return block.rows[offset] ?? null;
   }
 
+  getLoadedRowEntries(): Array<{ row: TableRow; index: number }> {
+    const entries: Array<{ row: TableRow; index: number }> = [];
+    if (this.isGrouped()) {
+      let idx = 0;
+      for (const blocks of this.groupChildBlocks.values()) {
+        const sorted = Array.from(blocks.values()).sort((a, b) => a.blockIndex - b.blockIndex);
+        for (const block of sorted) {
+          for (const row of block.rows) {
+            entries.push({ row, index: idx++ });
+          }
+        }
+      }
+      return entries;
+    }
+    const sorted = Array.from(this.cache.values()).sort((a, b) => a.blockIndex - b.blockIndex);
+    for (const block of sorted) {
+      const base = block.blockIndex * this.blockSize;
+      for (let i = 0; i < block.rows.length; i++) {
+        entries.push({ row: block.rows[i]!, index: base + i });
+      }
+    }
+    return entries;
+  }
+
   getLoadedRows(): TableRow[] {
     const result: TableRow[] = [];
     const sorted = Array.from(this.cache.values()).sort((a, b) => a.blockIndex - b.blockIndex);
@@ -503,6 +537,7 @@ export class RemoteRowModel {
     this.groupTotalRows.clear();
     this.failedGroupBlocks.clear();
     this.grandAggregates = null;
+    this.selectableTotalRows = null;
     this.initialized = false;
     this.ensureRange(0, this.blockSize - 1, params);
   }
@@ -541,6 +576,7 @@ export class RemoteRowModel {
     this.groupTotalRows.clear();
     this.failedGroupBlocks.clear();
     this.grandAggregates = null;
+    this.selectableTotalRows = null;
   }
 
   private abortAll(): void {
@@ -572,6 +608,9 @@ export class RemoteRowModel {
       groupPath: params.groupKeys && params.groupKeys.length > 0 ? [] : undefined,
       measures: params.measures ? params.measures.map((m) => ({ ...m })) : undefined,
       pivot: params.pivot ? { ...params.pivot } : undefined,
+      selectionEligibility: params.selectionEligibility
+        ? structuredClone(params.selectionEligibility)
+        : undefined,
       signal: controller?.signal,
     };
 
@@ -582,6 +621,12 @@ export class RemoteRowModel {
         this.inFlight.delete(blockIndex);
         this.failedBlocks.delete(blockIndex);
         this.totalRows = Math.max(0, result.totalRows);
+        if (typeof result.selectableTotalRows === 'number' && Number.isFinite(result.selectableTotalRows)) {
+          this.selectableTotalRows = Math.max(
+            0,
+            Math.min(this.totalRows, Math.floor(result.selectableTotalRows))
+          );
+        }
         if (result.aggregates) {
           this.grandAggregates = { ...result.aggregates };
         }

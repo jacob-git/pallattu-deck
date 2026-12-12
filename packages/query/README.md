@@ -119,9 +119,9 @@ Optional thin adapters are also available from `@pallattu/react/query`, `@pallat
 
 `evaluateQueryAst` and `compileToSql` share the same query semantics:
 
-- **Case sensitivity:** `string` and `enum` fields default to case-insensitive comparisons (`caseSensitive: false`) for `eq`, `neq`, `in`, `notIn`, `contains`, `notContains`, `startsWith`, and `endsWith`. Set `caseSensitive: true` on the field schema for exact-case matching (including SQLite `GLOB`, Postgres `LIKE`, and MySQL `BINARY LIKE`).
+- **Case sensitivity:** `string` and `enum` fields default to case-insensitive comparisons (`caseSensitive: false`) for `eq`, `neq`, `in`, `notIn`, `contains`, `notContains`, `startsWith`, and `endsWith` (with Unicode case folding generated automatically for SQLite). Set `caseSensitive: true` on the field schema for exact-case matching (including SQLite `GLOB`, Postgres `LIKE`, and MySQL `BINARY LIKE`).
 - **Wildcard escaping:** `contains`, `notContains`, `startsWith`, and `endsWith` treat `%`, `_`, and `\` (plus `*`, `?`, `[` in SQLite `GLOB`) as literal characters rather than SQL wildcards.
-- **Nulls & emptiness:** `isEmpty` matches `null`, `undefined`, and whitespace-only strings (`TRIM(col) = ''`); `neq`, `notIn`, `notContains`, and `not: true` treat SQL `NULL` / `UNKNOWN` consistently with JS falsy exclusion.
+- **Nulls, numeric comparisons & emptiness:** Numeric relational operators (`gt`, `gte`, `lt`, `lte`, `between`) exclude `null`, `undefined`, and blank strings rather than coercing to `0`. `isEmpty` matches `null`, `undefined`, and whitespace-only strings (` `, `\t`, `\n`, `\r`, `\v`, `\f`); `neq`, `notIn`, `notContains`, and `not: true` treat SQL `NULL` / `UNKNOWN` consistently with JS exclusion.
 
 ## Host Integration Boundary
 

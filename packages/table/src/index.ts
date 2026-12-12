@@ -135,6 +135,7 @@ export type {
   TableRowSelectionMode,
   TableRowTransaction,
   TableSelectionDescriptor,
+  TableSelectionEligibility,
   TableSelectionMode,
   TableSelectionQuerySnapshot,
   TableSelectionSummary,

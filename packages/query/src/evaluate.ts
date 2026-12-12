@@ -28,7 +28,19 @@ function toTimestampMs(val: unknown): number | null {
   return null;
 }
 
+function toFiniteNumber(val: unknown): number | null {
+  if (typeof val === 'number') return Number.isFinite(val) ? val : null;
+  if (typeof val === 'string') {
+    const trimmed = val.trim();
+    if (trimmed.length === 0) return null;
+    const parsed = Number(trimmed);
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+  return null;
+}
+
 function compareValues(left: unknown, right: unknown, fieldType?: QueryFieldSchema['type']): number | null {
+  if (left === null || left === undefined || right === null || right === undefined) return null;
   if (fieldType === 'date') {
     const lMs = toTimestampMs(left);
     const rMs = toTimestampMs(right);
@@ -36,12 +48,11 @@ function compareValues(left: unknown, right: unknown, fieldType?: QueryFieldSche
     return lMs - rMs;
   }
   if (fieldType === 'number' || (typeof left === 'number' && typeof right === 'number')) {
-    const ln = typeof left === 'number' ? left : Number(left);
-    const rn = typeof right === 'number' ? right : Number(right);
-    if (!Number.isFinite(ln) || !Number.isFinite(rn)) return null;
+    const ln = toFiniteNumber(left);
+    const rn = toFiniteNumber(right);
+    if (ln === null || rn === null) return null;
     return ln - rn;
   }
-  if (left === null || left === undefined || right === null || right === undefined) return null;
   const ls = String(left);
   const rs = String(right);
   return ls < rs ? -1 : ls > rs ? 1 : 0;
@@ -62,9 +73,9 @@ function equalsValue(
     return lMs !== null && rMs !== null && lMs === rMs;
   }
   if (fieldDef?.type === 'number') {
-    const ln = Number(left);
-    const rn = Number(right);
-    return Number.isFinite(ln) && Number.isFinite(rn) && ln === rn;
+    const ln = toFiniteNumber(left);
+    const rn = toFiniteNumber(right);
+    return ln !== null && rn !== null && ln === rn;
   }
   if (fieldDef?.type === 'boolean') {
     const lb = typeof left === 'boolean' ? left : left === 'true' || left === 1;

@@ -51,6 +51,8 @@ export interface TableHeaderRenderDeps {
   columnFilterValues: Map<string, TableColumnFilter>;
   pivotActive: boolean;
   hasRemoteModel: boolean;
+  hasSelectionEligibility: boolean;
+  selectableTotalRows: number | null;
   groupBy: string | string[] | undefined;
   collapsedColumnGroups: ReadonlySet<string>;
   columnGroupConfigs: ReadonlyMap<string, TableColumnGroupConfig>;
@@ -87,7 +89,7 @@ export interface TableBodyRenderDeps {
   columnWindow: ColumnWindow;
   columnMaxValues: Map<string, number>;
   selectedRowKeys: Set<string>;
-  isRowSelected: (rowKey: string) => boolean;
+  isRowSelected: (rowKey: string, row?: TableRow, rowIndex?: number) => boolean;
   rowSelectionMode: TableRowSelectionMode;
   isRowSelectable?: (row: TableRow, index: number) => boolean;
   focusedDisplayIndex: number;
@@ -275,6 +277,9 @@ export function renderTableHeaderSection(deps: TableHeaderRenderDeps): void {
     selectionMode: deps.selectionMode,
     rowSelectionMode: deps.rowSelectionMode,
     isRowSelectable: deps.isRowSelectable,
+    hasRemoteModel: deps.hasRemoteModel,
+    hasSelectionEligibility: deps.hasSelectionEligibility,
+    selectableTotalRows: deps.selectableTotalRows,
     excludedRowKeys: deps.excludedRowKeys,
     sorts: deps.sorts,
     columnFilterValues: deps.columnFilterValues,

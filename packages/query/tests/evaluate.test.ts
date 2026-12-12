@@ -94,5 +94,8 @@ describe('@pallattu/query evaluateQueryAst', () => {
     expect(run({ id: '4', kind: 'rule', field: 'region', operator: 'contains', value: '' })).toEqual([2, 3]);
     expect(run({ id: '5', kind: 'rule', field: 'region', operator: 'notContains', value: 'x' })).toEqual([1, 2, 3]);
     expect(run({ id: '6', kind: 'rule', field: 'amount', operator: 'gt', value: 10, not: true })).toEqual([1, 2]);
+    expect(run({ id: '7', kind: 'rule', field: 'amount', operator: 'lte', value: 0 })).toEqual([2]);
+    expect(run({ id: '8', kind: 'rule', field: 'amount', operator: 'lt', value: 10 })).toEqual([2]);
+    expect(run({ id: '9', kind: 'rule', field: 'amount', operator: 'between', value: [-5, 0] })).toEqual([2]);
   });
 });

@@ -36,6 +36,7 @@ export const defaultTableMessages = {
   selectedRows: (rowCount: string, selected: string) => `${rowCount} (${selected} selected)`,
   selectedAndExcludedRows: (rowCount: string, selected: string, excluded: string) =>
     `${rowCount} (${selected} selected, ${excluded} excluded)`,
+  allEligible: 'all eligible',
   selectAllRows: 'Select all rows',
   selectRow: (key: string) => `Select row ${key}`,
   selectGroupRows: (label: string) => `Select all rows in ${label}`,
