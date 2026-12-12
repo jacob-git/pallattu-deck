@@ -106,6 +106,15 @@ const FLOW_CSS = `
   --pf-badge-bg: #334155;
   --pf-badge-text: #f8fafc;
 }
+.pf-root[data-fullscreen="true"] {
+  position: fixed;
+  inset: 16px;
+  z-index: 9999;
+  width: auto !important;
+  height: auto !important;
+  min-height: 0;
+  box-shadow: 0 24px 64px rgba(15, 23, 42, 0.35), 0 0 0 100vmax rgba(15, 23, 42, 0.55);
+}
 .pf-root *, .pf-root *::before, .pf-root *::after {
   box-sizing: border-box;
 }
@@ -163,6 +172,18 @@ const FLOW_CSS = `
   opacity: 0.45;
   cursor: not-allowed;
 }
+.pf-btn-icon {
+  padding: 5px 8px;
+}
+.pf-btn-icon[aria-pressed="true"] {
+  border-color: var(--pf-accent);
+  color: var(--pf-accent);
+}
+.pf-btn-icon svg {
+  width: 14px;
+  height: 14px;
+  display: block;
+}
 .pf-zoom-label {
   font-size: 12px;
   font-variant-numeric: tabular-nums;
@@ -205,6 +226,69 @@ const FLOW_CSS = `
   border-radius: 10px;
   background: var(--pf-group-bg);
   pointer-events: none;
+}
+.pf-group[data-lane="true"] {
+  border-style: solid;
+}
+.pf-seq-box {
+  fill: var(--pf-node-bg);
+  stroke: var(--pf-node-border);
+  stroke-width: 1.5px;
+}
+.pf-seq-lifeline {
+  stroke: var(--pf-group-border);
+  stroke-width: 1.5px;
+  stroke-dasharray: 6 4;
+}
+.pf-seq-activation {
+  fill: rgba(29, 78, 216, 0.16);
+  stroke: var(--pf-accent);
+  stroke-width: 1.4px;
+}
+.pf-root[data-theme="dark"] .pf-seq-activation,
+[data-theme="dark"] .pf-root .pf-seq-activation {
+  fill: rgba(96, 165, 250, 0.24);
+  stroke: #60a5fa;
+}
+.pf-seq-frame {
+  fill: var(--pf-group-bg);
+  stroke: var(--pf-group-border);
+  stroke-width: 1.25px;
+}
+.pf-seq-frame-tag {
+  fill: var(--pf-node-header);
+  stroke: var(--pf-group-border);
+  stroke-width: 1px;
+}
+.pf-seq-frame-divider {
+  stroke: var(--pf-group-border);
+  stroke-width: 1px;
+  stroke-dasharray: 5 4;
+}
+.pf-seq-note {
+  fill: #fef9c3;
+  stroke: #ca8a04;
+  stroke-width: 1.25px;
+}
+.pf-root[data-theme="dark"] .pf-seq-note,
+[data-theme="dark"] .pf-root .pf-seq-note {
+  fill: #334155;
+  stroke: #94a3b8;
+}
+.pf-seq-msg {
+  fill: none;
+  stroke: var(--pf-edge-stroke);
+  stroke-width: 1.75px;
+}
+.pf-seq-text {
+  fill: var(--pf-text);
+  font-size: 12px;
+  font-weight: 600;
+}
+.pf-seq-muted {
+  fill: var(--pf-text-muted);
+  font-size: 10.5px;
+  font-weight: 600;
 }
 .pf-group-label {
   position: absolute;

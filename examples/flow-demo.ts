@@ -10,6 +10,7 @@ import {
   type FlowGroup,
   type FlowLayoutDirection,
   type FlowNode,
+  type FlowSequenceDiagram,
   type PallattuFlowElement,
 } from '@pallattu/flow';
 import {
@@ -324,6 +325,53 @@ root([Pallattu Platform])
     Class & ER
     Architecture`;
 
+const SEQUENCE_DSL = `sequenceDiagram
+actor user as "Browser User"
+service gateway "API Gateway"
+service billing "Billing Service"
+database orders_db as "Orders DB"
+
+note over user, gateway: TLS session with bearer token
+user ->>+ gateway: POST /checkout
+gateway ->>+ billing: Authorize payment
+par Persist order & ledger
+  billing ->>+ orders_db: INSERT order
+  orders_db -->>- billing: orderId
+and
+  billing -) orders_db: Append ledger entry
+end
+alt Authorized
+  billing -->>- gateway: Capture confirmed
+  gateway -->>- user: 201 Created
+else Declined
+  gateway --) user: 402 Payment Required
+end`;
+
+const SWIMLANE_DSL = `swimlane LR
+lane intake "Customer Intake" {
+  submit([Submit Request])::start
+  validate(Validate Schema)
+}
+lane engineering "Engineering Review" {
+  security{Security Check}
+  implement[Implement Fix]
+}
+lane release "Release Ops" {
+  deploy([Production Deploy])::end
+}
+
+submit --> validate -->|approved| security
+security -->|pass| implement --> deploy`;
+
+const ORGCHART_DSL = `orgchart
+Maya Lin | Chief Executive Officer
+  David Park | VP of Engineering
+    Core Runtime | Systems Team
+    Visual Studio | Grid & Charts
+  Elena Gomez | VP of Product
+    Enterprise UX | Accessibility
+    Developer Docs | SDK & Guides`;
+
 interface DualFormatCardSpec {
   hostId: string;
   key: string;
@@ -336,6 +384,17 @@ function currentTheme(): 'light' | 'dark' {
   return document.body.classList.contains('dark') ? 'dark' : 'light';
 }
 
+function describeConfigSummary(cfg: {
+  nodes: readonly FlowNode[];
+  edges: readonly FlowEdge[];
+  sequence?: FlowSequenceDiagram;
+}): string {
+  if (cfg.sequence) {
+    return `${cfg.sequence.participants.length} participants, ${cfg.sequence.messages.length} messages`;
+  }
+  return `${cfg.nodes.length} nodes, ${cfg.edges.length} edges`;
+}
+
 function buildConfigFromFlow(
   flow: PallattuFlow,
   direction: FlowLayoutDirection
@@ -344,9 +403,11 @@ function buildConfigFromFlow(
   return {
     schemaVersion: FLOW_SCHEMA_VERSION,
     direction,
+    ...(st.layoutMode ? { layoutMode: st.layoutMode } : {}),
     nodes: st.nodes,
     edges: st.edges,
     ...(st.groups.length > 0 ? { groups: st.groups } : {}),
+    ...(st.sequence ? { sequence: st.sequence } : {}),
   };
 }
 
@@ -402,6 +463,8 @@ function mountDualFormatFlowCard(spec: DualFormatCardSpec, allFlows: PallattuFlo
     nodes: initialParsed.config.nodes,
     edges: initialParsed.config.edges,
     groups: initialParsed.config.groups ?? [],
+    layoutMode: initialParsed.config.layoutMode,
+    sequence: initialParsed.config.sequence,
     direction: activeDirection,
     theme: currentTheme(),
     snapToGrid: true,
@@ -414,7 +477,7 @@ function mountDualFormatFlowCard(spec: DualFormatCardSpec, allFlows: PallattuFlo
   });
   dslFlow.fitView();
   allFlows.push(dslFlow);
-  dslStatus.textContent = `Parsed ${initialParsed.kind} diagram: ${initialParsed.config.nodes.length} nodes, ${initialParsed.config.edges.length} edges.`;
+  dslStatus.textContent = `Parsed ${initialParsed.kind} diagram: ${describeConfigSummary(initialParsed.config)}.`;
 
   const renderActiveEditorFromCanvas = (): void => {
     const config = buildConfigFromFlow(dslFlow, activeDirection);
@@ -451,12 +514,14 @@ function mountDualFormatFlowCard(spec: DualFormatCardSpec, allFlows: PallattuFlo
           nodes: parsed.config.nodes,
           edges: parsed.config.edges,
           groups: parsed.config.groups ?? [],
+          layoutMode: parsed.config.layoutMode,
+          sequence: parsed.config.sequence,
           direction: activeDirection,
           theme: currentTheme(),
         });
         dslFlow.fitView();
         dslStatus.style.color = 'var(--text)';
-        dslStatus.textContent = `Parsed ${parsed.kind} diagram: ${parsed.config.nodes.length} nodes, ${parsed.config.edges.length} edges.`;
+        dslStatus.textContent = `Parsed ${parsed.kind} diagram: ${describeConfigSummary(parsed.config)}.`;
       } else {
         const parsedJson = parseFlowConfig(sourceText);
         activeDirection = parsedJson.direction ?? activeDirection;
@@ -464,12 +529,14 @@ function mountDualFormatFlowCard(spec: DualFormatCardSpec, allFlows: PallattuFlo
           nodes: parsedJson.nodes,
           edges: parsedJson.edges,
           groups: parsedJson.groups ?? [],
+          layoutMode: parsedJson.layoutMode,
+          sequence: parsedJson.sequence,
           direction: activeDirection,
           theme: currentTheme(),
         });
         dslFlow.fitView();
         dslStatus.style.color = 'var(--text)';
-        dslStatus.textContent = `Parsed JSON config: ${parsedJson.nodes.length} nodes, ${parsedJson.edges.length} edges.`;
+        dslStatus.textContent = `Parsed JSON config: ${describeConfigSummary(parsedJson)}.`;
       }
     } catch (err) {
       const isDark = document.body.classList.contains('dark');
@@ -496,6 +563,8 @@ function mountDualFormatFlowCard(spec: DualFormatCardSpec, allFlows: PallattuFlo
       nodes: fresh.config.nodes,
       edges: fresh.config.edges,
       groups: fresh.config.groups ?? [],
+      layoutMode: fresh.config.layoutMode,
+      sequence: fresh.config.sequence,
       direction: activeDirection,
       theme: currentTheme(),
     });
@@ -509,7 +578,7 @@ function mountDualFormatFlowCard(spec: DualFormatCardSpec, allFlows: PallattuFlo
     renderActiveEditorFromCanvas();
     const st = dslFlow.getState();
     dslStatus.style.color = 'var(--text)';
-    dslStatus.textContent = `Synced ${st.nodes.length} nodes and ${st.edges.length} edges to ${activeFormat === 'json' ? 'JSON' : 'Flow DSL'}.`;
+    dslStatus.textContent = `Synced ${describeConfigSummary(st)} to ${activeFormat === 'json' ? 'JSON' : 'Flow DSL'}.`;
   });
 }
 
@@ -662,6 +731,36 @@ export function initStandaloneFlow(): void {
       label: 'Mindmap Tree',
       kind: 'mindmap',
       initialDsl: MINDMAP_DSL,
+    },
+    allFlows
+  );
+  mountDualFormatFlowCard(
+    {
+      hostId: 'standalone-flow-sequence',
+      key: 'sequence',
+      label: 'Sequence Diagram',
+      kind: 'sequence',
+      initialDsl: SEQUENCE_DSL,
+    },
+    allFlows
+  );
+  mountDualFormatFlowCard(
+    {
+      hostId: 'standalone-flow-swimlane',
+      key: 'swimlane',
+      label: 'Swimlane Process',
+      kind: 'swimlane',
+      initialDsl: SWIMLANE_DSL,
+    },
+    allFlows
+  );
+  mountDualFormatFlowCard(
+    {
+      hostId: 'standalone-flow-orgchart',
+      key: 'orgchart',
+      label: 'Org Chart',
+      kind: 'orgchart',
+      initialDsl: ORGCHART_DSL,
     },
     allFlows
   );

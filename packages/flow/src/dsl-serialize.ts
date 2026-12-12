@@ -1,3 +1,4 @@
+import { serializeSequenceDsl as formatSequenceDslLines } from './dsl-sequence.js';
 import type { FlowDiagramKind } from './dsl-parser.js';
 import type {
   FlowEdge,
@@ -15,6 +16,12 @@ export interface SerializeFlowDslOptions {
 const ER_MARKERS = new Set<FlowEdgeMarker>(['one', 'many', 'zeroOrOne', 'zeroOrMany']);
 
 function inferDiagramKind(config: FlowGraphConfig): FlowDiagramKind {
+  if (config.sequence) {
+    return 'sequence';
+  }
+  if (config.layoutMode === 'swimlane') {
+    return 'swimlane';
+  }
   if (
     config.nodes.some(
       (n) =>
@@ -184,12 +191,14 @@ function formatEdgeOperator(edge: FlowEdge): string {
   return '-->';
 }
 
-function trySerializeMindmapDsl(
+function trySerializeTreeDsl(
   config: FlowGraphConfig,
+  treeKind: 'mindmap' | 'orgchart',
   includeHeader: boolean
 ): string | null {
   if (config.groups && config.groups.length > 0) return null;
-  if (config.nodes.length === 0) return includeHeader ? `mindmap ${config.direction ?? 'LR'}` : '';
+  const fallbackDir = treeKind === 'orgchart' ? 'TB' : 'LR';
+  if (config.nodes.length === 0) return includeHeader ? `${treeKind} ${config.direction ?? fallbackDir}` : '';
 
   const nodeMap = new Map(config.nodes.map((n) => [n.id, n]));
   const inDegree = new Map<string, number>();
@@ -213,7 +222,7 @@ function trySerializeMindmapDsl(
   if (roots.length === 0) return null;
 
   const lines: string[] = [];
-  if (includeHeader) lines.push(`mindmap ${config.direction ?? 'LR'}`);
+  if (includeHeader) lines.push(`${treeKind} ${config.direction ?? fallbackDir}`);
   const visited = new Set<string>();
   const visit = (id: string, depth: number): boolean => {
     if (visited.has(id)) return false;
@@ -241,12 +250,17 @@ export function serializeFlowDsl(
   const kind = options.kind ?? inferDiagramKind(config);
   const direction = config.direction ?? 'LR';
 
-  if (kind === 'mindmap') {
-    const mindmapText = trySerializeMindmapDsl(config, options.includeHeader !== false);
-    if (mindmapText !== null) return mindmapText;
+  if (kind === 'sequence' && config.sequence) {
+    return formatSequenceDslLines(config.sequence, options.includeHeader !== false, formatDslText);
   }
 
-  const effectiveKind: FlowDiagramKind = kind === 'mindmap' ? 'flow' : kind;
+  if (kind === 'mindmap' || kind === 'orgchart') {
+    const treeText = trySerializeTreeDsl(config, kind, options.includeHeader !== false);
+    if (treeText !== null) return treeText;
+  }
+
+  const effectiveKind: FlowDiagramKind =
+    kind === 'mindmap' || kind === 'orgchart' || kind === 'sequence' ? 'flow' : kind;
   const lines: string[] = [];
 
   if (options.includeHeader !== false) {
@@ -264,11 +278,12 @@ export function serializeFlowDsl(
     }
   };
 
+  const groupKeyword = effectiveKind === 'swimlane' ? 'lane' : 'group';
   const groupedNodeIds = new Set<string>();
   for (const group of config.groups ?? []) {
     const members = config.nodes.filter((n) => n.groupId === group.id);
     if (members.length === 0) continue;
-    lines.push(`group ${group.id} ${formatDslText(group.label, true)} {`);
+    lines.push(`${groupKeyword} ${group.id} ${formatDslText(group.label, true)} {`);
     for (const member of members) {
       groupedNodeIds.add(member.id);
       emitNode(member, '  ');

@@ -4,7 +4,9 @@ import type {
   FlowGraphConfig,
   FlowGroup,
   FlowLayoutDirection,
+  FlowLayoutMode,
   FlowNode,
+  FlowSequenceDiagram,
 } from './types.js';
 
 export type FlowTheme = 'light' | 'dark';
@@ -63,6 +65,10 @@ export interface FlowMessages {
   undo: string;
   redo: string;
   exportSvg: string;
+  enterFullscreen: string;
+  exitFullscreen: string;
+  fullscreenEntered: string;
+  fullscreenExited: string;
   lockedNode: string;
   movedNodes: string;
   connectedEdge: string;
@@ -89,6 +95,10 @@ export const defaultFlowMessages: FlowMessages = {
   undo: 'Undo',
   redo: 'Redo',
   exportSvg: 'Export SVG',
+  enterFullscreen: 'Enter fullscreen',
+  exitFullscreen: 'Exit fullscreen',
+  fullscreenEntered: 'Entered fullscreen mode',
+  fullscreenExited: 'Exited fullscreen mode',
   lockedNode: '{label} is locked',
   movedNodes: 'Moved {count} nodes',
   connectedEdge: 'Connected {source} to {target}',
@@ -108,6 +118,8 @@ export interface PallattuFlowOptions {
   nodes: FlowNode[];
   edges: FlowEdge[];
   groups?: FlowGroup[];
+  sequence?: FlowSequenceDiagram;
+  layoutMode?: FlowLayoutMode;
   direction?: FlowLayoutDirection;
   defaultRouting?: FlowEdgeRouting;
   theme?: FlowTheme;
@@ -118,6 +130,7 @@ export interface PallattuFlowOptions {
   showGrid?: boolean;
   showMinimap?: boolean;
   showToolbar?: boolean;
+  showFullscreen?: boolean;
   minZoom?: number;
   maxZoom?: number;
   viewport?: Partial<FlowViewport>;
@@ -126,6 +139,7 @@ export interface PallattuFlowOptions {
   onSelect?: (event: FlowSelectionChangeEvent) => void;
   onConnect?: (event: FlowConnectEvent) => void;
   onViewportChange?: (viewport: FlowViewport) => void;
+  onFullscreenChange?: (fullscreen: boolean) => void;
   onError?: (error: Error) => void;
 }
 
@@ -133,7 +147,10 @@ export interface PallattuFlowState {
   nodes: FlowNode[];
   edges: FlowEdge[];
   groups: FlowGroup[];
+  sequence?: FlowSequenceDiagram;
+  layoutMode?: FlowLayoutMode;
   viewport: FlowViewport;
+  fullscreen: boolean;
   selectedNodeIds: string[];
   selectedEdgeIds: string[];
   canUndo: boolean;
@@ -144,6 +161,8 @@ export interface FlowSnapshot {
   nodes: FlowNode[];
   edges: FlowEdge[];
   groups: FlowGroup[];
+  sequence?: FlowSequenceDiagram;
+  layoutMode?: FlowLayoutMode;
 }
 
 export function cloneFlowSnapshot(snapshot: FlowSnapshot): FlowSnapshot {
@@ -152,12 +171,16 @@ export function cloneFlowSnapshot(snapshot: FlowSnapshot): FlowSnapshot {
     nodes: snapshot.nodes,
     edges: snapshot.edges,
     groups: snapshot.groups,
+    ...(snapshot.layoutMode ? { layoutMode: snapshot.layoutMode } : {}),
+    ...(snapshot.sequence ? { sequence: snapshot.sequence } : {}),
   };
   return JSON.parse(
     JSON.stringify({
       nodes: config.nodes,
       edges: config.edges,
       groups: config.groups ?? [],
+      ...(config.layoutMode ? { layoutMode: config.layoutMode } : {}),
+      ...(config.sequence ? { sequence: config.sequence } : {}),
     })
   ) as FlowSnapshot;
 }

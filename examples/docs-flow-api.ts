@@ -332,18 +332,149 @@ const mind = parseFlowDsl(\`
       Class Diagrams
 \`);`,
           },
+          {
+            label: 'Sequence, Swimlane & Org Chart',
+            language: 'ts',
+            content: `import { parseFlowDsl } from '@pallattu/flow/dsl';
+
+const seq = parseFlowDsl(\`
+  sequenceDiagram
+  actor user as "Browser User"
+  service api as "API Gateway"
+  user ->>+ api: POST /checkout
+  api -->>- user: 201 Created
+\`);
+
+const lane = parseFlowDsl(\`
+  swimlane LR
+  lane intake "Intake" {
+    start([Request])::start
+  }
+  lane ops "Platform Ops" {
+    ship([Deploy])::end
+  }
+  start --> ship
+\`);
+
+const org = parseFlowDsl(\`
+  orgchart
+  Maya Lin | CEO
+    David Park | VP Engineering
+\`);`,
+          },
         ],
       },
       {
         id: 'flow-dsl-exports',
         heading: 'DSL Exports & Supported Subset',
         paragraphs: [
-          'Supports flow/flowchart/graph, state, er, class, arch/architecture, and mindmap headers (LR, RL, TB, TD, BT), comments (%%, #, //), brace groups and subgraph...end blocks, node shapes ([] rect, () rounded, ([]) stadium, {} diamond, [()] cylinder, {{}} hexagon, (()) circle, entity blocks, class blocks with stereotypes and visibility), Title | Subtitle splits, chained edges (-->, ---, -.->, -.-, ==>, ===, ..>, ..., <-->, <==>, <-.->, --o, --*, --|>, <|.., ..|>, <|--, *--, o--), inline pipe/arrow/colon labels, ER cardinality connectors (||, |o, }|, }o), and indented mindmap trees.',
+          'Supports flow/flowchart/graph, state, er, class, arch/architecture, mindmap, sequence/sequenceDiagram, swimlane, and orgchart headers (LR, RL, TB, TD, BT), comments (%%, #, //), brace groups, lane blocks, and subgraph...end blocks, node shapes ([] rect, () rounded, ([]) stadium, {} diamond, [()] cylinder, {{}} hexagon, (()) circle, entity blocks, class blocks with stereotypes and visibility), Title | Subtitle splits, chained edges (-->, ---, -.->, -.-, ==>, ===, ..>, ..., <-->, <==>, <-.->, --o, --*, --|>, <|.., ..|>, <|--, *--, o--), inline pipe/arrow/colon labels, ER cardinality connectors (||, |o, }|, }o), sequence participants/frames/notes/activations, and indented mindmap/orgchart trees.',
         ],
         apiRows: [
-          { name: 'parseFlowDsl(source, options?)', type: 'Function', description: 'Parses flow, state, er, class, architecture, or mindmap DSL text into a validated FlowGraphConfig and runs group-aware auto-layout by default.' },
+          { name: 'parseFlowDsl(source, options?)', type: 'Function', description: 'Parses flow, state, er, class, architecture, mindmap, sequence, swimlane, or orgchart DSL text into a validated FlowGraphConfig and runs auto-layout by default.' },
           { name: 'serializeFlowDsl(config, options?)', type: 'Function', description: 'Serializes a FlowGraphConfig back into canonical Pallattu Flow DSL text with round-trip fidelity.' },
           { name: 'FlowDslError', type: 'Error Class', description: 'Typed parse error exposing line, column, and machine-readable code (UNCLOSED_BLOCK, SELF_LOOP, DUPLICATE_EDGE, etc.).' },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'flow-sequence-swimlane-api',
+    title: 'Sequence Diagrams, Swimlanes, Org Charts & Fullscreen',
+    category: 'API Reference',
+    parentTitle: 'Flow API',
+    summary:
+      'Dedicated sequence interaction layout (lifelines, activations, frames, notes), full-band swimlanes, org hierarchy trees, and WCAG-accessible fullscreen canvas controls.',
+    keywords: [
+      'sequence',
+      'sequenceDiagram',
+      'layoutSequenceDiagram',
+      'buildSequenceSvgMarkup',
+      'swimlane',
+      'orgchart',
+      'toggleFullscreen',
+      'setFullscreen',
+      'showFullscreen',
+    ],
+    sections: [
+      {
+        id: 'flow-fullscreen-api',
+        heading: 'Fullscreen Canvas Mode',
+        paragraphs: [
+          'Every PallattuFlow instance includes a toolbar fullscreen icon button (enabled by default, configurable via showFullscreen or <pallattu-flow show-fullscreen>). Clicking the icon or calling toggleFullscreen() expands the canvas to an accessible viewport overlay and automatically exits on Escape or toggle.',
+        ],
+        codeTabs: [
+          {
+            label: 'TypeScript',
+            language: 'ts',
+            content: `import { PallattuFlow } from '@pallattu/flow';
+
+const flow = new PallattuFlow(container, {
+  nodes,
+  edges,
+  showFullscreen: true,
+  onFullscreenChange: (isFullscreen) => {
+    console.log('Fullscreen:', isFullscreen);
+  },
+});
+
+flow.setFullscreen(true);
+const active = flow.isFullscreen();
+flow.toggleFullscreen();`,
+          },
+          {
+            label: 'Web Component',
+            language: 'html',
+            content: `<pallattu-flow show-fullscreen="true" show-minimap="true"></pallattu-flow>`,
+          },
+        ],
+        apiRows: [
+          { name: 'showFullscreen', type: 'boolean (default true)', description: 'Shows or hides the fullscreen icon button in the interactive toolbar and on <pallattu-flow show-fullscreen>.' },
+          { name: 'isFullscreen() / setFullscreen(next) / toggleFullscreen()', type: 'Methods', description: 'Inspect or imperatively toggle fixed-viewport fullscreen mode and announce transitions to screen readers.' },
+          { name: 'onFullscreenChange(fullscreen)', type: 'Callback', description: 'Invoked whenever fullscreen state changes via button click, Escape key, or API method.' },
+        ],
+      },
+      {
+        id: 'flow-sequence-api',
+        heading: 'Sequence Diagrams, Swimlanes & Org Charts',
+        paragraphs: [
+          'Pass sequence: FlowSequenceDiagram to PallattuFlow or buildSequenceSvgMarkup() to render lifelines, activation bars, self-calls, alt/opt/loop/par/critical frames with else/and dividers, and positioned notes. Set layoutMode: "swimlane" to align group bands edge-to-edge across ranks, or parse orgchart indented trees for TB reporting charts.',
+        ],
+        codeTabs: [
+          {
+            label: 'Headless Sequence',
+            language: 'ts',
+            content: `import { layoutSequenceDiagram, buildSequenceSvgMarkup } from '@pallattu/flow';
+
+const sequence = {
+  participants: [
+    { id: 'client', label: 'Web App', kind: 'actor' as const },
+    { id: 'api', label: 'Gateway', kind: 'service' as const },
+  ],
+  messages: [
+    { id: 'm1', from: 'client', to: 'api', label: 'GET /health', style: 'sync' as const, activateTarget: true },
+    { id: 'm2', from: 'api', to: 'client', label: '200 OK', style: 'reply' as const, deactivateSource: true },
+  ],
+};
+
+const layout = layoutSequenceDiagram(sequence);
+const svg = buildSequenceSvgMarkup(sequence, { theme: 'dark', title: 'Health Check' });`,
+          },
+          {
+            label: 'Swimlane Config',
+            language: 'ts',
+            content: `import { autoLayoutFlowGraph } from '@pallattu/flow';
+
+const laidOut = autoLayoutFlowGraph(nodes, edges, {
+  direction: 'LR',
+  layoutMode: 'swimlane',
+}, groups);`,
+          },
+        ],
+        apiRows: [
+          { name: 'layoutSequenceDiagram(sequence)', type: 'Function', description: 'Zero-DOM geometric solver returning participant boxes, lifelines, activation bars, routed messages, frames, notes, and total bounds.' },
+          { name: 'buildSequenceSvgMarkup(sequence, options?)', type: 'Function', description: 'Generates standalone light or dark SVG markup directly from a FlowSequenceDiagram object.' },
+          { name: "layoutMode: 'hierarchical' | 'swimlane'", type: 'FlowLayoutMode', description: 'Selects full-band cross-functional lane layout in autoLayoutFlowGraph(), computeGroupBounds(), PallattuFlow, and SVG export.' },
         ],
       },
     ],

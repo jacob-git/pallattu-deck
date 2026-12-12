@@ -4944,9 +4944,9 @@ if (qsDialog && qsInput && qsList) {
     {
       id: 'demo-flow-canvas',
       title: 'Visual Pipeline & Node Canvas (@pallattu/flow)',
-      subtitle: 'Alignment guides, typed port snap, auto-layout, minimap, undo/redo & standalone SVG export',
+      subtitle: 'Alignment guides, typed port snap, auto-layout, minimap, fullscreen, undo/redo & standalone SVG export',
       kind: 'Demo',
-      keywords: 'flow graph dag PallattuFlow autoLayoutFlowGraph canConnectPorts routeAllFlowEdges',
+      keywords: 'flow graph dag PallattuFlow autoLayoutFlowGraph canConnectPorts routeAllFlowEdges fullscreen',
       onSelect: () => activateExamplePage('flow', 'standalone-flow-canvas', 'Visual Pipeline Canvas'),
     },
     {
@@ -5004,6 +5004,30 @@ if (qsDialog && qsInput && qsList) {
       kind: 'Demo',
       keywords: 'flow dsl json mindmap tree hierarchy branches',
       onSelect: () => activateExamplePage('flow', 'standalone-flow-mindmap', 'Mindmap Tree'),
+    },
+    {
+      id: 'demo-flow-sequence',
+      title: 'Sequence Diagram (Flow DSL & JSON)',
+      subtitle: 'Participant lifelines, activation bars, alt/par/loop frames, and notes with Flow DSL and JSON tabs',
+      kind: 'Demo',
+      keywords: 'flow dsl json sequenceDiagram sequence lifeline activation frame alt par note',
+      onSelect: () => activateExamplePage('flow', 'standalone-flow-sequence', 'Sequence Diagram'),
+    },
+    {
+      id: 'demo-flow-swimlane',
+      title: 'Swimlane Process (Flow DSL & JSON)',
+      subtitle: 'Cross-functional horizontal and vertical lanes with layoutMode swimlane and Flow DSL / JSON tabs',
+      kind: 'Demo',
+      keywords: 'flow dsl json swimlane lane process band layoutMode',
+      onSelect: () => activateExamplePage('flow', 'standalone-flow-swimlane', 'Swimlane Process'),
+    },
+    {
+      id: 'demo-flow-orgchart',
+      title: 'Org Chart (Flow DSL & JSON)',
+      subtitle: 'Top-to-bottom reporting hierarchy with role subtitles and orthogonal connectors in Flow DSL and JSON',
+      kind: 'Demo',
+      keywords: 'flow dsl json orgchart org chart hierarchy reporting roles subtitles',
+      onSelect: () => activateExamplePage('flow', 'standalone-flow-orgchart', 'Org Chart'),
     },
     {
       id: 'demo-flow-wc',

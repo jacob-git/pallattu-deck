@@ -43,6 +43,8 @@ export interface FlowInteractionCallbacks {
   fitView: () => void;
   autoLayout: () => void;
   exportSvg: () => void;
+  toggleFullscreen: () => void;
+  isFullscreen: () => boolean;
 }
 
 type DragSession =
@@ -226,6 +228,7 @@ export function attachFlowInteractions(
     else if (action === 'undo') cb.undo();
     else if (action === 'redo') cb.redo();
     else if (action === 'export-svg') cb.exportSvg();
+    else if (action === 'toggle-fullscreen') cb.toggleFullscreen();
   };
 
   const onPointerDown = (e: PointerEvent): void => {
@@ -612,6 +615,12 @@ export function attachFlowInteractions(
       if (pendingConnect) {
         e.preventDefault();
         clearPendingConnect(true);
+        return;
+      }
+      if (cb.isFullscreen()) {
+        e.preventDefault();
+        e.stopPropagation();
+        cb.toggleFullscreen();
         return;
       }
       cb.setSelection([], []);

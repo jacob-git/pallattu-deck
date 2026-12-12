@@ -20,6 +20,11 @@ const EDGE_STROKE_WIDTH_SET = new Set<string>(VALID_FLOW_EDGE_STROKE_WIDTHS);
 const EDGE_MARKER_SET = new Set<string>(VALID_FLOW_EDGE_MARKERS);
 const ENTITY_KEY_SET = new Set<string>(['PK', 'FK', 'UK']);
 const CLASS_VIS_SET = new Set<string>(['+', '-', '#', '~']);
+const LAYOUT_MODE_SET = new Set<string>(['hierarchical', 'swimlane']);
+const SEQ_PARTICIPANT_KIND_SET = new Set<string>(['participant', 'actor', 'database', 'queue', 'service']);
+const SEQ_ARROW_STYLE_SET = new Set<string>(['sync', 'async', 'reply', 'replyAsync']);
+const SEQ_FRAME_KIND_SET = new Set<string>(['alt', 'opt', 'loop', 'par', 'critical']);
+const SEQ_NOTE_PLACEMENT_SET = new Set<string>(['left', 'right', 'over']);
 
 export function detectFlowCycles(
   nodes: readonly FlowNode[],
@@ -141,9 +146,16 @@ export function canConnectPorts(
 }
 
 export function validateFlowGraph(
-  config: Pick<FlowGraphConfig, 'nodes' | 'edges' | 'groups'>
+  config: Pick<FlowGraphConfig, 'nodes' | 'edges' | 'groups' | 'layoutMode' | 'sequence'>
 ): FlowValidationResult {
   const issues: FlowValidationIssue[] = [];
+  if (config.layoutMode !== undefined && !LAYOUT_MODE_SET.has(config.layoutMode)) {
+    issues.push({
+      path: 'layoutMode',
+      code: 'INVALID_LAYOUT_MODE',
+      message: `Unsupported layoutMode "${String(config.layoutMode)}".`,
+    });
+  }
   const groupIds = new Set<string>();
 
   for (let i = 0; i < (config.groups ?? []).length; i++) {
@@ -298,6 +310,65 @@ export function validateFlowGraph(
         code: 'INCOMPATIBLE_CONNECTION',
         message: compat.reason ?? 'Invalid edge connection.',
       });
+    }
+  }
+
+  if (config.sequence !== undefined) {
+    const seq = config.sequence;
+    if (!seq || typeof seq !== 'object' || !Array.isArray(seq.participants) || seq.participants.length === 0) {
+      issues.push({
+        path: 'sequence.participants',
+        code: 'INVALID_SEQUENCE',
+        message: 'Sequence diagram requires a non-empty participants array.',
+      });
+    } else {
+      const pIds = new Set<string>();
+      for (let i = 0; i < seq.participants.length; i++) {
+        const p = seq.participants[i];
+        if (!p || typeof p.id !== 'string' || !p.id) {
+          issues.push({ path: `sequence.participants[${i}].id`, code: 'INVALID_SEQUENCE', message: 'Participant id is required.' });
+        } else if (pIds.has(p.id)) {
+          issues.push({ path: `sequence.participants[${i}].id`, code: 'DUPLICATE_ID', message: `Duplicate participant id "${p.id}".` });
+        } else {
+          pIds.add(p.id);
+        }
+        if (p?.kind !== undefined && !SEQ_PARTICIPANT_KIND_SET.has(p.kind)) {
+          issues.push({ path: `sequence.participants[${i}].kind`, code: 'INVALID_SEQUENCE', message: `Unsupported participant kind "${String(p.kind)}".` });
+        }
+      }
+      if (!Array.isArray(seq.messages)) {
+        issues.push({ path: 'sequence.messages', code: 'INVALID_SEQUENCE', message: 'Sequence diagram messages must be an array.' });
+      } else {
+        for (let i = 0; i < seq.messages.length; i++) {
+          const m = seq.messages[i];
+          if (!m || !pIds.has(m.from) || !pIds.has(m.to)) {
+            issues.push({ path: `sequence.messages[${i}]`, code: 'INVALID_SEQUENCE', message: 'Sequence message references unknown participant.' });
+          }
+          if (m?.style !== undefined && !SEQ_ARROW_STYLE_SET.has(m.style)) {
+            issues.push({ path: `sequence.messages[${i}].style`, code: 'INVALID_SEQUENCE', message: `Unsupported message style "${String(m.style)}".` });
+          }
+        }
+        for (let i = 0; i < (seq.frames ?? []).length; i++) {
+          const fr = seq.frames?.[i];
+          if (!fr || !SEQ_FRAME_KIND_SET.has(fr.kind)) {
+            issues.push({ path: `sequence.frames[${i}].kind`, code: 'INVALID_SEQUENCE', message: 'Unsupported sequence frame kind.' });
+            continue;
+          }
+          if (!Number.isInteger(fr.startMessageIndex) || !Number.isInteger(fr.endMessageIndex) || fr.startMessageIndex > fr.endMessageIndex) {
+            issues.push({ path: `sequence.frames[${i}]`, code: 'INVALID_SEQUENCE', message: 'Frame message index range is invalid.' });
+          }
+        }
+        for (let i = 0; i < (seq.notes ?? []).length; i++) {
+          const note = seq.notes?.[i];
+          if (!note || !SEQ_NOTE_PLACEMENT_SET.has(note.placement) || !Array.isArray(note.participants) || note.participants.length === 0) {
+            issues.push({ path: `sequence.notes[${i}]`, code: 'INVALID_SEQUENCE', message: 'Sequence note requires valid placement and participant.' });
+            continue;
+          }
+          if (note.participants.some((pid) => !pIds.has(pid))) {
+            issues.push({ path: `sequence.notes[${i}].participants`, code: 'INVALID_SEQUENCE', message: 'Sequence note references unknown participant.' });
+          }
+        }
+      }
     }
   }
 

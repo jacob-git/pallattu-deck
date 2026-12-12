@@ -3,7 +3,18 @@ import { FlowHistoryStack } from './history.js';
 import { attachFlowInteractions } from './interactions.js';
 import { DEFAULT_NODE_HEIGHT, DEFAULT_NODE_WIDTH, autoLayoutFlowGraph, computeGraphBounds } from './layout.js';
 import { createFlowDom, renderFlowCanvas, type DraftEdgePreview, type FlowDomHandles } from './render-canvas.js';
-import type { FlowAutoLayoutOptions, FlowEdge, FlowGroup, FlowLayoutDirection, FlowNode, FlowPoint, FlowRect } from './types.js';
+import { layoutSequenceDiagram } from './sequence.js';
+import type {
+  FlowAutoLayoutOptions,
+  FlowEdge,
+  FlowGroup,
+  FlowLayoutDirection,
+  FlowLayoutMode,
+  FlowNode,
+  FlowPoint,
+  FlowRect,
+  FlowSequenceDiagram,
+} from './types.js';
 import { ensureFlowStyles } from './ui-styles.js';
 import {
   cloneFlowSnapshot,
@@ -25,6 +36,9 @@ export class PallattuFlow {
   private nodes: FlowNode[];
   private edges: FlowEdge[];
   private groups: FlowGroup[];
+  private sequence: FlowSequenceDiagram | undefined;
+  private layoutMode: FlowLayoutMode | undefined;
+  private fullscreen = false;
   private viewport: FlowViewport;
   private selectedNodeIds = new Set<string>();
   private selectedEdgeIds = new Set<string>();
@@ -40,6 +54,13 @@ export class PallattuFlow {
   private readonly dom: FlowDomHandles;
   private readonly detachInteractions: () => void;
   private readonly resizeObserver: ResizeObserver | null = null;
+  private readonly onDocEscape = (e: KeyboardEvent): void => {
+    if (!this.fullscreen || e.key !== 'Escape') return;
+    const target = e.target as Node | null;
+    if (target && this.dom.root.contains(target)) return;
+    e.preventDefault();
+    this.setFullscreen(false);
+  };
 
   constructor(container: HTMLElement, options: PallattuFlowOptions) {
     if (typeof document === 'undefined') {
@@ -52,10 +73,14 @@ export class PallattuFlow {
       nodes: options.nodes,
       edges: options.edges,
       groups: options.groups ?? [],
+      sequence: options.sequence,
+      layoutMode: options.layoutMode,
     });
     this.nodes = snap.nodes;
     this.edges = snap.edges;
     this.groups = snap.groups;
+    this.sequence = snap.sequence;
+    this.layoutMode = snap.layoutMode;
     this.viewport = {
       x: options.viewport?.x ?? 24,
       y: options.viewport?.y ?? 24,
@@ -126,6 +151,10 @@ export class PallattuFlow {
       exportSvg: () => {
         this.exportSvg();
       },
+      toggleFullscreen: () => {
+        this.toggleFullscreen();
+      },
+      isFullscreen: () => this.fullscreen,
     });
 
     if (typeof ResizeObserver !== 'undefined') {
@@ -321,16 +350,22 @@ export class PallattuFlow {
     if (
       (nextOptions.nodes && nextOptions.nodes !== prevNodes) ||
       (nextOptions.edges && nextOptions.edges !== prevEdges) ||
-      (nextOptions.groups && nextOptions.groups !== prevGroups)
+      (nextOptions.groups && nextOptions.groups !== prevGroups) ||
+      'sequence' in nextOptions ||
+      'layoutMode' in nextOptions
     ) {
       const snap = cloneFlowSnapshot({
         nodes: nextOptions.nodes ?? this.nodes,
         edges: nextOptions.edges ?? this.edges,
         groups: nextOptions.groups ?? this.groups,
+        sequence: 'sequence' in nextOptions ? nextOptions.sequence : this.sequence,
+        layoutMode: 'layoutMode' in nextOptions ? nextOptions.layoutMode : this.layoutMode,
       });
       this.nodes = snap.nodes;
       this.edges = snap.edges;
       this.groups = snap.groups;
+      this.sequence = snap.sequence;
+      this.layoutMode = snap.layoutMode;
       this.history.clear();
     }
 
@@ -346,17 +381,50 @@ export class PallattuFlow {
   }
 
   getState(): PallattuFlowState {
-    const snap = cloneFlowSnapshot({ nodes: this.nodes, edges: this.edges, groups: this.groups });
+    const snap = cloneFlowSnapshot({
+      nodes: this.nodes,
+      edges: this.edges,
+      groups: this.groups,
+      sequence: this.sequence,
+      layoutMode: this.layoutMode,
+    });
     return {
       nodes: snap.nodes,
       edges: snap.edges,
       groups: snap.groups,
+      ...(snap.sequence ? { sequence: snap.sequence } : {}),
+      ...(snap.layoutMode ? { layoutMode: snap.layoutMode } : {}),
       viewport: { ...this.viewport },
+      fullscreen: this.fullscreen,
       selectedNodeIds: [...this.selectedNodeIds],
       selectedEdgeIds: [...this.selectedEdgeIds],
       canUndo: this.history.canUndo(),
       canRedo: this.history.canRedo(),
     };
+  }
+
+  isFullscreen(): boolean {
+    return this.fullscreen;
+  }
+
+  setFullscreen(active: boolean): void {
+    if (this.destroyed || this.fullscreen === active) return;
+    this.fullscreen = active;
+    const doc = this.dom.root.ownerDocument;
+    if (active) {
+      doc.addEventListener('keydown', this.onDocEscape);
+    } else {
+      doc.removeEventListener('keydown', this.onDocEscape);
+    }
+    this.render();
+    this.fitView();
+    this.announce(active ? this.getMessages().fullscreenEntered : this.getMessages().fullscreenExited);
+    this.options.onFullscreenChange?.(active);
+  }
+
+  toggleFullscreen(): boolean {
+    this.setFullscreen(!this.fullscreen);
+    return this.fullscreen;
   }
 
   setViewport(next: Partial<FlowViewport>): void {
@@ -401,7 +469,12 @@ export class PallattuFlow {
 
   fitView(padding = 36): void {
     if (this.destroyed) return;
-    const bounds = computeGraphBounds(this.nodes, this.groups, DEFAULT_NODE_WIDTH, DEFAULT_NODE_HEIGHT);
+    const bounds = this.sequence
+      ? layoutSequenceDiagram(this.sequence).bounds
+      : computeGraphBounds(this.nodes, this.groups, DEFAULT_NODE_WIDTH, DEFAULT_NODE_HEIGHT, {
+          layoutMode: this.layoutMode,
+          direction: this.getDirection(),
+        });
     const rect = this.dom.viewport.getBoundingClientRect();
     const viewW = Math.max(240, rect.width);
     const viewH = Math.max(180, rect.height);
@@ -419,13 +492,14 @@ export class PallattuFlow {
   }
 
   autoLayout(options: FlowAutoLayoutOptions = {}): void {
-    if (this.destroyed || !this.isEditable()) return;
+    if (this.destroyed || !this.isEditable() || this.sequence) return;
     this.history.push({ nodes: this.nodes, edges: this.edges, groups: this.groups });
     const laidOut = autoLayoutFlowGraph(
       this.nodes,
       this.edges,
       {
         direction: this.getDirection(),
+        layoutMode: this.layoutMode,
         ...options,
       },
       this.groups
@@ -481,7 +555,13 @@ export class PallattuFlow {
 
   exportSvg(): string {
     const svg = buildFlowSvgMarkup(
-      { nodes: this.nodes, edges: this.edges, groups: this.groups },
+      {
+        nodes: this.nodes,
+        edges: this.edges,
+        groups: this.groups,
+        layoutMode: this.layoutMode,
+        sequence: this.sequence,
+      },
       { direction: this.getDirection(), theme: this.getTheme() }
     );
     this.announce(this.getMessages().exportedSvg);
@@ -500,6 +580,8 @@ export class PallattuFlow {
       nodes: this.nodes,
       edges: this.edges,
       groups: this.groups,
+      sequence: this.sequence,
+      layoutMode: this.layoutMode,
       direction: this.getDirection(),
       theme: this.getTheme(),
       dir: this.getTextDirection(),
@@ -508,6 +590,8 @@ export class PallattuFlow {
       gridSize: Math.max(4, this.options.gridSize ?? 16),
       showMinimap: this.options.showMinimap ?? true,
       showToolbar: this.options.showToolbar ?? true,
+      showFullscreen: this.options.showFullscreen ?? true,
+      fullscreen: this.fullscreen,
       viewport: this.viewport,
       viewportSize: { width: rect.width || 800, height: rect.height || 500 },
       selectedNodeIds: this.selectedNodeIds,
@@ -526,6 +610,7 @@ export class PallattuFlow {
   destroy(): void {
     if (this.destroyed) return;
     this.destroyed = true;
+    this.dom.root.ownerDocument.removeEventListener('keydown', this.onDocEscape);
     this.detachInteractions();
     this.resizeObserver?.disconnect();
     this.container.replaceChildren();

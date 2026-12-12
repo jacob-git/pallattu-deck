@@ -1336,4 +1336,38 @@ const updatedDsl = serializeFlowDsl({
 });
 ```
 
+---
+
+## 22. Sequence Diagrams, Swimlanes, Org Charts & Fullscreen Mode (`@pallattu/flow`)
+
+Render sequence interaction diagrams (`sequenceDiagram` / `FlowSequenceDiagram`), swimlane process bands (`layoutMode: 'swimlane'`), and top-to-bottom org charts (`orgchart`) with a WCAG-accessible fullscreen toolbar toggle:
+
+```ts
+import { PallattuFlow, buildSequenceSvgMarkup } from '@pallattu/flow';
+import { parseFlowDsl } from '@pallattu/flow/dsl';
+
+const seq = parseFlowDsl(`
+  sequenceDiagram
+  actor user as "Browser User"
+  service gateway "API Gateway"
+  database db as "Orders DB"
+  user ->>+ gateway: POST /checkout
+  gateway ->>+ db: Insert order
+  db -->>- gateway: orderId
+  gateway -->>- user: 201 Created
+`);
+
+const flow = new PallattuFlow(document.getElementById('flow-seq')!, {
+  nodes: [],
+  edges: [],
+  sequence: seq.config.sequence,
+  showFullscreen: true,
+  onFullscreenChange: (active) => console.log('Fullscreen active:', active),
+});
+
+// Standalone sequence SVG export
+const svg = buildSequenceSvgMarkup(seq.config.sequence!, { theme: 'light' });
+```
+
+
 

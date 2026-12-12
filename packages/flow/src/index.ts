@@ -13,6 +13,7 @@ export type {
   FlowGroup,
   FlowGroupBounds,
   FlowLayoutDirection,
+  FlowLayoutMode,
   FlowNode,
   FlowNodeShape,
   FlowPoint,
@@ -23,6 +24,16 @@ export type {
   FlowPortSide,
   FlowRect,
   FlowRoutedEdge,
+  FlowSequenceArrowStyle,
+  FlowSequenceDiagram,
+  FlowSequenceFrame,
+  FlowSequenceFrameDivider,
+  FlowSequenceFrameKind,
+  FlowSequenceMessage,
+  FlowSequenceNote,
+  FlowSequenceNotePlacement,
+  FlowSequenceParticipant,
+  FlowSequenceParticipantKind,
   FlowValidationIssue,
   FlowValidationResult,
 } from './types.js';
@@ -78,6 +89,17 @@ export { FlowHistoryStack } from './history.js';
 export { FLOW_STYLE_ID, ensureFlowStyles } from './ui-styles.js';
 export { computeAlignmentGuides } from './render-canvas.js';
 export { buildFlowSvgMarkup, exportFlowPngDataUrl, type BuildFlowSvgOptions } from './export-svg.js';
+export {
+  layoutSequenceDiagram,
+  buildSequenceSvgMarkup,
+  type BuildSequenceSvgOptions,
+  type SequenceActivationLayout,
+  type SequenceDiagramLayout,
+  type SequenceFrameLayout,
+  type SequenceMessageLayout,
+  type SequenceNoteLayout,
+  type SequenceParticipantLayout,
+} from './sequence.js';
 export { PallattuFlow } from './flow.js';
 export {
   PallattuFlowElement,

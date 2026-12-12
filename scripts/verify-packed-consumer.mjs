@@ -2436,11 +2436,13 @@ if (typeof PallattuSchedule !== 'function' || typeof PallattuScheduleElement !==
   PallattuFlowElement,
   autoLayoutFlowGraph,
   buildFlowSvgMarkup,
+  buildSequenceSvgMarkup,
   canConnectPorts,
   cloneFlowConfig,
   computeAlignmentGuides,
   computeGraphBounds,
   detectFlowCycles,
+  layoutSequenceDiagram,
   parseFlowConfig,
   registerPallattuFlowElement,
   routeAllFlowEdges,
@@ -2448,6 +2450,8 @@ if (typeof PallattuSchedule !== 'function' || typeof PallattuScheduleElement !==
   validateFlowGraph,
   type FlowAutoLayoutResult,
   type FlowGraphConfig,
+  type FlowLayoutMode,
+  type FlowSequenceDiagram,
 } from '@pallattu/flow';
 import {
   FlowDslError,
@@ -2456,10 +2460,15 @@ import {
   type FlowDiagramKind,
 } from '@pallattu/flow/dsl';
 
-const dslKind: FlowDiagramKind = 'er';
+const dslKind: FlowDiagramKind = 'sequence';
+const seqLayoutMode: FlowLayoutMode = 'swimlane';
 const dslParsed = parseFlowDsl('er LR\\nentity orders {\\n  PK id uuid\\n}');
-const dslText = serializeFlowDsl(dslParsed.config, { kind: dslKind });
-void [FlowDslError, dslText];
+const seqDslParsed = parseFlowDsl('sequence\\nparticipant a\\nparticipant b\\na ->> b: Ping');
+const dslText = serializeFlowDsl(seqDslParsed.config, { kind: dslKind });
+const seqData: FlowSequenceDiagram = seqDslParsed.config.sequence!;
+const seqLayout = layoutSequenceDiagram(seqData);
+const seqSvg = buildSequenceSvgMarkup(seqData, { theme: 'light' });
+void [FlowDslError, dslParsed, dslText, seqLayoutMode, seqLayout, seqSvg];
 
 const config: FlowGraphConfig = {
   schemaVersion: FLOW_SCHEMA_VERSION,
@@ -2492,7 +2501,9 @@ void [validation, compat, routed, bounds, cycles, restored, history, guides, svg
     join(flowDir, 'consumer-esm.mjs'),
     `import {
   autoLayoutFlowGraph,
+  buildSequenceSvgMarkup,
   canConnectPorts,
+  layoutSequenceDiagram,
   parseFlowConfig,
   routeAllFlowEdges,
   serializeFlowConfig,
@@ -2521,11 +2532,21 @@ const dslParsed = parseFlowDsl('flow LR\\na([Start]) --> b{Check}');
 const dslOut = serializeFlowDsl(dslParsed.config);
 const classParsed = parseFlowDsl('class LR\\nclass Svc <<service>> {\\n  + run(): void\\n}\\nclass Base {\\n}\\nSvc --|> Base');
 const mindParsed = parseFlowDsl('mindmap LR\\nRoot\\n  Branch A\\n  Branch B');
+const seqParsed = parseFlowDsl('sequence\\nactor user\\nservice api\\nuser ->>+ api: Call\\napi -->>- user: Reply');
+const swimParsed = parseFlowDsl('swimlane LR\\nlane ops \"Ops\" {\\n  a([Step 1])\\n}\\na --> b([Step 2])');
+const orgParsed = parseFlowDsl('orgchart\\nCEO | Board\\n  VP Eng | Platform');
+const seqGeo = layoutSequenceDiagram(seqParsed.config.sequence);
+const seqSvg = buildSequenceSvgMarkup(seqParsed.config.sequence);
 if (
   dslParsed.config.nodes.length !== 2 ||
   !dslOut.includes('-->') ||
   classParsed.kind !== 'class' ||
-  mindParsed.config.edges.length !== 2
+  mindParsed.config.edges.length !== 2 ||
+  seqParsed.kind !== 'sequence' ||
+  seqGeo.messages.length !== 2 ||
+  !seqSvg.includes('Call') ||
+  swimParsed.config.layoutMode !== 'swimlane' ||
+  orgParsed.config.direction !== 'TB'
 ) {
   throw new Error('ESM @pallattu/flow/dsl round-trip failed');
 }

@@ -1,3 +1,4 @@
+import { parseSequenceDslLines } from './dsl-sequence.js';
 import { autoLayoutFlowGraph } from './layout.js';
 import type {
   FlowAutoLayoutOptions,
@@ -13,12 +14,22 @@ import type {
   FlowGraphConfig,
   FlowGroup,
   FlowLayoutDirection,
+  FlowLayoutMode,
   FlowNode,
   FlowNodeShape,
 } from './types.js';
 import { validateFlowGraph } from './validate.js';
 
-export type FlowDiagramKind = 'flow' | 'state' | 'er' | 'class' | 'architecture' | 'mindmap';
+export type FlowDiagramKind =
+  | 'flow'
+  | 'state'
+  | 'er'
+  | 'class'
+  | 'architecture'
+  | 'mindmap'
+  | 'sequence'
+  | 'swimlane'
+  | 'orgchart';
 
 export class FlowDslError extends Error {
   readonly line: number;
@@ -551,17 +562,17 @@ function measureIndent(rawLine: string): number {
 
 function parseGroupHeader(
   rest: string,
-  kind: 'group' | 'subgraph',
+  kind: 'group' | 'subgraph' | 'lane',
   existingGroupIds: ReadonlySet<string>,
   lineNum: number
 ): { id: string; label: string; braceStyle: 'brace' | 'end' } {
   let body = rest.trim();
-  let braceStyle: 'brace' | 'end' = kind === 'group' ? 'brace' : 'end';
+  let braceStyle: 'brace' | 'end' = kind === 'subgraph' ? 'end' : 'brace';
   if (body.endsWith('{')) {
     braceStyle = 'brace';
     body = body.slice(0, -1).trim();
-  } else if (kind === 'group') {
-    throw new FlowDslError('Expected "{" to open group block.', lineNum, rest.length + 1);
+  } else if (kind === 'group' || kind === 'lane') {
+    throw new FlowDslError(`Expected "{" to open ${kind} block.`, lineNum, rest.length + 1);
   }
 
   if (!body) {
@@ -599,7 +610,9 @@ export function parseFlowDsl(
 ): ParseFlowDslResult {
   const lines = source.split(/\r?\n/);
   let kind: FlowDiagramKind = 'flow';
+  let layoutMode: FlowLayoutMode | undefined;
   let direction: FlowLayoutDirection = options.defaultDirection ?? 'LR';
+  let directionExplicit = options.defaultDirection !== undefined;
   let headerSeen = false;
 
   const nodesById = new Map<string, FlowNode>();
@@ -698,9 +711,32 @@ export function parseFlowDsl(
     // Check diagram header on first meaningful line
     if (!headerSeen) {
       headerSeen = true;
-      const headerMatch = /^(flow|flowchart|graph|state|er|class|arch|architecture|mindmap)(?:\s+([A-Za-z]{2}))?$/i.exec(stripped);
+      const headerMatch =
+        /^(flow|flowchart|graph|state|er|class|arch|architecture|mindmap|sequence|sequenceDiagram|swimlane|orgchart)(?:\s+([A-Za-z]{2}))?$/i.exec(
+          stripped
+        );
       if (headerMatch) {
         const kw = headerMatch[1]!.toLowerCase();
+        if (kw === 'sequence' || kw === 'sequencediagram') {
+          const sequence = parseSequenceDslLines(lines, lineIdx + 1, {
+            stripComment: stripLineComment,
+            unquote: unquoteText,
+            createError: (msg, ln, col, code) => new FlowDslError(msg, ln, col, code),
+          });
+          const seqConfig: FlowGraphConfig = {
+            schemaVersion: 1,
+            direction,
+            nodes: [],
+            edges: [],
+            sequence,
+          };
+          const seqValidation = validateFlowGraph(seqConfig);
+          if (!seqValidation.valid) {
+            const first = seqValidation.issues[0]!;
+            throw new FlowDslError(first.message, 1, 1, first.code);
+          }
+          return { kind: 'sequence', config: seqConfig };
+        }
         kind =
           kw === 'state'
             ? 'state'
@@ -712,13 +748,23 @@ export function parseFlowDsl(
                   ? 'architecture'
                   : kw === 'mindmap'
                     ? 'mindmap'
-                    : 'flow';
+                    : kw === 'swimlane'
+                      ? 'swimlane'
+                      : kw === 'orgchart'
+                        ? 'orgchart'
+                        : 'flow';
+        if (kind === 'swimlane') {
+          layoutMode = 'swimlane';
+        }
         if (headerMatch[2]) {
           const dirUpper = headerMatch[2].toUpperCase();
           if (!VALID_DIRECTIONS.has(dirUpper)) {
             throw new FlowDslError(`Unsupported layout direction "${headerMatch[2]}".`, lineNum, 1);
           }
           direction = normalizeDirection(dirUpper);
+          directionExplicit = true;
+        } else if (kind === 'orgchart' && !directionExplicit) {
+          direction = 'TB';
         }
         continue;
       }
@@ -732,27 +778,38 @@ export function parseFlowDsl(
         throw new FlowDslError(`Unsupported layout direction "${dirMatch[1]}".`, lineNum, 1);
       }
       direction = normalizeDirection(dirUpper);
+      directionExplicit = true;
       continue;
     }
 
-    // Mindmap indented tree mode
-    if (kind === 'mindmap') {
+    // Mindmap / Org chart indented tree mode
+    if (kind === 'mindmap' || kind === 'orgchart') {
       const indent = measureIndent(rawNoComment);
       let nodeToken = parseNodeToken(stripped, 0, lineNum, 'source');
       if (!nodeToken || skipWs(stripped, nodeToken.nextIndex) < stripped.length || !nodeToken.explicitShape) {
-        const plainLabel = unquoteText(stripped);
-        const nodeId = slugifyId(plainLabel, 'topic', usedMindmapIds);
+        const plainRaw = unquoteText(stripped);
+        let plainLabel = plainRaw;
+        let plainSubtitle: string | undefined;
+        if (kind === 'orgchart') {
+          const pipeIdx = plainRaw.indexOf('|');
+          if (pipeIdx > 0 && pipeIdx < plainRaw.length - 1) {
+            plainLabel = plainRaw.slice(0, pipeIdx).trim();
+            plainSubtitle = plainRaw.slice(pipeIdx + 1).trim();
+          }
+        }
+        const nodeId = slugifyId(plainLabel, kind === 'orgchart' ? 'role' : 'topic', usedMindmapIds);
         nodeToken = {
           nodeId,
           label: plainLabel,
-          shape: mindmapStack.length === 0 ? 'stadium' : 'rounded',
+          ...(plainSubtitle ? { subtitle: plainSubtitle } : {}),
+          shape: mindmapStack.length === 0 ? (kind === 'orgchart' ? 'rect' : 'stadium') : 'rounded',
           explicitLabel: true,
           explicitShape: true,
           isTerminal: false,
           nextIndex: stripped.length,
         };
       } else if (mindmapStack.length === 0 && !nodeToken.explicitShape) {
-        nodeToken.shape = 'stadium';
+        nodeToken.shape = kind === 'orgchart' ? 'rect' : 'stadium';
       }
 
       const node = upsertNode(nodeToken);
@@ -768,7 +825,7 @@ export function parseFlowDsl(
             id: `e${edges.length + 1}`,
             sourceNodeId: parent.nodeId,
             targetNodeId: node.id,
-            routing: options.defaultRouting ?? 'bezier',
+            routing: options.defaultRouting ?? (kind === 'orgchart' ? 'orthogonal' : 'bezier'),
             lineStyle: 'solid',
             strokeWidth: 'normal',
             markerStart: 'none',
@@ -798,10 +855,13 @@ export function parseFlowDsl(
       continue;
     }
 
-    // Group / subgraph opening
-    const groupMatch = /^(group|subgraph)\s+(.+)$/i.exec(stripped);
+    // Group / subgraph / lane opening
+    const groupMatch = /^(group|subgraph|lane)\s+(.+)$/i.exec(stripped);
     if (groupMatch) {
-      const kw = groupMatch[1]!.toLowerCase() as 'group' | 'subgraph';
+      const kw = groupMatch[1]!.toLowerCase() as 'group' | 'subgraph' | 'lane';
+      if (kw === 'lane') {
+        layoutMode = 'swimlane';
+      }
       const parsedGrp = parseGroupHeader(groupMatch[2]!, kw, groupIds, lineNum);
       if (groupIds.has(parsedGrp.id)) {
         throw new FlowDslError(`Duplicate group id "${parsedGrp.id}".`, lineNum, 1, 'DUPLICATE_ID');
@@ -1016,6 +1076,7 @@ export function parseFlowDsl(
   const config: FlowGraphConfig = {
     schemaVersion: 1,
     direction,
+    ...(layoutMode ? { layoutMode } : {}),
     nodes: rawNodes,
     edges,
     ...(groups.length > 0 ? { groups } : {}),
@@ -1036,6 +1097,7 @@ export function parseFlowDsl(
     config.edges,
     {
       direction,
+      ...(layoutMode ? { layoutMode } : {}),
       ...options.layoutOptions,
     },
     groups

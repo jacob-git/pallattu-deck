@@ -2124,6 +2124,9 @@
             <button type="button" class="sidebar-item" data-tab-jump="flow" data-scroll-target="standalone-flow-class">Class Diagram</button>
             <button type="button" class="sidebar-item" data-tab-jump="flow" data-scroll-target="standalone-flow-architecture">System Architecture</button>
             <button type="button" class="sidebar-item" data-tab-jump="flow" data-scroll-target="standalone-flow-mindmap">Mindmap Tree</button>
+            <button type="button" class="sidebar-item" data-tab-jump="flow" data-scroll-target="standalone-flow-sequence">Sequence Diagram</button>
+            <button type="button" class="sidebar-item" data-tab-jump="flow" data-scroll-target="standalone-flow-swimlane">Swimlane Process</button>
+            <button type="button" class="sidebar-item" data-tab-jump="flow" data-scroll-target="standalone-flow-orgchart">Org Chart</button>
             <button type="button" class="sidebar-item" data-tab-jump="flow" data-scroll-target="standalone-flow-wc">&lt;pallattu-flow&gt; Element</button>
 
             <div class="sidebar-heading" style="margin-top:12px;"><span>Documentation</span><code>Flow API</code></div>
@@ -2131,6 +2134,7 @@
             <button type="button" class="sidebar-item" data-doc="flow-shapes-edges-api">Diagram Shapes &amp; Edge Markers</button>
             <button type="button" class="sidebar-item" data-doc="flow-layout-routing-api">Auto-Layout &amp; Routing</button>
             <button type="button" class="sidebar-item" data-doc="flow-dsl-api">Flow DSL (@pallattu/flow/dsl)</button>
+            <button type="button" class="sidebar-item" data-doc="flow-sequence-swimlane-api">Sequence, Swimlanes &amp; Fullscreen</button>
             <button type="button" class="sidebar-item" data-doc="flow-ui-wc-api">Canvas &amp; Web Component</button>
 
             <div class="sidebar-heading" style="margin-top:12px;"><span>Frameworks</span><code>Adapters</code></div>
@@ -2810,12 +2814,12 @@
                 <span class="hero-eyebrow">Zero Runtime Dependencies · @pallattu/flow</span>
                 <h1>Visual Node &amp; Flow Canvas</h1>
                 <p>
-                  Build interactive node editors, ETL pipelines, state machines, ER schemas, UML class diagrams, system architectures, and mindmaps with 9 node shapes, typed port compatibility, group-aware hierarchical auto-layout, and optional two-way text parsing via <code>@pallattu/flow/dsl</code>.
+                  Build interactive node editors, ETL pipelines, state machines, ER schemas, UML class diagrams, system architectures, mindmaps, sequence diagrams, swimlane processes, and org charts with 9 node shapes, fullscreen canvas mode, typed port compatibility, group and lane auto-layout, and optional two-way text parsing via <code>@pallattu/flow/dsl</code>.
                 </p>
                 <div class="hero-frameworks">
-                  <span class="hero-fw-badge">@pallattu/flow (27.9 kB gzip)</span>
-                  <span class="hero-fw-badge">@pallattu/flow/dsl (12.4 kB gzip)</span>
-                  <span class="hero-fw-badge">9 Shapes, Class &amp; ER</span>
+                  <span class="hero-fw-badge">@pallattu/flow (34.0 kB gzip)</span>
+                  <span class="hero-fw-badge">@pallattu/flow/dsl (16.2 kB gzip)</span>
+                  <span class="hero-fw-badge">Sequence, Swimlane &amp; Org</span>
                   <span class="hero-fw-badge">&lt;pallattu-flow&gt;</span>
                 </div>
                 <div class="hero-ctas">
@@ -2827,11 +2831,11 @@
               </div>
               <div class="hero-metrics">
                 <div class="metric-chip">
-                  <div class="metric-val">27.9 kB</div>
+                  <div class="metric-val">34.0 kB</div>
                   <div class="metric-lbl">Core ESM gzipped</div>
                 </div>
                 <div class="metric-chip">
-                  <div class="metric-val">12.4 kB</div>
+                  <div class="metric-val">16.2 kB</div>
                   <div class="metric-lbl">Optional /dsl subpath</div>
                 </div>
                 <div class="metric-chip">
@@ -4531,6 +4535,48 @@ const table = new PallattuTable(document.querySelector('#table')!, {
             </div>
           </div>
           <div id="standalone-flow-mindmap"></div>
+        </div>
+
+        <div class="demo-card" style="margin-bottom:16px;">
+          <div class="demo-card-header">
+            <div>
+              <h2>Sequence Diagram</h2>
+              <p class="demo-card-subtitle">Participant lifelines, activation bars, sync/async/reply arrows, combined frames (alt/par), and notes editable in Flow DSL or JSON.</p>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="demo-btn" data-doc="flow-sequence-swimlane-api">Sequence &amp; Fullscreen Docs →</button>
+              <span class="badge">Flow DSL | JSON</span>
+            </div>
+          </div>
+          <div id="standalone-flow-sequence"></div>
+        </div>
+
+        <div class="demo-card" style="margin-bottom:16px;">
+          <div class="demo-card-header">
+            <div>
+              <h2>Swimlane Process</h2>
+              <p class="demo-card-subtitle">Cross-functional process lanes with aligned band headers and multi-stage transitions editable in Flow DSL or JSON.</p>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="demo-btn" data-doc="flow-sequence-swimlane-api">Swimlane Docs →</button>
+              <span class="badge">Flow DSL | JSON</span>
+            </div>
+          </div>
+          <div id="standalone-flow-swimlane"></div>
+        </div>
+
+        <div class="demo-card" style="margin-bottom:16px;">
+          <div class="demo-card-header">
+            <div>
+              <h2>Org Chart</h2>
+              <p class="demo-card-subtitle">Top-to-bottom organizational reporting tree with role subtitles and orthogonal connectors editable in Flow DSL or JSON.</p>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="demo-btn" data-doc="flow-sequence-swimlane-api">Org Chart Docs →</button>
+              <span class="badge">Flow DSL | JSON</span>
+            </div>
+          </div>
+          <div id="standalone-flow-orgchart"></div>
         </div>
 
         <div class="demo-card">

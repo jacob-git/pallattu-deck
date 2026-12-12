@@ -545,12 +545,67 @@ test.describe('Standalone PallattuFlow E2E & WCAG 2.2 AA (@pallattu/flow)', () =
     await mindCard.locator('#btn-flow-tab-json-mindmap').click();
     expect(await mindCard.locator('#flow-dsl-input-mindmap').inputValue()).toContain('"schemaVersion": 1');
 
-    // 8. Split Flow API documentation sidebar entries
+    // 8. Dedicated Sequence Diagram page + Fullscreen toggle & Escape exit + dark contrast
+    await page.goto('http://127.0.0.1:4173/#example/standalone-flow-sequence');
+    const seqCard = page.locator('#standalone-flow-sequence');
+    const seqRoot = seqCard.locator('#flow-dsl-canvas-sequence .pf-root');
+    await seqRoot.waitFor();
+    await expect(seqCard.locator('[data-seq-participant]')).toHaveCount(4);
+    await expect(seqCard.locator('[data-seq-activation]')).toHaveCount(3);
+    await expect(seqCard.locator('[data-seq-frame]')).toHaveCount(2);
+    await expect(seqCard.locator('[data-seq-note]')).toHaveCount(1);
+    await expect(seqCard.locator('[data-seq-message]')).toHaveCount(8);
+    await expect(seqCard.locator('#flow-dsl-status-sequence')).toContainText('4 participants, 8 messages');
+
+    const seqTextFill = await seqCard
+      .locator('[data-seq-participant="gateway"] text')
+      .last()
+      .evaluate((el) => getComputedStyle(el).fill);
+    expect(seqTextFill).not.toBe('rgb(15, 23, 42)');
+
+    const fsBtn = seqRoot.locator('button[data-action="toggle-fullscreen"]');
+    await expect(fsBtn).toHaveAttribute('aria-pressed', 'false');
+    await fsBtn.click();
+    await expect(seqRoot).toHaveAttribute('data-fullscreen', 'true');
+    await expect(fsBtn).toHaveAttribute('aria-pressed', 'true');
+    await expect(seqRoot.locator('[aria-live="polite"]')).toContainText('Entered fullscreen mode');
+    const fsBox = await seqRoot.boundingBox();
+    const viewport = page.viewportSize()!;
+    expect(fsBox!.width).toBeGreaterThan(viewport.width * 0.9);
+    expect(fsBox!.height).toBeGreaterThan(viewport.height * 0.85);
+    await page.keyboard.press('Escape');
+    await expect(seqRoot).toHaveAttribute('data-fullscreen', 'false');
+    await expect(fsBtn).toHaveAttribute('aria-pressed', 'false');
+
+    await seqCard.locator('#btn-flow-tab-json-sequence').click();
+    expect(await seqCard.locator('#flow-dsl-input-sequence').inputValue()).toContain('"sequence"');
+
+    // 9. Dedicated Swimlane Process page
+    await page.goto('http://127.0.0.1:4173/#example/standalone-flow-swimlane');
+    const swimCard = page.locator('#standalone-flow-swimlane');
+    await swimCard.locator('#flow-dsl-canvas-swimlane .pf-root').waitFor();
+    await expect(swimCard.locator('.pf-group[data-lane="true"]')).toHaveCount(3);
+    await expectContrastAtLeast(swimCard.locator('.pf-group[data-lane="true"] .pf-group-label').first(), 4.5);
+    await swimCard.locator('#btn-flow-tab-json-swimlane').click();
+    expect(await swimCard.locator('#flow-dsl-input-swimlane').inputValue()).toContain('"layoutMode": "swimlane"');
+
+    // 10. Dedicated Org Chart page
+    await page.goto('http://127.0.0.1:4173/#example/standalone-flow-orgchart');
+    const orgCard = page.locator('#standalone-flow-orgchart');
+    await orgCard.locator('#flow-dsl-canvas-orgchart .pf-root').waitFor();
+    await expect(orgCard.locator('.pf-node')).toHaveCount(7);
+    await expect(orgCard.locator('.pf-node-subtitle')).toHaveCount(7);
+    await orgCard.locator('#btn-flow-tab-json-orgchart').click();
+    expect(await orgCard.locator('#flow-dsl-input-orgchart').inputValue()).toContain('"direction": "TB"');
+
+    // 11. Split Flow API documentation sidebar entries
     const flowSidebar = page.locator('.sidebar-product-panel[data-sidebar-product="flow"]');
     await flowSidebar.locator('button[data-doc="flow-shapes-edges-api"]').click();
     await expect(page.locator('#docs-content-root h2')).toHaveText('Diagram Shapes & Edge Markers');
     await flowSidebar.locator('button[data-doc="flow-dsl-api"]').click();
     await expect(page.locator('#docs-content-root')).toContainText('Two-Way Text & Visual Diagram Authoring');
+    await flowSidebar.locator('button[data-doc="flow-sequence-swimlane-api"]').click();
+    await expect(page.locator('#docs-content-root')).toContainText('Fullscreen Canvas Mode');
 
     expect(consoleErrors).toEqual([]);
     expect(pageErrors).toEqual([]);

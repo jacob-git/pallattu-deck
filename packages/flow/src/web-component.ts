@@ -19,6 +19,7 @@ export interface PallattuFlowElementAttributes {
   'show-grid'?: boolean | string;
   'show-minimap'?: boolean | string;
   'show-toolbar'?: boolean | string;
+  'show-fullscreen'?: boolean | string;
   options?: string;
 }
 
@@ -62,6 +63,7 @@ export class PallattuFlowElement extends BaseElement {
     'show-grid',
     'show-minimap',
     'show-toolbar',
+    'show-fullscreen',
     'options',
   ];
 
@@ -212,6 +214,7 @@ export class PallattuFlowElement extends BaseElement {
     const showGrid = parseBoolAttr(this.readAttr('show-grid'));
     const showMinimap = parseBoolAttr(this.readAttr('show-minimap'));
     const showToolbar = parseBoolAttr(this.readAttr('show-toolbar'));
+    const showFullscreen = parseBoolAttr(this.readAttr('show-fullscreen'));
 
     const userOnChange = base.onChange;
     const userOnSelect = base.onSelect;
@@ -232,6 +235,7 @@ export class PallattuFlowElement extends BaseElement {
       ...(showGrid !== undefined ? { showGrid } : {}),
       ...(showMinimap !== undefined ? { showMinimap } : {}),
       ...(showToolbar !== undefined ? { showToolbar } : {}),
+      ...(showFullscreen !== undefined ? { showFullscreen } : {}),
       onChange: (event: FlowChangeEvent) => {
         userOnChange?.(event);
         this.emitCustomEvent('pf-change', event);

@@ -4,6 +4,8 @@ export type FlowPortSide = 'left' | 'right' | 'top' | 'bottom';
 
 export type FlowLayoutDirection = 'LR' | 'RL' | 'TB' | 'BT';
 
+export type FlowLayoutMode = 'hierarchical' | 'swimlane';
+
 export type FlowEdgeRouting = 'bezier' | 'orthogonal' | 'straight';
 
 export type FlowNodeShape =
@@ -110,14 +112,75 @@ export interface FlowEdge {
   data?: Record<string, unknown>;
 }
 
+export type FlowSequenceParticipantKind =
+  | 'participant'
+  | 'actor'
+  | 'database'
+  | 'queue'
+  | 'service';
+
+export interface FlowSequenceParticipant {
+  id: string;
+  label: string;
+  kind?: FlowSequenceParticipantKind;
+  color?: string;
+}
+
+export type FlowSequenceArrowStyle = 'sync' | 'async' | 'reply' | 'replyAsync';
+
+export interface FlowSequenceMessage {
+  id: string;
+  from: string;
+  to: string;
+  label: string;
+  style?: FlowSequenceArrowStyle;
+  activateTarget?: boolean;
+  deactivateSource?: boolean;
+}
+
+export type FlowSequenceFrameKind = 'alt' | 'opt' | 'loop' | 'par' | 'critical';
+
+export interface FlowSequenceFrameDivider {
+  beforeMessageIndex: number;
+  label?: string;
+}
+
+export interface FlowSequenceFrame {
+  id: string;
+  kind: FlowSequenceFrameKind;
+  label?: string;
+  startMessageIndex: number;
+  endMessageIndex: number;
+  dividers?: FlowSequenceFrameDivider[];
+}
+
+export type FlowSequenceNotePlacement = 'left' | 'right' | 'over';
+
+export interface FlowSequenceNote {
+  id: string;
+  placement: FlowSequenceNotePlacement;
+  participants: string[];
+  text: string;
+  afterMessageIndex: number;
+}
+
+export interface FlowSequenceDiagram {
+  participants: FlowSequenceParticipant[];
+  messages: FlowSequenceMessage[];
+  frames?: FlowSequenceFrame[];
+  notes?: FlowSequenceNote[];
+}
+
 export interface FlowGraphConfig {
   schemaVersion: 1;
   id?: string;
   title?: string;
   direction?: FlowLayoutDirection;
+  layoutMode?: FlowLayoutMode;
   nodes: FlowNode[];
   edges: FlowEdge[];
   groups?: FlowGroup[];
+  sequence?: FlowSequenceDiagram;
 }
 
 export interface FlowValidationIssue {
@@ -170,6 +233,7 @@ export interface FlowRoutedEdge {
 
 export interface FlowAutoLayoutOptions {
   direction?: FlowLayoutDirection;
+  layoutMode?: FlowLayoutMode;
   rankGap?: number;
   nodeGap?: number;
   originX?: number;

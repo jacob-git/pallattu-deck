@@ -139,6 +139,12 @@ export function parseFlowConfig(raw: string | unknown): FlowGraphConfig {
     ]);
   }
 
+  if (parsed.sequence !== undefined && !isPlainRecord(parsed.sequence)) {
+    throw new FlowConfigError('Flow config "sequence" must be an object when provided.', [
+      { path: 'sequence', code: 'INVALID_TYPE', message: 'Expected a sequence diagram object.' },
+    ]);
+  }
+
   const candidate = parsed as unknown as FlowGraphConfig;
   const validation = validateFlowGraph(candidate);
   if (!validation.valid) {

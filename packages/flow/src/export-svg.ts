@@ -1,5 +1,6 @@
 import { DEFAULT_NODE_HEIGHT, DEFAULT_NODE_WIDTH, computeGraphBounds, computeGroupBounds } from './layout.js';
 import { resolvePortAnchor, routeAllFlowEdges } from './routing.js';
+import { buildSequenceSvgMarkup } from './sequence.js';
 import {
   buildEdgeMarkerSvgDefs,
   buildNodeShapeSvgElements,
@@ -13,9 +14,11 @@ import type {
   FlowEdgeMarker,
   FlowGroup,
   FlowLayoutDirection,
+  FlowLayoutMode,
   FlowNode,
   FlowNodeShape,
   FlowPortSide,
+  FlowSequenceDiagram,
 } from './types.js';
 import type { FlowTheme } from './ui-types.js';
 
@@ -43,15 +46,29 @@ function defaultSide(direction: FlowLayoutDirection, dir: 'in' | 'out'): FlowPor
 }
 
 export function buildFlowSvgMarkup(
-  graph: { nodes: readonly FlowNode[]; edges: readonly FlowEdge[]; groups?: readonly FlowGroup[] },
+  graph: {
+    nodes: readonly FlowNode[];
+    edges: readonly FlowEdge[];
+    groups?: readonly FlowGroup[];
+    layoutMode?: FlowLayoutMode;
+    sequence?: FlowSequenceDiagram;
+  },
   options: BuildFlowSvgOptions = {}
 ): string {
   const theme: FlowTheme = options.theme ?? 'light';
   const direction: FlowLayoutDirection = options.direction ?? 'LR';
+  if (graph.sequence) {
+    return buildSequenceSvgMarkup(graph.sequence, {
+      theme,
+      padding: options.padding,
+      title: options.title,
+    });
+  }
   const padding = Math.max(16, options.padding ?? 32);
   const groups = graph.groups ?? [];
+  const layoutOpts = { layoutMode: graph.layoutMode, direction };
 
-  const bounds = computeGraphBounds(graph.nodes, groups, DEFAULT_NODE_WIDTH, DEFAULT_NODE_HEIGHT);
+  const bounds = computeGraphBounds(graph.nodes, groups, DEFAULT_NODE_WIDTH, DEFAULT_NODE_HEIGHT, layoutOpts);
   const minX = bounds.x - padding;
   const minY = bounds.y - padding;
   const width = Math.max(240, bounds.width + padding * 2);
@@ -103,11 +120,13 @@ export function buildFlowSvgMarkup(
   parts.push(`<defs>${buildEdgeMarkerSvgDefs('pf-marker-', colors.edge, colors.bg, usedMarkers)}</defs>`);
   parts.push(`<rect x="${minX}" y="${minY}" width="${width}" height="${height}" fill="${colors.bg}"/>`);
 
-  const groupBounds = computeGroupBounds(graph.nodes, groups, DEFAULT_NODE_WIDTH, DEFAULT_NODE_HEIGHT);
+  const groupBounds = computeGroupBounds(graph.nodes, groups, DEFAULT_NODE_WIDTH, DEFAULT_NODE_HEIGHT, layoutOpts);
+  const isSwimlane = graph.layoutMode === 'swimlane';
   for (const gb of groupBounds) {
+    const dash = isSwimlane ? '' : ' stroke-dasharray="6 4"';
     parts.push(
-      `<g data-group-id="${escapeXml(gb.groupId)}">` +
-        `<rect x="${gb.x}" y="${gb.y}" width="${gb.width}" height="${gb.height}" rx="10" fill="${colors.groupBg}" stroke="${colors.groupBorder}" stroke-dasharray="6 4"/>` +
+      `<g data-group-id="${escapeXml(gb.groupId)}"${isSwimlane ? ' data-lane="true"' : ''}>` +
+        `<rect x="${gb.x}" y="${gb.y}" width="${gb.width}" height="${gb.height}" rx="10" fill="${colors.groupBg}" stroke="${colors.groupBorder}"${dash}/>` +
         `<text x="${gb.x + 12}" y="${gb.y + 18}" fill="${colors.textMuted}" font-family="system-ui, sans-serif" font-size="11" font-weight="600">${escapeXml(gb.label)}</text>` +
         `</g>`
     );

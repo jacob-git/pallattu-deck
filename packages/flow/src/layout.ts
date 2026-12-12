@@ -9,6 +9,8 @@ import type {
   FlowEdge,
   FlowGroup,
   FlowGroupBounds,
+  FlowLayoutDirection,
+  FlowLayoutMode,
   FlowNode,
   FlowRect,
 } from './types.js';
@@ -270,13 +272,33 @@ export function computeGroupBounds(
   nodes: readonly FlowNode[],
   groups: readonly FlowGroup[] = [],
   defaultWidth = DEFAULT_NODE_WIDTH,
-  defaultHeight = DEFAULT_NODE_HEIGHT
+  defaultHeight = DEFAULT_NODE_HEIGHT,
+  layoutOptions?: { layoutMode?: FlowLayoutMode; direction?: FlowLayoutDirection }
 ): FlowGroupBounds[] {
   const out: FlowGroupBounds[] = [];
+  let globalMinX = Number.POSITIVE_INFINITY;
+  let globalMinY = Number.POSITIVE_INFINITY;
+  let globalMaxX = Number.NEGATIVE_INFINITY;
+  let globalMaxY = Number.NEGATIVE_INFINITY;
+
+  if (layoutOptions?.layoutMode === 'swimlane' && nodes.length > 0) {
+    for (const node of nodes) {
+      const { width: w, height: h } = resolveNodeSize(node, defaultWidth, defaultHeight);
+      if (node.x < globalMinX) globalMinX = node.x;
+      if (node.y < globalMinY) globalMinY = node.y;
+      if (node.x + w > globalMaxX) globalMaxX = node.x + w;
+      if (node.y + h > globalMaxY) globalMaxY = node.y + h;
+    }
+  }
+
+  const horizontal =
+    (layoutOptions?.direction ?? 'LR') === 'LR' || (layoutOptions?.direction ?? 'LR') === 'RL';
+  const isSwimlane = layoutOptions?.layoutMode === 'swimlane' && Number.isFinite(globalMinX);
+
   for (const group of groups) {
     const members = nodes.filter((n) => n.groupId === group.id);
     if (members.length === 0) continue;
-    const pad = group.padding ?? 24;
+    const pad = group.padding ?? (isSwimlane ? 28 : 24);
     let minX = Number.POSITIVE_INFINITY;
     let minY = Number.POSITIVE_INFINITY;
     let maxX = Number.NEGATIVE_INFINITY;
@@ -290,13 +312,18 @@ export function computeGroupBounds(
       if (node.y + h > maxY) maxY = node.y + h;
     }
 
+    const boxMinX = isSwimlane && horizontal ? globalMinX - pad : minX - pad;
+    const boxMaxX = isSwimlane && horizontal ? globalMaxX + pad : maxX + pad;
+    const boxMinY = isSwimlane && !horizontal ? globalMinY - pad : minY - pad;
+    const boxMaxY = isSwimlane && !horizontal ? globalMaxY + pad : maxY + pad;
+
     out.push({
       groupId: group.id,
       label: group.label,
-      x: minX - pad,
-      y: minY - pad,
-      width: maxX - minX + pad * 2,
-      height: maxY - minY + pad * 2,
+      x: boxMinX,
+      y: boxMinY,
+      width: boxMaxX - boxMinX,
+      height: boxMaxY - boxMinY,
       nodeIds: members.map((m) => m.id),
     });
   }
@@ -307,7 +334,8 @@ export function computeGraphBounds(
   nodes: readonly FlowNode[],
   groups: readonly FlowGroup[] = [],
   defaultWidth = DEFAULT_NODE_WIDTH,
-  defaultHeight = DEFAULT_NODE_HEIGHT
+  defaultHeight = DEFAULT_NODE_HEIGHT,
+  layoutOptions?: { layoutMode?: FlowLayoutMode; direction?: FlowLayoutDirection }
 ): FlowRect {
   if (nodes.length === 0) return { x: 0, y: 0, width: 0, height: 0 };
 
@@ -324,7 +352,7 @@ export function computeGraphBounds(
     if (node.y + h > maxY) maxY = node.y + h;
   }
 
-  for (const gb of computeGroupBounds(nodes, groups, defaultWidth, defaultHeight)) {
+  for (const gb of computeGroupBounds(nodes, groups, defaultWidth, defaultHeight, layoutOptions)) {
     if (gb.x < minX) minX = gb.x;
     if (gb.y < minY) minY = gb.y;
     if (gb.x + gb.width > maxX) maxX = gb.x + gb.width;
@@ -380,17 +408,6 @@ export function autoLayoutFlowGraph(
   const reversedAxis = direction === 'RL' || direction === 'BT';
   const nodeMap = new Map(nodes.map((n) => [n.id, n]));
 
-  if (respectGroups && groups.length > 0) {
-    layers = layers.map((layer) => clusterLayerByGroup(layer, nodeMap));
-  }
-
-  const gapBetween = (prevId: string | undefined, currId: string | undefined): number => {
-    if (!respectGroups || groups.length === 0 || !prevId || !currId) return nodeGap;
-    const prevGroup = nodeMap.get(prevId)?.groupId ?? '';
-    const currGroup = nodeMap.get(currId)?.groupId ?? '';
-    return prevGroup !== currGroup ? groupGap : nodeGap;
-  };
-
   const rankBreadths = layers.map((layer) => {
     let maxSpan = 0;
     for (const id of layer) {
@@ -402,6 +419,98 @@ export function autoLayoutFlowGraph(
     }
     return maxSpan;
   });
+
+  if (options.layoutMode === 'swimlane' && groups.length > 0) {
+    const orderedRankIndices = reversedAxis
+      ? Array.from({ length: layers.length }, (_, idx) => layers.length - 1 - idx)
+      : Array.from({ length: layers.length }, (_, idx) => idx);
+
+    const rankMajorOrigin = new Map<number, number>();
+    let majorCursor = horizontal ? originX : originY;
+    for (const r of orderedRankIndices) {
+      rankMajorOrigin.set(r, majorCursor);
+      majorCursor += (rankBreadths[r] ?? defaultWidth) + rankGap;
+    }
+
+    const validGroupIds = new Set(groups.map((g) => g.id));
+    const laneIds: string[] = groups
+      .filter((g) => nodes.some((n) => n.groupId === g.id))
+      .map((g) => g.id);
+    if (nodes.some((n) => !n.groupId || !validGroupIds.has(n.groupId))) {
+      laneIds.push('__ungrouped__');
+    }
+
+    const positionedById = new Map<string, FlowNode>();
+    let laneCursor = horizontal ? originY : originX;
+    const laneGap = Math.max(48, groupGap + 12);
+
+    for (const laneId of laneIds) {
+      const laneNodes = nodes.filter((n) =>
+        laneId === '__ungrouped__' ? !n.groupId || !validGroupIds.has(n.groupId) : n.groupId === laneId
+      );
+      if (laneNodes.length === 0) continue;
+
+      const byRank = new Map<number, FlowNode[]>();
+      let maxLaneMinor = 0;
+      for (const n of laneNodes) {
+        const r = ranks.get(n.id) ?? 0;
+        const arr = byRank.get(r) ?? [];
+        arr.push(n);
+        byRank.set(r, arr);
+      }
+      for (const arr of byRank.values()) {
+        let span = 0;
+        for (let i = 0; i < arr.length; i++) {
+          const s = resolveNodeSize(arr[i]!, defaultWidth, defaultHeight);
+          span += horizontal ? s.height : s.width;
+          if (i > 0) span += nodeGap;
+        }
+        if (span > maxLaneMinor) maxLaneMinor = span;
+      }
+
+      for (const [r, arr] of byRank.entries()) {
+        const majorStart = rankMajorOrigin.get(r) ?? (horizontal ? originX : originY);
+        const breadth = rankBreadths[r] ?? defaultWidth;
+        let stackSpan = 0;
+        for (let i = 0; i < arr.length; i++) {
+          const s = resolveNodeSize(arr[i]!, defaultWidth, defaultHeight);
+          stackSpan += horizontal ? s.height : s.width;
+          if (i > 0) stackSpan += nodeGap;
+        }
+        let minorCursor = laneCursor + (maxLaneMinor - stackSpan) / 2;
+        for (const n of arr) {
+          const { width: w, height: h } = resolveNodeSize(n, defaultWidth, defaultHeight);
+          const x = horizontal ? majorStart + (breadth - w) / 2 : minorCursor;
+          const y = horizontal ? minorCursor : majorStart + (breadth - h) / 2;
+          positionedById.set(n.id, { ...n, x, y });
+          minorCursor += (horizontal ? h : w) + nodeGap;
+        }
+      }
+
+      laneCursor += maxLaneMinor + laneGap;
+    }
+
+    const positionedNodes = nodes.map((n) => positionedById.get(n.id) ?? { ...n });
+    const layoutMeta = { layoutMode: 'swimlane' as const, direction };
+    return {
+      nodes: positionedNodes,
+      layers,
+      reversedEdgeIds,
+      bounds: computeGraphBounds(positionedNodes, groups, defaultWidth, defaultHeight, layoutMeta),
+      groupBounds: computeGroupBounds(positionedNodes, groups, defaultWidth, defaultHeight, layoutMeta),
+    };
+  }
+
+  if (respectGroups && groups.length > 0) {
+    layers = layers.map((layer) => clusterLayerByGroup(layer, nodeMap));
+  }
+
+  const gapBetween = (prevId: string | undefined, currId: string | undefined): number => {
+    if (!respectGroups || groups.length === 0 || !prevId || !currId) return nodeGap;
+    const prevGroup = nodeMap.get(prevId)?.groupId ?? '';
+    const currGroup = nodeMap.get(currId)?.groupId ?? '';
+    return prevGroup !== currGroup ? groupGap : nodeGap;
+  };
 
   const layerMinorSpans = layers.map((layer) => {
     let total = 0;

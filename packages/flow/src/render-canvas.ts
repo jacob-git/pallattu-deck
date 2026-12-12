@@ -5,6 +5,7 @@ import {
   computeGroupBounds,
 } from './layout.js';
 import { resolvePortAnchor, routeAllFlowEdges } from './routing.js';
+import { layoutSequenceDiagram } from './sequence.js';
 import {
   FLOW_EDGE_MARKER_TYPES,
   getEdgeMarkerSpec,
@@ -17,11 +18,13 @@ import type {
   FlowEdge,
   FlowGroup,
   FlowLayoutDirection,
+  FlowLayoutMode,
   FlowNode,
   FlowNodeShape,
   FlowPoint,
   FlowPortSide,
   FlowRect,
+  FlowSequenceDiagram,
 } from './types.js';
 import type {
   FlowAlignmentGuide,
@@ -49,6 +52,8 @@ export interface FlowRenderContext {
   nodes: readonly FlowNode[];
   edges: readonly FlowEdge[];
   groups: readonly FlowGroup[];
+  sequence?: FlowSequenceDiagram;
+  layoutMode?: FlowLayoutMode;
   direction: FlowLayoutDirection;
   theme: FlowTheme;
   dir: FlowTextDirection;
@@ -57,6 +62,8 @@ export interface FlowRenderContext {
   gridSize: number;
   showMinimap: boolean;
   showToolbar: boolean;
+  showFullscreen: boolean;
+  fullscreen: boolean;
   viewport: FlowViewport;
   viewportSize: { width: number; height: number };
   selectedNodeIds: ReadonlySet<string>;
@@ -329,10 +336,38 @@ function renderToolbar(doc: Document, dom: FlowDomHandles, ctx: FlowRenderContex
 
   const rightGroup = doc.createElement('div');
   rightGroup.className = 'pf-toolbar-group';
-  addButton(rightGroup, 'auto-layout', ctx.messages.autoLayout, !ctx.editable);
-  addButton(rightGroup, 'undo', ctx.messages.undo, !ctx.editable || !ctx.canUndo);
-  addButton(rightGroup, 'redo', ctx.messages.redo, !ctx.editable || !ctx.canRedo);
+  const isSeq = Boolean(ctx.sequence);
+  addButton(rightGroup, 'auto-layout', ctx.messages.autoLayout, !ctx.editable || isSeq);
+  addButton(rightGroup, 'undo', ctx.messages.undo, !ctx.editable || isSeq || !ctx.canUndo);
+  addButton(rightGroup, 'redo', ctx.messages.redo, !ctx.editable || isSeq || !ctx.canRedo);
   addButton(rightGroup, 'export-svg', ctx.messages.exportSvg);
+
+  if (ctx.showFullscreen) {
+    const fsBtn = doc.createElement('button');
+    fsBtn.type = 'button';
+    fsBtn.className = 'pf-btn pf-btn-icon';
+    fsBtn.dataset.action = 'toggle-fullscreen';
+    fsBtn.dataset.pfFocusKey = 'toolbar:toggle-fullscreen';
+    const fsLabel = ctx.fullscreen ? ctx.messages.exitFullscreen : ctx.messages.enterFullscreen;
+    fsBtn.setAttribute('aria-pressed', ctx.fullscreen ? 'true' : 'false');
+    fsBtn.setAttribute('aria-label', fsLabel);
+    fsBtn.title = fsLabel;
+    const iconSvg = createSvgEl(doc, 'svg', {
+      viewBox: '0 0 14 14',
+      fill: 'none',
+      stroke: 'currentColor',
+      'stroke-width': '1.6',
+      'stroke-linecap': 'round',
+      'stroke-linejoin': 'round',
+      'aria-hidden': 'true',
+    });
+    const d = ctx.fullscreen
+      ? 'M 5 2 L 5 5 L 2 5 M 9 2 L 9 5 L 12 5 M 9 12 L 9 9 L 12 9 M 5 12 L 5 9 L 2 9'
+      : 'M 2 5 L 2 2 L 5 2 M 9 2 L 12 2 L 12 5 M 12 9 L 12 12 L 9 12 M 5 12 L 2 12 L 2 9';
+    iconSvg.appendChild(createSvgEl(doc, 'path', { d }));
+    fsBtn.appendChild(iconSvg);
+    rightGroup.appendChild(fsBtn);
+  }
 
   dom.toolbar.appendChild(leftGroup);
   dom.toolbar.appendChild(rightGroup);
@@ -345,7 +380,13 @@ function renderMinimap(doc: Document, dom: FlowDomHandles, ctx: FlowRenderContex
   dom.minimap.setAttribute('role', 'region');
   dom.minimap.setAttribute('aria-label', ctx.messages.minimapLabel);
 
-  const bounds = computeGraphBounds(ctx.nodes, ctx.groups, DEFAULT_NODE_WIDTH, DEFAULT_NODE_HEIGHT);
+  const seqLayout = ctx.sequence ? layoutSequenceDiagram(ctx.sequence) : null;
+  const bounds = seqLayout
+    ? seqLayout.bounds
+    : computeGraphBounds(ctx.nodes, ctx.groups, DEFAULT_NODE_WIDTH, DEFAULT_NODE_HEIGHT, {
+        layoutMode: ctx.layoutMode,
+        direction: ctx.direction,
+      });
   const pad = 40;
   const minX = bounds.x - pad;
   const minY = bounds.y - pad;
@@ -362,19 +403,35 @@ function renderMinimap(doc: Document, dom: FlowDomHandles, ctx: FlowRenderContex
     preserveAspectRatio: 'xMidYMid meet',
   });
 
-  for (const node of ctx.nodes) {
-    const { width: nw, height: nh } = resolveNodeSize(node, DEFAULT_NODE_WIDTH, DEFAULT_NODE_HEIGHT);
-    svg.appendChild(
-      createSvgEl(doc, 'rect', {
-        class: 'pf-minimap-node',
-        x: node.x,
-        y: node.y,
-        width: nw,
-        height: nh,
-        rx: 4,
-        'data-selected': ctx.selectedNodeIds.has(node.id) ? 'true' : 'false',
-      })
-    );
+  if (seqLayout) {
+    for (const pl of seqLayout.participants) {
+      svg.appendChild(
+        createSvgEl(doc, 'rect', {
+          class: 'pf-minimap-node',
+          x: pl.topBox.x,
+          y: pl.topBox.y,
+          width: pl.topBox.width,
+          height: pl.topBox.height,
+          rx: 4,
+          'data-selected': 'false',
+        })
+      );
+    }
+  } else {
+    for (const node of ctx.nodes) {
+      const { width: nw, height: nh } = resolveNodeSize(node, DEFAULT_NODE_WIDTH, DEFAULT_NODE_HEIGHT);
+      svg.appendChild(
+        createSvgEl(doc, 'rect', {
+          class: 'pf-minimap-node',
+          x: node.x,
+          y: node.y,
+          width: nw,
+          height: nh,
+          rx: 4,
+          'data-selected': ctx.selectedNodeIds.has(node.id) ? 'true' : 'false',
+        })
+      );
+    }
   }
 
   const vpW = Math.max(40, ctx.viewportSize.width) / Math.max(0.1, ctx.viewport.zoom);
@@ -400,6 +457,7 @@ export function renderFlowCanvas(dom: FlowDomHandles, ctx: FlowRenderContext): v
   const focusKey = captureFocusKey(dom.root);
 
   dom.root.dataset.theme = ctx.theme;
+  dom.root.dataset.fullscreen = ctx.fullscreen ? 'true' : 'false';
   dom.root.dir = ctx.dir;
   dom.viewport.setAttribute('aria-label', ctx.messages.canvasRegion);
   dom.viewport.dataset.pfGrid = ctx.showGrid ? 'true' : 'false';
@@ -413,11 +471,19 @@ export function renderFlowCanvas(dom: FlowDomHandles, ctx: FlowRenderContext): v
 
   // Groups
   dom.groupsLayer.replaceChildren();
-  const groupBounds = computeGroupBounds(ctx.nodes, ctx.groups, DEFAULT_NODE_WIDTH, DEFAULT_NODE_HEIGHT);
+  const groupBounds = ctx.sequence
+    ? []
+    : computeGroupBounds(ctx.nodes, ctx.groups, DEFAULT_NODE_WIDTH, DEFAULT_NODE_HEIGHT, {
+        layoutMode: ctx.layoutMode,
+        direction: ctx.direction,
+      });
   for (const gb of groupBounds) {
     const groupEl = doc.createElement('div');
     groupEl.className = 'pf-group';
     groupEl.dataset.groupId = gb.groupId;
+    if (ctx.layoutMode === 'swimlane') {
+      groupEl.dataset.lane = 'true';
+    }
     groupEl.style.left = `${gb.x}px`;
     groupEl.style.top = `${gb.y}px`;
     groupEl.style.width = `${gb.width}px`;
@@ -492,6 +558,197 @@ export function renderFlowCanvas(dom: FlowDomHandles, ctx: FlowRenderContext): v
     labelEl.textContent = text;
     g.appendChild(labelEl);
   };
+
+  if (ctx.sequence) {
+    dom.nodesLayer.replaceChildren();
+    dom.marqueeEl.hidden = true;
+    const seqLayout = layoutSequenceDiagram(ctx.sequence);
+
+    for (const fr of seqLayout.frames) {
+      const tagW = Math.max(46, fr.kind.length * 8 + 16);
+      const fg = createSvgEl(doc, 'g', { 'data-seq-frame': fr.id });
+      fg.appendChild(
+        createSvgEl(doc, 'rect', {
+          class: 'pf-seq-frame',
+          x: fr.rect.x,
+          y: fr.rect.y,
+          width: fr.rect.width,
+          height: fr.rect.height,
+          rx: 6,
+        })
+      );
+      fg.appendChild(
+        createSvgEl(doc, 'polygon', {
+          class: 'pf-seq-frame-tag',
+          points: `${fr.rect.x},${fr.rect.y} ${fr.rect.x + tagW},${fr.rect.y} ${fr.rect.x + tagW},${fr.rect.y + 15} ${fr.rect.x + tagW - 7},${fr.rect.y + 21} ${fr.rect.x},${fr.rect.y + 21}`,
+        })
+      );
+      const kindEl = createSvgEl(doc, 'text', {
+        class: 'pf-seq-text',
+        x: fr.rect.x + 8,
+        y: fr.rect.y + 14,
+      });
+      kindEl.textContent = fr.kind;
+      fg.appendChild(kindEl);
+      if (fr.label) {
+        const lbl = createSvgEl(doc, 'text', {
+          class: 'pf-seq-muted',
+          x: fr.rect.x + tagW + 10,
+          y: fr.rect.y + 14,
+        });
+        lbl.textContent = `[${fr.label}]`;
+        fg.appendChild(lbl);
+      }
+      for (const div of fr.dividers) {
+        fg.appendChild(
+          createSvgEl(doc, 'line', {
+            class: 'pf-seq-frame-divider',
+            x1: fr.rect.x,
+            y1: div.y,
+            x2: fr.rect.x + fr.rect.width,
+            y2: div.y,
+          })
+        );
+        if (div.label) {
+          const dl = createSvgEl(doc, 'text', {
+            class: 'pf-seq-muted',
+            x: fr.rect.x + 12,
+            y: div.y + 14,
+          });
+          dl.textContent = `[${div.label}]`;
+          fg.appendChild(dl);
+        }
+      }
+      dom.edgesSvg.appendChild(fg);
+    }
+
+    for (const pl of seqLayout.participants) {
+      dom.edgesSvg.appendChild(
+        createSvgEl(doc, 'line', {
+          class: 'pf-seq-lifeline',
+          x1: pl.lifelineX,
+          y1: pl.lifelineTopY,
+          x2: pl.lifelineX,
+          y2: pl.lifelineBottomY,
+        })
+      );
+    }
+
+    for (const act of seqLayout.activations) {
+      dom.edgesSvg.appendChild(
+        createSvgEl(doc, 'rect', {
+          class: 'pf-seq-activation',
+          'data-seq-activation': act.participantId,
+          x: act.x,
+          y: act.y,
+          width: act.width,
+          height: act.height,
+          rx: 2,
+        })
+      );
+    }
+
+    for (const pl of seqLayout.participants) {
+      const pg = createSvgEl(doc, 'g', { 'data-seq-participant': pl.participant.id });
+      const customStroke = sanitizeFlowColor(pl.participant.color);
+      const badge =
+        pl.participant.kind && pl.participant.kind !== 'participant'
+          ? `<<${pl.participant.kind}>>`
+          : null;
+      const drawBox = (box: FlowRect): void => {
+        const rectAttrs: Record<string, string | number> = {
+          class: 'pf-seq-box',
+          x: box.x,
+          y: box.y,
+          width: box.width,
+          height: box.height,
+          rx: 8,
+        };
+        if (customStroke) rectAttrs.stroke = customStroke;
+        pg.appendChild(createSvgEl(doc, 'rect', rectAttrs));
+        if (badge) {
+          const bEl = createSvgEl(doc, 'text', {
+            class: 'pf-seq-muted',
+            x: box.x + box.width / 2,
+            y: box.y + 16,
+            'text-anchor': 'middle',
+          });
+          bEl.textContent = badge;
+          pg.appendChild(bEl);
+          const tEl = createSvgEl(doc, 'text', {
+            class: 'pf-seq-text',
+            x: box.x + box.width / 2,
+            y: box.y + 33,
+            'text-anchor': 'middle',
+          });
+          tEl.textContent = pl.participant.label;
+          pg.appendChild(tEl);
+        } else {
+          const tEl = createSvgEl(doc, 'text', {
+            class: 'pf-seq-text',
+            x: box.x + box.width / 2,
+            y: box.y + 27,
+            'text-anchor': 'middle',
+          });
+          tEl.textContent = pl.participant.label;
+          pg.appendChild(tEl);
+        }
+      };
+      drawBox(pl.topBox);
+      drawBox(pl.bottomBox);
+      dom.edgesSvg.appendChild(pg);
+    }
+
+    for (const note of seqLayout.notes) {
+      const ng = createSvgEl(doc, 'g', { 'data-seq-note': note.id });
+      ng.appendChild(
+        createSvgEl(doc, 'rect', {
+          class: 'pf-seq-note',
+          x: note.rect.x,
+          y: note.rect.y,
+          width: note.rect.width,
+          height: note.rect.height,
+          rx: 5,
+        })
+      );
+      const nt = createSvgEl(doc, 'text', {
+        class: 'pf-seq-text',
+        x: note.rect.x + note.rect.width / 2,
+        y: note.rect.y + 23,
+        'text-anchor': 'middle',
+      });
+      nt.textContent = note.text;
+      ng.appendChild(nt);
+      dom.edgesSvg.appendChild(ng);
+    }
+
+    for (const msg of seqLayout.messages) {
+      const mg = createSvgEl(doc, 'g', { 'data-seq-message': msg.id });
+      const markerKind = msg.style === 'async' || msg.style === 'replyAsync' ? 'openArrow' : 'arrow';
+      const pathAttrs: Record<string, string | number> = {
+        class: 'pf-seq-msg',
+        d: msg.svgPath,
+        'marker-end': `url(#${dom.svgIdPrefix}${markerKind})`,
+      };
+      if (msg.style === 'reply' || msg.style === 'replyAsync') {
+        pathAttrs['stroke-dasharray'] = '6 4';
+      }
+      mg.appendChild(createSvgEl(doc, 'path', pathAttrs));
+      const ml = createSvgEl(doc, 'text', {
+        class: 'pf-seq-text',
+        x: msg.labelX,
+        y: msg.labelY,
+        'text-anchor': msg.isSelf ? 'start' : 'middle',
+      });
+      ml.textContent = msg.label;
+      mg.appendChild(ml);
+      dom.edgesSvg.appendChild(mg);
+    }
+
+    renderMinimap(doc, dom, ctx);
+    restoreFocusKey(dom.root, focusKey);
+    return;
+  }
 
   const routed = routeAllFlowEdges(ctx.nodes, ctx.edges, { direction: ctx.direction });
   const edgeById = new Map(ctx.edges.map((e) => [e.id, e]));

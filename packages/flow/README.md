@@ -1,6 +1,6 @@
 # @pallattu/flow
 
-Zero-dependency TypeScript visual node and flow graph engine and interactive SVG/DOM canvas (`PallattuFlow`) with 9 diagram shapes (including ER entity cards and UML class cards), container subtitles, 11 edge markers, typed port compatibility, group-aware cycle-safe hierarchical auto-layout, orthogonal and Bezier edge routing, alignment guides, minimap, undo/redo, SVG/PNG export, schema-validated JSON serialization, and an optional text-to-graph DSL subpath (`@pallattu/flow/dsl`) supporting flowcharts, state machines, ER schemas, class diagrams, architectures, and mindmaps.
+Zero-dependency TypeScript visual node and flow graph engine and interactive SVG/DOM canvas (`PallattuFlow`) with 9 diagram shapes (including ER entity cards and UML class cards), container subtitles, 11 edge markers, typed port compatibility, group-aware and swimlane auto-layout, orthogonal and Bezier edge routing, sequence interaction diagrams (lifelines, activations, frames, notes), fullscreen canvas mode, alignment guides, minimap, undo/redo, SVG/PNG export, schema-validated JSON serialization, and an optional text-to-graph DSL subpath (`@pallattu/flow/dsl`) supporting flowcharts, state machines, ER schemas, class diagrams, architectures, mindmaps, sequence diagrams, swimlanes, and org charts.
 
 ## Install
 
@@ -153,9 +153,10 @@ Optional thin adapters are also available from `@pallattu/react/flow`, `@pallatt
 
 ## Key Exports
 
-- **Interactive Canvas & Web Component (`flow.ts`, `web-component.ts`, `history.ts`, `render-canvas.ts`, `export-svg.ts`)**: `PallattuFlow`, `PallattuFlowElement`, `registerPallattuFlowElement`, `FlowHistoryStack`, `computeAlignmentGuides`, `buildFlowSvgMarkup`, `exportFlowPngDataUrl`, `ensureFlowStyles`, `defaultFlowMessages`.
+- **Interactive Canvas & Web Component (`flow.ts`, `web-component.ts`, `history.ts`, `render-canvas.ts`, `export-svg.ts`)**: `PallattuFlow` (`toggleFullscreen`, `setFullscreen`, `isFullscreen`), `PallattuFlowElement` (`show-fullscreen`), `registerPallattuFlowElement`, `FlowHistoryStack`, `computeAlignmentGuides`, `buildFlowSvgMarkup`, `exportFlowPngDataUrl`, `ensureFlowStyles`, `defaultFlowMessages`.
+- **Sequence Diagrams (`sequence.ts`)**: `layoutSequenceDiagram`, `buildSequenceSvgMarkup`, `FlowSequenceDiagram`, `FlowSequenceParticipant`, `FlowSequenceMessage`, `FlowSequenceFrame`, `FlowSequenceNote`.
 - **Shapes & Validation (`shapes.ts`, `validate.ts`)**: `resolveNodeSize`, `resolveClassNodeLayout`, `sanitizeFlowColor`, `detectFlowCycles`, `canConnectPorts`, `validateFlowGraph`, `FlowNodeShape`, `FlowEntityField`, `FlowClassMember`, `FlowClassVisibility`, `FlowEdgeLineStyle`, `FlowEdgeStrokeWidth`, `FlowEdgeMarker`.
-- **Hierarchical Layout & Bounds (`layout.ts`)**: `DEFAULT_NODE_WIDTH`, `DEFAULT_NODE_HEIGHT`, `autoLayoutFlowGraph` (with `respectGroups` / `groupGap`), `computeGroupBounds`, `computeGraphBounds`.
+- **Hierarchical & Swimlane Layout (`layout.ts`)**: `DEFAULT_NODE_WIDTH`, `DEFAULT_NODE_HEIGHT`, `autoLayoutFlowGraph` (with `layoutMode: 'swimlane'`, `respectGroups`, `groupGap`), `computeGroupBounds`, `computeGraphBounds`, `FlowLayoutMode`.
 - **Edge Routing (`routing.ts`)**: `resolvePortAnchor`, `routeFlowEdge`, `routeAllFlowEdges`.
 - **Serialization (`serialize.ts`)**: `FLOW_SCHEMA_VERSION`, `FlowConfigError`, `cloneFlowConfig`, `serializeFlowConfig`, `parseFlowConfig`.
 - **Optional Text DSL Subpath (`@pallattu/flow/dsl`)**: `parseFlowDsl`, `serializeFlowDsl`, `FlowDslError`, `FlowDiagramKind`, `ParseFlowDslOptions`, `ParseFlowDslResult`, `SerializeFlowDslOptions`.
