@@ -398,6 +398,44 @@ test('grouped remote selection aligns display-order isRowSelectable indices acro
   });
   expect(afterCollapseA.keys).toEqual(['B1']);
   expect(afterCollapseA.desc.includedRowKeys).toEqual(['B1']);
+
+  // Collapse Group B too (both groups collapsed): cached B1 stays in count, keys, and getSelectedRows()
+  await host.getByRole('row', { name: /Group B/ }).click();
+  await expect(host.locator('input[aria-label="Select row B1"]')).toHaveCount(0);
+  const whileBothCollapsed = await page.evaluate(() => {
+    const t = (window as unknown as {
+      __remoteGrpSel: {
+        getSelectedCount: () => number;
+        getSelectedRowKeys: () => string[];
+        getSelectedRows: () => Array<{ id: string }>;
+      };
+    }).__remoteGrpSel;
+    return {
+      count: t.getSelectedCount(),
+      keys: t.getSelectedRowKeys(),
+      rows: t.getSelectedRows().map((r) => r.id),
+    };
+  });
+  expect(whileBothCollapsed).toEqual({ count: 1, keys: ['B1'], rows: ['B1'] });
+
+  // Reopen Group B: B1 remains checked and present in count, keys, and rows
+  await host.getByRole('row', { name: /Group B/ }).click();
+  await expect(host.locator('input[aria-label="Select row B1"]')).toBeChecked();
+  const afterReopenB = await page.evaluate(() => {
+    const t = (window as unknown as {
+      __remoteGrpSel: {
+        getSelectedCount: () => number;
+        getSelectedRowKeys: () => string[];
+        getSelectedRows: () => Array<{ id: string }>;
+      };
+    }).__remoteGrpSel;
+    return {
+      count: t.getSelectedCount(),
+      keys: t.getSelectedRowKeys(),
+      rows: t.getSelectedRows().map((r) => r.id),
+    };
+  });
+  expect(afterReopenB).toEqual({ count: 1, keys: ['B1'], rows: ['B1'] });
 });
 
 test('retains cached selected rows in getSelectedCount, getSelectedRowKeys, and getSelectedRows through collapse and reopen', async ({

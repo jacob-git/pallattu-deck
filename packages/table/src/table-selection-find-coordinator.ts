@@ -525,7 +525,6 @@ export function getTableSelectedRows(rt: TableRuntime, enforce = true): TableRow
         const rk = getTableRowKey(rt.options, entry.row, entry.index);
         if (seenKeys.has(rk)) continue;
         seenKeys.add(rk);
-        if (!isTableRowSelectable(rt, entry.row, entry.index)) continue;
         if (rt.selectedRowKeys.has(rk)) {
           selected.push(entry.row);
         }

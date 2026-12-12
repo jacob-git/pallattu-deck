@@ -344,22 +344,9 @@ export function mountPivotAndRangeChart(
   rows: Record<string, unknown>[]
 ) {
   let chart: PallattuChartCore | null = null;
-  let table!: PallattuTable;
+  let rangeAdapter: ReturnType<typeof createRangeChartAdapter> | null = null;
 
-  const rangeAdapter = createRangeChartAdapter({
-    chartType: 'bar',
-    mode: 'linked',
-    getRangeData: () => table.getSelectedRangeData(),
-    onOptions: (options) => {
-      if (!chart) {
-        chart = createChart(chartHost, options, { renderers: cartesianChartRenderers });
-      } else {
-        chart.update(options);
-      }
-    },
-  });
-
-  table = new PallattuTable(tableHost, {
+  const table = new PallattuTable(tableHost, {
     rows,
     rowKey: 'id',
     searchable: true,
@@ -375,7 +362,20 @@ export function mountPivotAndRangeChart(
     },
     onCellSelectionChange: () => {
       // Automatically refreshes the linked chart when selected cells or edits change.
-      rangeAdapter.refresh();
+      rangeAdapter?.refresh();
+    },
+  });
+
+  rangeAdapter = createRangeChartAdapter({
+    chartType: 'bar',
+    mode: 'linked',
+    getRangeData: () => table.getSelectedRangeData(),
+    onOptions: (options) => {
+      if (!chart) {
+        chart = createChart(chartHost, options, { renderers: cartesianChartRenderers });
+      } else {
+        chart.update(options);
+      }
     },
   });
 

@@ -205,7 +205,7 @@ export function RevenueChart({ data }: { data: Record<string, unknown>[] }) {
         heading: 'Modular Per-Chart Imports (Tree-Shaking)',
         paragraphs: [
           'Import only the chart family you need from @pallattu/charts/<family> instead of bundling all 33 renderers. Importing @pallattu/charts/pie bundles 84.12 kB raw / 24.09 kB gzip ESM across shared core chunks vs 442.56 kB raw / 140.44 kB gzip for the full @pallattu/charts bundle (~83% smaller), with zero bytes from unrelated renderers or geographic presets.',
-          'See [Modular Imports & Subpaths](#docs/charts-modular-api) for the complete 23-subpath reference table and PallattuChartCore registry API.',
+          'See [Modular Imports & Subpaths](#docs/charts-modular-api) for the complete 23-entry-point reference table (root plus 22 subpaths) and PallattuChartCore registry API.',
         ],
         code: {
           label: 'Single Chart (@pallattu/charts/pie)',

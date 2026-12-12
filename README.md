@@ -231,7 +231,7 @@ const chart = createBarChart(document.querySelector('#chart')!, {
 });
 ```
 
-Call `chart.destroy()` when removing the chart from the page. See [`packages/charts/README.md`](packages/charts/README.md#modular-per-chart-imports-tree-shaking) for all 23 per-family subpaths.
+Call `chart.destroy()` when removing the chart from the page. See [`packages/charts/README.md`](packages/charts/README.md#modular-per-chart-imports-tree-shaking) for all 22 modular subpaths (core, 18 chart families, facets, canvas, and geo presets).
 
 ### Web Component (`<pallattu-deck>`)
 
