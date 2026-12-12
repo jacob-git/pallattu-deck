@@ -5038,6 +5038,14 @@ if (qsDialog && qsInput && qsList) {
       onSelect: () => activateExamplePage('flow', 'standalone-flow-gitgraph', 'Git Branch Graph'),
     },
     {
+      id: 'demo-flow-timeline',
+      title: 'Timeline Roadmap (Flow DSL & JSON)',
+      subtitle: 'Chronological phase sections, period milestones, and stacked deliverable cards in Flow DSL and JSON',
+      kind: 'Demo',
+      keywords: 'flow dsl json timeline roadmap milestone phases sections periods events',
+      onSelect: () => activateExamplePage('flow', 'standalone-flow-timeline', 'Timeline Roadmap'),
+    },
+    {
       id: 'demo-flow-wc',
       title: '<pallattu-flow> Web Component (@pallattu/flow)',
       subtitle: 'Declarative flow canvas attributes, reconnect state restoration, and pf-* custom DOM events',

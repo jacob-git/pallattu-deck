@@ -2128,6 +2128,7 @@
             <button type="button" class="sidebar-item" data-tab-jump="flow" data-scroll-target="standalone-flow-swimlane">Swimlane Process</button>
             <button type="button" class="sidebar-item" data-tab-jump="flow" data-scroll-target="standalone-flow-orgchart">Org Chart</button>
             <button type="button" class="sidebar-item" data-tab-jump="flow" data-scroll-target="standalone-flow-gitgraph">Git Branch Graph</button>
+            <button type="button" class="sidebar-item" data-tab-jump="flow" data-scroll-target="standalone-flow-timeline">Timeline Roadmap</button>
             <button type="button" class="sidebar-item" data-tab-jump="flow" data-scroll-target="standalone-flow-wc">&lt;pallattu-flow&gt; Element</button>
 
             <div class="sidebar-heading" style="margin-top:12px;"><span>Documentation</span><code>Flow API</code></div>
@@ -2137,6 +2138,7 @@
             <button type="button" class="sidebar-item" data-doc="flow-dsl-api">Flow DSL (@pallattu/flow/dsl)</button>
             <button type="button" class="sidebar-item" data-doc="flow-sequence-swimlane-api">Sequence, Swimlanes &amp; Fullscreen</button>
             <button type="button" class="sidebar-item" data-doc="flow-gitgraph-api">Git Branch Graph</button>
+            <button type="button" class="sidebar-item" data-doc="flow-timeline-api">Timeline Roadmap</button>
             <button type="button" class="sidebar-item" data-doc="flow-ui-wc-api">Canvas &amp; Web Component</button>
 
             <div class="sidebar-heading" style="margin-top:12px;"><span>Frameworks</span><code>Adapters</code></div>
@@ -2816,12 +2818,12 @@
                 <span class="hero-eyebrow">Zero Runtime Dependencies · @pallattu/flow</span>
                 <h1>Visual Node &amp; Flow Canvas</h1>
                 <p>
-                  Build interactive node editors, ETL pipelines, state machines, ER schemas, UML class diagrams, system architectures, mindmaps, sequence diagrams, swimlane processes, org charts, and git branch graphs with 9 node shapes, fullscreen mode, minimap toggle, typed port compatibility, group and lane auto-layout, and optional two-way text parsing via <code>@pallattu/flow/dsl</code>.
+                  Build interactive node editors, ETL pipelines, state machines, ER schemas, UML class diagrams, system architectures, mindmaps, sequence diagrams, swimlane processes, org charts, git branch graphs, and timeline roadmaps with 9 node shapes, fullscreen mode, minimap toggle, typed port compatibility, group and lane auto-layout, and optional two-way text parsing via <code>@pallattu/flow/dsl</code>.
                 </p>
                 <div class="hero-frameworks">
-                  <span class="hero-fw-badge">@pallattu/flow (37.6 kB gzip)</span>
-                  <span class="hero-fw-badge">@pallattu/flow/dsl (18.5 kB gzip)</span>
-                  <span class="hero-fw-badge">Sequence, Swimlane &amp; Git</span>
+                  <span class="hero-fw-badge">@pallattu/flow (40.0 kB gzip)</span>
+                  <span class="hero-fw-badge">@pallattu/flow/dsl (19.6 kB gzip)</span>
+                  <span class="hero-fw-badge">Git, Timeline &amp; Sequence</span>
                   <span class="hero-fw-badge">&lt;pallattu-flow&gt;</span>
                 </div>
                 <div class="hero-ctas">
@@ -2833,11 +2835,11 @@
               </div>
               <div class="hero-metrics">
                 <div class="metric-chip">
-                  <div class="metric-val">37.6 kB</div>
+                  <div class="metric-val">40.0 kB</div>
                   <div class="metric-lbl">Core ESM gzipped</div>
                 </div>
                 <div class="metric-chip">
-                  <div class="metric-val">18.5 kB</div>
+                  <div class="metric-val">19.6 kB</div>
                   <div class="metric-lbl">Optional /dsl subpath</div>
                 </div>
                 <div class="metric-chip">
@@ -4583,6 +4585,19 @@ const table = new PallattuTable(document.querySelector('#table')!, {
             </div>
           </div>
           <div id="standalone-flow-gitgraph"></div>
+        </div>
+
+        <div class="demo-card" style="margin-bottom:16px;">
+          <div class="demo-card-header">
+            <div>
+              <h2>Timeline Roadmap</h2>
+              <p class="demo-card-subtitle">Chronological phase headers, milestone period pills, and stacked deliverable cards editable in Flow DSL or JSON.</p>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="demo-btn" data-doc="flow-timeline-api">Timeline Docs →</button>
+            </div>
+          </div>
+          <div id="standalone-flow-timeline"></div>
         </div>
 
         <div class="demo-card">

@@ -233,8 +233,8 @@ const flow = new PallattuFlow(document.getElementById('flow')!, {
     category: 'API Reference',
     parentTitle: 'Flow API',
     summary:
-      'Optional zero-dependency declarative text-to-graph parser and serializer for flowcharts, state machines, ER schemas, UML class diagrams, system architectures, mindmaps, sequence diagrams, swimlane processes, org charts, and git branch graphs, tree-shaken into its own subpath.',
-    keywords: ['dsl', 'parseFlowDsl', 'serializeFlowDsl', 'FlowDslError', 'flowchart', 'state', 'er', 'entity', 'class', 'architecture', 'mindmap', 'sequence', 'sequenceDiagram', 'swimlane', 'orgchart', 'gitgraph'],
+      'Optional zero-dependency declarative text-to-graph parser and serializer for flowcharts, state machines, ER schemas, UML class diagrams, system architectures, mindmaps, sequence diagrams, swimlane processes, org charts, git branch graphs, and timelines, tree-shaken into its own subpath.',
+    keywords: ['dsl', 'parseFlowDsl', 'serializeFlowDsl', 'FlowDslError', 'flowchart', 'state', 'er', 'entity', 'class', 'architecture', 'mindmap', 'sequence', 'sequenceDiagram', 'swimlane', 'orgchart', 'gitgraph', 'timeline'],
     sections: [
       {
         id: 'flow-dsl-quickstart',
@@ -551,6 +551,73 @@ const parsed = parseFlowDsl(\`
     ],
   },
   {
+    id: 'flow-timeline-api',
+    title: 'Timeline & Milestone Roadmap (@pallattu/flow)',
+    category: 'API Reference',
+    parentTitle: 'Flow API',
+    summary:
+      'Chronological phase sections, milestone period pills along a horizontal axis, stacked event cards, and standalone light/dark SVG export.',
+    keywords: [
+      'timeline',
+      'FlowTimelineDiagram',
+      'FlowTimelineSection',
+      'FlowTimelinePeriod',
+      'layoutTimelineDiagram',
+      'buildTimelineSvgMarkup',
+    ],
+    sections: [
+      {
+        id: 'timeline-api-overview',
+        heading: 'Timeline Roadmap Configuration & Layout',
+        paragraphs: [
+          'Pass timeline: FlowTimelineDiagram to PallattuFlow or buildTimelineSvgMarkup(), or parse timeline scripts via @pallattu/flow/dsl using title, section, and <period> : <event> statements.',
+        ],
+        codeTabs: [
+          {
+            label: 'Headless & SVG',
+            language: 'ts',
+            content: `import { layoutTimelineDiagram, buildTimelineSvgMarkup } from '@pallattu/flow';
+
+const timeline = {
+  title: 'Platform Roadmap',
+  sections: [
+    {
+      id: 'phase1',
+      title: 'Phase 1',
+      periods: [
+        { id: 'q1', label: 'Q1', events: ['Core Schema', 'Streaming Ingest'] },
+        { id: 'q2', label: 'Q2', events: ['Auto-Layout Engine'] },
+      ],
+    },
+  ],
+};
+
+const layout = layoutTimelineDiagram(timeline);
+const svg = buildTimelineSvgMarkup(timeline, { theme: 'light' });`,
+          },
+          {
+            label: 'Flow DSL',
+            language: 'ts',
+            content: `import { parseFlowDsl } from '@pallattu/flow/dsl';
+
+const parsed = parseFlowDsl(\`
+  timeline
+  title Platform Roadmap
+  section Phase 1
+    Q1 : Core Schema : Streaming Ingest
+    Q2 : Auto-Layout Engine
+\`);`,
+          },
+        ],
+        apiRows: [
+          { name: 'layoutTimelineDiagram(timeline)', type: 'Function', description: 'Zero-DOM layout engine computing section header spans, horizontal axis coordinates, period badges, stacked event cards, and bounds.' },
+          { name: 'buildTimelineSvgMarkup(timeline, options?)', type: 'Function', description: 'Generates self-contained light or dark SVG markup directly from a FlowTimelineDiagram object.' },
+          { name: 'FlowTimelineSection / FlowTimelinePeriod', type: 'Types', description: 'Typed roadmap sections, color overrides, period labels, and ordered event descriptions.' },
+        ],
+      },
+    ],
+  },
+  {
     id: 'flow-ui-wc-api',
     title: 'Interactive Canvas & <pallattu-flow> Element',
     category: 'API Reference',
@@ -590,7 +657,7 @@ const parsed = parseFlowDsl(\`
         ],
         apiRows: [
           { name: 'nodes / edges / groups', type: 'FlowNode[] / FlowEdge[] / FlowGroup[]', description: 'Graph data arrays rendered cleanly in both DOM card mode and standalone SVG export.' },
-          { name: 'sequence / gitGraph / layoutMode', type: 'FlowSequenceDiagram / FlowGitGraph / FlowLayoutMode', description: 'Optional sequence diagram model (lifelines, frames, notes), git branch commit graph model, or layoutMode ("hierarchical" | "swimlane").' },
+          { name: 'sequence / gitGraph / timeline / layoutMode', type: 'FlowSequenceDiagram / FlowGitGraph / FlowTimelineDiagram / FlowLayoutMode', description: 'Optional sequence diagram model, git branch commit graph model, chronological timeline model, or layoutMode ("hierarchical" | "swimlane").' },
           { name: 'direction / defaultRouting', type: "'LR' | 'RL' | 'TB' | 'BT' / 'bezier' | 'orthogonal' | 'straight'", description: 'Default layout orientation and edge curve geometry.' },
           { name: 'theme / dir', type: "'light' | 'dark' / 'ltr' | 'rtl'", description: 'Palette theme (aligned with --pd-* CSS custom properties) and right-to-left canvas mirroring.' },
           { name: 'editable / snapToGrid / gridSize', type: 'boolean / boolean / number', description: 'Enables interactive node drag/connect/delete (default true), grid snapping (default true), and grid step in px (default 16).' },

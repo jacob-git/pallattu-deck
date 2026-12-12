@@ -8,6 +8,7 @@ import type {
   FlowLayoutMode,
   FlowNode,
   FlowSequenceDiagram,
+  FlowTimelineDiagram,
 } from './types.js';
 
 export type FlowTheme = 'light' | 'dark';
@@ -129,6 +130,7 @@ export interface PallattuFlowOptions {
   groups?: FlowGroup[];
   sequence?: FlowSequenceDiagram;
   gitGraph?: FlowGitGraph;
+  timeline?: FlowTimelineDiagram;
   layoutMode?: FlowLayoutMode;
   direction?: FlowLayoutDirection;
   defaultRouting?: FlowEdgeRouting;
@@ -159,6 +161,7 @@ export interface PallattuFlowState {
   groups: FlowGroup[];
   sequence?: FlowSequenceDiagram;
   gitGraph?: FlowGitGraph;
+  timeline?: FlowTimelineDiagram;
   layoutMode?: FlowLayoutMode;
   viewport: FlowViewport;
   showMinimap: boolean;
@@ -175,6 +178,7 @@ export interface FlowSnapshot {
   groups: FlowGroup[];
   sequence?: FlowSequenceDiagram;
   gitGraph?: FlowGitGraph;
+  timeline?: FlowTimelineDiagram;
   layoutMode?: FlowLayoutMode;
 }
 
@@ -187,6 +191,7 @@ export function cloneFlowSnapshot(snapshot: FlowSnapshot): FlowSnapshot {
     ...(snapshot.layoutMode ? { layoutMode: snapshot.layoutMode } : {}),
     ...(snapshot.sequence ? { sequence: snapshot.sequence } : {}),
     ...(snapshot.gitGraph ? { gitGraph: snapshot.gitGraph } : {}),
+    ...(snapshot.timeline ? { timeline: snapshot.timeline } : {}),
   };
   return JSON.parse(
     JSON.stringify({
@@ -196,6 +201,7 @@ export function cloneFlowSnapshot(snapshot: FlowSnapshot): FlowSnapshot {
       ...(config.layoutMode ? { layoutMode: config.layoutMode } : {}),
       ...(config.sequence ? { sequence: config.sequence } : {}),
       ...(config.gitGraph ? { gitGraph: config.gitGraph } : {}),
+      ...(config.timeline ? { timeline: config.timeline } : {}),
     })
   ) as FlowSnapshot;
 }

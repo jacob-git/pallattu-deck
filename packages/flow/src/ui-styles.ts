@@ -332,6 +332,54 @@ const FLOW_CSS = `
   font-size: 11px;
   font-weight: 600;
 }
+.pf-tl-title {
+  fill: var(--pf-text);
+  font-size: 16px;
+  font-weight: 700;
+}
+.pf-tl-axis {
+  stroke: var(--pf-border);
+  stroke-width: 2.5px;
+}
+.pf-tl-arrow {
+  fill: var(--pf-border);
+}
+.pf-tl-header {
+  fill: var(--pf-bg-subtle);
+  stroke-width: 1.75px;
+}
+.pf-tl-header-text {
+  fill: var(--pf-text);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.pf-tl-stem {
+  stroke-width: 1.5px;
+  stroke-dasharray: 4 3;
+}
+.pf-tl-dot {
+  stroke: var(--pf-bg);
+  stroke-width: 2px;
+}
+.pf-tl-badge {
+  fill: var(--pf-node-bg);
+  stroke-width: 1.5px;
+}
+.pf-tl-period-text {
+  fill: var(--pf-text);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.pf-tl-event-card {
+  fill: var(--pf-node-bg);
+  stroke: var(--pf-border);
+  stroke-width: 1.25px;
+}
+.pf-tl-event-text {
+  fill: var(--pf-text);
+  font-size: 11.5px;
+  font-weight: 600;
+}
 .pf-group-label {
   position: absolute;
   top: 6px;

@@ -156,7 +156,7 @@ Optional thin adapters are also available from `@pallattu/react/flow`, `@pallatt
 | Option / Attribute | Default | Description |
 | --- | --- | --- |
 | `nodes`, `edges`, `groups` | required / `[]` | Graph data arrays; `<pallattu-flow>` reads these via `.options` or JSON script slot |
-| `sequence`, `gitGraph`, `layoutMode` | `undefined` / `'hierarchical'` | Dedicated sequence diagram model (`FlowSequenceDiagram`), git branch commit graph (`FlowGitGraph`), or `'swimlane'` band mode |
+| `sequence`, `gitGraph`, `timeline`, `layoutMode` | `undefined` / `'hierarchical'` | Dedicated sequence diagram (`FlowSequenceDiagram`), git graph (`FlowGitGraph`), timeline roadmap (`FlowTimelineDiagram`), or `'swimlane'` mode |
 | `direction`, `defaultRouting` | `'LR'`, `'bezier'` | Graph orientation (`'LR' \| 'RL' \| 'TB' \| 'BT'`) and edge curve routing |
 | `theme`, `dir` | `'light'`, `'ltr'` | Palette theme (`'light' \| 'dark'`) and text direction (`'ltr' \| 'rtl'`) |
 | `editable`, `snapToGrid`, `gridSize` | `true`, `true`, `16` | Interactive drag/connect/delete (`editable`), snap (`snap-to-grid`), and grid spacing |
@@ -171,6 +171,7 @@ Key controller methods: `update()`, `getState()`, `setViewport()`, `zoomBy()`, `
 - **Interactive Canvas & Web Component (`flow.ts`, `web-component.ts`, `history.ts`, `render-canvas.ts`, `export-svg.ts`)**: `PallattuFlow` (`toggleMinimap`, `setMinimapVisible`, `isMinimapVisible`, `toggleFullscreen`, `setFullscreen`, `isFullscreen`), `PallattuFlowElement` (`show-minimap`, `show-fullscreen`), `registerPallattuFlowElement`, `FlowHistoryStack`, `computeAlignmentGuides`, `buildFlowSvgMarkup`, `exportFlowPngDataUrl`, `ensureFlowStyles`, `defaultFlowMessages`.
 - **Sequence Diagrams (`sequence.ts`)**: `layoutSequenceDiagram`, `buildSequenceSvgMarkup`, `FlowSequenceDiagram`, `FlowSequenceParticipant`, `FlowSequenceMessage`, `FlowSequenceFrame`, `FlowSequenceNote`.
 - **Git Branch Graphs (`gitgraph.ts`)**: `layoutGitGraph`, `buildGitGraphSvgMarkup`, `FlowGitGraph`, `FlowGitBranch`, `FlowGitCommit`, `FlowGitCommitType`.
+- **Timeline Roadmaps (`timeline.ts`)**: `layoutTimelineDiagram`, `buildTimelineSvgMarkup`, `FlowTimelineDiagram`, `FlowTimelineSection`, `FlowTimelinePeriod`.
 - **Shapes & Validation (`shapes.ts`, `validate.ts`)**: `resolveNodeSize`, `resolveClassNodeLayout`, `sanitizeFlowColor`, `detectFlowCycles`, `canConnectPorts`, `validateFlowGraph`, `FlowNodeShape`, `FlowEntityField`, `FlowClassMember`, `FlowClassVisibility`, `FlowEdgeLineStyle`, `FlowEdgeStrokeWidth`, `FlowEdgeMarker`.
 - **Hierarchical & Swimlane Layout (`layout.ts`)**: `DEFAULT_NODE_WIDTH`, `DEFAULT_NODE_HEIGHT`, `autoLayoutFlowGraph` (with `layoutMode: 'swimlane'`, `respectGroups`, `groupGap`), `computeGroupBounds`, `computeGraphBounds`, `FlowLayoutMode`.
 - **Edge Routing (`routing.ts`)**: `resolvePortAnchor`, `routeFlowEdge`, `routeAllFlowEdges`.

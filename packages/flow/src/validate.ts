@@ -147,7 +147,7 @@ export function canConnectPorts(
 }
 
 export function validateFlowGraph(
-  config: Pick<FlowGraphConfig, 'nodes' | 'edges' | 'groups' | 'layoutMode' | 'sequence' | 'gitGraph'>
+  config: Pick<FlowGraphConfig, 'nodes' | 'edges' | 'groups' | 'layoutMode' | 'sequence' | 'gitGraph' | 'timeline'>
 ): FlowValidationResult {
   const issues: FlowValidationIssue[] = [];
   if (config.layoutMode !== undefined && !LAYOUT_MODE_SET.has(config.layoutMode)) {
@@ -426,6 +426,67 @@ export function validateFlowGraph(
           }
           if (c?.cherryPickFrom && !cIds.has(c.cherryPickFrom)) {
             issues.push({ path: `gitGraph.commits[${i}].cherryPickFrom`, code: 'INVALID_GIT_GRAPH', message: `Cherry-pick source "${c.cherryPickFrom}" must precede commit "${c.id}".` });
+          }
+        }
+      }
+    }
+  }
+
+  if (config.timeline !== undefined) {
+    const tl = config.timeline;
+    if (!tl || typeof tl !== 'object' || !Array.isArray(tl.sections) || tl.sections.length === 0) {
+      issues.push({
+        path: 'timeline.sections',
+        code: 'INVALID_TIMELINE',
+        message: 'Timeline diagram requires a non-empty sections array.',
+      });
+    } else {
+      const secIds = new Set<string>();
+      const periodIds = new Set<string>();
+      for (let i = 0; i < tl.sections.length; i++) {
+        const sec = tl.sections[i];
+        if (!sec || typeof sec.id !== 'string' || !sec.id || typeof sec.title !== 'string' || !sec.title) {
+          issues.push({
+            path: `timeline.sections[${i}]`,
+            code: 'INVALID_TIMELINE',
+            message: 'Timeline section requires non-empty id and title.',
+          });
+        } else if (secIds.has(sec.id)) {
+          issues.push({ path: `timeline.sections[${i}].id`, code: 'DUPLICATE_ID', message: `Duplicate timeline section id "${sec.id}".` });
+        } else {
+          secIds.add(sec.id);
+        }
+        if (!sec || !Array.isArray(sec.periods) || sec.periods.length === 0) {
+          issues.push({
+            path: `timeline.sections[${i}].periods`,
+            code: 'INVALID_TIMELINE',
+            message: 'Timeline section must include at least one period.',
+          });
+          continue;
+        }
+        for (let p = 0; p < sec.periods.length; p++) {
+          const period = sec.periods[p];
+          if (!period || typeof period.id !== 'string' || !period.id || typeof period.label !== 'string' || !period.label) {
+            issues.push({
+              path: `timeline.sections[${i}].periods[${p}]`,
+              code: 'INVALID_TIMELINE',
+              message: 'Timeline period requires non-empty id and label.',
+            });
+          } else if (periodIds.has(period.id)) {
+            issues.push({
+              path: `timeline.sections[${i}].periods[${p}].id`,
+              code: 'DUPLICATE_ID',
+              message: `Duplicate timeline period id "${period.id}".`,
+            });
+          } else {
+            periodIds.add(period.id);
+          }
+          if (!period || !Array.isArray(period.events)) {
+            issues.push({
+              path: `timeline.sections[${i}].periods[${p}].events`,
+              code: 'INVALID_TIMELINE',
+              message: 'Timeline period events must be an array.',
+            });
           }
         }
       }

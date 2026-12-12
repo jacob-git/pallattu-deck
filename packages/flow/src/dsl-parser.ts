@@ -1,5 +1,6 @@
 import { parseGitGraphDslLines } from './dsl-gitgraph.js';
 import { parseSequenceDslLines } from './dsl-sequence.js';
+import { parseTimelineDslLines } from './dsl-timeline.js';
 import { autoLayoutFlowGraph } from './layout.js';
 import type {
   FlowAutoLayoutOptions,
@@ -31,7 +32,8 @@ export type FlowDiagramKind =
   | 'sequence'
   | 'swimlane'
   | 'orgchart'
-  | 'gitgraph';
+  | 'gitgraph'
+  | 'timeline';
 
 export class FlowDslError extends Error {
   readonly line: number;
@@ -714,11 +716,31 @@ export function parseFlowDsl(
     if (!headerSeen) {
       headerSeen = true;
       const headerMatch =
-        /^(flow|flowchart|graph|state|er|class|arch|architecture|mindmap|sequence|sequenceDiagram|swimlane|orgchart|gitgraph|gitGraph)(?:\s+([A-Za-z]{2}))?$/i.exec(
+        /^(flow|flowchart|graph|state|er|class|arch|architecture|mindmap|sequence|sequenceDiagram|swimlane|orgchart|gitgraph|gitGraph|timeline)(?:\s+([A-Za-z]{2}))?$/i.exec(
           stripped
         );
       if (headerMatch) {
         const kw = headerMatch[1]!.toLowerCase();
+        if (kw === 'timeline') {
+          const timeline = parseTimelineDslLines(lines, lineIdx + 1, {
+            stripComment: stripLineComment,
+            unquote: unquoteText,
+            createError: (msg, ln, col, code) => new FlowDslError(msg, ln, col, code),
+          });
+          const tlConfig: FlowGraphConfig = {
+            schemaVersion: 1,
+            direction,
+            nodes: [],
+            edges: [],
+            timeline,
+          };
+          const tlValidation = validateFlowGraph(tlConfig);
+          if (!tlValidation.valid) {
+            const first = tlValidation.issues[0]!;
+            throw new FlowDslError(first.message, 1, 1, first.code);
+          }
+          return { kind: 'timeline', config: tlConfig };
+        }
         if (kw === 'gitgraph') {
           const orient = headerMatch[2]?.toUpperCase() === 'TB' ? 'TB' : 'LR';
           const gitGraph = parseGitGraphDslLines(

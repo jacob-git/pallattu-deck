@@ -667,6 +667,25 @@ test.describe('Standalone PallattuFlow E2E & WCAG 2.2 AA (@pallattu/flow)', () =
     await gitCard.locator('#btn-flow-tab-json-gitgraph').click();
     expect(await gitCard.locator('#flow-dsl-input-gitgraph').inputValue()).toContain('"gitGraph"');
 
+    // 10c. Dedicated Timeline Roadmap page + dark SVG contrast + top alignment
+    await page.goto('http://127.0.0.1:4173/#example/standalone-flow-timeline');
+    const tlCard = page.locator('#standalone-flow-timeline');
+    await tlCard.locator('#flow-dsl-canvas-timeline .pf-root').waitFor();
+    await expect(tlCard.locator('[data-tl-section]')).toHaveCount(2);
+    await expect(tlCard.locator('[data-tl-period]')).toHaveCount(4);
+    await expect(tlCard.locator('[data-tl-event]')).toHaveCount(8);
+    await expect(tlCard.locator('#flow-dsl-status-timeline')).toContainText('2 sections, 4 periods');
+    const tlTextFill = await tlCard
+      .locator('[data-tl-event] text')
+      .first()
+      .evaluate((el) => getComputedStyle(el).fill);
+    expect(tlTextFill).not.toBe('rgb(15, 23, 42)');
+    const tlTextareaBox = await tlCard.locator('#flow-dsl-input-timeline').boundingBox();
+    const tlCanvasBox = await tlCard.locator('#flow-dsl-canvas-timeline .pf-root').boundingBox();
+    expect(Math.abs(tlTextareaBox!.y - tlCanvasBox!.y)).toBeLessThanOrEqual(2);
+    await tlCard.locator('#btn-flow-tab-json-timeline').click();
+    expect(await tlCard.locator('#flow-dsl-input-timeline').inputValue()).toContain('"timeline"');
+
     // 11. Split Flow API documentation sidebar entries
     const flowSidebar = page.locator('.sidebar-product-panel[data-sidebar-product="flow"]');
     await flowSidebar.locator('button[data-doc="flow-shapes-edges-api"]').click();
@@ -677,6 +696,8 @@ test.describe('Standalone PallattuFlow E2E & WCAG 2.2 AA (@pallattu/flow)', () =
     await expect(page.locator('#docs-content-root')).toContainText('Fullscreen Canvas Mode');
     await flowSidebar.locator('button[data-doc="flow-gitgraph-api"]').click();
     await expect(page.locator('#docs-content-root')).toContainText('layoutGitGraph');
+    await flowSidebar.locator('button[data-doc="flow-timeline-api"]').click();
+    await expect(page.locator('#docs-content-root')).toContainText('layoutTimelineDiagram');
     await flowSidebar.locator('button[data-doc="flow-ui-wc-api"]').click();
     const wcDocs = page.locator('#docs-content-root');
     await expect(wcDocs).toContainText('showMinimap');

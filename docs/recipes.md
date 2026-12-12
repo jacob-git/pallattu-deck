@@ -1397,6 +1397,37 @@ const flow = new PallattuFlow(document.getElementById('flow-git')!, {
 const svg = buildGitGraphSvgMarkup(parsed.config.gitGraph!, { theme: 'light' });
 ```
 
+---
+
+## 24. Timeline & Milestone Roadmaps (`@pallattu/flow`)
+
+Render chronological phase sections, period milestone pills, and stacked deliverable cards from `timeline` DSL or JSON:
+
+```ts
+import { PallattuFlow, buildTimelineSvgMarkup } from '@pallattu/flow';
+import { parseFlowDsl } from '@pallattu/flow/dsl';
+
+const parsed = parseFlowDsl(`
+  timeline
+  title Engineering Release Roadmap
+  section Foundations
+    Q1 : Schema Engine : Async Query
+    Q2 : PDF/PPTX Export
+  section Visual Studio
+    Q3 : Sequence & Swimlane
+    Q4 : Git & Timeline DSL
+`);
+
+const flow = new PallattuFlow(document.getElementById('flow-timeline')!, {
+  nodes: [],
+  edges: [],
+  timeline: parsed.config.timeline,
+});
+
+const svg = buildTimelineSvgMarkup(parsed.config.timeline!, { theme: 'light' });
+```
+
+
 
 
 

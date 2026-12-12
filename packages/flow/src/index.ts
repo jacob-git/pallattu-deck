@@ -38,6 +38,9 @@ export type {
   FlowSequenceNotePlacement,
   FlowSequenceParticipant,
   FlowSequenceParticipantKind,
+  FlowTimelineDiagram,
+  FlowTimelinePeriod,
+  FlowTimelineSection,
   FlowValidationIssue,
   FlowValidationResult,
 } from './types.js';
@@ -113,6 +116,15 @@ export {
   type GitEdgeLayout,
   type GitGraphLayout,
 } from './gitgraph.js';
+export {
+  layoutTimelineDiagram,
+  buildTimelineSvgMarkup,
+  type BuildTimelineSvgOptions,
+  type TimelineDiagramLayout,
+  type TimelineEventLayout,
+  type TimelinePeriodLayout,
+  type TimelineSectionLayout,
+} from './timeline.js';
 export { PallattuFlow } from './flow.js';
 export {
   PallattuFlowElement,

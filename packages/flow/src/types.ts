@@ -196,6 +196,24 @@ export interface FlowGitGraph {
   commits: FlowGitCommit[];
 }
 
+export interface FlowTimelinePeriod {
+  id: string;
+  label: string;
+  events: string[];
+}
+
+export interface FlowTimelineSection {
+  id: string;
+  title: string;
+  color?: string;
+  periods: FlowTimelinePeriod[];
+}
+
+export interface FlowTimelineDiagram {
+  title?: string;
+  sections: FlowTimelineSection[];
+}
+
 export interface FlowGraphConfig {
   schemaVersion: 1;
   id?: string;
@@ -207,6 +225,7 @@ export interface FlowGraphConfig {
   groups?: FlowGroup[];
   sequence?: FlowSequenceDiagram;
   gitGraph?: FlowGitGraph;
+  timeline?: FlowTimelineDiagram;
 }
 
 export interface FlowValidationIssue {

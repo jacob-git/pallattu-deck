@@ -2,6 +2,7 @@ import { buildGitGraphSvgMarkup } from './gitgraph.js';
 import { DEFAULT_NODE_HEIGHT, DEFAULT_NODE_WIDTH, computeGraphBounds, computeGroupBounds } from './layout.js';
 import { resolvePortAnchor, routeAllFlowEdges } from './routing.js';
 import { buildSequenceSvgMarkup } from './sequence.js';
+import { buildTimelineSvgMarkup } from './timeline.js';
 import {
   buildEdgeMarkerSvgDefs,
   buildNodeShapeSvgElements,
@@ -21,6 +22,7 @@ import type {
   FlowNodeShape,
   FlowPortSide,
   FlowSequenceDiagram,
+  FlowTimelineDiagram,
 } from './types.js';
 import type { FlowTheme } from './ui-types.js';
 
@@ -55,6 +57,7 @@ export function buildFlowSvgMarkup(
     layoutMode?: FlowLayoutMode;
     sequence?: FlowSequenceDiagram;
     gitGraph?: FlowGitGraph;
+    timeline?: FlowTimelineDiagram;
   },
   options: BuildFlowSvgOptions = {}
 ): string {
@@ -69,6 +72,13 @@ export function buildFlowSvgMarkup(
   }
   if (graph.gitGraph) {
     return buildGitGraphSvgMarkup(graph.gitGraph, {
+      theme,
+      padding: options.padding,
+      title: options.title,
+    });
+  }
+  if (graph.timeline) {
+    return buildTimelineSvgMarkup(graph.timeline, {
       theme,
       padding: options.padding,
       title: options.title,

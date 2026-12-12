@@ -5,9 +5,10 @@ import {
   computeGraphBounds,
   computeGroupBounds,
 } from './layout.js';
-import { renderGitGraphCanvas } from './render-special.js';
+import { renderGitGraphCanvas, renderTimelineCanvas } from './render-special.js';
 import { resolvePortAnchor, routeAllFlowEdges } from './routing.js';
 import { layoutSequenceDiagram } from './sequence.js';
+import { layoutTimelineDiagram } from './timeline.js';
 import {
   FLOW_EDGE_MARKER_TYPES,
   getEdgeMarkerSpec,
@@ -28,6 +29,7 @@ import type {
   FlowPortSide,
   FlowRect,
   FlowSequenceDiagram,
+  FlowTimelineDiagram,
 } from './types.js';
 import type {
   FlowAlignmentGuide,
@@ -57,6 +59,7 @@ export interface FlowRenderContext {
   groups: readonly FlowGroup[];
   sequence?: FlowSequenceDiagram;
   gitGraph?: FlowGitGraph;
+  timeline?: FlowTimelineDiagram;
   layoutMode?: FlowLayoutMode;
   direction: FlowLayoutDirection;
   theme: FlowTheme;
@@ -340,7 +343,7 @@ function renderToolbar(doc: Document, dom: FlowDomHandles, ctx: FlowRenderContex
 
   const rightGroup = doc.createElement('div');
   rightGroup.className = 'pf-toolbar-group';
-  const isSpecialMode = Boolean(ctx.sequence || ctx.gitGraph);
+  const isSpecialMode = Boolean(ctx.sequence || ctx.gitGraph || ctx.timeline);
   addButton(rightGroup, 'auto-layout', ctx.messages.autoLayout, !ctx.editable || isSpecialMode);
   addButton(rightGroup, 'undo', ctx.messages.undo, !ctx.editable || isSpecialMode || !ctx.canUndo);
   addButton(rightGroup, 'redo', ctx.messages.redo, !ctx.editable || isSpecialMode || !ctx.canRedo);
@@ -409,14 +412,17 @@ function renderMinimap(doc: Document, dom: FlowDomHandles, ctx: FlowRenderContex
 
   const seqLayout = ctx.sequence ? layoutSequenceDiagram(ctx.sequence) : null;
   const gitLayout = !seqLayout && ctx.gitGraph ? layoutGitGraph(ctx.gitGraph) : null;
+  const tlLayout = !seqLayout && !gitLayout && ctx.timeline ? layoutTimelineDiagram(ctx.timeline) : null;
   const bounds = seqLayout
     ? seqLayout.bounds
     : gitLayout
       ? gitLayout.bounds
-      : computeGraphBounds(ctx.nodes, ctx.groups, DEFAULT_NODE_WIDTH, DEFAULT_NODE_HEIGHT, {
-          layoutMode: ctx.layoutMode,
-          direction: ctx.direction,
-        });
+      : tlLayout
+        ? tlLayout.bounds
+        : computeGraphBounds(ctx.nodes, ctx.groups, DEFAULT_NODE_WIDTH, DEFAULT_NODE_HEIGHT, {
+            layoutMode: ctx.layoutMode,
+            direction: ctx.direction,
+          });
   const pad = 40;
   const minX = bounds.x - pad;
   const minY = bounds.y - pad;
@@ -460,6 +466,22 @@ function renderMinimap(doc: Document, dom: FlowDomHandles, ctx: FlowRenderContex
           'data-selected': 'false',
         })
       );
+    }
+  } else if (tlLayout) {
+    for (const sec of tlLayout.sections) {
+      for (const p of sec.periods) {
+        svg.appendChild(
+          createSvgEl(doc, 'rect', {
+            class: 'pf-minimap-node',
+            x: p.badgeRect.x,
+            y: p.badgeRect.y,
+            width: p.badgeRect.width,
+            height: p.badgeRect.height,
+            rx: 4,
+            'data-selected': 'false',
+          })
+        );
+      }
     }
   } else {
     for (const node of ctx.nodes) {
@@ -798,6 +820,15 @@ export function renderFlowCanvas(dom: FlowDomHandles, ctx: FlowRenderContext): v
     dom.nodesLayer.replaceChildren();
     dom.marqueeEl.hidden = true;
     renderGitGraphCanvas(doc, dom.edgesSvg, layoutGitGraph(ctx.gitGraph));
+    renderMinimap(doc, dom, ctx);
+    restoreFocusKey(dom.root, focusKey);
+    return;
+  }
+
+  if (ctx.timeline) {
+    dom.nodesLayer.replaceChildren();
+    dom.marqueeEl.hidden = true;
+    renderTimelineCanvas(doc, dom.edgesSvg, layoutTimelineDiagram(ctx.timeline));
     renderMinimap(doc, dom, ctx);
     restoreFocusKey(dom.root, focusKey);
     return;

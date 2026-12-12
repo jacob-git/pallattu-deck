@@ -151,6 +151,12 @@ export function parseFlowConfig(raw: string | unknown): FlowGraphConfig {
     ]);
   }
 
+  if (parsed.timeline !== undefined && !isPlainRecord(parsed.timeline)) {
+    throw new FlowConfigError('Flow config "timeline" must be an object when provided.', [
+      { path: 'timeline', code: 'INVALID_TYPE', message: 'Expected a timeline diagram object.' },
+    ]);
+  }
+
   const candidate = parsed as unknown as FlowGraphConfig;
   const validation = validateFlowGraph(candidate);
   if (!validation.valid) {

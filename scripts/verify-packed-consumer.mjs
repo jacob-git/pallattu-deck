@@ -2438,6 +2438,7 @@ if (typeof PallattuSchedule !== 'function' || typeof PallattuScheduleElement !==
   buildFlowSvgMarkup,
   buildGitGraphSvgMarkup,
   buildSequenceSvgMarkup,
+  buildTimelineSvgMarkup,
   canConnectPorts,
   cloneFlowConfig,
   computeAlignmentGuides,
@@ -2445,6 +2446,7 @@ if (typeof PallattuSchedule !== 'function' || typeof PallattuScheduleElement !==
   detectFlowCycles,
   layoutGitGraph,
   layoutSequenceDiagram,
+  layoutTimelineDiagram,
   parseFlowConfig,
   registerPallattuFlowElement,
   routeAllFlowEdges,
@@ -2455,6 +2457,7 @@ if (typeof PallattuSchedule !== 'function' || typeof PallattuScheduleElement !==
   type FlowGraphConfig,
   type FlowLayoutMode,
   type FlowSequenceDiagram,
+  type FlowTimelineDiagram,
 } from '@pallattu/flow';
 import {
   FlowDslError,
@@ -2475,7 +2478,11 @@ const seqSvg = buildSequenceSvgMarkup(seqData, { theme: 'light' });
 const gitData: FlowGitGraph = gitDslParsed.config.gitGraph!;
 const gitGeo = layoutGitGraph(gitData);
 const gitSvg = buildGitGraphSvgMarkup(gitData, { theme: 'light' });
-void [FlowDslError, dslParsed, dslText, seqLayoutMode, seqLayout, seqSvg, gitGeo, gitSvg];
+const tlDslParsed = parseFlowDsl('timeline\\nsection Phase 1\\n  Q1 : Launch');
+const tlData: FlowTimelineDiagram = tlDslParsed.config.timeline!;
+const tlGeo = layoutTimelineDiagram(tlData);
+const tlSvg = buildTimelineSvgMarkup(tlData, { theme: 'light' });
+void [FlowDslError, dslParsed, dslText, seqLayoutMode, seqLayout, seqSvg, gitGeo, gitSvg, tlGeo, tlSvg];
 
 const config: FlowGraphConfig = {
   schemaVersion: FLOW_SCHEMA_VERSION,
@@ -2510,9 +2517,11 @@ void [validation, compat, routed, bounds, cycles, restored, history, guides, svg
   autoLayoutFlowGraph,
   buildGitGraphSvgMarkup,
   buildSequenceSvgMarkup,
+  buildTimelineSvgMarkup,
   canConnectPorts,
   layoutGitGraph,
   layoutSequenceDiagram,
+  layoutTimelineDiagram,
   parseFlowConfig,
   routeAllFlowEdges,
   serializeFlowConfig,
@@ -2545,10 +2554,13 @@ const seqParsed = parseFlowDsl('sequence\\nactor user\\nservice api\\nuser ->>+ 
 const swimParsed = parseFlowDsl('swimlane LR\\nlane ops \"Ops\" {\\n  a([Step 1])\\n}\\na --> b([Step 2])');
 const orgParsed = parseFlowDsl('orgchart\\nCEO | Board\\n  VP Eng | Platform');
 const gitParsed = parseFlowDsl('gitgraph LR\\ncommit id: "init" tag: "v0.1"\\nbranch dev\\ncommit id: "d1"\\ncheckout main\\nmerge dev');
+const tlParsed = parseFlowDsl('timeline\\nsection Roadmap\\n  Q1 : Alpha\\n  Q2 : GA');
 const seqGeo = layoutSequenceDiagram(seqParsed.config.sequence);
 const seqSvg = buildSequenceSvgMarkup(seqParsed.config.sequence);
 const gitGeo = layoutGitGraph(gitParsed.config.gitGraph);
 const gitSvg = buildGitGraphSvgMarkup(gitParsed.config.gitGraph);
+const tlGeo = layoutTimelineDiagram(tlParsed.config.timeline);
+const tlSvg = buildTimelineSvgMarkup(tlParsed.config.timeline);
 if (
   dslParsed.config.nodes.length !== 2 ||
   !dslOut.includes('-->') ||
@@ -2561,7 +2573,10 @@ if (
   orgParsed.config.direction !== 'TB' ||
   gitParsed.kind !== 'gitgraph' ||
   gitGeo.commits.length !== 3 ||
-  !gitSvg.includes('v0.1')
+  !gitSvg.includes('v0.1') ||
+  tlParsed.kind !== 'timeline' ||
+  tlGeo.sections[0].periods.length !== 2 ||
+  !tlSvg.includes('Alpha')
 ) {
   throw new Error('ESM @pallattu/flow/dsl round-trip failed');
 }
