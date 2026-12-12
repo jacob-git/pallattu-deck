@@ -24,6 +24,8 @@ export type {
   FlowNode,
   FlowNodeIcon,
   FlowNodeShape,
+  FlowPacketDiagram,
+  FlowPacketField,
   FlowPoint,
   FlowPort,
   FlowPortAnchor,
@@ -143,6 +145,15 @@ export {
   type JourneySectionLayout,
   type JourneyTaskLayout,
 } from './journey.js';
+export {
+  layoutPacketDiagram,
+  buildPacketSvgMarkup,
+  type BuildPacketSvgOptions,
+  type PacketBlockLayout,
+  type PacketDiagramLayout,
+  type PacketRowOffsetLabel,
+  type PacketRulerTick,
+} from './packet.js';
 export { PallattuFlow } from './flow.js';
 export {
   PallattuFlowElement,

@@ -14,6 +14,7 @@ import {
   type FlowSequenceDiagram,
   type FlowTimelineDiagram,
   type FlowJourneyDiagram,
+  type FlowPacketDiagram,
   type PallattuFlowElement,
 } from '@pallattu/flow';
 import {
@@ -453,6 +454,27 @@ async_link(api_pod, events, "Publish", "Async")
 async_link(events, worker, "Trigger")
 link(worker, blobs, "Archive", "S3")`;
 
+const PACKET_DSL = `packet
+title TCP Segment Header (RFC 9293)
+bits 32
+0-15: "Source Port"
++16: "Destination Port"
+32-63: "Sequence Number"
+64-95: "Acknowledgment Number"
+96-99: "Offset"
+100-103: "Res"
+104: "CWR"
+105: "ECE"
+106: "URG"
+107: "ACK"
+108: "PSH"
+109: "RST"
+110: "SYN"
+111: "FIN"
+112-127: "Window Size"
+128-143: "Checksum"
++16: "Urgent Pointer"`;
+
 interface DualFormatCardSpec {
   hostId: string;
   key: string;
@@ -472,7 +494,12 @@ function describeConfigSummary(cfg: {
   gitGraph?: FlowGitGraph;
   timeline?: FlowTimelineDiagram;
   journey?: FlowJourneyDiagram;
+  packet?: FlowPacketDiagram;
 }): string {
+  if (cfg.packet) {
+    const bits = cfg.packet.fields.reduce((m, f) => Math.max(m, f.endBit + 1), cfg.packet.bitsPerRow ?? 32);
+    return `${cfg.packet.fields.length} fields, ${bits} bits`;
+  }
   if (cfg.journey) {
     const tasks = cfg.journey.sections.reduce((acc, s) => acc + s.tasks.length, 0);
     return `${cfg.journey.sections.length} stages, ${tasks} steps`;
@@ -506,6 +533,7 @@ function buildConfigFromFlow(
     ...(st.gitGraph ? { gitGraph: st.gitGraph } : {}),
     ...(st.timeline ? { timeline: st.timeline } : {}),
     ...(st.journey ? { journey: st.journey } : {}),
+    ...(st.packet ? { packet: st.packet } : {}),
   };
 }
 
@@ -582,6 +610,7 @@ function mountDualFormatFlowCard(spec: DualFormatCardSpec, allFlows: PallattuFlo
     gitGraph: initialParsed.config.gitGraph,
     timeline: initialParsed.config.timeline,
     journey: initialParsed.config.journey,
+    packet: initialParsed.config.packet,
     direction: activeDirection,
     theme: currentTheme(),
     snapToGrid: true,
@@ -636,6 +665,7 @@ function mountDualFormatFlowCard(spec: DualFormatCardSpec, allFlows: PallattuFlo
           gitGraph: parsed.config.gitGraph,
           timeline: parsed.config.timeline,
           journey: parsed.config.journey,
+          packet: parsed.config.packet,
           direction: activeDirection,
           theme: currentTheme(),
         });
@@ -654,6 +684,7 @@ function mountDualFormatFlowCard(spec: DualFormatCardSpec, allFlows: PallattuFlo
           gitGraph: parsedJson.gitGraph,
           timeline: parsedJson.timeline,
           journey: parsedJson.journey,
+          packet: parsedJson.packet,
           direction: activeDirection,
           theme: currentTheme(),
         });
@@ -691,6 +722,7 @@ function mountDualFormatFlowCard(spec: DualFormatCardSpec, allFlows: PallattuFlo
       gitGraph: fresh.config.gitGraph,
       timeline: fresh.config.timeline,
       journey: fresh.config.journey,
+      packet: fresh.config.packet,
       direction: activeDirection,
       theme: currentTheme(),
     });
@@ -937,6 +969,16 @@ export function initStandaloneFlow(): void {
       label: 'Cloud & K8s Deploy',
       kind: 'deploy',
       initialDsl: DEPLOY_DSL,
+    },
+    allFlows
+  );
+  mountDualFormatFlowCard(
+    {
+      hostId: 'standalone-flow-packet',
+      key: 'packet',
+      label: 'Packet Bit-Field',
+      kind: 'packet',
+      initialDsl: PACKET_DSL,
     },
     allFlows
   );

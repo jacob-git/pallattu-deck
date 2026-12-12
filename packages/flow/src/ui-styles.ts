@@ -455,6 +455,35 @@ const FLOW_CSS = `
   stroke-width: 1.6px;
   stroke-linecap: round;
 }
+.pf-pkt-title {
+  fill: var(--pf-text);
+  font-size: 16px;
+  font-weight: 700;
+}
+.pf-pkt-tick {
+  stroke: var(--pf-border);
+  stroke-width: 1px;
+}
+.pf-pkt-ruler-text {
+  fill: var(--pf-text-muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 10px;
+  font-weight: 600;
+}
+.pf-pkt-box {
+  fill: var(--pf-node-bg);
+  stroke-width: 1.5px;
+}
+.pf-pkt-label {
+  fill: var(--pf-text);
+  font-size: 12px;
+  font-weight: 600;
+}
+.pf-pkt-range {
+  fill: var(--pf-text-muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 9.5px;
+}
 .pf-group-label {
   position: absolute;
   top: 6px;

@@ -163,6 +163,12 @@ export function parseFlowConfig(raw: string | unknown): FlowGraphConfig {
     ]);
   }
 
+  if (parsed.packet !== undefined && !isPlainRecord(parsed.packet)) {
+    throw new FlowConfigError('Flow config "packet" must be an object when provided.', [
+      { path: 'packet', code: 'INVALID_TYPE', message: 'Expected a packet diagram object.' },
+    ]);
+  }
+
   const candidate = parsed as unknown as FlowGraphConfig;
   const validation = validateFlowGraph(candidate);
   if (!validation.valid) {

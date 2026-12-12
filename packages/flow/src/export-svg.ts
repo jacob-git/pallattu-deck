@@ -3,6 +3,7 @@ import { buildFlowNodeIconSvgMarkup } from './icons.js';
 import { DEFAULT_NODE_HEIGHT, DEFAULT_NODE_WIDTH, computeGraphBounds, computeGroupBounds } from './layout.js';
 import { resolvePortAnchor, routeAllFlowEdges } from './routing.js';
 import { buildJourneySvgMarkup } from './journey.js';
+import { buildPacketSvgMarkup } from './packet.js';
 import { buildSequenceSvgMarkup } from './sequence.js';
 import { buildTimelineSvgMarkup } from './timeline.js';
 import {
@@ -23,6 +24,7 @@ import type {
   FlowLayoutMode,
   FlowNode,
   FlowNodeShape,
+  FlowPacketDiagram,
   FlowPortSide,
   FlowSequenceDiagram,
   FlowTimelineDiagram,
@@ -62,6 +64,7 @@ export function buildFlowSvgMarkup(
     gitGraph?: FlowGitGraph;
     timeline?: FlowTimelineDiagram;
     journey?: FlowJourneyDiagram;
+    packet?: FlowPacketDiagram;
   },
   options: BuildFlowSvgOptions = {}
 ): string {
@@ -90,6 +93,13 @@ export function buildFlowSvgMarkup(
   }
   if (graph.journey) {
     return buildJourneySvgMarkup(graph.journey, {
+      theme,
+      padding: options.padding,
+      title: options.title,
+    });
+  }
+  if (graph.packet) {
+    return buildPacketSvgMarkup(graph.packet, {
       theme,
       padding: options.padding,
       title: options.title,

@@ -2,6 +2,7 @@ import { C4_NODE_TYPES, serializeC4Dsl as formatC4DslLines } from './dsl-c4.js';
 import { DEPLOY_NODE_TYPES, serializeDeployDsl as formatDeployDslLines } from './dsl-deploy.js';
 import { serializeGitGraphDsl as formatGitGraphDslLines } from './dsl-gitgraph.js';
 import { serializeJourneyDsl as formatJourneyDslLines } from './dsl-journey.js';
+import { serializePacketDsl as formatPacketDslLines } from './dsl-packet.js';
 import { serializeSequenceDsl as formatSequenceDslLines } from './dsl-sequence.js';
 import { serializeTimelineDsl as formatTimelineDslLines } from './dsl-timeline.js';
 import type { FlowDiagramKind } from './dsl-parser.js';
@@ -21,6 +22,9 @@ export interface SerializeFlowDslOptions {
 const ER_MARKERS = new Set<FlowEdgeMarker>(['one', 'many', 'zeroOrOne', 'zeroOrMany']);
 
 function inferDiagramKind(config: FlowGraphConfig): FlowDiagramKind {
+  if (config.packet) {
+    return 'packet';
+  }
   if (config.journey) {
     return 'journey';
   }
@@ -270,6 +274,10 @@ export function serializeFlowDsl(
   const kind = options.kind ?? inferDiagramKind(config);
   const direction = config.direction ?? 'LR';
 
+  if (kind === 'packet' && config.packet) {
+    return formatPacketDslLines(config.packet, options.includeHeader !== false, formatDslText);
+  }
+
   if (kind === 'journey' && config.journey) {
     return formatJourneyDslLines(config.journey, options.includeHeader !== false);
   }
@@ -305,7 +313,8 @@ export function serializeFlowDsl(
     kind === 'sequence' ||
     kind === 'gitgraph' ||
     kind === 'timeline' ||
-    kind === 'journey'
+    kind === 'journey' ||
+    kind === 'packet'
       ? 'flow'
       : kind;
   const lines: string[] = [];

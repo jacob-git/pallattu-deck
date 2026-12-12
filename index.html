@@ -2132,6 +2132,7 @@
             <button type="button" class="sidebar-item" data-tab-jump="flow" data-scroll-target="standalone-flow-journey">User Journey Map</button>
             <button type="button" class="sidebar-item" data-tab-jump="flow" data-scroll-target="standalone-flow-c4">C4 Architecture</button>
             <button type="button" class="sidebar-item" data-tab-jump="flow" data-scroll-target="standalone-flow-deploy">Cloud &amp; K8s Deploy</button>
+            <button type="button" class="sidebar-item" data-tab-jump="flow" data-scroll-target="standalone-flow-packet">Packet Bit-Field</button>
             <button type="button" class="sidebar-item" data-tab-jump="flow" data-scroll-target="standalone-flow-wc">&lt;pallattu-flow&gt; Element</button>
 
             <div class="sidebar-heading" style="margin-top:12px;"><span>Documentation</span><code>Flow API</code></div>
@@ -2145,6 +2146,7 @@
             <button type="button" class="sidebar-item" data-doc="flow-journey-api">User Journey Map</button>
             <button type="button" class="sidebar-item" data-doc="flow-c4-api">C4 Architecture</button>
             <button type="button" class="sidebar-item" data-doc="flow-deploy-api">Cloud &amp; K8s Deploy</button>
+            <button type="button" class="sidebar-item" data-doc="flow-packet-api">Packet Bit-Field</button>
             <button type="button" class="sidebar-item" data-doc="flow-ui-wc-api">Canvas &amp; Web Component</button>
 
             <div class="sidebar-heading" style="margin-top:12px;"><span>Frameworks</span><code>Adapters</code></div>
@@ -2824,12 +2826,12 @@
                 <span class="hero-eyebrow">Zero Runtime Dependencies · @pallattu/flow</span>
                 <h1>Visual Node &amp; Flow Canvas</h1>
                 <p>
-                  Build interactive node editors, ETL pipelines, state machines, ER schemas, UML class diagrams, system architectures, mindmaps, sequence diagrams, swimlane processes, org charts, git branch graphs, timeline roadmaps, user journeys, C4 container/context diagrams, and Cloud/K8s deployment topologies with 9 node shapes, native infrastructure icon badges, fullscreen mode, minimap toggle, typed port compatibility, group and lane auto-layout, and optional two-way text parsing via <code>@pallattu/flow/dsl</code>.
+                  Build interactive node editors, ETL pipelines, state machines, ER schemas, UML class diagrams, system architectures, mindmaps, sequence diagrams, swimlane processes, org charts, git branch graphs, timeline roadmaps, user journeys, C4 container/context diagrams, Cloud/K8s deployment topologies, and protocol packet bit-field headers with 9 node shapes, native infrastructure icon badges, fullscreen mode, minimap toggle, typed port compatibility, group and lane auto-layout, and optional two-way text parsing via <code>@pallattu/flow/dsl</code>.
                 </p>
                 <div class="hero-frameworks">
-                  <span class="hero-fw-badge">@pallattu/flow (44.1 kB gzip)</span>
-                  <span class="hero-fw-badge">@pallattu/flow/dsl (23.9 kB gzip)</span>
-                  <span class="hero-fw-badge">C4 &amp; Cloud/K8s Deploy</span>
+                  <span class="hero-fw-badge">@pallattu/flow (46.4 kB gzip)</span>
+                  <span class="hero-fw-badge">@pallattu/flow/dsl (24.9 kB gzip)</span>
+                  <span class="hero-fw-badge">C4, Cloud Deploy &amp; Packet</span>
                   <span class="hero-fw-badge">&lt;pallattu-flow&gt;</span>
                 </div>
                 <div class="hero-ctas">
@@ -2841,11 +2843,11 @@
               </div>
               <div class="hero-metrics">
                 <div class="metric-chip">
-                  <div class="metric-val">44.1 kB</div>
+                  <div class="metric-val">46.4 kB</div>
                   <div class="metric-lbl">Core ESM gzipped</div>
                 </div>
                 <div class="metric-chip">
-                  <div class="metric-val">23.9 kB</div>
+                  <div class="metric-val">24.9 kB</div>
                   <div class="metric-lbl">Optional /dsl subpath</div>
                 </div>
                 <div class="metric-chip">
@@ -4643,6 +4645,19 @@ const table = new PallattuTable(document.querySelector('#table')!, {
             </div>
           </div>
           <div id="standalone-flow-deploy"></div>
+        </div>
+
+        <div class="demo-card" style="margin-bottom:16px;">
+          <div class="demo-card-header">
+            <div>
+              <h2>Packet &amp; Protocol Bit-Field Diagram</h2>
+              <p class="demo-card-subtitle">RFC-style 16/32/64-bit header layout grids with top bit rulers, row offsets, word-boundary splits, and explicit or incremental (+width) fields editable in Flow DSL or JSON.</p>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="demo-btn" data-doc="flow-packet-api">Packet Docs →</button>
+            </div>
+          </div>
+          <div id="standalone-flow-packet"></div>
         </div>
 
         <div class="demo-card">

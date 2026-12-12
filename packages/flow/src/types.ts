@@ -253,6 +253,20 @@ export interface FlowJourneyDiagram {
   sections: FlowJourneySection[];
 }
 
+export interface FlowPacketField {
+  id: string;
+  startBit: number;
+  endBit: number;
+  label: string;
+  color?: string;
+}
+
+export interface FlowPacketDiagram {
+  title?: string;
+  bitsPerRow?: number;
+  fields: FlowPacketField[];
+}
+
 export interface FlowGraphConfig {
   schemaVersion: 1;
   id?: string;
@@ -266,6 +280,7 @@ export interface FlowGraphConfig {
   gitGraph?: FlowGitGraph;
   timeline?: FlowTimelineDiagram;
   journey?: FlowJourneyDiagram;
+  packet?: FlowPacketDiagram;
 }
 
 export interface FlowValidationIssue {

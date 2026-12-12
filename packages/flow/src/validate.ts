@@ -150,7 +150,7 @@ export function canConnectPorts(
 export function validateFlowGraph(
   config: Pick<
     FlowGraphConfig,
-    'nodes' | 'edges' | 'groups' | 'layoutMode' | 'sequence' | 'gitGraph' | 'timeline' | 'journey'
+    'nodes' | 'edges' | 'groups' | 'layoutMode' | 'sequence' | 'gitGraph' | 'timeline' | 'journey' | 'packet'
   >
 ): FlowValidationResult {
   const issues: FlowValidationIssue[] = [];
@@ -560,6 +560,69 @@ export function validateFlowGraph(
             });
           }
         }
+      }
+    }
+  }
+
+  if (config.packet !== undefined) {
+    const pkt = config.packet;
+    if (!pkt || typeof pkt !== 'object' || !Array.isArray(pkt.fields) || pkt.fields.length === 0) {
+      issues.push({
+        path: 'packet.fields',
+        code: 'INVALID_PACKET',
+        message: 'Packet diagram requires a non-empty fields array.',
+      });
+    } else {
+      if (
+        pkt.bitsPerRow !== undefined &&
+        (!Number.isInteger(pkt.bitsPerRow) || pkt.bitsPerRow < 8 || pkt.bitsPerRow > 64)
+      ) {
+        issues.push({
+          path: 'packet.bitsPerRow',
+          code: 'INVALID_PACKET',
+          message: 'Packet bitsPerRow must be an integer between 8 and 64.',
+        });
+      }
+      const seenFieldIds = new Set<string>();
+      const occupied: Array<{ id: string; startBit: number; endBit: number }> = [];
+      for (let i = 0; i < pkt.fields.length; i++) {
+        const field = pkt.fields[i];
+        if (!field || typeof field.id !== 'string' || !field.id || typeof field.label !== 'string' || !field.label.trim()) {
+          issues.push({
+            path: `packet.fields[${i}]`,
+            code: 'INVALID_PACKET',
+            message: 'Packet field requires non-empty id and label.',
+          });
+          continue;
+        }
+        if (seenFieldIds.has(field.id)) {
+          issues.push({
+            path: `packet.fields[${i}].id`,
+            code: 'DUPLICATE_ID',
+            message: `Duplicate packet field id "${field.id}".`,
+          });
+        } else {
+          seenFieldIds.add(field.id);
+        }
+        if (!Number.isInteger(field.startBit) || field.startBit < 0 || !Number.isInteger(field.endBit) || field.endBit < field.startBit) {
+          issues.push({
+            path: `packet.fields[${i}]`,
+            code: 'INVALID_PACKET',
+            message: `Packet field "${field.id}" requires integer bit bounds with 0 <= startBit <= endBit.`,
+          });
+          continue;
+        }
+        for (const prev of occupied) {
+          if (field.startBit <= prev.endBit && field.endBit >= prev.startBit) {
+            issues.push({
+              path: `packet.fields[${i}]`,
+              code: 'INVALID_PACKET',
+              message: `Packet field "${field.id}" bits ${field.startBit}-${field.endBit} overlap "${prev.id}".`,
+            });
+            break;
+          }
+        }
+        occupied.push({ id: field.id, startBit: field.startBit, endBit: field.endBit });
       }
     }
   }

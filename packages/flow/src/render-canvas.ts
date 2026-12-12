@@ -7,7 +7,8 @@ import {
   computeGraphBounds,
   computeGroupBounds,
 } from './layout.js';
-import { renderGitGraphCanvas, renderJourneyCanvas, renderTimelineCanvas } from './render-special.js';
+import { layoutPacketDiagram } from './packet.js';
+import { renderGitGraphCanvas, renderJourneyCanvas, renderPacketCanvas, renderTimelineCanvas } from './render-special.js';
 import { resolvePortAnchor, routeAllFlowEdges } from './routing.js';
 import { layoutSequenceDiagram } from './sequence.js';
 import { layoutTimelineDiagram } from './timeline.js';
@@ -28,6 +29,7 @@ import type {
   FlowLayoutMode,
   FlowNode,
   FlowNodeShape,
+  FlowPacketDiagram,
   FlowPoint,
   FlowPortSide,
   FlowRect,
@@ -64,6 +66,7 @@ export interface FlowRenderContext {
   gitGraph?: FlowGitGraph;
   timeline?: FlowTimelineDiagram;
   journey?: FlowJourneyDiagram;
+  packet?: FlowPacketDiagram;
   layoutMode?: FlowLayoutMode;
   direction: FlowLayoutDirection;
   theme: FlowTheme;
@@ -347,7 +350,7 @@ function renderToolbar(doc: Document, dom: FlowDomHandles, ctx: FlowRenderContex
   spacer.setAttribute('aria-hidden', 'true');
   dom.toolbar.appendChild(spacer);
 
-  const isSpecialMode = Boolean(ctx.sequence || ctx.gitGraph || ctx.timeline || ctx.journey);
+  const isSpecialMode = Boolean(ctx.sequence || ctx.gitGraph || ctx.timeline || ctx.journey || ctx.packet);
   addButton(dom.toolbar, 'auto-layout', ctx.messages.autoLayout, !ctx.editable || isSpecialMode);
   addButton(dom.toolbar, 'undo', ctx.messages.undo, !ctx.editable || isSpecialMode || !ctx.canUndo);
   addButton(dom.toolbar, 'redo', ctx.messages.redo, !ctx.editable || isSpecialMode || !ctx.canRedo);
@@ -415,6 +418,7 @@ function renderMinimap(doc: Document, dom: FlowDomHandles, ctx: FlowRenderContex
   const gitLayout = !seqLayout && ctx.gitGraph ? layoutGitGraph(ctx.gitGraph) : null;
   const tlLayout = !seqLayout && !gitLayout && ctx.timeline ? layoutTimelineDiagram(ctx.timeline) : null;
   const jrLayout = !seqLayout && !gitLayout && !tlLayout && ctx.journey ? layoutJourneyDiagram(ctx.journey) : null;
+  const pktLayout = !seqLayout && !gitLayout && !tlLayout && !jrLayout && ctx.packet ? layoutPacketDiagram(ctx.packet) : null;
   const bounds = seqLayout
     ? seqLayout.bounds
     : gitLayout
@@ -423,10 +427,12 @@ function renderMinimap(doc: Document, dom: FlowDomHandles, ctx: FlowRenderContex
         ? tlLayout.bounds
         : jrLayout
           ? jrLayout.bounds
-          : computeGraphBounds(ctx.nodes, ctx.groups, DEFAULT_NODE_WIDTH, DEFAULT_NODE_HEIGHT, {
-              layoutMode: ctx.layoutMode,
-              direction: ctx.direction,
-            });
+          : pktLayout
+            ? pktLayout.bounds
+            : computeGraphBounds(ctx.nodes, ctx.groups, DEFAULT_NODE_WIDTH, DEFAULT_NODE_HEIGHT, {
+                layoutMode: ctx.layoutMode,
+                direction: ctx.direction,
+              });
   const pad = 40;
   const minX = bounds.x - pad;
   const minY = bounds.y - pad;
@@ -502,6 +508,20 @@ function renderMinimap(doc: Document, dom: FlowDomHandles, ctx: FlowRenderContex
           })
         );
       }
+    }
+  } else if (pktLayout) {
+    for (const blk of pktLayout.blocks) {
+      svg.appendChild(
+        createSvgEl(doc, 'rect', {
+          class: 'pf-minimap-node',
+          x: blk.rect.x,
+          y: blk.rect.y,
+          width: blk.rect.width,
+          height: blk.rect.height,
+          rx: 2,
+          'data-selected': 'false',
+        })
+      );
     }
   } else {
     for (const node of ctx.nodes) {
@@ -858,6 +878,15 @@ export function renderFlowCanvas(dom: FlowDomHandles, ctx: FlowRenderContext): v
     dom.nodesLayer.replaceChildren();
     dom.marqueeEl.hidden = true;
     renderJourneyCanvas(doc, dom.edgesSvg, layoutJourneyDiagram(ctx.journey));
+    renderMinimap(doc, dom, ctx);
+    restoreFocusKey(dom.root, focusKey);
+    return;
+  }
+
+  if (ctx.packet) {
+    dom.nodesLayer.replaceChildren();
+    dom.marqueeEl.hidden = true;
+    renderPacketCanvas(doc, dom.edgesSvg, layoutPacketDiagram(ctx.packet));
     renderMinimap(doc, dom, ctx);
     restoreFocusKey(dom.root, focusKey);
     return;

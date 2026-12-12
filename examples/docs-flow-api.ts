@@ -368,10 +368,10 @@ const org = parseFlowDsl(\`
         id: 'flow-dsl-exports',
         heading: 'DSL Exports & Supported Subset',
         paragraphs: [
-          'Supports flow/flowchart/graph, state, er, class, arch/architecture, mindmap, sequence/sequenceDiagram, swimlane, orgchart, gitgraph/gitGraph, timeline, journey, c4/c4context/c4container/c4component, and deploy/infra/topology headers (LR, RL, TB, TD, BT), comments (%%, #, //), brace groups, C4 boundary blocks, deploy region/vpc/subnet/cluster zone blocks, lane blocks, and subgraph...end blocks, node shapes ([] rect, () rounded, ([]) stadium, {} diamond, [()] cylinder, {{}} hexagon, (()) circle, entity blocks, class blocks with stereotypes and visibility), Title | Subtitle splits, chained edges (-->, ---, -.->, -.-, ==>, ===, ..>, ..., <-->, <==>, <-.->, --o, --*, --|>, <|.., ..|>, <|--, *--, o--), inline pipe/arrow/colon labels, ER cardinality connectors (||, |o, }|, }o), sequence participants/frames/notes/activations, git commits/branches/merges/cherry-picks, timeline sections/periods, user journey ratings, C4 element/rel calls, deploy/infra icons/links, and indented mindmap/orgchart trees.',
+          'Supports flow/flowchart/graph, state, er, class, arch/architecture, mindmap, sequence/sequenceDiagram, swimlane, orgchart, gitgraph/gitGraph, timeline, journey, c4/c4context/c4container/c4component, deploy/infra/topology, and packet/packet-beta headers (LR, RL, TB, TD, BT), comments (%%, #, //), brace groups, C4 boundary blocks, deploy region/vpc/subnet/cluster zone blocks, lane blocks, and subgraph...end blocks, node shapes ([] rect, () rounded, ([]) stadium, {} diamond, [()] cylinder, {{}} hexagon, (()) circle, entity blocks, class blocks with stereotypes and visibility), Title | Subtitle splits, chained edges (-->, ---, -.->, -.-, ==>, ===, ..>, ..., <-->, <==>, <-.->, --o, --*, --|>, <|.., ..|>, <|--, *--, o--), inline pipe/arrow/colon labels, ER cardinality connectors (||, |o, }|, }o), sequence participants/frames/notes/activations, git commits/branches/merges/cherry-picks, timeline sections/periods, user journey ratings, C4 element/rel calls, deploy/infra icons/links, packet bit ranges, and indented mindmap/orgchart trees.',
         ],
         apiRows: [
-          { name: 'parseFlowDsl(source, options?)', type: 'Function', description: 'Parses flow, state, er, class, architecture, mindmap, sequence, swimlane, orgchart, gitgraph, timeline, journey, c4, or deploy DSL text into a validated FlowGraphConfig and runs auto-layout by default.' },
+          { name: 'parseFlowDsl(source, options?)', type: 'Function', description: 'Parses flow, state, er, class, architecture, mindmap, sequence, swimlane, orgchart, gitgraph, timeline, journey, c4, deploy, or packet DSL text into a validated FlowGraphConfig and runs auto-layout by default.' },
           { name: 'serializeFlowDsl(config, options?)', type: 'Function', description: 'Serializes a FlowGraphConfig back into canonical Pallattu Flow DSL text with round-trip fidelity.' },
           { name: 'FlowDslError', type: 'Error Class', description: 'Typed parse error exposing line, column, and machine-readable code (UNCLOSED_BLOCK, SELF_LOOP, DUPLICATE_EDGE, etc.).' },
         ],
@@ -834,6 +834,71 @@ const roundTripDsl = serializeFlowDsl({
           { name: 'region / vpc / subnet / cluster / zone', type: 'Zone Blocks', description: 'Groups infrastructure nodes into color-coded FlowGroup network/cluster frames.' },
           { name: 'cdn / firewall / lb / gateway / pod / k8s_pod / service / fn / db / cache / queue / storage / user / cloud', type: 'Deploy Elements', description: 'Declares typed infrastructure components with automatic icons, shapes, and spec subtitles.' },
           { name: 'link / async_link / bi_link (and --> / -.-> / <->)', type: 'Network Links', description: 'Defines orthogonal solid, async dashed, or bidirectional network connections with protocol labels.' },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'flow-packet-api',
+    title: 'Packet & Protocol Bit-Field Diagrams',
+    category: 'API Reference',
+    parentTitle: 'Flow API',
+    summary:
+      'Dedicated RFC-style bit-field layout (top bit ruler, row offsets, word wrapping) rendered via PallattuFlow packet option, buildPacketSvgMarkup(), or packet DSL.',
+    keywords: [
+      'packet',
+      'packet-beta',
+      'layoutPacketDiagram',
+      'buildPacketSvgMarkup',
+      'FlowPacketDiagram',
+      'FlowPacketField',
+      'bitsPerRow',
+    ],
+    sections: [
+      {
+        id: 'flow-packet-overview',
+        heading: 'Bit-Field Layout & Packet DSL',
+        paragraphs: [
+          'Pass packet: FlowPacketDiagram to PallattuFlow or buildPacketSvgMarkup(), or author packet scripts via @pallattu/flow/dsl using explicit bit ranges (0-15: "Label"), single-bit flags (106: "URG"), or incremental widths (+16: "Length"). Multi-row wrapping automatically splits fields across configurable 8..64-bit rows.',
+        ],
+        codeTabs: [
+          {
+            label: 'Headless & SVG',
+            language: 'ts',
+            content: `import { layoutPacketDiagram, buildPacketSvgMarkup } from '@pallattu/flow';
+
+const packet = {
+  title: 'TCP Header',
+  bitsPerRow: 32,
+  fields: [
+    { id: 'src', startBit: 0, endBit: 15, label: 'Source Port' },
+    { id: 'dst', startBit: 16, endBit: 31, label: 'Destination Port' },
+    { id: 'seq', startBit: 32, endBit: 63, label: 'Sequence Number' },
+  ],
+};
+
+const layout = layoutPacketDiagram(packet);
+const svg = buildPacketSvgMarkup(packet, { theme: 'light' });`,
+          },
+          {
+            label: 'Flow DSL',
+            language: 'ts',
+            content: `import { parseFlowDsl } from '@pallattu/flow/dsl';
+
+const parsed = parseFlowDsl(\`
+  packet
+  title TCP Header
+  bits 32
+  0-15: "Source Port"
+  +16: "Destination Port"
+  32-63: "Sequence Number"
+\`);`,
+          },
+        ],
+        apiRows: [
+          { name: 'layoutPacketDiagram(packet)', type: 'Function', description: 'Zero-DOM bit-grid engine computing ruler ticks, row offsets, row-wrapped field blocks, and bounds.' },
+          { name: 'buildPacketSvgMarkup(packet, options?)', type: 'Function', description: 'Produces standalone light or dark SVG markup directly from a FlowPacketDiagram.' },
+          { name: 'FlowPacketDiagram / FlowPacketField', type: 'Types', description: 'Typed packet schema with optional bitsPerRow (8-64, default 32) and non-overlapping [startBit, endBit] fields.' },
         ],
       },
     ],

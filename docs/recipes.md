@@ -1527,6 +1527,35 @@ const flow = new PallattuFlow(document.getElementById('flow-deploy')!, {
 });
 ```
 
+---
+
+## 28. Byte, Network Packet & Protocol Bit-Field Diagrams (`@pallattu/flow`)
+
+Render RFC-style bit rulers, row byte/bit offsets, and word-wrapped header fields from `packet` DSL or JSON:
+
+```ts
+import { PallattuFlow, buildPacketSvgMarkup } from '@pallattu/flow';
+import { parseFlowDsl } from '@pallattu/flow/dsl';
+
+const parsed = parseFlowDsl(`
+  packet
+  title TCP Segment Header (RFC 9293)
+  bits 32
+  0-15: "Source Port"
+  +16: "Destination Port"
+  32-63: "Sequence Number"
+  64-95: "Acknowledgment Number"
+`);
+
+const flow = new PallattuFlow(document.getElementById('flow-packet')!, {
+  nodes: [],
+  edges: [],
+  packet: parsed.config.packet,
+});
+
+const svg = buildPacketSvgMarkup(parsed.config.packet!, { theme: 'light' });
+```
+
 
 
 

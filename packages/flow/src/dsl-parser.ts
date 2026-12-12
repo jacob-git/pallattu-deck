@@ -2,6 +2,7 @@ import { parseC4DslLines } from './dsl-c4.js';
 import { parseDeployDslLines } from './dsl-deploy.js';
 import { parseGitGraphDslLines } from './dsl-gitgraph.js';
 import { parseJourneyDslLines } from './dsl-journey.js';
+import { parsePacketDslLines } from './dsl-packet.js';
 import { parseSequenceDslLines } from './dsl-sequence.js';
 import { parseTimelineDslLines } from './dsl-timeline.js';
 import { autoLayoutFlowGraph } from './layout.js';
@@ -39,7 +40,8 @@ export type FlowDiagramKind =
   | 'timeline'
   | 'journey'
   | 'c4'
-  | 'deploy';
+  | 'deploy'
+  | 'packet';
 
 export class FlowDslError extends Error {
   readonly line: number;
@@ -722,11 +724,31 @@ export function parseFlowDsl(
     if (!headerSeen) {
       headerSeen = true;
       const headerMatch =
-        /^(flow|flowchart|graph|state|er|class|arch|architecture|mindmap|sequence|sequenceDiagram|swimlane|orgchart|gitgraph|gitGraph|timeline|journey|c4|c4context|c4container|c4component|deploy|infra|topology)(?:\s+([A-Za-z]{2}))?$/i.exec(
+        /^(flow|flowchart|graph|state|er|class|arch|architecture|mindmap|sequence|sequenceDiagram|swimlane|orgchart|gitgraph|gitGraph|timeline|journey|c4|c4context|c4container|c4component|deploy|infra|topology|packet|packet-beta)(?:\s+([A-Za-z]{2}))?$/i.exec(
           stripped
         );
       if (headerMatch) {
         const kw = headerMatch[1]!.toLowerCase();
+        if (kw === 'packet' || kw === 'packet-beta') {
+          const packet = parsePacketDslLines(lines, lineIdx + 1, {
+            stripComment: stripLineComment,
+            unquote: unquoteText,
+            createError: (msg, ln, col, code) => new FlowDslError(msg, ln, col, code),
+          });
+          const pktConfig: FlowGraphConfig = {
+            schemaVersion: 1,
+            direction,
+            nodes: [],
+            edges: [],
+            packet,
+          };
+          const pktValidation = validateFlowGraph(pktConfig);
+          if (!pktValidation.valid) {
+            const first = pktValidation.issues[0]!;
+            throw new FlowDslError(first.message, 1, 1, first.code);
+          }
+          return { kind: 'packet', config: pktConfig };
+        }
         if (kw === 'deploy' || kw === 'infra' || kw === 'topology') {
           const explicitDir = headerMatch[2]?.toUpperCase();
           if (

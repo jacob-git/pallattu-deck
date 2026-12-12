@@ -5070,6 +5070,14 @@ if (qsDialog && qsInput && qsList) {
       onSelect: () => activateExamplePage('flow', 'standalone-flow-deploy', 'Cloud & K8s Deploy'),
     },
     {
+      id: 'demo-flow-packet',
+      title: 'Packet Bit-Field Diagram (Flow DSL & JSON)',
+      subtitle: 'RFC-style bit rulers, byte/word row offsets, TCP/binary header fields, and +width steps in Flow DSL and JSON',
+      kind: 'Demo',
+      keywords: 'flow dsl json packet packet-beta bit field protocol tcp header rfc bitsPerRow layoutPacketDiagram',
+      onSelect: () => activateExamplePage('flow', 'standalone-flow-packet', 'Packet Bit-Field'),
+    },
+    {
       id: 'demo-flow-wc',
       title: '<pallattu-flow> Web Component (@pallattu/flow)',
       subtitle: 'Declarative flow canvas attributes, reconnect state restoration, and pf-* custom DOM events',
