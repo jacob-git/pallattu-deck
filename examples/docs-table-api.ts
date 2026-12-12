@@ -570,6 +570,23 @@ table.applyTransaction({
       'autoFilter',
       'buildPrintHtml',
       'escapeFormulas',
+      'scrollToRow',
+      'scrollToColumn',
+      'expandAllGroups',
+      'collapseAllGroups',
+      'setGroupExpanded',
+      'toggleColumnGroup',
+      'columnGroups',
+      'columnGroupShow',
+      'lockPosition',
+      'lockPinned',
+      'lockVisible',
+      'flex',
+      'rowSelectionMode',
+      'isRowSelectable',
+      'groupSelectsChildren',
+      'getDistinctValues',
+      'computeFillSeriesValues',
     ],
     sections: [
       {
@@ -610,15 +627,28 @@ table.clearAllFilters();`,
   rows,
   headerMenus: true,
   columnDragReorder: true,
+  selectable: true,
+  groupBy: 'region',
+  groupSelectsChildren: true,
+  isRowSelectable: (row) => row.tier !== 'Archived',
+  columnGroups: [
+    { id: 'Revenue/H1', label: 'H1 Breakdown', collapsible: true },
+  ],
   columns: [
-    { key: 'account', label: 'Account', width: 170, headerTooltip: 'Primary contracting entity' },
-    { key: 'tier', label: 'Support Tier', width: 130, wrapHeaderText: true },
+    { key: 'account', label: 'Account', width: 170, lockPosition: 'left', lockPinned: true, lockVisible: true, headerTooltip: 'Primary contracting entity' },
+    { key: 'q1', label: 'Q1', group: ['Revenue', 'H1'], width: 90, columnGroupShow: 'open' },
+    { key: 'q2', label: 'Q2', group: ['Revenue', 'H1'], width: 90, columnGroupShow: 'open' },
+    { key: 'h1', label: 'H1 Total', group: ['Revenue', 'H1'], width: 110, columnGroupShow: 'closed' },
+    { key: 'tier', label: 'Support Tier', flex: 1, minWidth: 120, wrapHeaderText: true },
     { key: 'arr', label: 'ARR', width: 120, align: 'right', valueFormat: 'currency' },
   ],
 });
 
-// Auto-size a single column to its widest cell or header
-table.fitColumnToContent('account');`,
+// Auto-size a single column, toggle a collapsible header group, or jump to a row
+table.fitColumnToContent('account');
+table.toggleColumnGroup('Revenue/H1');
+table.expandAllGroups();
+table.scrollToRow('A-25', 'center');`,
         },
       },
       {
@@ -648,7 +678,11 @@ table.downloadXlsx('pipeline.xlsx', {
         apiRows: [
           { name: 'searchable', type: 'boolean', description: 'Enables the global quick search bar in the table toolbar.' },
           { name: 'columnFilters', type: 'boolean', description: 'Renders the per-column filter header row below column titles.' },
-          { name: 'filterPopovers', type: 'boolean', description: 'Replaces plain inputs with searchable Set checkboxes and typed operator popovers plus dismissible active filter chips.' },
+          { name: 'remoteRowSource.getDistinctValues', type: '(req: TableRemoteDistinctValuesRequest) => Promise<...>', description: 'Optional async provider for remote Set Filter value checklists with debounced filterSearch, AbortSignal cancellation, loading/error states, and Retry recovery.' },
+          { name: 'filterPopovers', type: 'boolean', description: 'Replaces plain inputs with searchable Set checkboxes (plus async remoteRowSource.getDistinctValues loading with abort/retry) and typed operator popovers plus dismissible active filter chips.' },
+          { name: 'selectable / rowSelectionMode / isRowSelectable / groupSelectsChildren', type: 'boolean | single | multiple / predicate / boolean', description: 'Configures single or multi-row selection, per-row selection eligibility, Shift+Click range toggling, and group/tree cascading checkboxes.' },
+          { name: 'columnGroups / col.group / col.columnGroupShow', type: 'TableColumnGroupConfig[] / string | string[] / open | closed | always', description: 'Configures multi-tier column header bands with collapsible toggles persisted in TableState.collapsedColumnGroups.' },
+          { name: 'col.flex / col.lockPosition / col.lockPinned / col.lockVisible', type: 'number / boolean | left | right / boolean', description: 'Distributes remaining viewport width proportionally across flex columns and locks column order, pin state, or visibility.' },
           { name: 'headerMenus', type: 'boolean', description: 'Adds a per-column menu button with Sort, Pin Left/Right/Unpin, Auto-fit Width, Reset Widths, and Hide Column.' },
           { name: 'columnDragReorder', type: 'boolean', description: 'Allows dragging leaf column headers horizontally to reorder columns.' },
           { name: 'column.filterType', type: "'text' | 'number' | 'date' | 'set'", description: 'Selects the filter operator UI and matching strategy for a column.' },
@@ -666,6 +700,8 @@ table.downloadXlsx('pipeline.xlsx', {
           { name: 'setColumnFilter(key, filter)', type: 'void', description: 'Sets a structured TableColumnFilter (text, number, date, set, and/or) or clears it with null.' },
           { name: 'clearAllFilters()', type: 'void', description: 'Clears all active column filters and the global search query.' },
           { name: 'fitColumnToContent(key)', type: 'void', description: 'Measures rendered header and cell content to auto-fit a column width.' },
+          { name: 'scrollToRow(rowKey, align?) / scrollToColumn(columnKey)', type: 'boolean', description: 'Imperatively scrolls a data row (auto, top, center, or bottom) or unpinned column into the viewport.' },
+          { name: 'expandAllGroups() / collapseAllGroups() / setGroupExpanded(key, expanded) / toggleColumnGroup(id)', type: 'void / boolean', description: 'Programmatically expands or collapses row/tree groups and collapsible column header groups.' },
           { name: 'collectDistinctColumnValues(rows, column)', type: '{ values: string[]; blankCount: number }', description: 'Helper extracting sorted distinct formatted values and blank count for Set filters.' },
           { name: 'exportCsv(options?)', type: 'string', description: 'Exports filtered, selected, or all rows as RFC 4180 CSV with optional escapeFormulas protection.' },
           { name: 'exportXlsx(options?) / downloadXlsx(filename?, options?)', type: 'Uint8Array', description: 'Generates or downloads a zero-dependency OpenXML .xlsx workbook with typed dates, per-column currency/percent formats, grouped header merges, bold totals row, and XML 1.0 control-character stripping.' },

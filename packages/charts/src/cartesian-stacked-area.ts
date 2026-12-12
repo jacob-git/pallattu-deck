@@ -1,4 +1,10 @@
 import type { CartesianSharedContext } from './cartesian-axes.js';
+import {
+  buildCurveBandPath,
+  buildCurveLinePath,
+  resolveSeriesCurve,
+  type CurvePoint,
+} from './curves.js';
 import { resolveDatumPointKey } from './point-selection.js';
 import { bindPointSelectionMark } from './point-selection-ui.js';
 import { createMarkerSvgElement, resolveSeriesStyle } from './series-style.js';
@@ -76,38 +82,60 @@ export function renderCartesianStackedAreas(shared: CartesianSharedContext): voi
     const color = seriesColorMap.get(series.key)!;
     const axisScale = series.yAxis === 'right' && y2Scale ? y2Scale : yScale;
     const style = resolveSeriesStyle(series);
+    const curve = resolveSeriesCurve(series.curve, ctx.options.curve);
     const areaOpacity = series.areaOpacity ?? 0.68;
 
     if (points.length > 1) {
-      const upperSeg = points.map((pt, i) => `${xs[i]!} ${axisScale.map(pt.y1, plotH, 0)}`);
-      const lowerSeg: string[] = [];
-      for (let i = points.length - 1; i >= 0; i--) {
-        lowerSeg.push(`${xs[i]!} ${axisScale.map(points[i]!.y0, plotH, 0)}`);
-      }
-      const areaD = `M ${upperSeg.join(' L ')} L ${lowerSeg.join(' L ')} Z`;
+      const upperPts: CurvePoint[] = points.map((pt, i) => ({
+        x: xs[i]!,
+        y: axisScale.map(pt.y1, plotH, 0),
+      }));
+      const lowerPts: CurvePoint[] = points.map((pt, i) => ({
+        x: xs[i]!,
+        y: axisScale.map(pt.y0, plotH, 0),
+      }));
+      const areaD = buildCurveBandPath(upperPts, lowerPts, curve);
       g.appendChild(
         createSvgEl('path', {
           d: areaD,
           fill: color,
           opacity: areaOpacity,
+          'data-curve': curve,
           'data-pc-stacked-area-series': series.key,
           'data-series-key': series.key,
         })
       );
 
-      const polyAttrs: Record<string, string | number> = {
-        points: points.map((pt, i) => `${xs[i]!},${axisScale.map(pt.y1, plotH, 0)}`).join(' '),
-        fill: 'none',
-        stroke: color,
-        'stroke-width': style.strokeWidth,
-        'stroke-linejoin': 'round',
-        'stroke-linecap': 'round',
-        'data-series-key': series.key,
-      };
-      if (style.dasharray) {
-        polyAttrs['stroke-dasharray'] = style.dasharray;
+      if (curve === 'linear') {
+        const polyAttrs: Record<string, string | number> = {
+          points: upperPts.map((p) => `${p.x},${p.y}`).join(' '),
+          fill: 'none',
+          stroke: color,
+          'stroke-width': style.strokeWidth,
+          'stroke-linejoin': 'round',
+          'stroke-linecap': 'round',
+          'data-series-key': series.key,
+        };
+        if (style.dasharray) {
+          polyAttrs['stroke-dasharray'] = style.dasharray;
+        }
+        g.appendChild(createSvgEl('polyline', polyAttrs));
+      } else {
+        const pathAttrs: Record<string, string | number> = {
+          d: buildCurveLinePath(upperPts, curve),
+          fill: 'none',
+          stroke: color,
+          'stroke-width': style.strokeWidth,
+          'stroke-linejoin': 'round',
+          'stroke-linecap': 'round',
+          'data-curve': curve,
+          'data-series-key': series.key,
+        };
+        if (style.dasharray) {
+          pathAttrs['stroke-dasharray'] = style.dasharray;
+        }
+        g.appendChild(createSvgEl('path', pathAttrs));
       }
-      g.appendChild(createSvgEl('polyline', polyAttrs));
     }
 
     if (data.length <= 120) {

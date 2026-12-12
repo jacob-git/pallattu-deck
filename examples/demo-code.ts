@@ -282,6 +282,94 @@ export function RepLeaderboard({ data }: { data: Record<string, unknown>[] }) {
   );
 }`,
   },
+  'standalone-horizontal-stacked': {
+    ts: `// npm install @pallattu/charts
+import { PallattuChart } from '@pallattu/charts';
+
+new PallattuChart(document.getElementById('standalone-horizontal-stacked')!, {
+  type: 'horizontalStackedBar', // or 'horizontalNormalizedStackedBar'
+  xField: 'region',
+  valueFormat: 'currency',
+  showLegend: true,
+  series: [
+    { key: 'platform', label: 'Platform' },
+    { key: 'analytics', label: 'Analytics' },
+    { key: 'services', label: 'Services' },
+  ],
+  data: regionalRevenueRows,
+});`,
+    react: `// npm install @pallattu/charts @pallattu/react react react-dom
+import { PallattuChartView } from '@pallattu/react/charts';
+
+export function HorizontalStackedRevenue({ data }: { data: Record<string, unknown>[] }) {
+  return (
+    <div style={{ height: 260 }}>
+      <PallattuChartView
+        type="horizontalStackedBar"
+        xField="region"
+        valueFormat="currency"
+        showLegend
+        series={[
+          { key: 'platform', label: 'Platform' },
+          { key: 'analytics', label: 'Analytics' },
+          { key: 'services', label: 'Services' },
+        ]}
+        data={data}
+      />
+    </div>
+  );
+}`,
+  },
+  'standalone-diverging-bar': {
+    ts: `// npm install @pallattu/charts
+import { PallattuChart } from '@pallattu/charts';
+
+new PallattuChart(document.getElementById('standalone-diverging-bar')!, {
+  type: 'divergingBar',
+  xField: 'feature',
+  showLegend: true,
+  divergingBar: {
+    leftSeries: ['detractors', 'neutralNegative'],
+    rightSeries: ['promoters', 'strongPromoters'],
+    symmetricAxis: true,
+    showValueLabels: true,
+  },
+  series: [
+    { key: 'detractors', label: 'Detractors', color: '#ef4444' },
+    { key: 'neutralNegative', label: 'Mixed', color: '#f59e0b' },
+    { key: 'promoters', label: 'Satisfied', color: '#38bdf8' },
+    { key: 'strongPromoters', label: 'Advocates', color: '#10b981' },
+  ],
+  data: sentimentRows,
+});`,
+    react: `// npm install @pallattu/charts @pallattu/react react react-dom
+import { PallattuChartView } from '@pallattu/react/charts';
+
+export function SentimentTornado({ data }: { data: Record<string, unknown>[] }) {
+  return (
+    <div style={{ height: 260 }}>
+      <PallattuChartView
+        type="divergingBar"
+        xField="feature"
+        showLegend
+        divergingBar={{
+          leftSeries: ['detractors', 'neutralNegative'],
+          rightSeries: ['promoters', 'strongPromoters'],
+          symmetricAxis: true,
+          showValueLabels: true,
+        }}
+        series={[
+          { key: 'detractors', label: 'Detractors', color: '#ef4444' },
+          { key: 'neutralNegative', label: 'Mixed', color: '#f59e0b' },
+          { key: 'promoters', label: 'Satisfied', color: '#38bdf8' },
+          { key: 'strongPromoters', label: 'Advocates', color: '#10b981' },
+        ]}
+        data={data}
+      />
+    </div>
+  );
+}`,
+  },
   'standalone-scatter': {
     ts: `import { PallattuChart } from '@pallattu/charts';
 
@@ -439,6 +527,7 @@ import { PallattuChart } from '@pallattu/charts';
 new PallattuChart(document.getElementById('standalone-series-styling')!, {
   type: 'line',
   xField: 'month',
+  curve: 'smooth', // 'linear' | 'smooth' | 'stepAfter' | 'stepBefore' | 'step'
   valueFormat: 'currency',
   yAxis: { title: 'ARR ($)', valueFormat: 'compact' },
   showLegend: true,
@@ -902,6 +991,236 @@ export function DeliveryGanttChart({ data }: { data: Record<string, unknown>[] }
         type="gantt"
         xField="task"
         gantt={{ startField: 'start', endField: 'end', groupField: 'phase', progressField: 'progress', milestoneField: 'milestone' }}
+        data={data}
+      />
+    </div>
+  );
+}`,
+  },
+  'standalone-gauge': {
+    ts: `// npm install @pallattu/charts
+import { PallattuChart } from '@pallattu/charts';
+
+new PallattuChart(document.getElementById('standalone-gauge')!, {
+  type: 'gauge',
+  xField: 'metric',
+  yField: 'value',
+  gauge: {
+    min: 0,
+    max: 100,
+    target: 80,
+    startAngle: -180,
+    endAngle: 0,
+    subtext: 'Target 80% SLA',
+    bands: [
+      { label: 'At Risk', max: 50, color: '#ef4444' },
+      { label: 'Warning', max: 75, color: '#f59e0b' },
+      { label: 'Healthy', max: 100, color: '#10b981' },
+    ],
+  },
+  data: [{ metric: 'SLA Attainment', value: 86 }],
+});`,
+    react: `// npm install @pallattu/charts @pallattu/react react react-dom
+import { PallattuChartView } from '@pallattu/react/charts';
+
+export function SlaGauge({ value }: { value: number }) {
+  return (
+    <div style={{ height: 270 }}>
+      <PallattuChartView
+        type="gauge"
+        xField="metric"
+        yField="value"
+        gauge={{
+          min: 0,
+          max: 100,
+          target: 80,
+          bands: [
+            { label: 'At Risk', max: 50, color: '#ef4444' },
+            { label: 'Warning', max: 75, color: '#f59e0b' },
+            { label: 'Healthy', max: 100, color: '#10b981' },
+          ],
+        }}
+        data={[{ metric: 'SLA Attainment', value }]}
+      />
+    </div>
+  );
+}`,
+  },
+  'standalone-radar': {
+    ts: `// npm install @pallattu/charts
+import { PallattuChart } from '@pallattu/charts';
+
+new PallattuChart(document.getElementById('standalone-radar')!, {
+  type: 'radar',
+  xField: 'dimension',
+  showLegend: true,
+  radar: { gridShape: 'polygon', levels: 4, min: 0, max: 100 },
+  series: [
+    { key: 'platform', label: 'Platform' },
+    { key: 'benchmark', label: 'Benchmark' },
+  ],
+  data: [
+    { dimension: 'Speed', platform: 92, benchmark: 76 },
+    { dimension: 'Reliability', platform: 88, benchmark: 82 },
+    { dimension: 'Usability', platform: 85, benchmark: 74 },
+    { dimension: 'Security', platform: 95, benchmark: 84 },
+    { dimension: 'Scalability', platform: 90, benchmark: 78 },
+  ],
+});`,
+    react: `// npm install @pallattu/charts @pallattu/react react react-dom
+import { PallattuChartView } from '@pallattu/react/charts';
+
+export function CapabilityRadar({ data }: { data: Record<string, unknown>[] }) {
+  return (
+    <div style={{ height: 270 }}>
+      <PallattuChartView
+        type="radar"
+        xField="dimension"
+        showLegend
+        radar={{ gridShape: 'polygon', levels: 4, min: 0, max: 100 }}
+        series={[
+          { key: 'platform', label: 'Platform' },
+          { key: 'benchmark', label: 'Benchmark' },
+        ]}
+        data={data}
+      />
+    </div>
+  );
+}`,
+  },
+  'standalone-dumbbell': {
+    ts: `// npm install @pallattu/charts
+import { PallattuChart } from '@pallattu/charts';
+
+new PallattuChart(document.getElementById('standalone-dumbbell')!, {
+  type: 'dumbbell',
+  xField: 'region',
+  valueFormat: 'percent',
+  dumbbell: {
+    startField: 'q1',
+    endField: 'q4',
+    startLabel: 'Q1 Adoption',
+    endLabel: 'Q4 Adoption',
+    colorByDirection: true,
+    showDeltaLabels: true,
+  },
+  data: [
+    { region: 'North America', q1: 0.48, q4: 0.79 },
+    { region: 'EMEA', q1: 0.42, q4: 0.68 },
+    { region: 'APAC', q1: 0.55, q4: 0.72 },
+    { region: 'LATAM', q1: 0.51, q4: 0.44 },
+  ],
+});`,
+    react: `// npm install @pallattu/charts @pallattu/react react react-dom
+import { PallattuChartView } from '@pallattu/react/charts';
+
+export function AdoptionDumbbell({ data }: { data: Record<string, unknown>[] }) {
+  return (
+    <div style={{ height: 270 }}>
+      <PallattuChartView
+        type="dumbbell"
+        xField="region"
+        valueFormat="percent"
+        dumbbell={{ startField: 'q1', endField: 'q4', startLabel: 'Q1', endLabel: 'Q4', colorByDirection: true }}
+        data={data}
+      />
+    </div>
+  );
+}`,
+  },
+  'standalone-calendar-heatmap': {
+    ts: `// npm install @pallattu/charts
+import { PallattuChart } from '@pallattu/charts';
+
+new PallattuChart(document.getElementById('standalone-calendar-heatmap')!, {
+  type: 'calendarHeatmap',
+  xField: 'date',
+  valueField: 'deploys',
+  calendarHeatmap: {
+    dateField: 'date',
+    valueField: 'deploys',
+    weekStart: 0,
+    colorScale: 'sequential',
+  },
+  data: dailyActivityRows,
+});`,
+    react: `// npm install @pallattu/charts @pallattu/react react react-dom
+import { PallattuChartView } from '@pallattu/react/charts';
+
+export function DailyActivityCalendar({ data }: { data: Record<string, unknown>[] }) {
+  return (
+    <div style={{ height: 270 }}>
+      <PallattuChartView
+        type="calendarHeatmap"
+        xField="date"
+        valueField="deploys"
+        calendarHeatmap={{ dateField: 'date', valueField: 'deploys', weekStart: 0, colorScale: 'sequential' }}
+        data={data}
+      />
+    </div>
+  );
+}`,
+  },
+  'standalone-candlestick': {
+    ts: `// npm install @pallattu/charts
+import { PallattuChart } from '@pallattu/charts';
+
+new PallattuChart(document.getElementById('standalone-candlestick')!, {
+  type: 'candlestick',
+  xField: 'day',
+  valueFormat: 'currency',
+  candlestick: {
+    openField: 'open',
+    highField: 'high',
+    lowField: 'low',
+    closeField: 'close',
+    variant: 'candlestick',
+    hollowUp: true,
+  },
+  data: ohlcRows,
+});`,
+    react: `// npm install @pallattu/charts @pallattu/react react react-dom
+import { PallattuChartView } from '@pallattu/react/charts';
+
+export function PriceCandlestick({ data }: { data: Record<string, unknown>[] }) {
+  return (
+    <div style={{ height: 270 }}>
+      <PallattuChartView
+        type="candlestick"
+        xField="day"
+        valueFormat="currency"
+        candlestick={{ openField: 'open', highField: 'high', lowField: 'low', closeField: 'close', hollowUp: true }}
+        data={data}
+      />
+    </div>
+  );
+}`,
+  },
+  'standalone-sunburst': {
+    ts: `// npm install @pallattu/charts
+import { PallattuChart } from '@pallattu/charts';
+
+new PallattuChart(document.getElementById('standalone-sunburst')!, {
+  type: 'sunburst',
+  valueFormat: 'currency',
+  sunburst: {
+    hierarchyFields: ['division', 'product'],
+    sizeField: 'revenue',
+    showLabels: true,
+    showCenterTotal: true,
+  },
+  data: portfolioRows,
+});`,
+    react: `// npm install @pallattu/charts @pallattu/react react react-dom
+import { PallattuChartView } from '@pallattu/react/charts';
+
+export function RevenueSunburst({ data }: { data: Record<string, unknown>[] }) {
+  return (
+    <div style={{ height: 270 }}>
+      <PallattuChartView
+        type="sunburst"
+        valueFormat="currency"
+        sunburst={{ hierarchyFields: ['division', 'product'], sizeField: 'revenue', showLabels: true }}
         data={data}
       />
     </div>

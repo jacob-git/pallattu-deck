@@ -25,7 +25,7 @@ export interface TableKeyboardContext {
   focusDisplayIndex: (index: number, extendRange?: boolean) => void;
   toggleGroup: (groupKey: string) => void;
   isRowSelected: (rowKey: string) => boolean;
-  toggleRowSelectionByKey: (rowKey: string, checked: boolean) => void;
+  toggleRowSelectionByKey: (rowKey: string, checked: boolean, shiftKey?: boolean) => void;
 }
 
 function isEditorTarget(target: EventTarget | null): boolean {
@@ -151,7 +151,7 @@ export function handleTableKeyDown(event: KeyboardEvent, ctx: TableKeyboardConte
     } else if (event.key === ' ' && ctx.options.selectable && entry && entry.kind === 'data') {
       event.preventDefault();
       const key = getTableRowKey(ctx.options, entry.row, entry.dataIndex);
-      ctx.toggleRowSelectionByKey(key, !ctx.isRowSelected(key));
+      ctx.toggleRowSelectionByKey(key, !ctx.isRowSelected(key), event.shiftKey);
     }
   } else if (
     !mod &&

@@ -57,7 +57,7 @@ Pass new `data` when your React state changes. The wrapper updates and cleans up
 
 ## Supported Chart Types
 
-`bar`, `stackedBar`, `normalizedStackedBar`, `horizontalBar`, `line`, `area`, `stackedArea`, `normalizedStackedArea`, `combo`, `pie`, `donut`, `scatter`, `histogram`, `bubble`, `heatmap`, `waterfall`, `boxPlot`, `funnel`, `treemap`, `bullet`, `sankey`, `geoMap`, and `kpi`.
+`bar`, `stackedBar`, `normalizedStackedBar`, `horizontalBar`, `horizontalStackedBar`, `horizontalNormalizedStackedBar`, `divergingBar`, `line`, `area`, `stackedArea`, `normalizedStackedArea`, `combo`, `pie`, `donut`, `scatter`, `histogram`, `bubble`, `heatmap`, `waterfall`, `boxPlot`, `funnel`, `treemap`, `bullet`, `gantt`, `sankey`, `geoMap`, `gauge`, `radar`, `dumbbell`, `calendarHeatmap`, `candlestick`, `sunburst`, and `kpi`.
 
 ## Quick Start
 
@@ -103,9 +103,71 @@ await chart.downloadPng('sales.png');
 chart.destroy();
 ```
 
+## Modular Per-Chart Imports (Tree-Shaking)
+
+Consumers who only need one chart family (such as a donut chart or KPI card) do not need to bundle all 33 renderers. Import from the chart family's subpath (`@pallattu/charts/pie`, `@pallattu/charts/gauge`, `@pallattu/charts/cartesian`, and so on) or compose selected families with `PallattuChartCore` from `@pallattu/charts/core`:
+
+```ts
+// 1. Single-chart subpath factory (~24.54 kB gzip vs ~114.05 kB gzip for the full 33-chart ESM bundle)
+import { createDonutChart } from '@pallattu/charts/pie';
+
+const donut = createDonutChart(document.querySelector('#donut')!, {
+  xField: 'segment',
+  yField: 'revenue',
+  valueFormat: 'currency',
+  data: [
+    { segment: 'Enterprise', revenue: 420000 },
+    { segment: 'Mid-Market', revenue: 260000 },
+    { segment: 'Self-Serve', revenue: 145000 },
+  ],
+});
+```
+
+To share one `PallattuChartCore` runtime across multiple selected families (without duplicating shared chunks or pulling in unused renderers like geo presets or Sankey):
+
+```ts
+import { PallattuChartCore } from '@pallattu/charts/core';
+import { pieChartRenderers } from '@pallattu/charts/pie';
+import { gaugeChartRenderers } from '@pallattu/charts/gauge';
+
+const chart = new PallattuChartCore(
+  document.querySelector('#kpi-gauge')!,
+  { type: 'gauge', gauge: { value: 84, max: 100, target: 80 }, data: [] },
+  { renderers: [...pieChartRenderers, ...gaugeChartRenderers] }
+);
+```
+
+If `PallattuChartCore` is asked to render an unregistered chart `type`, it displays an inline accessible status message pointing to the matching `@pallattu/charts/<family>` subpath rather than failing silently. Root `import { PallattuChart } from '@pallattu/charts'` continues to preload all 33 chart families, `<canvas>` mode, and facets for full compatibility.
+
+| Subpath | Included `ChartType` values / capabilities | Main exports |
+| --- | --- | --- |
+| `@pallattu/charts` | All 33 chart families + facets + canvas + `<pallattu-chart>` | `PallattuChart`, `PallattuChartCore`, `createChart`, `PallattuChartElement`, `registerPallattuChartElement` |
+| `@pallattu/charts/core` | Registry-based core controller, scales, sync, state, export | `PallattuChartCore`, `createChart`, `registerChartRenderers`, `registerChartInterceptor`, `isChartTypeRegistered`, `getRegisteredChartTypes`, `CHART_PALETTES` |
+| `@pallattu/charts/pie` | `pie`, `donut` | `createPieChart`, `createDonutChart`, `pieChartRenderers` |
+| `@pallattu/charts/kpi` | `kpi` | `createKpiCard`, `kpiChartRenderers` |
+| `@pallattu/charts/cartesian` | `bar`, `stackedBar`, `normalizedStackedBar`, `line`, `area`, `stackedArea`, `normalizedStackedArea`, `combo` | `createBarChart`, `createLineChart`, `createAreaChart`, `createComboChart`, `cartesianChartRenderers`, curve & downsample helpers |
+| `@pallattu/charts/horizontal-bar` | `horizontalBar`, `horizontalStackedBar`, `horizontalNormalizedStackedBar`, `divergingBar` | `createHorizontalBarChart`, `createDivergingBarChart`, `horizontalBarChartRenderers`, `computeHorizontalBarLayout` |
+| `@pallattu/charts/scatter` | `scatter` | `createScatterChart`, `scatterChartRenderers`, `computeLinearRegression` |
+| `@pallattu/charts/analytical` | `histogram`, `bubble`, `heatmap`, `waterfall`, `boxPlot` | `createHistogramChart`, `createBubbleChart`, `createHeatmapChart`, `createWaterfallChart`, `createBoxPlotChart`, `analyticalChartRenderers` |
+| `@pallattu/charts/funnel` | `funnel` | `createFunnelChart`, `funnelChartRenderers`, `computeFunnelStages` |
+| `@pallattu/charts/treemap` | `treemap` | `createTreemapChart`, `treemapChartRenderers`, `computeTreemapLayout` |
+| `@pallattu/charts/bullet` | `bullet` | `createBulletChart`, `bulletChartRenderers`, `computeBulletLayout` |
+| `@pallattu/charts/gantt` | `gantt` | `createGanttChart`, `ganttChartRenderers`, `computeGanttLayout` |
+| `@pallattu/charts/sankey` | `sankey` | `createSankeyChart`, `sankeyChartRenderers`, `computeSankeyLayout` |
+| `@pallattu/charts/geo` | `geoMap` (with zoom/pan) | `createGeoMapChart`, `geoChartRenderers`, `computeGeoMapLayout`, geo zoom helpers |
+| `@pallattu/charts/gauge` | `gauge` | `createGaugeChart`, `gaugeChartRenderers`, `computeGaugeLayout` |
+| `@pallattu/charts/radar` | `radar` | `createRadarChart`, `radarChartRenderers`, `computeRadarLayout` |
+| `@pallattu/charts/dumbbell` | `dumbbell` | `createDumbbellChart`, `dumbbellChartRenderers`, `computeDumbbellLayout` |
+| `@pallattu/charts/calendar` | `calendarHeatmap` | `createCalendarHeatmapChart`, `calendarChartRenderers`, `computeCalendarHeatmapLayout` |
+| `@pallattu/charts/candlestick` | `candlestick` | `createCandlestickChart`, `candlestickChartRenderers`, `computeCandlestickLayout` |
+| `@pallattu/charts/sunburst` | `sunburst` | `createSunburstChart`, `sunburstChartRenderers`, `computeSunburstLayout` |
+| `@pallattu/charts/facets` | Small-multiples `facet` interceptor + grid math | `facetsChartInterceptor`, `computeFacetGridLayout`, `partitionFacetPanels` |
+| `@pallattu/charts/canvas` | Opt-in `<canvas>` interceptor + spatial index | `canvasPlotInterceptor`, `shouldUseCanvasRenderer`, `buildSpatialIndex`, `selectCanvasPointsInLasso` |
+| `@pallattu/charts/geo-presets` | Standalone US States & ISO-2/ISO-3 world polygons | `BUILTIN_US_STATES`, `BUILTIN_WORLD_COUNTRIES`, `BUILTIN_US_REGIONS`, `BUILTIN_WORLD_REGIONS` |
+
 ## Exploration, State & Coordination
 
-- **Axes & Series**: `category`, `linear`, `time`, and `log` axes (`xAxis`, `yAxis`, `y2Axis`), dual-axis `combo` charts, null-gap segmentation (`connectNulls`), per-series `lineStyle` (`solid`, `dashed`, `dotted`, or `strokeDasharray`), `marker` shapes (`circle`, `square`, `diamond`, `triangle`, `cross`, `none`, plus `hollow`), selective `dataLabels` (`last`, `first`, `firstAndLast`, `minMax`, `selected`, `all`, or explicit indices) with collision avoidance, per-series `interval` confidence bands and `errorBar` whiskers (`lowerField`, `upperField`), small-multiples `facet` grids with shared or independent scales, and persistent series color identity across `update()` calls.
+- **Axes & Series**: `category`, `linear`, `time`, and `log` axes (`xAxis`, `yAxis`, `y2Axis`), dual-axis `combo` charts, null-gap segmentation (`connectNulls`), per-series `curve` interpolation (`linear`, `smooth`, `stepBefore`, `stepAfter`, `step`), per-series `lineStyle` (`solid`, `dashed`, `dotted`, or `strokeDasharray`), `marker` shapes (`circle`, `square`, `diamond`, `triangle`, `cross`, `none`, plus `hollow`), selective `dataLabels` (`last`, `first`, `firstAndLast`, `minMax`, `selected`, `all`, or explicit indices) with collision avoidance, per-series `interval` confidence bands and `errorBar` whiskers (`lowerField`, `upperField`), `divergingBar` left/right tornado layouts, small-multiples `facet` grids with shared or independent scales, and persistent series color identity across `update()` calls.
 - **Zoom, Pan & Navigator**: Enable `interactiveZoom`, `showNavigator`, `brushSelection`, and `pointSelection` (freehand scatter/bubble lasso, `Ctrl/Cmd+Click` multi-point toggle, and `Arrow` + `Space` keyboard selection) for exploration with built-in `Reset zoom` and `Clear selection` controls. Geographic maps (`type: 'geoMap'`) support `us-states` (50 states + DC), `world-countries` (ISO-2 / ISO-3), `world`, `us-regions`, and `custom` polygons (also importable directly via `@pallattu/charts/geo-presets`) alongside `interactiveZoom`, `zoomOnSelect`, `zoomToRegion`, wheel/drag/keyboard pan & zoom, and `getGeoZoomState()` / `zoomToGeoRegion()` / `resetGeoZoom()`.
 - **Bounded Streaming & Incremental Updates**: Configure `streaming: { maxPoints, viewportPolicy: 'follow' | 'freeze', keyField }` and call `appendPoints()` or `patchLatestPoint()` to update line/area telemetry buffers in place without rebuilding the SVG tree when domains stay within current bounds (46.4 ms vs 100.7 ms full `update()`, 2.17x speedup across 240 ops on `bounded-telemetry-300x120`, automatically falling back to full render on Y-scale expansion).
 - **Crosshairs, Tooltips, Annotations & Drill-Through**: Enable `crosshair`, `sharedTooltip`, `annotations` (`line`, `band`, `point`), `interactiveAnnotations` (click/Alt+click to place and click/keyboard to remove annotations, persisted via `onAnnotationsChange`), `onHover`, and `onDrillThrough` (double-click or `Shift+Enter`).

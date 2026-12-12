@@ -7,6 +7,9 @@ export const CHART_TYPES = new Set([
   'stackedBar',
   'normalizedStackedBar',
   'horizontalBar',
+  'horizontalStackedBar',
+  'horizontalNormalizedStackedBar',
+  'divergingBar',
   'line',
   'area',
   'stackedArea',
@@ -26,11 +29,22 @@ export const CHART_TYPES = new Set([
   'gantt',
   'sankey',
   'geoMap',
+  'gauge',
+  'radar',
+  'dumbbell',
+  'calendarHeatmap',
+  'candlestick',
+  'sunburst',
   'kpi',
 ]);
 
 const VALUE_FORMAT_STYLES = new Set(['compact', 'currency', 'number', 'percent']);
 const LINE_STYLES = new Set(['solid', 'dashed', 'dotted']);
+const CURVE_TYPES = new Set(['linear', 'smooth', 'stepBefore', 'stepAfter', 'step']);
+const RADAR_GRID_SHAPES = new Set(['polygon', 'circle']);
+const DUMBBELL_VARIANTS = new Set(['dumbbell', 'rangeBar']);
+const DUMBBELL_SORTS = new Set(['none', 'delta', 'end', 'start']);
+const CANDLESTICK_VARIANTS = new Set(['candlestick', 'ohlc']);
 const MARKER_SHAPES = new Set(['circle', 'square', 'diamond', 'triangle', 'cross', 'none']);
 const DATA_LABEL_MODES = new Set([
   'none',
@@ -197,6 +211,272 @@ function validateGanttOption(raw: unknown, path: string, errors: string[]): void
   if (raw.todayLine !== undefined && typeof raw.todayLine !== 'boolean') {
     if (!isFiniteNumber(raw.todayLine) && !isNonEmptyString(raw.todayLine)) {
       errors.push(`${path}.todayLine: must be a boolean, timestamp number, or non-empty date string.`);
+    }
+  }
+}
+
+function validateDivergingBarOption(raw: unknown, path: string, errors: string[]): void {
+  if (!isPlainObject(raw)) {
+    errors.push(`${path}: must be a configuration object.`);
+    return;
+  }
+  for (const key of ['leftSeries', 'rightSeries']) {
+    if (raw[key] !== undefined) {
+      if (!Array.isArray(raw[key]) || (raw[key] as unknown[]).some((s) => !isNonEmptyString(s))) {
+        errors.push(`${path}.${key}: must be an array of non-empty strings.`);
+      }
+    }
+  }
+  for (const key of ['symmetricAxis', 'showCenterAxis', 'showValueLabels', 'formatLeftAbsolute']) {
+    if (raw[key] !== undefined && typeof raw[key] !== 'boolean') {
+      errors.push(`${path}.${key}: must be a boolean.`);
+    }
+  }
+}
+
+function validateGaugeOption(raw: unknown, path: string, errors: string[]): void {
+  if (!isPlainObject(raw)) {
+    errors.push(`${path}: must be a configuration object.`);
+    return;
+  }
+  for (const key of ['targetField', 'label', 'subtext', 'valueColor']) {
+    if (raw[key] !== undefined && typeof raw[key] !== 'string') {
+      errors.push(`${path}.${key}: must be a string.`);
+    }
+  }
+  for (const key of ['value', 'target', 'min', 'max', 'startAngle', 'endAngle']) {
+    if (raw[key] !== undefined && !isFiniteNumber(raw[key]) && !isParamToken(raw[key])) {
+      errors.push(`${path}.${key}: must be a finite number.`);
+    }
+  }
+  if (isFiniteNumber(raw.min) && isFiniteNumber(raw.max) && raw.max <= raw.min) {
+    errors.push(`${path}.max: must be greater than min.`);
+  }
+  if (
+    isFiniteNumber(raw.startAngle) &&
+    isFiniteNumber(raw.endAngle) &&
+    raw.endAngle <= raw.startAngle
+  ) {
+    errors.push(`${path}.endAngle: must be greater than startAngle.`);
+  }
+  for (const key of ['showNeedle', 'showTicks', 'showBandLegend']) {
+    if (raw[key] !== undefined && typeof raw[key] !== 'boolean') {
+      errors.push(`${path}.${key}: must be a boolean.`);
+    }
+  }
+  if (raw.bands !== undefined) {
+    if (!Array.isArray(raw.bands)) {
+      errors.push(`${path}.bands: must be an array.`);
+    } else {
+      raw.bands.forEach((band, idx) => {
+        const bPath = `${path}.bands[${idx}]`;
+        if (!isPlainObject(band)) {
+          errors.push(`${bPath}: must be an object.`);
+          return;
+        }
+        if (band.label !== undefined && typeof band.label !== 'string') {
+          errors.push(`${bPath}.label: must be a string.`);
+        }
+        if (!isFiniteNumber(band.max) && !isParamToken(band.max)) {
+          errors.push(`${bPath}.max: must be a finite number.`);
+        }
+        if (band.color !== undefined && !isNonEmptyString(band.color)) {
+          errors.push(`${bPath}.color: must be a non-empty string if provided.`);
+        }
+      });
+    }
+  }
+}
+
+function validateRadarOption(raw: unknown, path: string, errors: string[]): void {
+  if (!isPlainObject(raw)) {
+    errors.push(`${path}: must be a configuration object.`);
+    return;
+  }
+  if (
+    raw.gridShape !== undefined &&
+    (typeof raw.gridShape !== 'string' || !RADAR_GRID_SHAPES.has(raw.gridShape))
+  ) {
+    errors.push(`${path}.gridShape: must be "polygon" or "circle".`);
+  }
+  if (
+    raw.levels !== undefined &&
+    (!isFiniteNumber(raw.levels) || !Number.isInteger(raw.levels) || raw.levels < 2 || raw.levels > 12)
+  ) {
+    errors.push(`${path}.levels: must be an integer between 2 and 12.`);
+  }
+  if (raw.min !== undefined && !isFiniteNumber(raw.min) && !isParamToken(raw.min)) {
+    errors.push(`${path}.min: must be a finite number.`);
+  }
+  if (raw.max !== undefined && !isFiniteNumber(raw.max) && !isParamToken(raw.max)) {
+    errors.push(`${path}.max: must be a finite number.`);
+  }
+  if (isFiniteNumber(raw.min) && isFiniteNumber(raw.max) && raw.max <= raw.min) {
+    errors.push(`${path}.max: must be greater than min.`);
+  }
+  if (
+    raw.fillOpacity !== undefined &&
+    (!isFiniteNumber(raw.fillOpacity) || raw.fillOpacity < 0 || raw.fillOpacity > 1)
+  ) {
+    errors.push(`${path}.fillOpacity: must be between 0 and 1.`);
+  }
+  for (const key of ['showMarkers', 'showLevelLabels']) {
+    if (raw[key] !== undefined && typeof raw[key] !== 'boolean') {
+      errors.push(`${path}.${key}: must be a boolean.`);
+    }
+  }
+}
+
+function validateDumbbellOption(raw: unknown, path: string, errors: string[]): void {
+  if (!isPlainObject(raw)) {
+    errors.push(`${path}: must be a configuration object.`);
+    return;
+  }
+  for (const key of [
+    'startField',
+    'endField',
+    'startLabel',
+    'endLabel',
+    'startColor',
+    'endColor',
+    'connectorColor',
+  ]) {
+    if (raw[key] !== undefined && !isNonEmptyString(raw[key])) {
+      errors.push(`${path}.${key}: must be a non-empty string if provided.`);
+    }
+  }
+  if (
+    raw.variant !== undefined &&
+    (typeof raw.variant !== 'string' || !DUMBBELL_VARIANTS.has(raw.variant))
+  ) {
+    errors.push(`${path}.variant: must be "dumbbell" or "rangeBar".`);
+  }
+  if (
+    raw.sortBy !== undefined &&
+    (typeof raw.sortBy !== 'string' || !DUMBBELL_SORTS.has(raw.sortBy))
+  ) {
+    errors.push(`${path}.sortBy: must be "none", "delta", "end", or "start".`);
+  }
+  if (raw.dotRadius !== undefined && (!isFiniteNumber(raw.dotRadius) || raw.dotRadius <= 0)) {
+    errors.push(`${path}.dotRadius: must be a positive finite number.`);
+  }
+  for (const key of ['colorByDirection', 'showDeltaLabels']) {
+    if (raw[key] !== undefined && typeof raw[key] !== 'boolean') {
+      errors.push(`${path}.${key}: must be a boolean.`);
+    }
+  }
+}
+
+function validateCalendarHeatmapOption(raw: unknown, path: string, errors: string[]): void {
+  if (!isPlainObject(raw)) {
+    errors.push(`${path}: must be a configuration object.`);
+    return;
+  }
+  for (const key of ['dateField', 'valueField', 'emptyColor']) {
+    if (raw[key] !== undefined && !isNonEmptyString(raw[key])) {
+      errors.push(`${path}.${key}: must be a non-empty string if provided.`);
+    }
+  }
+  if (raw.weekStart !== undefined && raw.weekStart !== 0 && raw.weekStart !== 1) {
+    errors.push(`${path}.weekStart: must be 0 (Sunday) or 1 (Monday).`);
+  }
+  if (raw.colorScale !== undefined) {
+    if (typeof raw.colorScale === 'string') {
+      if (!TREEMAP_COLOR_SCALES.has(raw.colorScale)) {
+        errors.push(`${path}.colorScale: must be "diverging", "sequential", or hex stops.`);
+      }
+    } else if (
+      !Array.isArray(raw.colorScale) ||
+      (raw.colorScale.length !== 2 && raw.colorScale.length !== 3) ||
+      raw.colorScale.some((c) => !isNonEmptyString(c))
+    ) {
+      errors.push(`${path}.colorScale: must be "diverging", "sequential", or a 2-3 color tuple.`);
+    }
+  }
+  if (raw.colorDomain !== undefined) {
+    if (
+      !Array.isArray(raw.colorDomain) ||
+      raw.colorDomain.length !== 2 ||
+      !isFiniteNumber(raw.colorDomain[0]) ||
+      !isFiniteNumber(raw.colorDomain[1]) ||
+      raw.colorDomain[1] <= raw.colorDomain[0]
+    ) {
+      errors.push(`${path}.colorDomain: must be a [min, max] tuple with max > min.`);
+    }
+  }
+  if (
+    raw.cellGap !== undefined &&
+    (!isFiniteNumber(raw.cellGap) || raw.cellGap < 0 || raw.cellGap > 16)
+  ) {
+    errors.push(`${path}.cellGap: must be a finite number between 0 and 16.`);
+  }
+  for (const key of ['showWeekdayLabels', 'showMonthLabels', 'showLegend']) {
+    if (raw[key] !== undefined && typeof raw[key] !== 'boolean') {
+      errors.push(`${path}.${key}: must be a boolean.`);
+    }
+  }
+}
+
+function validateCandlestickOption(raw: unknown, path: string, errors: string[]): void {
+  if (!isPlainObject(raw)) {
+    errors.push(`${path}: must be a configuration object.`);
+    return;
+  }
+  for (const key of ['openField', 'highField', 'lowField', 'closeField', 'upColor', 'downColor']) {
+    if (raw[key] !== undefined && !isNonEmptyString(raw[key])) {
+      errors.push(`${path}.${key}: must be a non-empty string if provided.`);
+    }
+  }
+  if (
+    raw.variant !== undefined &&
+    (typeof raw.variant !== 'string' || !CANDLESTICK_VARIANTS.has(raw.variant))
+  ) {
+    errors.push(`${path}.variant: must be "candlestick" or "ohlc".`);
+  }
+  for (const key of ['hollowUp', 'showLegend']) {
+    if (raw[key] !== undefined && typeof raw[key] !== 'boolean') {
+      errors.push(`${path}.${key}: must be a boolean.`);
+    }
+  }
+}
+
+function validateSunburstOption(raw: unknown, path: string, errors: string[]): void {
+  if (!isPlainObject(raw)) {
+    errors.push(`${path}: must be a configuration object.`);
+    return;
+  }
+  if (raw.hierarchyFields !== undefined) {
+    if (
+      !Array.isArray(raw.hierarchyFields) ||
+      raw.hierarchyFields.some((f) => !isNonEmptyString(f))
+    ) {
+      errors.push(`${path}.hierarchyFields: must be an array of non-empty strings.`);
+    }
+  }
+  if (raw.sizeField !== undefined && !isNonEmptyString(raw.sizeField)) {
+    errors.push(`${path}.sizeField: must be a non-empty string if provided.`);
+  }
+  if (
+    raw.innerRadiusRatio !== undefined &&
+    (!isFiniteNumber(raw.innerRadiusRatio) || raw.innerRadiusRatio < 0 || raw.innerRadiusRatio > 0.5)
+  ) {
+    errors.push(`${path}.innerRadiusRatio: must be a finite number between 0 and 0.5.`);
+  }
+  if (
+    raw.padAngle !== undefined &&
+    (!isFiniteNumber(raw.padAngle) || raw.padAngle < 0 || raw.padAngle > 15)
+  ) {
+    errors.push(`${path}.padAngle: must be a finite number between 0 and 15.`);
+  }
+  if (
+    raw.ringPadding !== undefined &&
+    (!isFiniteNumber(raw.ringPadding) || raw.ringPadding < 0 || raw.ringPadding > 20)
+  ) {
+    errors.push(`${path}.ringPadding: must be a finite number between 0 and 20.`);
+  }
+  for (const key of ['showLabels', 'showCenterTotal']) {
+    if (raw[key] !== undefined && typeof raw[key] !== 'boolean') {
+      errors.push(`${path}.${key}: must be a boolean.`);
     }
   }
 }
@@ -433,6 +713,12 @@ export function validateChartWidgetOptions(
         ) {
           errors.push(`${entryPath}.lineStyle: must be solid, dashed, or dotted.`);
         }
+        if (
+          entry.curve !== undefined &&
+          (typeof entry.curve !== 'string' || !CURVE_TYPES.has(entry.curve))
+        ) {
+          errors.push(`${entryPath}.curve: must be linear, smooth, stepBefore, stepAfter, or step.`);
+        }
         if (entry.strokeDasharray !== undefined && typeof entry.strokeDasharray !== 'string') {
           errors.push(`${entryPath}.strokeDasharray: must be a string.`);
         }
@@ -515,6 +801,34 @@ export function validateChartWidgetOptions(
   }
   if (type === 'chart' && options.gantt !== undefined) {
     validateGanttOption(options.gantt, `${path}.gantt`, errors);
+  }
+  if (type === 'chart' && options.divergingBar !== undefined) {
+    validateDivergingBarOption(options.divergingBar, `${path}.divergingBar`, errors);
+  }
+  if (type === 'chart' && options.gauge !== undefined) {
+    validateGaugeOption(options.gauge, `${path}.gauge`, errors);
+  }
+  if (type === 'chart' && options.radar !== undefined) {
+    validateRadarOption(options.radar, `${path}.radar`, errors);
+  }
+  if (type === 'chart' && options.dumbbell !== undefined) {
+    validateDumbbellOption(options.dumbbell, `${path}.dumbbell`, errors);
+  }
+  if (type === 'chart' && options.calendarHeatmap !== undefined) {
+    validateCalendarHeatmapOption(options.calendarHeatmap, `${path}.calendarHeatmap`, errors);
+  }
+  if (type === 'chart' && options.candlestick !== undefined) {
+    validateCandlestickOption(options.candlestick, `${path}.candlestick`, errors);
+  }
+  if (type === 'chart' && options.sunburst !== undefined) {
+    validateSunburstOption(options.sunburst, `${path}.sunburst`, errors);
+  }
+  if (
+    type === 'chart' &&
+    options.curve !== undefined &&
+    (typeof options.curve !== 'string' || !CURVE_TYPES.has(options.curve))
+  ) {
+    errors.push(`${path}.curve: must be linear, smooth, stepBefore, stepAfter, or step.`);
   }
   if (type === 'chart' && options.sankey !== undefined) {
     validateSankeyOption(options.sankey, `${path}.sankey`, errors);

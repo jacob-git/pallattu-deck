@@ -1,4 +1,5 @@
 import { computeGeoMapLayout, findPlacedGeoRegion, type GeoMapLayoutResult } from './geo-map.js';
+import { registerGeoZoomBridge } from './geo-zoom-bridge.js';
 import {
   DEFAULT_GEO_ZOOM,
   clampGeoZoomState,
@@ -95,12 +96,25 @@ function buildGeoZoomToolbar(
   return bar;
 }
 
+let bridgeRegistered = false;
+
+export function ensureGeoZoomBridge(): void {
+  if (bridgeRegistered) return;
+  bridgeRegistered = true;
+  registerGeoZoomBridge({
+    getGeoZoom: getGeoZoomForCanvas,
+    setGeoZoom: setGeoZoomForCanvas,
+    zoomToRegion: zoomCanvasToGeoRegion,
+  });
+}
+
 export function renderGeoMapChart(
   ctx: ChartRenderContext,
   data: ChartDatum[],
   width: number,
   height: number
 ): void {
+  ensureGeoZoomBridge();
   ctx.legendEl.style.display = 'none';
   const gOpts = ctx.options.geoMap ?? {};
   const layout = computeGeoMapLayout(

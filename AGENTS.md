@@ -29,7 +29,7 @@ packages/
 ├── layout/    # @pallattu/layout: grid math (collision, compaction, responsive breakpoints) & Pointer Events drag/resize
 ├── transport/ # @pallattu/transport: composable fetch middleware, SSE/NDJSON streaming, and remote data transport helpers
 ├── ingest/    # @pallattu/ingest: client-side streaming CSV/TSV/XLSX ingestion, schema mapping, validation, and chunked upload
-├── charts/    # @pallattu/charts: native SVG charts (21 chart families) & KPI cards
+├── charts/    # @pallattu/charts: native SVG charts (33 chart families) & KPI cards
 ├── table/     # @pallattu/table: virtualized data table, editing, grouping, tree/detail rows, remote row model, CSV export
 ├── deck/      # @pallattu/deck: dashboard controller, store, save coordinator, config schema, widget adapters, builder UI, Web Component
 ├── react/     # @pallattu/react: optional thin React wrappers (peerDependency: react >= 18)

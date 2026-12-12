@@ -1,4 +1,6 @@
 import type { AsyncTransactionBatcher } from './async-transactions.js';
+import { buildColumnGroupConfigMap, isColumnVisibleForGroupState } from './column-groups.js';
+import { computeFlexColumnWidths } from './column-sizing.js';
 import type { ConditionalFormatContext } from './conditional-format.js';
 import type { EditHistoryStack } from './edit-engine.js';
 import { resolveTableMessages, type ResolvedTableMessages } from './messages.js';
@@ -28,6 +30,7 @@ import type {
   TablePinPosition,
   TablePivotConfig,
   TableRow,
+  TableRowSelectionMode,
   TableSelectionMode,
   TableSideBarPanelId,
   TableSort,
@@ -47,8 +50,10 @@ export interface TableRuntime {
   conditionalFormatCtx: ConditionalFormatContext | null;
   columnOrder: string[];
   columnWidths: Map<string, number>;
+  computedFlexWidths: Map<string, number>;
   columnMaxValues: Map<string, number>;
   hiddenColumns: Set<string>;
+  collapsedColumnGroups: Set<string>;
   pinnedRowKeys: Set<string>;
   rowOrder: string[];
   rowActionButtons: HTMLButtonElement[];
@@ -58,11 +63,15 @@ export interface TableRuntime {
   selectedRowKeys: Set<string>;
   selectionMode: TableSelectionMode;
   excludedRowKeys: Set<string>;
+  lastSelectedRowKey: string | null;
   focusedRowKey: string | null;
   focusedDisplayIndex: number;
   activeCell: TableCellCoords | null;
   rangeAnchor: TableCellCoords | null;
   cellRanges: TableCellRange[];
+  fillPreviewCellKeys: Set<string>;
+  dragControllerCleanup: (() => void) | null;
+  shouldSuppressCellClick: () => boolean;
   editingCell: TableCellCoords | null;
   editingInitialChar: string | undefined;
   rowEditSession: RowEditSession | null;
@@ -191,6 +200,7 @@ export interface TableCoordinatorHooks {
   pasteTsv: (text: string) => Promise<{ applied: number; rejected: string[] }>;
   fillDown: () => Promise<boolean>;
   fillRight: () => Promise<boolean>;
+  fillRange: (sourceRange: TableCellRange, targetRange: TableCellRange) => Promise<boolean>;
   stageDraftChange: (rowKey: string, columnKey: string, nextValue: unknown) => void;
   saveDrafts: () => Promise<{ savedRowKeys: string[]; rejectedRows: Record<string, string>; validationErrors: number }>;
   discardDrafts: () => void;
@@ -205,8 +215,13 @@ export interface TableCoordinatorHooks {
   ensureRowVisible: (index: number) => void;
   ensureColumnVisible: (key: string, columns: TableColumn[]) => void;
   toggleGroup: (groupKey: string) => void;
+  toggleColumnGroup: (groupId: string) => boolean;
+  expandAllGroups: () => void;
+  collapseAllGroups: () => void;
+  setGroupExpanded: (groupKey: string, expanded: boolean) => void;
   toggleRowDetail: (rowKey: string) => boolean;
-  toggleRowSelectionByKey: (rowKey: string, checked: boolean) => void;
+  toggleRowSelectionByKey: (rowKey: string, checked: boolean, shiftKey?: boolean) => void;
+  toggleGroupSelection: (groupRows: TableRow[], checked: boolean) => void;
   moveFocusedRow: (direction: 'up' | 'down') => void;
   moveRowTo: (sourceRowKey: string, targetRowKey: string) => boolean;
   openFilterPopover: (colKey: string, anchorEl: HTMLElement) => void;
@@ -247,8 +262,12 @@ export function createTableRuntimeState(
     conditionalFormatCtx: null,
     columnOrder: [],
     columnWidths: new Map(),
+    computedFlexWidths: new Map(),
     columnMaxValues: new Map(),
     hiddenColumns: new Set(),
+    collapsedColumnGroups: new Set(
+      (options.columnGroups ?? []).filter((g) => g.defaultCollapsed).map((g) => g.id)
+    ),
     pinnedRowKeys: new Set(),
     rowOrder: [],
     rowActionButtons: [],
@@ -258,11 +277,15 @@ export function createTableRuntimeState(
     selectedRowKeys: new Set(),
     selectionMode: 'explicit',
     excludedRowKeys: new Set(),
+    lastSelectedRowKey: null,
     focusedRowKey: null,
     focusedDisplayIndex: -1,
     activeCell: null,
     rangeAnchor: null,
     cellRanges: [],
+    fillPreviewCellKeys: new Set(),
+    dragControllerCleanup: null,
+    shouldSuppressCellClick: () => false,
     editingCell: null,
     editingInitialChar: undefined,
     rowEditSession: null,
@@ -320,6 +343,20 @@ export function createTableRuntimeState(
   };
 }
 
+export function isTableSelectable(options: TableOptions): boolean {
+  return Boolean(options.selectable);
+}
+
+export function getTableRowSelectionMode(options: TableOptions): TableRowSelectionMode {
+  if (options.selectable === 'single' || options.rowSelectionMode === 'single') return 'single';
+  return 'multiple';
+}
+
+export function isTableRowSelectable(rt: TableRuntime, row: TableRow, dataIndex: number): boolean {
+  if (!rt.options.isRowSelectable) return true;
+  return Boolean(rt.options.isRowSelectable(row, dataIndex));
+}
+
 export function isTablePivotActive(rt: TableRuntime): boolean {
   return Boolean(!rt.remoteModel && rt.pivotConfig?.enabled);
 }
@@ -369,7 +406,21 @@ export function getTableDisplayRowKey(rt: TableRuntime, row: TableRow, fallbackI
 }
 
 export function getTableColumnWidth(rt: TableRuntime, col: TableColumn): number {
-  return clampColumnWidth(col, rt.columnWidths.get(col.key) ?? col.width ?? 140);
+  return clampColumnWidth(
+    col,
+    rt.columnWidths.get(col.key) ?? rt.computedFlexWidths.get(col.key) ?? col.width ?? 140
+  );
+}
+
+export function recomputeTableFlexWidths(rt: TableRuntime): void {
+  const clientW = rt.dom.scrollerEl.clientWidth;
+  if (!clientW || isTablePivotActive(rt)) {
+    rt.computedFlexWidths.clear();
+    return;
+  }
+  const visible = getTableVisibleColumns(rt);
+  const available = Math.max(0, clientW - getTableDragColWidth(rt) - getTableSelectColWidth(rt));
+  rt.computedFlexWidths = computeFlexColumnWidths(visible, rt.columnWidths, available);
 }
 
 export function getTableVisibleColumns(rt: TableRuntime): TableColumn[] {
@@ -382,11 +433,18 @@ export function getTableVisibleColumns(rt: TableRuntime): TableColumn[] {
         ]
       : rt.pivotResult.columns;
   }
+  const groupConfigs = buildColumnGroupConfigMap(rt.options.columnGroups);
   const byKey = new Map(rt.columns.map((c) => [c.key, c]));
   const ordered: TableColumn[] = [];
   for (const key of rt.columnOrder) {
     const col = byKey.get(key);
-    if (col && !rt.hiddenColumns.has(col.key)) ordered.push(col);
+    if (
+      col &&
+      !rt.hiddenColumns.has(col.key) &&
+      isColumnVisibleForGroupState(col, rt.collapsedColumnGroups, groupConfigs)
+    ) {
+      ordered.push(col);
+    }
   }
   const left = ordered.filter((c) => rt.pinnedColumns.get(c.key) === 'left');
   const center = ordered.filter((c) => !rt.pinnedColumns.has(c.key));

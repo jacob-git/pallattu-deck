@@ -1,5 +1,6 @@
 import { attachCanvasPlotInteractions } from './canvas-interactions.js';
 import { buildSpatialIndex, type CanvasHitPoint } from './canvas-plot-math.js';
+import { resolveSeriesCurve, traceCanvasCurvePath, type CurvePoint } from './curves.js';
 import {
   removeAnnotationById,
   resolveInteractiveAnnotationConfig,
@@ -284,13 +285,16 @@ export function renderCanvasPlotChart(
       }
       if (linePts.length === 0) return;
 
+      const curve = resolveSeriesCurve(s.curve, ctx.options.curve);
+      const curvePts: CurvePoint[] = linePts.map((p) => ({ x: p.px, y: p.py }));
+
       if (ctx.options.type === 'area' && linePts.length > 1) {
         canvas2d.save();
         canvas2d.globalAlpha = (s.areaOpacity ?? 0.22) * (hasSelection ? 0.5 : 1);
         canvas2d.fillStyle = color;
         canvas2d.beginPath();
         canvas2d.moveTo(linePts[0]!.px, plotH);
-        for (const p of linePts) canvas2d.lineTo(p.px, p.py);
+        traceCanvasCurvePath(canvas2d, curvePts, curve, false);
         canvas2d.lineTo(linePts[linePts.length - 1]!.px, plotH);
         canvas2d.closePath();
         canvas2d.fill();
@@ -303,10 +307,7 @@ export function renderCanvasPlotChart(
       canvas2d.lineWidth = st.strokeWidth || 1.75;
       canvas2d.lineJoin = 'round';
       canvas2d.beginPath();
-      linePts.forEach((p, idx) => {
-        if (idx === 0) canvas2d.moveTo(p.px, p.py);
-        else canvas2d.lineTo(p.px, p.py);
-      });
+      traceCanvasCurvePath(canvas2d, curvePts, curve, true);
       canvas2d.stroke();
       canvas2d.restore();
     });

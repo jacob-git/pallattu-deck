@@ -3,6 +3,7 @@ import { collectDistinctColumnValues, getTableCellValue } from './row-model.js';
 import type {
   TableColumn,
   TableColumnFilter,
+  TableRemoteDistinctValueItem,
   TableRow,
 } from './types.js';
 
@@ -12,6 +13,10 @@ export interface FilterPopoverParams {
   currentFilter: TableColumnFilter | undefined;
   messages: ResolvedTableMessages;
   locale?: string;
+  loadDistinctValues?: (
+    filterSearch: string,
+    signal: AbortSignal
+  ) => Promise<Array<TableRemoteDistinctValueItem | string | number | boolean | null>>;
   onApply: (filter: TableColumnFilter | null) => void;
   onClosed?: () => void;
 }
@@ -115,9 +120,17 @@ export function openColumnFilterPopover(
   ].join(';');
 
   let closed = false;
+  let debounceTimer: ReturnType<typeof setTimeout> | null = null;
+  let activeAbort: AbortController | null = null;
   const close = (restoreFocus = true): void => {
     if (closed) return;
     closed = true;
+    if (debounceTimer !== null) {
+      clearTimeout(debounceTimer);
+      debounceTimer = null;
+    }
+    activeAbort?.abort();
+    activeAbort = null;
     dialog.remove();
     window.removeEventListener('mousedown', onOutside);
     window.removeEventListener('keydown', onKeyDown);
@@ -186,17 +199,45 @@ export function openColumnFilterPopover(
   }
 
   // Values checklist (Set Filter)
-  const { values: distinctValues, blankCount } = collectDistinctColumnValues(rows, column);
+  interface DistinctEntry {
+    value: string | number | boolean;
+    label: string;
+    count?: number;
+  }
+  const hasRemoteDistinct = typeof params.loadDistinctValues === 'function';
+  const localDistinct = hasRemoteDistinct
+    ? { values: [] as DistinctEntry[], blankCount: 0 }
+    : collectDistinctColumnValues(rows, column);
+  let distinctValues: DistinctEntry[] = localDistinct.values;
+  let blankCount = localDistinct.blankCount;
+
   const existingSet =
     currentFilter && typeof currentFilter === 'object' && currentFilter.type === 'set'
       ? currentFilter
       : null;
+  const knownItemsByToken = new Map<string, DistinctEntry>();
+  for (const item of distinctValues) {
+    knownItemsByToken.set(String(item.value), item);
+  }
+  if (existingSet) {
+    for (const val of existingSet.values) {
+      const tok = String(val);
+      if (!knownItemsByToken.has(tok)) {
+        knownItemsByToken.set(tok, { value: val, label: tok });
+      }
+    }
+  }
+
+  let allSelectedMode = !existingSet;
   const selectedTokens = new Set<string>(
     existingSet
       ? existingSet.values.map((v) => String(v))
       : distinctValues.map((d) => String(d.value))
   );
   let includeBlank = existingSet ? existingSet.includeBlank !== false : true;
+  let remoteLoading = false;
+  let remoteError: string | null = null;
+  let requestSeq = 0;
 
   const valueSearch = makeInput('search', messages.filterSearchValues);
   valueSearch.dataset.ptFilterValueSearch = 'true';
@@ -223,8 +264,37 @@ export function openColumnFilterPopover(
 
   const renderChecklist = (query: string) => {
     listBox.innerHTML = '';
+    if (hasRemoteDistinct && remoteLoading) {
+      const status = document.createElement('div');
+      status.setAttribute('role', 'status');
+      status.dataset.ptFilterLoading = 'true';
+      status.style.color = 'var(--pd-text-muted, #64748b)';
+      status.style.padding = '6px 4px';
+      status.textContent = messages.filterLoadingValues;
+      listBox.appendChild(status);
+      return;
+    }
+    if (hasRemoteDistinct && remoteError) {
+      const errWrap = document.createElement('div');
+      errWrap.setAttribute('role', 'alert');
+      errWrap.dataset.ptFilterError = 'true';
+      errWrap.style.cssText = 'display:flex;flex-direction:column;gap:6px;padding:6px 4px';
+      const errText = document.createElement('span');
+      errText.textContent = remoteError;
+      const retryBtn = makeButton(messages.retry);
+      retryBtn.dataset.ptFilterRetry = 'true';
+      retryBtn.addEventListener('click', () => {
+        void fetchRemoteValues(valueSearch.value.trim());
+      });
+      errWrap.append(errText, retryBtn);
+      listBox.appendChild(errWrap);
+      return;
+    }
+
     const q = query.trim().toLowerCase();
+    let renderedCount = 0;
     if (blankCount > 0 && (!q || messages.filterBlanks.toLowerCase().includes(q))) {
+      renderedCount += 1;
       const lbl = document.createElement('label');
       lbl.style.display = 'flex';
       lbl.style.alignItems = 'center';
@@ -236,6 +306,7 @@ export function openColumnFilterPopover(
       chk.checked = includeBlank;
       chk.addEventListener('change', () => {
         includeBlank = chk.checked;
+        if (!chk.checked) allSelectedMode = false;
       });
       const txt = document.createElement('span');
       txt.textContent = `${messages.filterBlanks} (${blankCount.toLocaleString(locale)})`;
@@ -244,7 +315,8 @@ export function openColumnFilterPopover(
     }
 
     for (const item of distinctValues) {
-      if (q && !item.label.toLowerCase().includes(q)) continue;
+      if (!hasRemoteDistinct && q && !item.label.toLowerCase().includes(q)) continue;
+      renderedCount += 1;
       const lbl = document.createElement('label');
       lbl.style.display = 'flex';
       lbl.style.alignItems = 'center';
@@ -262,34 +334,122 @@ export function openColumnFilterPopover(
       const token = String(item.value);
       chk.checked = selectedTokens.has(token);
       chk.addEventListener('change', () => {
-        if (chk.checked) selectedTokens.add(token);
-        else selectedTokens.delete(token);
+        if (chk.checked) {
+          selectedTokens.add(token);
+        } else {
+          allSelectedMode = false;
+          selectedTokens.delete(token);
+        }
       });
       const txt = document.createElement('span');
       txt.textContent = item.label;
       left.append(chk, txt);
 
-      const cnt = document.createElement('span');
-      cnt.style.color = 'var(--pd-text-muted, #64748b)';
-      cnt.style.fontSize = '11px';
-      cnt.textContent = item.count.toLocaleString(locale);
-      lbl.append(left, cnt);
+      if (item.count !== undefined) {
+        const cnt = document.createElement('span');
+        cnt.style.color = 'var(--pd-text-muted, #64748b)';
+        cnt.style.fontSize = '11px';
+        cnt.textContent = item.count.toLocaleString(locale);
+        lbl.append(left, cnt);
+      } else {
+        lbl.append(left);
+      }
       listBox.appendChild(lbl);
+    }
+
+    if (renderedCount === 0) {
+      const empty = document.createElement('div');
+      empty.style.color = 'var(--pd-text-muted, #64748b)';
+      empty.style.padding = '6px 4px';
+      empty.textContent = messages.filterNoValues;
+      listBox.appendChild(empty);
     }
   };
 
-  valueSearch.addEventListener('input', () => renderChecklist(valueSearch.value));
+  async function fetchRemoteValues(filterSearch: string): Promise<void> {
+    if (!params.loadDistinctValues) return;
+    const seq = ++requestSeq;
+    activeAbort?.abort();
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    activeAbort = controller;
+    remoteLoading = true;
+    remoteError = null;
+    renderChecklist(filterSearch);
+    try {
+      const rawItems = await params.loadDistinctValues(
+        filterSearch,
+        controller ? controller.signal : (undefined as unknown as AbortSignal)
+      );
+      if (closed || seq !== requestSeq) return;
+      const nextEntries: DistinctEntry[] = [];
+      let nextBlanks = 0;
+      for (const item of rawItems) {
+        const isObj = typeof item === 'object' && item !== null && 'value' in item;
+        const rawVal = isObj ? item.value : item;
+        if (rawVal === null || rawVal === undefined || rawVal === '') {
+          nextBlanks += isObj && typeof item.count === 'number' ? item.count : 1;
+          continue;
+        }
+        const tok = String(rawVal);
+        const entry: DistinctEntry = {
+          value: rawVal,
+          label: isObj && item.label !== undefined ? item.label : tok,
+          count: isObj && typeof item.count === 'number' ? item.count : undefined,
+        };
+        nextEntries.push(entry);
+        knownItemsByToken.set(tok, entry);
+        if (allSelectedMode) {
+          selectedTokens.add(tok);
+        }
+      }
+      distinctValues = nextEntries;
+      blankCount = nextBlanks;
+      remoteLoading = false;
+      remoteError = null;
+      renderChecklist(filterSearch);
+    } catch (err) {
+      if (closed || seq !== requestSeq) return;
+      if (
+        (err instanceof DOMException && err.name === 'AbortError') ||
+        (err && typeof err === 'object' && (err as { name?: string }).name === 'AbortError')
+      ) {
+        return;
+      }
+      remoteLoading = false;
+      remoteError = messages.filterLoadValuesError;
+      renderChecklist(filterSearch);
+    }
+  }
+
+  valueSearch.addEventListener('input', () => {
+    if (hasRemoteDistinct) {
+      if (debounceTimer !== null) clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(() => {
+        debounceTimer = null;
+        void fetchRemoteValues(valueSearch.value.trim());
+      }, 120);
+    } else {
+      renderChecklist(valueSearch.value);
+    }
+  });
   selectAllBtn.addEventListener('click', () => {
+    allSelectedMode = true;
     for (const d of distinctValues) selectedTokens.add(String(d.value));
+    for (const tok of knownItemsByToken.keys()) selectedTokens.add(tok);
     includeBlank = true;
     renderChecklist(valueSearch.value);
   });
   clearAllBtn.addEventListener('click', () => {
+    allSelectedMode = false;
     selectedTokens.clear();
     includeBlank = false;
     renderChecklist(valueSearch.value);
   });
-  renderChecklist('');
+  if (hasRemoteDistinct) {
+    void fetchRemoteValues('');
+  } else {
+    renderChecklist('');
+  }
   valuesPane.append(valueSearch, quickRow, listBox);
 
   // Condition editor
@@ -391,16 +551,21 @@ export function openColumnFilterPopover(
   applyBtn.dataset.ptFilterPopoverApply = 'true';
   applyBtn.addEventListener('click', () => {
     if (showValuesTab && activeTab === 'values') {
-      const allSelected =
-        selectedTokens.size === distinctValues.length && (blankCount === 0 || includeBlank);
+      const allSelected = hasRemoteDistinct
+        ? allSelectedMode && (blankCount === 0 || includeBlank)
+        : selectedTokens.size === distinctValues.length && (blankCount === 0 || includeBlank);
       if (allSelected) {
         close(true);
         params.onApply(null);
         return;
       }
-      const values = distinctValues
-        .filter((d) => selectedTokens.has(String(d.value)))
-        .map((d) => d.value);
+      const values = hasRemoteDistinct
+        ? Array.from(selectedTokens)
+            .map((tok) => knownItemsByToken.get(tok)?.value)
+            .filter((v): v is string | number | boolean => v !== undefined)
+        : distinctValues
+            .filter((d) => selectedTokens.has(String(d.value)))
+            .map((d) => d.value);
       close(true);
       params.onApply({
         type: 'set',

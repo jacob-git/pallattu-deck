@@ -378,8 +378,16 @@ test.describe('Docs Portal, Interactive Theme Builder, and Quick Search', () => 
     await selectProduct(page, 'charts');
     await expect(page.locator('[data-charts-list="true"]')).toBeVisible();
     await expect(page.locator('#btn-charts-menu-toggle')).toHaveCount(0);
-    await expect(page.locator('[data-charts-list="true"] [data-tab-jump="charts"]')).toHaveCount(24);
+    await expect(page.locator('[data-charts-list="true"] [data-tab-jump="charts"]')).toHaveCount(32);
     await expect(page.locator('#standalone-explorer-table .pt-table-root')).toBeVisible();
+    await expect(page.locator('#standalone-horizontal-stacked svg')).toBeVisible();
+    await expect(page.locator('#standalone-diverging-bar svg')).toBeVisible();
+    await expect(page.locator('#standalone-gauge svg')).toBeVisible();
+    await expect(page.locator('#standalone-radar svg')).toBeVisible();
+    await expect(page.locator('#standalone-dumbbell svg[role="img"]')).toBeVisible();
+    await expect(page.locator('#standalone-calendar-heatmap svg')).toBeVisible();
+    await expect(page.locator('#standalone-candlestick svg[role="img"]')).toBeVisible();
+    await expect(page.locator('#standalone-sunburst svg')).toBeVisible();
     await expect(page.locator('#standalone-gantt svg')).toBeVisible();
     await expect(page.locator('#standalone-bubble svg')).toBeVisible();
     await expect(page.locator('#standalone-normalized svg')).toBeVisible();

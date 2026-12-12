@@ -8,6 +8,7 @@ import {
   type DataLabelPosition,
   type RangeChartAdapter,
   type RangeChartBindingMode,
+  type SeriesCurveType,
   type SeriesMarkerShape,
 } from '@pallattu/charts';
 import { parseCsv } from '@pallattu/data';
@@ -1669,6 +1670,74 @@ function initStandaloneCharts(): void {
     ],
   }));
 
+  const hStackedHost = document.getElementById('standalone-horizontal-stacked');
+  if (hStackedHost) {
+    const hModeSel = document.getElementById('horizontal-stacked-mode') as HTMLSelectElement | null;
+    const hBadge = document.getElementById('horizontal-stacked-badge');
+    const hStackedData = [
+      { region: 'North America', platform: 210000, analytics: 145000, services: 82000 },
+      { region: 'EMEA', platform: 165000, analytics: 118000, services: 64000 },
+      { region: 'APAC', platform: 124000, analytics: 96000, services: 51000 },
+      { region: 'LATAM', platform: 74000, analytics: 52000, services: 31000 },
+    ];
+    const buildHStackedOpts = (): ChartOptions => {
+      const nextType = (hModeSel?.value === 'horizontalNormalizedStackedBar'
+        ? 'horizontalNormalizedStackedBar'
+        : 'horizontalStackedBar') as ChartType;
+      return {
+        type: nextType,
+        xField: 'region',
+        valueFormat: nextType === 'horizontalNormalizedStackedBar' ? 'number' : 'currency',
+        showLegend: true,
+        series: [
+          { key: 'platform', label: 'Platform' },
+          { key: 'analytics', label: 'Analytics' },
+          { key: 'services', label: 'Services' },
+        ],
+        data: hStackedData,
+      };
+    };
+    const hStackedChart = new PallattuChart(hStackedHost, buildHStackedOpts());
+    mountedDemoCharts.push(hStackedChart);
+    hModeSel?.addEventListener('change', () => {
+      const nextOpts = buildHStackedOpts();
+      hStackedChart.update(nextOpts);
+      if (hBadge) hBadge.textContent = nextOpts.type;
+    });
+  }
+
+  const divergingHost = document.getElementById('standalone-diverging-bar');
+  if (divergingHost) {
+    const symChk = document.getElementById('diverging-symmetric') as HTMLInputElement | null;
+    const divergingData = [
+      { feature: 'Search Speed', detractors: 8, neutralNegative: 14, promoters: 46, strongPromoters: 32 },
+      { feature: 'Export Quality', detractors: 5, neutralNegative: 11, promoters: 48, strongPromoters: 36 },
+      { feature: 'Pivot Mode', detractors: 12, neutralNegative: 18, promoters: 42, strongPromoters: 28 },
+      { feature: 'Onboarding', detractors: 15, neutralNegative: 22, promoters: 39, strongPromoters: 24 },
+    ];
+    const buildDivergingOpts = (): ChartOptions => ({
+      type: 'divergingBar',
+      xField: 'feature',
+      showLegend: true,
+      divergingBar: {
+        leftSeries: ['detractors', 'neutralNegative'],
+        rightSeries: ['promoters', 'strongPromoters'],
+        symmetricAxis: symChk ? symChk.checked : true,
+        showValueLabels: true,
+      },
+      series: [
+        { key: 'detractors', label: 'Detractors', color: '#ef4444' },
+        { key: 'neutralNegative', label: 'Mixed', color: '#f59e0b' },
+        { key: 'promoters', label: 'Satisfied', color: '#38bdf8' },
+        { key: 'strongPromoters', label: 'Advocates', color: '#10b981' },
+      ],
+      data: divergingData,
+    });
+    const divergingChart = new PallattuChart(divergingHost, buildDivergingOpts());
+    mountedDemoCharts.push(divergingChart);
+    symChk?.addEventListener('change', () => divergingChart.update(buildDivergingOpts()));
+  }
+
   mountedDemoCharts.push(new PallattuChart(document.getElementById('standalone-scatter')!, {
     type: 'scatter',
     xField: 'units',
@@ -1739,6 +1808,7 @@ function initStandaloneCharts(): void {
     const labelModeSel = document.getElementById('series-styling-label-mode') as HTMLSelectElement | null;
     const labelPosSel = document.getElementById('series-styling-label-pos') as HTMLSelectElement | null;
     const markerSel = document.getElementById('series-styling-marker') as HTMLSelectElement | null;
+    const curveSel = document.getElementById('series-styling-curve') as HTMLSelectElement | null;
     const statusBadge = document.getElementById('series-styling-export-status');
 
     const stylingData = [
@@ -1760,9 +1830,11 @@ function initStandaloneCharts(): void {
       const mode = (labelModeSel?.value ?? 'last') as DataLabelMode;
       const position = (labelPosSel?.value ?? 'right') as DataLabelPosition;
       const forecastShape = (markerSel?.value ?? 'diamond') as SeriesMarkerShape;
+      const curve = (curveSel?.value ?? 'linear') as SeriesCurveType;
       return {
         type: 'line',
         xField: 'month',
+        curve,
         valueFormat: 'currency',
         yAxis: { title: 'ARR ($)', valueFormat: 'compact' },
         showLegend: true,
@@ -1821,6 +1893,7 @@ function initStandaloneCharts(): void {
     labelModeSel?.addEventListener('change', refreshStylingChart);
     labelPosSel?.addEventListener('change', refreshStylingChart);
     markerSel?.addEventListener('change', refreshStylingChart);
+    curveSel?.addEventListener('change', refreshStylingChart);
 
     document.getElementById('btn-export-styling-svg')?.addEventListener('click', () => {
       const ok = stylingChart.downloadSvg('actuals-vs-forecast.svg');
@@ -2882,6 +2955,192 @@ function initStandaloneCharts(): void {
     ganttProgChk?.addEventListener('change', () => ganttChart.update(buildGanttOptions()));
   }
 
+  const gaugeHost = document.getElementById('standalone-gauge');
+  if (gaugeHost) {
+    const sweepSel = document.getElementById('gauge-sweep-mode') as HTMLSelectElement | null;
+    const valSel = document.getElementById('gauge-scenario-val') as HTMLSelectElement | null;
+    const buildGaugeOpts = (): ChartOptions => {
+      const isWide = sweepSel?.value === 'wide';
+      const val = Number(valSel?.value ?? '86');
+      return {
+        type: 'gauge',
+        xField: 'metric',
+        yField: 'value',
+        gauge: {
+          min: 0,
+          max: 100,
+          target: 80,
+          startAngle: isWide ? -225 : -180,
+          endAngle: isWide ? 45 : 0,
+          subtext: 'Target 80% SLA',
+          bands: [
+            { label: 'At Risk', max: 50, color: '#ef4444' },
+            { label: 'Warning', max: 75, color: '#f59e0b' },
+            { label: 'Healthy', max: 100, color: '#10b981' },
+          ],
+        },
+        data: [{ metric: 'SLA Attainment', value: Number.isFinite(val) ? val : 86 }],
+      };
+    };
+    const gaugeChart = new PallattuChart(gaugeHost, buildGaugeOpts());
+    mountedDemoCharts.push(gaugeChart);
+    sweepSel?.addEventListener('change', () => gaugeChart.update(buildGaugeOpts()));
+    valSel?.addEventListener('change', () => gaugeChart.update(buildGaugeOpts()));
+  }
+
+  const radarHost = document.getElementById('standalone-radar');
+  if (radarHost) {
+    const shapeSel = document.getElementById('radar-grid-shape') as HTMLSelectElement | null;
+    const radarData = [
+      { dimension: 'Speed', platform: 92, benchmark: 76 },
+      { dimension: 'Reliability', platform: 88, benchmark: 82 },
+      { dimension: 'Usability', platform: 85, benchmark: 74 },
+      { dimension: 'Security', platform: 95, benchmark: 84 },
+      { dimension: 'Scalability', platform: 90, benchmark: 78 },
+    ];
+    const buildRadarOpts = (): ChartOptions => ({
+      type: 'radar',
+      xField: 'dimension',
+      showLegend: true,
+      radar: {
+        gridShape: shapeSel?.value === 'circle' ? 'circle' : 'polygon',
+        levels: 4,
+        min: 0,
+        max: 100,
+      },
+      series: [
+        { key: 'platform', label: 'Platform' },
+        { key: 'benchmark', label: 'Benchmark' },
+      ],
+      data: radarData,
+    });
+    const radarChart = new PallattuChart(radarHost, buildRadarOpts());
+    mountedDemoCharts.push(radarChart);
+    shapeSel?.addEventListener('change', () => radarChart.update(buildRadarOpts()));
+  }
+
+  const dumbbellHost = document.getElementById('standalone-dumbbell');
+  if (dumbbellHost) {
+    const varSel = document.getElementById('dumbbell-variant') as HTMLSelectElement | null;
+    const sortSel = document.getElementById('dumbbell-sort') as HTMLSelectElement | null;
+    const dumbbellData = [
+      { region: 'North America', q1: 48, q4: 79 },
+      { region: 'EMEA', q1: 42, q4: 68 },
+      { region: 'APAC', q1: 55, q4: 72 },
+      { region: 'LATAM', q1: 51, q4: 44 },
+      { region: 'UKI', q1: 39, q4: 61 },
+    ];
+    const buildDumbbellOpts = (): ChartOptions => ({
+      type: 'dumbbell',
+      xField: 'region',
+      dumbbell: {
+        startField: 'q1',
+        endField: 'q4',
+        startLabel: 'Q1 Score',
+        endLabel: 'Q4 Score',
+        variant: varSel?.value === 'rangeBar' ? 'rangeBar' : 'dumbbell',
+        sortBy: (sortSel?.value as 'none' | 'delta' | 'end' | 'start') ?? 'none',
+        colorByDirection: true,
+        showDeltaLabels: true,
+      },
+      data: dumbbellData,
+    });
+    const dumbbellChart = new PallattuChart(dumbbellHost, buildDumbbellOpts());
+    mountedDemoCharts.push(dumbbellChart);
+    varSel?.addEventListener('change', () => dumbbellChart.update(buildDumbbellOpts()));
+    sortSel?.addEventListener('change', () => dumbbellChart.update(buildDumbbellOpts()));
+  }
+
+  const calendarHost = document.getElementById('standalone-calendar-heatmap');
+  if (calendarHost) {
+    const weekSel = document.getElementById('calendar-week-start') as HTMLSelectElement | null;
+    const scaleSel = document.getElementById('calendar-color-scale') as HTMLSelectElement | null;
+    const calData: Array<{ date: string; deploys: number }> = [];
+    const baseMs = Date.UTC(2026, 0, 5);
+    for (let d = 0; d < 112; d++) {
+      if (d % 7 === 6 && d % 14 !== 6) continue;
+      const dt = new Date(baseMs + d * 86_400_000);
+      const iso = dt.toISOString().slice(0, 10);
+      calData.push({ date: iso, deploys: ((d * 7 + 3) % 19) + 1 });
+    }
+    const buildCalendarOpts = (): ChartOptions => ({
+      type: 'calendarHeatmap',
+      xField: 'date',
+      valueField: 'deploys',
+      calendarHeatmap: {
+        dateField: 'date',
+        valueField: 'deploys',
+        weekStart: weekSel?.value === '1' ? 1 : 0,
+        colorScale: scaleSel?.value === 'diverging' ? 'diverging' : 'sequential',
+      },
+      data: calData,
+    });
+    const calendarChart = new PallattuChart(calendarHost, buildCalendarOpts());
+    mountedDemoCharts.push(calendarChart);
+    weekSel?.addEventListener('change', () => calendarChart.update(buildCalendarOpts()));
+    scaleSel?.addEventListener('change', () => calendarChart.update(buildCalendarOpts()));
+  }
+
+  const candlestickHost = document.getElementById('standalone-candlestick');
+  if (candlestickHost) {
+    const varSel = document.getElementById('candlestick-variant') as HTMLSelectElement | null;
+    const hollowChk = document.getElementById('candlestick-hollow-up') as HTMLInputElement | null;
+    const ohlcData = [
+      { day: 'Mon', open: 142, high: 149, low: 139, close: 147 },
+      { day: 'Tue', open: 147, high: 152, low: 144, close: 145 },
+      { day: 'Wed', open: 145, high: 148, low: 138, close: 140 },
+      { day: 'Thu', open: 140, high: 150, low: 139, close: 149 },
+      { day: 'Fri', open: 149, high: 156, low: 146, close: 154 },
+      { day: 'Mon 2', open: 154, high: 158, low: 150, close: 151 },
+    ];
+    const buildCandlestickOpts = (): ChartOptions => ({
+      type: 'candlestick',
+      xField: 'day',
+      valueFormat: 'currency',
+      candlestick: {
+        openField: 'open',
+        highField: 'high',
+        lowField: 'low',
+        closeField: 'close',
+        variant: varSel?.value === 'ohlc' ? 'ohlc' : 'candlestick',
+        hollowUp: hollowChk?.checked ?? true,
+      },
+      data: ohlcData,
+    });
+    const candleChart = new PallattuChart(candlestickHost, buildCandlestickOpts());
+    mountedDemoCharts.push(candleChart);
+    varSel?.addEventListener('change', () => candleChart.update(buildCandlestickOpts()));
+    hollowChk?.addEventListener('change', () => candleChart.update(buildCandlestickOpts()));
+  }
+
+  const sunburstHost = document.getElementById('standalone-sunburst');
+  if (sunburstHost) {
+    const lblChk = document.getElementById('sunburst-show-labels') as HTMLInputElement | null;
+    const sunburstData = [
+      { division: 'Cloud', product: 'Compute', revenue: 420000 },
+      { division: 'Cloud', product: 'Storage', revenue: 260000 },
+      { division: 'Cloud', product: 'Network', revenue: 150000 },
+      { division: 'Analytics', product: 'BI Studio', revenue: 310000 },
+      { division: 'Analytics', product: 'Data Engine', revenue: 215000 },
+      { division: 'Services', product: 'Advisory', revenue: 165000 },
+      { division: 'Services', product: 'Training', revenue: 95000 },
+    ];
+    const buildSunburstOpts = (): ChartOptions => ({
+      type: 'sunburst',
+      valueFormat: 'currency',
+      sunburst: {
+        hierarchyFields: ['division', 'product'],
+        sizeField: 'revenue',
+        showLabels: lblChk?.checked ?? true,
+        showCenterTotal: true,
+      },
+      data: sunburstData,
+    });
+    const sunburstChart = new PallattuChart(sunburstHost, buildSunburstOpts());
+    mountedDemoCharts.push(sunburstChart);
+    lblChk?.addEventListener('change', () => sunburstChart.update(buildSunburstOpts()));
+  }
+
   const barHost = document.getElementById('standalone-bar');
   if (barHost) {
     mountedDemoCharts.push(
@@ -3240,7 +3499,7 @@ function initStandaloneTable(): void {
 
     const remoteColumns: TableColumn[] = [
       { key: 'id', label: 'Row ID', width: 115 },
-      { key: 'region', label: 'Region', width: 95, filterType: 'text' },
+      { key: 'region', label: 'Region', width: 95, filterType: 'set' },
       { key: 'account', label: 'Account', width: 135, filterType: 'text' },
       { key: 'amount', label: 'Amount', width: 120, align: 'right', valueFormat: 'currency', filterType: 'number', aggFunc: 'sum' },
     ];
@@ -3248,6 +3507,46 @@ function initStandaloneTable(): void {
     const remoteSource = {
       blockSize: 100,
       maxCachedBlocks: 8,
+      getDistinctValues: async ({ columnKey, searchQuery, columnFilters, filterSearch }: {
+        columnKey: string;
+        searchQuery: string;
+        columnFilters: Record<string, any>;
+        filterSearch?: string;
+      }) => {
+        await new Promise((r) => setTimeout(r, 40));
+        if (errorChk?.checked) {
+          throw new Error('Simulated backend timeout');
+        }
+        const q = searchQuery.trim().toLowerCase();
+        const fq = (filterSearch ?? '').trim().toLowerCase();
+        const filterEntries = Object.entries(columnFilters);
+        const counts = new Map<string, number>();
+        for (const row of remoteCatalog) {
+          if (
+            q &&
+            !row.id.toLowerCase().includes(q) &&
+            !row.region.toLowerCase().includes(q) &&
+            !row.account.toLowerCase().includes(q)
+          ) {
+            continue;
+          }
+          let matches = true;
+          for (const [colKey, spec] of filterEntries) {
+            if (!matchesColumnFilter((row as Record<string, unknown>)[colKey], spec)) {
+              matches = false;
+              break;
+            }
+          }
+          if (!matches) continue;
+          const val = String((row as Record<string, unknown>)[columnKey] ?? '');
+          if (fq && !val.toLowerCase().includes(fq)) continue;
+          counts.set(val, (counts.get(val) ?? 0) + 1);
+        }
+        return Array.from(counts.entries())
+          .sort((a, b) => a[0].localeCompare(b[0]))
+          .slice(0, 100)
+          .map(([value, count]) => ({ value, count }));
+      },
       getRows: async ({ startRow, endRow, sorts, searchQuery, columnFilters, groupKeys, groupPath, measures }: {
         startRow: number;
         endRow: number;
@@ -4403,6 +4702,54 @@ if (qsDialog && qsInput && qsList) {
       onSelect: () => activateExamplePage('charts', 'standalone-gantt', 'Gantt Timeline'),
     },
     {
+      id: 'demo-gauge-chart',
+      title: 'Radial Gauge Chart (@pallattu/charts)',
+      subtitle: 'Semi-circle and 270-degree arc gauges with threshold bands, target notch, needle, and band legend',
+      kind: 'Demo',
+      keywords: 'gauge radial arc meter sla target bands needle ChartGaugeOptions charts',
+      onSelect: () => activateExamplePage('charts', 'standalone-gauge', 'Gauge Chart'),
+    },
+    {
+      id: 'demo-radar-chart',
+      title: 'Multi-Axis Radar Chart (@pallattu/charts)',
+      subtitle: 'Polygon and circular radar spider charts comparing multiple series across radial axes',
+      kind: 'Demo',
+      keywords: 'radar spider polar multi-axis gridShape polygon circle ChartRadarOptions charts',
+      onSelect: () => activateExamplePage('charts', 'standalone-radar', 'Radar Chart'),
+    },
+    {
+      id: 'demo-dumbbell-chart',
+      title: 'Dumbbell & Range Bar Chart (@pallattu/charts)',
+      subtitle: 'Paired before/after dots and range bars with signed delta labels and sorting',
+      kind: 'Demo',
+      keywords: 'dumbbell rangeBar delta startField endField comparison sortBy charts',
+      onSelect: () => activateExamplePage('charts', 'standalone-dumbbell', 'Dumbbell & Range Bar'),
+    },
+    {
+      id: 'demo-calendar-heatmap',
+      title: 'Calendar Activity Heatmap (@pallattu/charts)',
+      subtitle: 'UTC daily activity calendar grid with Sunday/Monday start, month headers, and color scale legend',
+      kind: 'Demo',
+      keywords: 'calendarHeatmap calendar grid weekStart dateField daily activity charts',
+      onSelect: () => activateExamplePage('charts', 'standalone-calendar-heatmap', 'Calendar Heatmap'),
+    },
+    {
+      id: 'demo-candlestick-chart',
+      title: 'Candlestick & OHLC Chart (@pallattu/charts)',
+      subtitle: 'Open/High/Low/Close financial price series with hollow-up distinction and OHLC bar toggle',
+      kind: 'Demo',
+      keywords: 'candlestick ohlc open high low close hollowUp financial charts',
+      onSelect: () => activateExamplePage('charts', 'standalone-candlestick', 'Candlestick & OHLC'),
+    },
+    {
+      id: 'demo-sunburst-chart',
+      title: 'Sunburst Hierarchy Chart (@pallattu/charts)',
+      subtitle: 'Concentric multi-level hierarchy rings with reconciled totals, contrast labels, and center summary',
+      kind: 'Demo',
+      keywords: 'sunburst hierarchy radial rings partition parent total charts',
+      onSelect: () => activateExamplePage('charts', 'standalone-sunburst', 'Sunburst Hierarchy'),
+    },
+    {
       id: 'demo-geo-map',
       title: 'Geographic Map (@pallattu/charts)',
       subtitle: 'Choropleth regions and lat/lon point markers with unmatched key and missing coordinate diagnostics',
@@ -4433,6 +4780,22 @@ if (qsDialog && qsInput && qsList) {
       kind: 'Demo',
       keywords: 'bubble sizeField scatter multi-variable charts',
       onSelect: () => activateExamplePage('charts', 'standalone-bubble', 'Bubble (sizeField)'),
+    },
+    {
+      id: 'demo-horizontal-stacked',
+      title: 'Horizontal Stacked & 100% Normalized Bars (@pallattu/charts)',
+      subtitle: 'Horizontal stacked and normalized composition bars with legend filtering and tooltips',
+      kind: 'Demo',
+      keywords: 'horizontalStackedBar horizontalNormalizedStackedBar horizontal bar stacked charts',
+      onSelect: () => activateExamplePage('charts', 'standalone-horizontal-stacked', 'Horizontal Stacked Bar'),
+    },
+    {
+      id: 'demo-diverging-bar',
+      title: 'Diverging Sentiment / Tornado Bar (@pallattu/charts)',
+      subtitle: 'Mirrored left/right horizontal bars around a centered zero axis with symmetric scale option',
+      kind: 'Demo',
+      keywords: 'divergingBar tornado sentiment diverging leftSeries rightSeries charts',
+      onSelect: () => activateExamplePage('charts', 'standalone-diverging-bar', 'Diverging Bar'),
     },
     {
       id: 'demo-series-styling',

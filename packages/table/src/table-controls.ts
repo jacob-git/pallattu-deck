@@ -224,6 +224,7 @@ export function renderTableControls(
       const chk = document.createElement('input');
       chk.type = 'checkbox';
       chk.checked = !state.hiddenColumns.has(col.key);
+      chk.disabled = Boolean(col.lockVisible);
       chk.addEventListener('change', () => {
         callbacks.onSetColumnVisibility(col.key, chk.checked);
       });
@@ -244,7 +245,7 @@ export function renderTableControls(
           ? messages.moveColumnRight(col.label ?? col.key)
           : messages.moveColumnLeft(col.label ?? col.key);
       upBtn.setAttribute('aria-label', upBtn.title);
-      upBtn.disabled = idx === 0;
+      upBtn.disabled = idx === 0 || Boolean(col.lockPosition);
       upBtn.style.fontSize = '11px';
       upBtn.addEventListener('click', () => callbacks.onMoveColumn(col.key, idx - 1));
 
@@ -256,7 +257,7 @@ export function renderTableControls(
           ? messages.moveColumnLeft(col.label ?? col.key)
           : messages.moveColumnRight(col.label ?? col.key);
       downBtn.setAttribute('aria-label', downBtn.title);
-      downBtn.disabled = idx === state.columnOrder.length - 1;
+      downBtn.disabled = idx === state.columnOrder.length - 1 || Boolean(col.lockPosition);
       downBtn.style.fontSize = '11px';
       downBtn.addEventListener('click', () => callbacks.onMoveColumn(col.key, idx + 1));
 
@@ -267,6 +268,7 @@ export function renderTableControls(
         curPin === 'left' ? messages.pinLeft : curPin === 'right' ? messages.pinRight : '·';
       pinBtn.title = messages.cycleColumnPin;
       pinBtn.setAttribute('aria-label', pinBtn.title);
+      pinBtn.disabled = Boolean(col.lockPinned);
       pinBtn.style.fontSize = '11px';
       pinBtn.addEventListener('click', () => {
         const nextPin: TablePinPosition =

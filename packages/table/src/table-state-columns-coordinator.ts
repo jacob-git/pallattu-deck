@@ -1,4 +1,5 @@
 import { buildCalculatedColumns } from './calc-columns.js';
+import { enforceColumnLocksOnOrder } from './column-groups.js';
 import { fitViewportWidths, measureColumnWidths } from './column-sizing.js';
 import { prepareConditionalFormatContext } from './conditional-format.js';
 import { withTableLocale } from './format.js';
@@ -14,6 +15,7 @@ import {
   getTableSelectColWidth,
   getTableTotalWidth,
   getTableVisibleColumns,
+  recomputeTableFlexWidths,
   type TableCoordinatorHooks,
   type TableRuntime,
 } from './table-runtime.js';
@@ -85,6 +87,7 @@ export function getTableStateSnapshot(rt: TableRuntime): TableState {
     excludedRowKeys: rt.excludedRowKeys,
     focusedRowKey: rt.focusedRowKey,
     collapsedGroups: rt.collapsedGroups,
+    collapsedColumnGroups: rt.collapsedColumnGroups,
     groupBy: rt.groupBy,
     pivotConfig: rt.pivotConfig,
     conditionalFormats: rt.conditionalFormats,
@@ -223,7 +226,8 @@ export function setTableColumnFilter(
 }
 
 export function setTableColumnOrder(rt: TableRuntime, hooks: TableCoordinatorHooks, order: string[]): void {
-  rt.columnOrder = mergeColumnOrderKeys(rt.columns, order);
+  const merged = mergeColumnOrderKeys(rt.columns, order);
+  rt.columnOrder = enforceColumnLocksOnOrder(rt.columns, merged, rt.columnOrder);
   hooks.buildControls();
   hooks.renderHeader();
   hooks.renderVisibleRows();
@@ -237,6 +241,8 @@ export function moveTableColumn(
   key: string,
   toIndex: number
 ): void {
+  const col = rt.columns.find((c) => c.key === key);
+  if (col?.lockPosition) return;
   const currentIdx = rt.columnOrder.indexOf(key);
   if (currentIdx === -1) return;
   const clamped = Math.max(0, Math.min(rt.columnOrder.length - 1, toIndex));
@@ -384,9 +390,12 @@ export function setTableColumnVisibility(
   key: string,
   visible: boolean
 ): void {
+  const col = rt.columns.find((c) => c.key === key);
+  if (!visible && col?.lockVisible) return;
   if (visible) rt.hiddenColumns.delete(key);
   else if (getTableVisibleColumns(rt).length > 1) rt.hiddenColumns.add(key);
   else return;
+  recomputeTableFlexWidths(rt);
   hooks.buildControls();
   hooks.recomputeRows();
   hooks.renderHeader();
@@ -401,14 +410,45 @@ export function setTableColumnPin(
   key: string,
   pin: TablePinPosition
 ): void {
+  const col = rt.columns.find((c) => c.key === key);
+  if (col?.lockPinned) return;
   if (pin === 'left' || pin === 'right') rt.pinnedColumns.set(key, pin);
   else rt.pinnedColumns.delete(key);
+  recomputeTableFlexWidths(rt);
   hooks.buildControls();
   hooks.renderHeader();
   hooks.renderVisibleRows();
   const record: Record<string, 'left' | 'right'> = {};
   for (const [k, v] of rt.pinnedColumns.entries()) record[k] = v;
   rt.options.onColumnPinChange?.(record);
+  hooks.emitStateChange();
+}
+
+export function toggleTableColumnGroup(
+  rt: TableRuntime,
+  hooks: TableCoordinatorHooks,
+  groupId: string
+): boolean {
+  const nextCollapsed = !rt.collapsedColumnGroups.has(groupId);
+  setTableColumnGroupCollapsed(rt, hooks, groupId, nextCollapsed);
+  return nextCollapsed;
+}
+
+export function setTableColumnGroupCollapsed(
+  rt: TableRuntime,
+  hooks: TableCoordinatorHooks,
+  groupId: string,
+  collapsed: boolean
+): void {
+  if (collapsed) rt.collapsedColumnGroups.add(groupId);
+  else rt.collapsedColumnGroups.delete(groupId);
+  recomputeTableFlexWidths(rt);
+  rt.dom.spacerEl.style.minWidth = Math.max(getTableTotalWidth(rt), rt.dom.scrollerEl.clientWidth) + 'px';
+  hooks.buildControls();
+  hooks.rebuildRowLayout();
+  hooks.renderHeader();
+  hooks.renderVisibleRows();
+  hooks.renderTotalsRow();
   hooks.emitStateChange();
 }
 
@@ -444,6 +484,7 @@ export function applyTableStatePatch(
   else if (patch.selectionMode === 'explicit') rt.excludedRowKeys.clear();
   if (patch.focusedRowKey !== undefined) rt.focusedRowKey = patch.focusedRowKey;
   if (patch.collapsedGroups) rt.collapsedGroups = new Set(patch.collapsedGroups);
+  if (patch.collapsedColumnGroups) rt.collapsedColumnGroups = new Set(patch.collapsedColumnGroups);
   if ('groupBy' in patch) rt.groupBy = patch.groupBy;
   if ('pivot' in patch) {
     rt.pivotConfig = patch.pivot ? normalizePivotConfig(patch.pivot) : null;

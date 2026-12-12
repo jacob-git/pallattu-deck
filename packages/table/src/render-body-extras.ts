@@ -1,8 +1,8 @@
 import { trailingColumnFlex } from './column-sizing.js';
 import { formatTableCellValue } from './format.js';
 import type { ResolvedTableMessages } from './messages.js';
-import type { DisplayRow } from './row-model.js';
-import type { TableColumn, TableOptions } from './types.js';
+import { getTableRowKey, type DisplayRow } from './row-model.js';
+import type { TableColumn, TableOptions, TableRow, TableRowSelectionMode } from './types.js';
 
 export function applyPinnedBodyCellStyle(
   cell: HTMLElement,
@@ -97,6 +97,10 @@ export function renderGroupOrFooterRow(
     showRowDragHandle: boolean;
     focusedDisplayIndex: number;
     hasVirtualizedCols: boolean;
+    rowSelectionMode?: TableRowSelectionMode;
+    isRowSelected?: (rowKey: string) => boolean;
+    isRowSelectable?: (row: TableRow, index: number) => boolean;
+    onToggleGroupSelect?: (groupRows: TableRow[], checked: boolean) => void;
     getColumnWidth: (col: TableColumn) => number;
     onToggleGroup: (groupKey: string) => void;
   }
@@ -140,7 +144,38 @@ export function renderGroupOrFooterRow(
     spacer.style.width = `${ctx.selectColWidth}px`;
     spacer.style.minWidth = `${ctx.selectColWidth}px`;
     spacer.style.flex = '0 0 auto';
+    spacer.style.display = 'flex';
+    spacer.style.alignItems = 'center';
+    spacer.style.justifyContent = 'center';
     spacer.style.background = 'var(--pd-surface-subtle, #f1f5f9)';
+
+    if (
+      !isFooter &&
+      ctx.options.groupSelectsChildren &&
+      ctx.rowSelectionMode !== 'single' &&
+      entry.kind === 'group' &&
+      entry.rows &&
+      ctx.onToggleGroupSelect
+    ) {
+      const selectableRows: Array<{ row: TableRow; key: string }> = [];
+      for (let idx = 0; idx < entry.rows.length; idx++) {
+        const r = entry.rows[idx]!;
+        if (ctx.isRowSelectable && !ctx.isRowSelectable(r, idx)) continue;
+        selectableRows.push({ row: r, key: getTableRowKey(ctx.options, r, idx) });
+      }
+      const selectedInGroup = selectableRows.filter((item) => ctx.isRowSelected?.(item.key)).length;
+      const gChk = document.createElement('input');
+      gChk.type = 'checkbox';
+      gChk.dataset.ptGroupSelect = entry.groupKey;
+      gChk.setAttribute('aria-label', ctx.messages.selectGroupRows(entry.label));
+      gChk.disabled = selectableRows.length === 0;
+      gChk.checked = selectableRows.length > 0 && selectedInGroup === selectableRows.length;
+      gChk.indeterminate = selectedInGroup > 0 && selectedInGroup < selectableRows.length;
+      gChk.addEventListener('click', (ev) => ev.stopPropagation());
+      gChk.addEventListener('change', () => ctx.onToggleGroupSelect?.(entry.rows!, gChk.checked));
+      spacer.appendChild(gChk);
+    }
+
     rowEl.appendChild(spacer);
   }
 

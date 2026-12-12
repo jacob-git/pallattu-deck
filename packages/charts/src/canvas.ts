@@ -1,3 +1,4 @@
+export { canvasPlotInterceptor } from './canvas-interceptor.js';
 export {
   CANVAS_SUPPORTED_TYPES,
   DEFAULT_CANVAS_THRESHOLD,

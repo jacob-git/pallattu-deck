@@ -267,6 +267,87 @@ function buildBrowserHarness(consumersDir) {
 </html>`
   );
 
+  // 2b. Modular single-chart consumer (NO root @pallattu/charts bundle imported)
+  writeFileSync(
+    join(harnessDir, 'charts-modular.html'),
+    `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Packed Consumer: Modular Subpaths Only</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 16px; background: #fff; color: #0f172a; }
+    .mount { height: 240px; width: 420px; margin-top: 12px; border: 1px solid #cbd5e1; padding: 12px; }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "@pallattu/charts/core": "/charts-only/node_modules/@pallattu/charts/dist/core.es.js",
+        "@pallattu/charts/pie": "/charts-only/node_modules/@pallattu/charts/dist/pie.es.js",
+        "@pallattu/charts/gauge": "/charts-only/node_modules/@pallattu/charts/dist/gauge.es.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <h1>Modular Single-Chart Subpath Consumer</h1>
+  <div id="mount-donut" class="mount"></div>
+  <div id="mount-gauge" class="mount"></div>
+  <div id="mount-unregistered" class="mount"></div>
+  <pre id="metrics"></pre>
+  <script type="module">
+    import { createDonutChart } from '@pallattu/charts/pie';
+    import { PallattuChartCore } from '@pallattu/charts/core';
+    import { gaugeChartRenderers } from '@pallattu/charts/gauge';
+
+    let selectedSlice = null;
+    const donut = createDonutChart(document.getElementById('mount-donut'), {
+      xField: 'segment',
+      yField: 'revenue',
+      valueFormat: 'currency',
+      showLegend: true,
+      data: [
+        { segment: 'Enterprise', revenue: 420000 },
+        { segment: 'Mid-Market', revenue: 260000 },
+        { segment: 'Self-Serve', revenue: 145000 },
+      ],
+      onSelect: (ev) => {
+        selectedSlice = String(ev.value);
+        report();
+      },
+    });
+
+    const gauge = new PallattuChartCore(
+      document.getElementById('mount-gauge'),
+      {
+        type: 'gauge',
+        gauge: { value: 84, max: 100, target: 80, subtext: 'SLA attainment' },
+        data: [],
+      },
+      { renderers: gaugeChartRenderers }
+    );
+
+    const unregistered = new PallattuChartCore(document.getElementById('mount-unregistered'), {
+      type: 'sankey',
+      data: [{ source: 'A', target: 'B', value: 10 }],
+    });
+
+    function report() {
+      const svg = donut.exportSvg();
+      document.getElementById('metrics').textContent = JSON.stringify({
+        product: 'charts-modular',
+        selectedSlice,
+        hasDonutSvgExport: Boolean(svg && svg.includes('<svg')),
+        gaugeDataCount: gauge.getData().length,
+        unregisteredHasData: unregistered.getData().length,
+      });
+    }
+    report();
+  </script>
+</body>
+</html>`
+  );
+
   // 3. Full Studio consumer (packed @pallattu/deck + foundation packages + Web Component)
   writeFileSync(
     join(harnessDir, 'studio.html'),
@@ -2832,6 +2913,16 @@ import {
   selectCanvasPointsInLasso,
   shouldUseCanvasRenderer,
 } from '@pallattu/charts/canvas';
+import {
+  PallattuChartCore,
+  registerChartRenderers,
+  isChartTypeRegistered,
+  formatChartValue as formatCoreChartValue,
+} from '@pallattu/charts/core';
+import { createDonutChart, pieChartRenderers } from '@pallattu/charts/pie';
+import { gaugeChartRenderers } from '@pallattu/charts/gauge';
+import { cartesianChartRenderers } from '@pallattu/charts/cartesian';
+import { facetsChartInterceptor } from '@pallattu/charts/facets';
 const scale = computeLinearScale(0, 100, 4);
 const val: string = formatChartValue(1500, 'currency');
 const canvasEnabled: boolean = shouldUseCanvasRenderer('scatter', 10000, 'auto');
@@ -2842,8 +2933,17 @@ const checkTag = (doc: Document): PallattuChartElement => {
 };
 const checkType = (opts: ChartOptions, attrs: PallattuChartElementAttributes) => [
   PallattuChart,
+  PallattuChartCore,
   PallattuChartElement,
   registerPallattuChartElement,
+  registerChartRenderers,
+  isChartTypeRegistered,
+  formatCoreChartValue,
+  createDonutChart,
+  pieChartRenderers,
+  gaugeChartRenderers,
+  cartesianChartRenderers,
+  facetsChartInterceptor,
   BUILTIN_US_STATES,
   BUILTIN_WORLD_COUNTRIES,
   buildSpatialIndex,
@@ -2862,23 +2962,86 @@ void checkType;
   run(TSC_BIN, ['-p', join(chartsDir, 'tsconfig.json')], chartsDir);
   writeFileSync(
     join(chartsDir, 'consumer-esm.mjs'),
-    `import { PallattuChart, computeLinearScale } from '@pallattu/charts';
+    `import { PallattuChart, PallattuChartCore, computeLinearScale } from '@pallattu/charts';
+import { PallattuChartCore as CoreOnly, registerChartRenderers, isChartTypeRegistered } from '@pallattu/charts/core';
+import { createDonutChart, pieChartRenderers, PallattuChartCore as PieCore } from '@pallattu/charts/pie';
+import { gaugeChartRenderers, PallattuChartCore as GaugeCore } from '@pallattu/charts/gauge';
 import { BUILTIN_US_STATES, BUILTIN_WORLD_COUNTRIES } from '@pallattu/charts/geo-presets';
-import { shouldUseCanvasRenderer, buildSpatialIndex } from '@pallattu/charts/canvas';
-if (typeof PallattuChart !== 'function') throw new Error('ESM missing PallattuChart');
+import { shouldUseCanvasRenderer, buildSpatialIndex, canvasPlotInterceptor } from '@pallattu/charts/canvas';
+if (typeof PallattuChart !== 'function' || typeof PallattuChartCore !== 'function') throw new Error('ESM missing PallattuChart/PallattuChartCore');
+if (typeof CoreOnly !== 'function' || PieCore !== CoreOnly || GaugeCore !== CoreOnly) throw new Error('ESM subpath chunk deduplication mismatch');
+if (typeof createDonutChart !== 'function' || pieChartRenderers.length !== 2) throw new Error('ESM @pallattu/charts/pie invalid');
+if (gaugeChartRenderers.length !== 1 || gaugeChartRenderers[0].type !== 'gauge') throw new Error('ESM @pallattu/charts/gauge invalid');
+registerChartRenderers(pieChartRenderers);
+if (!isChartTypeRegistered('donut')) throw new Error('ESM registerChartRenderers failed');
 if (computeLinearScale(0, 100, 4).ticks.length === 0) throw new Error('ESM scale helper failed');
 if (BUILTIN_US_STATES.length < 50 || BUILTIN_WORLD_COUNTRIES.length < 50) throw new Error('Subpath geo-presets missing features');
-if (typeof shouldUseCanvasRenderer !== 'function' || typeof buildSpatialIndex !== 'function') throw new Error('Subpath canvas missing helpers');
+if (typeof shouldUseCanvasRenderer !== 'function' || typeof buildSpatialIndex !== 'function' || !canvasPlotInterceptor) throw new Error('Subpath canvas missing helpers');
 `
   );
   writeFileSync(
     join(chartsDir, 'consumer-cjs.cjs'),
     `const { PallattuChart } = require('@pallattu/charts');
+const { PallattuChartCore } = require('@pallattu/charts/core');
+const { createDonutChart, pieChartRenderers } = require('@pallattu/charts/pie');
 if (typeof PallattuChart !== 'function') throw new Error('CJS/UMD missing PallattuChart');
+if (typeof PallattuChartCore !== 'function') throw new Error('CJS missing PallattuChartCore');
+if (typeof createDonutChart !== 'function' || pieChartRenderers.length !== 2) throw new Error('CJS @pallattu/charts/pie invalid');
 `
   );
   run(process.execPath, ['consumer-esm.mjs'], chartsDir);
   run(process.execPath, ['consumer-cjs.cjs'], chartsDir);
+
+  // Verify ESM subpath bundle isolation & measure gzipped size for donut-only (@pallattu/charts/pie)
+  {
+    const chartsDistDir = join(chartsDir, 'node_modules', '@pallattu', 'charts', 'dist');
+    const seen = new Set();
+    const stack = ['pie.es.js'];
+    let combinedPieCode = '';
+    let pieRaw = 0;
+    let pieGz = 0;
+    while (stack.length > 0) {
+      const rel = stack.pop();
+      if (!rel || seen.has(rel)) continue;
+      seen.add(rel);
+      const buf = readFileSync(join(chartsDistDir, rel));
+      const text = buf.toString('utf8');
+      pieRaw += buf.length;
+      pieGz += gzipSync(buf).length;
+      combinedPieCode += text;
+      const depRe = /from\s*["']\.\/([^"']+)["']/g;
+      for (const match of text.matchAll(depRe)) {
+        if (match[1]) stack.push(match[1]);
+      }
+    }
+    const indexBuf = readFileSync(join(chartsDistDir, 'index.es.js'));
+    const indexGz = gzipSync(indexBuf).length;
+    assert(
+      pieGz < indexGz * 0.35,
+      `Donut subpath closure too large: ${pieGz} B gz vs full ${indexGz} B gz`
+    );
+    const forbiddenTokens = [
+      'BUILTIN_US_STATES',
+      'renderSankeyChart',
+      'renderCandlestickChart',
+      'renderGanttChart',
+      'renderTreemapChart',
+      'renderCanvasPlotChart',
+      'renderFacetedChart',
+      'renderCartesianChart',
+      'renderRadarChart',
+      'renderSunburstChart',
+    ];
+    for (const token of forbiddenTokens) {
+      assert(
+        !combinedPieCode.includes(token),
+        `Donut subpath closure must not bundle unrelated chart symbol "${token}"`
+      );
+    }
+    console.log(
+      `  Subpath isolation OK: @pallattu/charts/pie closure ${(pieRaw / 1000).toFixed(2)} kB raw / ${(pieGz / 1000).toFixed(2)} kB gz vs full ${(indexBuf.length / 1000).toFixed(2)} kB raw / ${(indexGz / 1000).toFixed(2)} kB gz (${Array.from(seen).join(', ')})`
+    );
+  }
 
   // 6. Full Studio isolated consumer
   console.log('[9/13] Verifying full studio packed consumer...');
@@ -4168,6 +4331,7 @@ if (!hook || typeof hook !== 'object') {
       const target =
         urlPath === '/table-only.html' ||
         urlPath === '/charts-only.html' ||
+        urlPath === '/charts-modular.html' ||
         urlPath === '/studio.html' ||
         urlPath === '/schedule-only.html' ||
         urlPath === '/flow-only.html' ||
@@ -4189,6 +4353,7 @@ if (!hook || typeof hook !== 'object') {
       console.log(`Serving isolated packed-consumer browser harness on http://127.0.0.1:${port}/`);
       console.log(`  - http://127.0.0.1:${port}/table-only.html`);
       console.log(`  - http://127.0.0.1:${port}/charts-only.html`);
+      console.log(`  - http://127.0.0.1:${port}/charts-modular.html`);
       console.log(`  - http://127.0.0.1:${port}/studio.html`);
       console.log(`  - http://127.0.0.1:${port}/schedule-only.html`);
       console.log(`  - http://127.0.0.1:${port}/flow-only.html`);

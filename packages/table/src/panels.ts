@@ -219,6 +219,7 @@ export function renderSideBar(
           const chk = document.createElement('input');
           chk.type = 'checkbox';
           chk.checked = !params.hiddenColumns.has(col.key);
+          chk.disabled = Boolean(col.lockVisible);
           chk.addEventListener('change', () => params.onSetColumnVisibility(col.key, chk.checked));
           const span = document.createElement('span');
           span.textContent = label;
@@ -233,14 +234,14 @@ export function renderSideBar(
           const up = document.createElement('button');
           up.type = 'button';
           up.textContent = '↑';
-          up.disabled = idx === 0;
+          up.disabled = idx === 0 || Boolean(col.lockPosition);
           up.style.cssText = colBtnCss(up.disabled);
           up.setAttribute('aria-label', params.messages.moveColumnLeft(label));
           up.addEventListener('click', () => params.onMoveColumn(col.key, idx - 1));
           const down = document.createElement('button');
           down.type = 'button';
           down.textContent = '↓';
-          down.disabled = idx === params.columnOrder.length - 1;
+          down.disabled = idx === params.columnOrder.length - 1 || Boolean(col.lockPosition);
           down.style.cssText = colBtnCss(down.disabled);
           down.setAttribute('aria-label', params.messages.moveColumnRight(label));
           down.addEventListener('click', () => params.onMoveColumn(col.key, idx + 1));
@@ -248,7 +249,8 @@ export function renderSideBar(
           pin.type = 'button';
           const curPin = params.pinnedColumns.get(col.key);
           pin.textContent = curPin === 'left' ? params.messages.pinLeft : curPin === 'right' ? params.messages.pinRight : '·';
-          pin.style.cssText = colBtnCss(false);
+          pin.disabled = Boolean(col.lockPinned);
+          pin.style.cssText = colBtnCss(pin.disabled);
           pin.setAttribute('aria-label', params.messages.cycleColumnPin);
           pin.addEventListener('click', () => {
             const nextPin: TablePinPosition = curPin === undefined ? 'left' : curPin === 'left' ? 'right' : false;

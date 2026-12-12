@@ -18,6 +18,7 @@ Copy-pasteable recipes for common production workflows across `@pallattu/table`,
 - [16. Visual Query Builder, Parameterized SQL & Table Sync (`@pallattu/query`)](#16-visual-query-builder-parameterized-sql--table-sync-pallattuquery)
 - [17. Import Change Review & Structured Approval Diffs (`@pallattu/diff`)](#17-import-change-review--structured-approval-diffs-pallattudiff)
 - [18. Multi-Step Onboarding Wizard & Draft Persistence (`@pallattu/forms`)](#18-multi-step-onboarding-wizard--draft-persistence-pallattuforms)
+- [20. Single-Chart Subpath Bundle (`@pallattu/charts/pie` + `PallattuChartCore`)](#20-single-chart-subpath-bundle-pallattuchartspie--pallattuchartcore)
 
 ---
 
@@ -1182,6 +1183,113 @@ const form = new PallattuForm(document.getElementById('form-host')!, {
 });
 
 registerPallattuFormElement();
+```
+
+---
+
+## 19. Enterprise Grid Ergonomics, Collapsible Header Groups & Async Remote Set Filters (`@pallattu/table`)
+
+Compose proportional `flex` columns, column locks (`lockPosition`, `lockPinned`, `lockVisible`), multi-tier collapsible header bands (`columnGroups`, `columnGroupShow`), conditional/cascading row selection (`isRowSelectable`, `groupSelectsChildren`), pointer drag cell ranges with smart series fill, imperative scroll/group controls, and async `remoteRowSource.getDistinctValues` Set Filter loading:
+
+```ts
+import { PallattuTable } from '@pallattu/table';
+
+const localGrid = new PallattuTable(document.getElementById('ergonomics-grid')!, {
+  rows: [
+    { id: 'A-1', region: 'North', status: 'Active', q1: 100, q2: 120, h1Total: 220, notes: 'Renewal Q2' },
+    { id: 'A-2', region: 'North', status: 'Locked', q1: 80, q2: 90, h1Total: 170, notes: 'Frozen contract' },
+    { id: 'A-3', region: 'South', status: 'Active', q1: 140, q2: 160, h1Total: 300, notes: 'Expansion target' },
+  ],
+  rowKey: 'id',
+  selectable: true,
+  groupBy: 'region',
+  groupSelectsChildren: true,
+  isRowSelectable: (row) => row.status !== 'Locked',
+  editable: true,
+  columnGroups: [
+    { id: 'Revenue/H1', label: 'H1 Breakdown', collapsible: true, defaultCollapsed: false },
+  ],
+  columns: [
+    { key: 'id', label: 'ID', width: 90, lockPosition: 'left', lockPinned: true, lockVisible: true },
+    { key: 'q1', label: 'Q1', group: ['Revenue', 'H1'], width: 100, columnGroupShow: 'open' },
+    { key: 'q2', label: 'Q2', group: ['Revenue', 'H1'], width: 100, columnGroupShow: 'open' },
+    { key: 'h1Total', label: 'H1 Total', group: ['Revenue', 'H1'], width: 110, columnGroupShow: 'closed' },
+    { key: 'notes', label: 'Notes', flex: 1, minWidth: 140 },
+  ],
+});
+
+// Imperative navigation and group controls
+localGrid.collapseAllGroups();
+localGrid.setGroupExpanded('North', true);
+localGrid.toggleColumnGroup('Revenue/H1');
+localGrid.scrollToRow('A-3', 'center');
+
+// Remote Set Filter distinct value loading with AbortSignal
+const remoteGrid = new PallattuTable(document.getElementById('remote-set-grid')!, {
+  rows: [],
+  rowKey: 'id',
+  columnFilters: true,
+  filterPopovers: true,
+  columns: [
+    { key: 'id', label: 'ID', width: 100 },
+    { key: 'region', label: 'Region', width: 140, filterType: 'set' },
+  ],
+  remoteRowSource: {
+    blockSize: 100,
+    getRows: async ({ startRow, endRow, columnFilters, signal }) => {
+      const res = await fetch('/api/orders/query', {
+        method: 'POST',
+        body: JSON.stringify({ startRow, endRow, columnFilters }),
+        signal,
+      });
+      return res.json();
+    },
+    getDistinctValues: async ({ columnKey, searchQuery, columnFilters, filterSearch, signal }) => {
+      const res = await fetch('/api/orders/distinct', {
+        method: 'POST',
+        body: JSON.stringify({ columnKey, searchQuery, columnFilters, filterSearch }),
+        signal,
+      });
+      return res.json(); // e.g. [{ value: 'North', count: 420 }, { value: 'South', count: 310 }]
+    },
+  },
+});
+```
+
+---
+
+## 20. Single-Chart Subpath Bundle (`@pallattu/charts/pie` + `PallattuChartCore`)
+
+Import only the chart family you need instead of pulling all 33 renderers into your app bundle (`@pallattu/charts/pie` measures `24.54 kB` ESM gzipped with shared core chunks vs `114.05 kB` ESM gzipped for the full root bundle):
+
+```ts
+import { createDonutChart } from '@pallattu/charts/pie';
+import { PallattuChartCore } from '@pallattu/charts/core';
+import { gaugeChartRenderers } from '@pallattu/charts/gauge';
+
+// Option A: One-line family helper (bundles only core + pie/donut)
+const donut = createDonutChart(document.getElementById('donut')!, {
+  xField: 'segment',
+  yField: 'revenue',
+  valueFormat: 'currency',
+  showLegend: true,
+  data: [
+    { segment: 'Enterprise', revenue: 420000 },
+    { segment: 'Mid-Market', revenue: 260000 },
+    { segment: 'Self-Serve', revenue: 145000 },
+  ],
+});
+
+// Option B: Compose two specific families with PallattuChartCore
+const gauge = new PallattuChartCore(
+  document.getElementById('gauge')!,
+  {
+    type: 'gauge',
+    gauge: { value: 84, max: 100, target: 80 },
+    data: [],
+  },
+  { renderers: gaugeChartRenderers }
+);
 ```
 
 

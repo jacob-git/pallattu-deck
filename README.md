@@ -1,6 +1,6 @@
 # Pallattu Deck
 
-Embed user-editable dashboards, a virtualized pivot and editing data grid, and 24 native SVG charts in any web app with zero third-party runtime dependencies.
+Embed user-editable dashboards, a virtualized pivot and editing data grid, and 33 native SVG charts in any web app with zero third-party runtime dependencies.
 
 **MIT License | v1.4.0 | Zero Runtime Dependencies on Foundations | Strict TypeScript | React, Vue, Angular, Svelte & Web Components**
 
@@ -15,7 +15,7 @@ The standalone Table includes pinned records, manual row ordering, column fittin
 ## Why Pallattu?
 
 - **Adopt one piece or the full studio:** Install `@pallattu/table`, `@pallattu/charts`, or `@pallattu/deck` independently. Foundation packages keep `"dependencies": {}` and never force a framework or studio bundle.
-- **Measured bundle sizes (ESM gzip, [release evidence](docs/release-evidence.md)):** `@pallattu/data` `11.90 kB`, `@pallattu/layout` `2.85 kB`, `@pallattu/transport` `9.53 kB`, `@pallattu/ingest` `21.76 kB`, `@pallattu/export` `7.67 kB` root (`pdf` `20.39 kB`, `pptx` `25.21 kB`, shared `zip` `11.68 kB`), `@pallattu/schedule` `17.61 kB`, `@pallattu/flow` `20.53 kB`, `@pallattu/query` `15.83 kB`, `@pallattu/diff` `11.26 kB`, `@pallattu/forms` `11.71 kB`, `@pallattu/table` `90.25 kB` (`@pallattu/table/xlsx` `6.10 kB`), `@pallattu/charts` `93.07 kB` (`@pallattu/charts/canvas` `5.25 kB`, `@pallattu/charts/geo-presets` `4.21 kB`), `@pallattu/deck` `85.72 kB` (+ `4.58 kB` CSS), and thin React/Vue/Angular/Svelte entry points under `0.28 kB`.
+- **Measured bundle sizes (ESM gzip, [release evidence](docs/release-evidence.md)):** `@pallattu/data` `11.90 kB`, `@pallattu/layout` `2.85 kB`, `@pallattu/transport` `9.53 kB`, `@pallattu/ingest` `21.76 kB`, `@pallattu/export` `7.67 kB` root (`pdf` `20.39 kB`, `pptx` `25.21 kB`, shared `zip` `11.68 kB`), `@pallattu/schedule` `17.61 kB`, `@pallattu/flow` `20.53 kB`, `@pallattu/query` `15.83 kB`, `@pallattu/diff` `11.26 kB`, `@pallattu/forms` `11.71 kB`, `@pallattu/table` `100.32 kB` (`@pallattu/table/xlsx` `6.34 kB`), `@pallattu/charts` `111.38 kB` full 33-chart bundle (or `23.97 kB` / `24.54 kB` decimal for single-family `@pallattu/charts/pie`), `@pallattu/deck` `88.86 kB` (+ `4.58 kB` CSS), and thin React/Vue/Angular/Svelte entry points under `0.28 kB`.
 - **Measured browser performance (`npm run verify:bench`):** 100K-point canvas scatter renders in `66.5 ms` median (`33.4 ms` pointer hover, `33.4 ms` zoom), 100K-row x 8-col Table mounts in `33 ms` median (bounded to `29` DOM rows, `33.2 ms` across 10 scroll jumps, `50 ms` numeric sort, `34.1 ms` search filter), 120-column x 2K-row grid mounts in `33.1 ms` (`16` rendered headers), and 6-widget Studio decks propagate cross-filters in `33.3 ms` with `0` leaked roots across remounts. See [docs/release-evidence.md](docs/release-evidence.md).
 - **Host-owned data and strict CSP safety:** Runs 100% client-side with zero telemetry or `eval`/`new Function()`. JSON config serialization validates schema and separates layout from tenant data and credentials.
 - **Keyboard and accessibility baseline:** Verified ARIA grid semantics, keyboard focus restoration, accessible SVG summaries, and light/dark theme contrast across Chromium, Firefox, and WebKit.
@@ -24,8 +24,8 @@ The standalone Table includes pinned records, manual row ordering, column fittin
 
 | Package | Purpose | Runtime Dependencies |
 | --- | --- | --- |
-| `@pallattu/table` | Standalone virtualized interactive data table (row/column virtualization, Set & operator filter popovers, header menus, cell/batch/full-row editing & CRUD, pivot mode, drag-to-group panel, dockable side bar, status bar, inline sparklines, streaming transactions & flash, remote row model, CSV/XLSX/Print export) | None (`{}`) |
-| `@pallattu/charts` | Standalone native SVG charts (24 chart families including combo, stacked area, funnel, treemap, bullet, gantt, sankey, geographic maps, waterfall, heatmap, box plot, histogram, bubble, scatter, KPI cards; zoom/pan, range navigator, downsampling, annotations, SVG/PNG export) | None (`{}`) |
+| `@pallattu/table` | Standalone virtualized interactive data table (row/column virtualization, pointer drag cell range & smart series fill, single/multi/`isRowSelectable`/group-cascading row selection, proportional `flex` & locked columns, multi-tier collapsible header groups, Set & operator filter popovers with async remote distinct values, header menus, cell/batch/full-row editing & CRUD, pivot mode, drag-to-group panel, dockable side bar, status bar, inline sparklines, streaming transactions & flash, imperative scroll/group APIs, remote row model, CSV/XLSX/Print export) | None (`{}`) |
+| `@pallattu/charts` | Standalone native SVG charts (33 chart families including combo, stacked area, horizontal stacked & diverging bars, step/smooth curves, gauge, radar, dumbbell, calendar heatmap, candlestick/OHLC, sunburst, funnel, treemap, bullet, gantt, sankey, geographic maps, waterfall, heatmap, box plot, histogram, bubble, scatter, KPI cards; zoom/pan, range navigator, downsampling, annotations, SVG/PNG export) | None (`{}`) |
 | `@pallattu/deck` | Embeddable dashboard studio composing tables, charts, multi-page reports, templates, semantic joins, scoped cross-filters, custom themes, diagnostics, comments, NL authoring adapter, async sources, and `<pallattu-deck>` Web Component | `@pallattu/*` workspace packages only |
 | `@pallattu/react` | Optional thin React wrappers (`PallattuTableView`, `PallattuChartView`, `PallattuIngestView`, `PallattuScheduleView`, `PallattuFlowView`, `PallattuQueryView`, `PallattuDiffView`, `PallattuFormView`, `PallattuDeckView`) with forwarded instance refs, Strict Mode cleanup, and SSR support | `@pallattu/*` + `react >= 18` peer |
 | `@pallattu/vue` | Optional thin Vue 3 wrappers (`PallattuTableView`, `PallattuChartView`, `PallattuIngestView`, `PallattuScheduleView`, `PallattuFlowView`, `PallattuQueryView`, `PallattuDiffView`, `PallattuFormView`, `PallattuDeckView`) with independent subpath imports, instance access, and SSR support | `@pallattu/*` + `vue >= 3.3` peer |
@@ -75,6 +75,7 @@ Copy-pasteable examples verified against `v1.4.0` TypeScript APIs in [docs/recip
 - [Visual Query Builder, Parameterized SQL & Table Sync (`@pallattu/query`)](docs/recipes.md#16-visual-query-builder-parameterized-sql--table-sync-pallattuquery)
 - [Import Change Review & Structured Approval Diffs (`@pallattu/diff`)](docs/recipes.md#17-import-change-review--structured-approval-diffs-pallattudiff)
 - [Multi-Step Onboarding Wizard & Draft Persistence (`@pallattu/forms`)](docs/recipes.md#18-multi-step-onboarding-wizard--draft-persistence-pallattuforms)
+- [Enterprise Grid Ergonomics, Collapsible Header Groups & Async Remote Set Filters (`@pallattu/table`)](docs/recipes.md#19-enterprise-grid-ergonomics-collapsible-header-groups--async-remote-set-filters-pallattutable)
 
 ## React Quick Start
 

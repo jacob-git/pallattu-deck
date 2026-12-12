@@ -1,3 +1,4 @@
+import { normalizeColumnGroupPath } from './column-groups.js';
 import { computeColumnTotals, getTableCellValue } from './row-model.js';
 import type { TableColumn, TableRow, TableXlsxExportOptions } from './types.js';
 import { buildXlsxConditionalFormatting } from './xlsx-conditional-format.js';
@@ -316,24 +317,31 @@ export function buildWorksheetData(
 ): { sheetXml: string; dxfs: string[]; dxfsXml: string } {
   const escapeFormulas = options.escapeFormulas ?? true;
   const includeTotals = options.includeTotals ?? false;
-  const hasGroupHeaders = columns.some((c) => Boolean(c.group));
+  const groupPaths = columns.map((c) => normalizeColumnGroupPath(c.group));
+  const maxGroupDepth = groupPaths.reduce((max, p) => Math.max(max, p.length), 0);
 
   const rowXmls: string[] = [];
   const mergeRefs: string[] = [];
   let rowNum = 1;
 
-  if (hasGroupHeaders) {
+  for (let tier = 0; tier < maxGroupDepth; tier++) {
     const cells: string[] = [];
     let cIdx = 0;
     while (cIdx < columns.length) {
-      const grp = columns[cIdx]!.group ?? '';
+      const path = groupPaths[cIdx]!;
+      const hasSegment = tier < path.length;
+      const prefixKey = hasSegment ? path.slice(0, tier + 1).join('\0') : '';
       let span = 1;
-      while (cIdx + span < columns.length && (columns[cIdx + span]!.group ?? '') === grp) {
+      while (cIdx + span < columns.length) {
+        const nextPath = groupPaths[cIdx + span]!;
+        const nextKey = tier < nextPath.length ? nextPath.slice(0, tier + 1).join('\0') : '';
+        if (nextKey !== prefixKey) break;
         span += 1;
       }
       const startCol = columnIndexToLetter(cIdx);
       const endCol = columnIndexToLetter(cIdx + span - 1);
-      if (grp) {
+      if (hasSegment) {
+        const grp = path[tier]!;
         cells.push(
           `<c r="${startCol}${rowNum}" t="inlineStr" s="${styles.headerStyleId}"><is><t>${escapeXml(grp)}</t></is></c>`
         );
@@ -388,7 +396,7 @@ export function buildWorksheetData(
     rowXmls.push(`<row r="${rowNum}">${cells.join('')}</row>`);
   }
 
-  const headerRowsCount = hasGroupHeaders ? 2 : 1;
+  const headerRowsCount = maxGroupDepth + 1;
   const sheetViewsXml = options.freezeHeader
     ? `<sheetViews><sheetView workbookViewId="0"><pane ySplit="${headerRowsCount}" topLeftCell="A${headerRowsCount + 1}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>`
     : '';

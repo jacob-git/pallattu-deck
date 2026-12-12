@@ -206,7 +206,7 @@ describe('DeckConfig persistence contract', () => {
             limit: -5,
           },
           options: {
-            chartType: 'radar',
+            chartType: 'unknownChartType',
             valueFormat: 'hex',
             referenceLine: { value: Number.NaN },
           },
@@ -1211,6 +1211,486 @@ describe('DeckConfig persistence contract', () => {
         expect.stringContaining('widgets[1].options.geoMap.map'),
         expect.stringContaining('widgets[1].options.geoMap.projection'),
         expect.stringContaining('widgets[1].options.geoMap.minPointRadius'),
+      ])
+    );
+  });
+
+  it('validates horizontalStackedBar, horizontalNormalizedStackedBar, divergingBar, and curve options', () => {
+    const valid = makeRichSupportedConfig();
+    valid.widgets = [
+      {
+        id: 'w-hstacked',
+        type: 'chart',
+        title: 'Horizontal Stacked',
+        position: { x: 0, y: 0, w: 6, h: 4 },
+        query: { datasetId: 'sales' },
+        options: {
+          chartType: 'horizontalStackedBar',
+          xField: 'region',
+          series: [{ key: 'platform' }, { key: 'analytics' }],
+        },
+      },
+      {
+        id: 'w-hnorm',
+        type: 'chart',
+        title: 'Horizontal Normalized',
+        position: { x: 6, y: 0, w: 6, h: 4 },
+        query: { datasetId: 'sales' },
+        options: {
+          chartType: 'horizontalNormalizedStackedBar',
+          xField: 'region',
+        },
+      },
+      {
+        id: 'w-diverging',
+        type: 'chart',
+        title: 'Sentiment Tornado',
+        position: { x: 0, y: 4, w: 6, h: 4 },
+        query: { datasetId: 'sales' },
+        options: {
+          chartType: 'divergingBar',
+          xField: 'feature',
+          divergingBar: {
+            leftSeries: ['detractors'],
+            rightSeries: ['promoters'],
+            symmetricAxis: true,
+            showCenterAxis: true,
+            showValueLabels: false,
+            formatLeftAbsolute: true,
+          },
+        },
+      },
+      {
+        id: 'w-smooth-line',
+        type: 'chart',
+        title: 'Smooth & Step Line',
+        position: { x: 6, y: 4, w: 6, h: 4 },
+        query: { datasetId: 'sales' },
+        options: {
+          chartType: 'line',
+          xField: 'month',
+          curve: 'smooth',
+          series: [{ key: 'revenue', curve: 'stepAfter' }],
+        },
+      },
+    ];
+    expect(validateDeckConfig(valid)).toEqual({ valid: true, errors: [] });
+
+    const roundTrip = parseDeckConfig(serializeDeckConfig(valid));
+    expect(roundTrip.widgets[2]?.options?.chartType).toBe('divergingBar');
+    expect(roundTrip.widgets[2]?.options?.divergingBar).toEqual({
+      leftSeries: ['detractors'],
+      rightSeries: ['promoters'],
+      symmetricAxis: true,
+      showCenterAxis: true,
+      showValueLabels: false,
+      formatLeftAbsolute: true,
+    });
+    expect(roundTrip.widgets[3]?.options?.curve).toBe('smooth');
+
+    const invalid = makeRichSupportedConfig();
+    invalid.widgets = [
+      {
+        id: 'w-bad-div',
+        type: 'chart',
+        title: 'Bad Diverging',
+        position: { x: 0, y: 0, w: 6, h: 4 },
+        query: { datasetId: 'sales' },
+        options: {
+          chartType: 'divergingBar',
+          curve: 'cubicCatmull' as never,
+          series: [{ key: 'a', curve: 'spline' as never }],
+          divergingBar: {
+            leftSeries: [''] as never,
+            symmetricAxis: 'yes' as never,
+            showValueLabels: 1 as never,
+          },
+        },
+      },
+    ];
+    const res = validateDeckConfig(invalid);
+    expect(res.valid).toBe(false);
+    expect(res.errors).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('widgets[0].options.curve'),
+        expect.stringContaining('widgets[0].options.series[0].curve'),
+        expect.stringContaining('widgets[0].options.divergingBar.leftSeries'),
+        expect.stringContaining('widgets[0].options.divergingBar.symmetricAxis'),
+        expect.stringContaining('widgets[0].options.divergingBar.showValueLabels'),
+      ])
+    );
+  });
+
+  it('validates gauge and radar widget options and round-trips through JSON', () => {
+    const valid = makeRichSupportedConfig();
+    valid.widgets = [
+      {
+        id: 'w-gauge',
+        type: 'chart',
+        title: 'SLA Gauge',
+        position: { x: 0, y: 0, w: 6, h: 4 },
+        query: { datasetId: 'sales' },
+        options: {
+          chartType: 'gauge',
+          xField: 'metric',
+          yField: 'score',
+          gauge: {
+            min: 0,
+            max: 100,
+            target: 85,
+            startAngle: -180,
+            endAngle: 0,
+            showNeedle: true,
+            bands: [
+              { label: 'Risk', max: 50, color: '#ef4444' },
+              { label: 'Target', max: 100, color: '#10b981' },
+            ],
+          },
+        },
+      },
+      {
+        id: 'w-radar',
+        type: 'chart',
+        title: 'Capability Radar',
+        position: { x: 6, y: 0, w: 6, h: 4 },
+        query: { datasetId: 'sales' },
+        options: {
+          chartType: 'radar',
+          xField: 'dimension',
+          radar: {
+            gridShape: 'circle',
+            levels: 5,
+            min: 0,
+            max: 100,
+            fillOpacity: 0.25,
+            showMarkers: true,
+            showLevelLabels: true,
+          },
+        },
+      },
+    ];
+    expect(validateDeckConfig(valid)).toEqual({ valid: true, errors: [] });
+
+    const roundTrip = parseDeckConfig(serializeDeckConfig(valid));
+    expect(roundTrip.widgets[0]?.options?.chartType).toBe('gauge');
+    expect((roundTrip.widgets[0]?.options?.gauge as { target?: number })?.target).toBe(85);
+    expect(roundTrip.widgets[1]?.options?.chartType).toBe('radar');
+    expect((roundTrip.widgets[1]?.options?.radar as { gridShape?: string })?.gridShape).toBe('circle');
+
+    const invalid = makeRichSupportedConfig();
+    invalid.widgets = [
+      {
+        id: 'w-gauge-bad',
+        type: 'chart',
+        title: 'Bad Gauge',
+        position: { x: 0, y: 0, w: 6, h: 4 },
+        query: { datasetId: 'sales' },
+        options: {
+          chartType: 'gauge',
+          gauge: {
+            min: 100,
+            max: 50,
+            startAngle: 0,
+            endAngle: -180,
+            showNeedle: 'yes' as never,
+            bands: [{ max: 'bad' as never }],
+          },
+        },
+      },
+      {
+        id: 'w-radar-bad',
+        type: 'chart',
+        title: 'Bad Radar',
+        position: { x: 6, y: 0, w: 6, h: 4 },
+        query: { datasetId: 'sales' },
+        options: {
+          chartType: 'radar',
+          radar: {
+            gridShape: 'hex' as never,
+            levels: 1,
+            fillOpacity: 1.5,
+            showMarkers: 'no' as never,
+          },
+        },
+      },
+    ];
+    const res = validateDeckConfig(invalid);
+    expect(res.valid).toBe(false);
+    expect(res.errors).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('widgets[0].options.gauge.max'),
+        expect.stringContaining('widgets[0].options.gauge.endAngle'),
+        expect.stringContaining('widgets[0].options.gauge.showNeedle'),
+        expect.stringContaining('widgets[0].options.gauge.bands[0].max'),
+        expect.stringContaining('widgets[1].options.radar.gridShape'),
+        expect.stringContaining('widgets[1].options.radar.levels'),
+        expect.stringContaining('widgets[1].options.radar.fillOpacity'),
+        expect.stringContaining('widgets[1].options.radar.showMarkers'),
+      ])
+    );
+  });
+
+  it('validates dumbbell and calendarHeatmap widget options and round-trips through JSON', () => {
+    const valid = makeRichSupportedConfig();
+    valid.widgets = [
+      {
+        id: 'w-dumbbell',
+        type: 'chart',
+        title: 'Adoption Dumbbell',
+        position: { x: 0, y: 0, w: 6, h: 4 },
+        query: { datasetId: 'sales' },
+        options: {
+          chartType: 'dumbbell',
+          xField: 'region',
+          dumbbell: {
+            startField: 'q1',
+            endField: 'q4',
+            variant: 'rangeBar',
+            sortBy: 'delta',
+            colorByDirection: true,
+            showDeltaLabels: true,
+            dotRadius: 6,
+          },
+        },
+      },
+      {
+        id: 'w-cal',
+        type: 'chart',
+        title: 'Activity Calendar',
+        position: { x: 6, y: 0, w: 6, h: 4 },
+        query: { datasetId: 'sales' },
+        options: {
+          chartType: 'calendarHeatmap',
+          xField: 'date',
+          valueField: 'count',
+          calendarHeatmap: {
+            dateField: 'date',
+            valueField: 'count',
+            weekStart: 1,
+            colorScale: 'diverging',
+            colorDomain: [0, 20],
+            cellGap: 3,
+            showWeekdayLabels: true,
+            showMonthLabels: true,
+            showLegend: true,
+          },
+        },
+      },
+    ];
+    expect(validateDeckConfig(valid)).toEqual({ valid: true, errors: [] });
+
+    const roundTrip = parseDeckConfig(serializeDeckConfig(valid));
+    expect(roundTrip.widgets[0]?.options?.chartType).toBe('dumbbell');
+    expect((roundTrip.widgets[0]?.options?.dumbbell as { variant?: string })?.variant).toBe('rangeBar');
+    expect(roundTrip.widgets[1]?.options?.chartType).toBe('calendarHeatmap');
+    expect((roundTrip.widgets[1]?.options?.calendarHeatmap as { weekStart?: number })?.weekStart).toBe(1);
+
+    const invalid = makeRichSupportedConfig();
+    invalid.widgets = [
+      {
+        id: 'w-db-bad',
+        type: 'chart',
+        title: 'Bad Dumbbell',
+        position: { x: 0, y: 0, w: 6, h: 4 },
+        query: { datasetId: 'sales' },
+        options: {
+          chartType: 'dumbbell',
+          dumbbell: {
+            variant: 'lollipop' as never,
+            sortBy: 'random' as never,
+            dotRadius: 0,
+            showDeltaLabels: 'yes' as never,
+          },
+        },
+      },
+      {
+        id: 'w-cal-bad',
+        type: 'chart',
+        title: 'Bad Calendar',
+        position: { x: 6, y: 0, w: 6, h: 4 },
+        query: { datasetId: 'sales' },
+        options: {
+          chartType: 'calendarHeatmap',
+          calendarHeatmap: {
+            weekStart: 2 as never,
+            colorScale: 'rainbow' as never,
+            colorDomain: [10, 5],
+            cellGap: 25,
+          },
+        },
+      },
+    ];
+    const res = validateDeckConfig(invalid);
+    expect(res.valid).toBe(false);
+    expect(res.errors).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('widgets[0].options.dumbbell.variant'),
+        expect.stringContaining('widgets[0].options.dumbbell.sortBy'),
+        expect.stringContaining('widgets[0].options.dumbbell.dotRadius'),
+        expect.stringContaining('widgets[0].options.dumbbell.showDeltaLabels'),
+        expect.stringContaining('widgets[1].options.calendarHeatmap.weekStart'),
+        expect.stringContaining('widgets[1].options.calendarHeatmap.colorScale'),
+        expect.stringContaining('widgets[1].options.calendarHeatmap.colorDomain'),
+        expect.stringContaining('widgets[1].options.calendarHeatmap.cellGap'),
+      ])
+    );
+  });
+
+  it('validates candlestick and sunburst widget options and round-trips through JSON', () => {
+    const valid = makeRichSupportedConfig();
+    valid.widgets = [
+      {
+        id: 'w-candle',
+        type: 'chart',
+        title: 'Price OHLC',
+        position: { x: 0, y: 0, w: 6, h: 4 },
+        query: { datasetId: 'sales' },
+        options: {
+          chartType: 'candlestick',
+          xField: 'day',
+          candlestick: {
+            openField: 'open',
+            highField: 'high',
+            lowField: 'low',
+            closeField: 'close',
+            variant: 'ohlc',
+            hollowUp: false,
+            showLegend: true,
+          },
+        },
+      },
+      {
+        id: 'w-sunburst',
+        type: 'chart',
+        title: 'Portfolio Sunburst',
+        position: { x: 6, y: 0, w: 6, h: 4 },
+        query: { datasetId: 'sales' },
+        options: {
+          chartType: 'sunburst',
+          sunburst: {
+            hierarchyFields: ['division', 'product'],
+            sizeField: 'revenue',
+            innerRadiusRatio: 0.25,
+            padAngle: 1,
+            ringPadding: 3,
+            showLabels: true,
+            showCenterTotal: true,
+          },
+        },
+      },
+    ];
+    expect(validateDeckConfig(valid)).toEqual({ valid: true, errors: [] });
+
+    const roundTrip = parseDeckConfig(serializeDeckConfig(valid));
+    expect(roundTrip.widgets[0]?.options?.chartType).toBe('candlestick');
+    expect((roundTrip.widgets[0]?.options?.candlestick as { variant?: string })?.variant).toBe('ohlc');
+    expect(roundTrip.widgets[1]?.options?.chartType).toBe('sunburst');
+    expect((roundTrip.widgets[1]?.options?.sunburst as { hierarchyFields?: string[] })?.hierarchyFields).toEqual([
+      'division',
+      'product',
+    ]);
+
+    const invalid = makeRichSupportedConfig();
+    invalid.widgets = [
+      {
+        id: 'w-candle-bad',
+        type: 'chart',
+        title: 'Bad Candle',
+        position: { x: 0, y: 0, w: 6, h: 4 },
+        query: { datasetId: 'sales' },
+        options: {
+          chartType: 'candlestick',
+          candlestick: {
+            variant: 'renko' as never,
+            hollowUp: 'yes' as never,
+            openField: '',
+          },
+        },
+      },
+      {
+        id: 'w-sunburst-bad',
+        type: 'chart',
+        title: 'Bad Sunburst',
+        position: { x: 6, y: 0, w: 6, h: 4 },
+        query: { datasetId: 'sales' },
+        options: {
+          chartType: 'sunburst',
+          sunburst: {
+            hierarchyFields: [''] as never,
+            innerRadiusRatio: 0.8,
+            padAngle: 25,
+            showCenterTotal: 'no' as never,
+          },
+        },
+      },
+    ];
+    const res = validateDeckConfig(invalid);
+    expect(res.valid).toBe(false);
+    expect(res.errors).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('widgets[0].options.candlestick.variant'),
+        expect.stringContaining('widgets[0].options.candlestick.hollowUp'),
+        expect.stringContaining('widgets[0].options.candlestick.openField'),
+        expect.stringContaining('widgets[1].options.sunburst.hierarchyFields'),
+        expect.stringContaining('widgets[1].options.sunburst.innerRadiusRatio'),
+        expect.stringContaining('widgets[1].options.sunburst.padAngle'),
+        expect.stringContaining('widgets[1].options.sunburst.showCenterTotal'),
+      ])
+    );
+  });
+
+  it('validates single-row selection, groupSelectsChildren, flex, column locks, and multi-tier columnGroups on table widgets', () => {
+    const valid = makeRichSupportedConfig();
+    valid.widgets[1]!.options = {
+      ...valid.widgets[1]!.options,
+      selectable: 'single',
+      rowSelectionMode: 'single',
+      groupSelectsChildren: true,
+      columnGroups: [{ id: 'Metrics', label: 'Key Metrics', collapsible: true, defaultCollapsed: false }],
+      columns: [
+        { key: 'id', lockPosition: 'left', lockPinned: true, lockVisible: true },
+        {
+          key: 'revenue',
+          group: ['Metrics', 'TopLine'],
+          columnGroupShow: 'open',
+          flex: 2,
+        },
+      ],
+    };
+    expect(validateDeckConfig(valid)).toEqual({ valid: true, errors: [] });
+
+    const invalid = makeRichSupportedConfig();
+    invalid.widgets[1]!.options = {
+      selectable: 'bogus' as never,
+      rowSelectionMode: 'multi' as never,
+      groupSelectsChildren: 'yes' as never,
+      columnGroups: [{ id: '' } as never],
+      columns: [
+        {
+          key: 'revenue',
+          group: [123] as never,
+          columnGroupShow: 'sometimes' as never,
+          flex: 0,
+          lockPosition: 'center' as never,
+          lockPinned: 'yes' as never,
+          lockVisible: 'no' as never,
+        },
+      ],
+    };
+    const res = validateDeckConfig(invalid);
+    expect(res.valid).toBe(false);
+    expect(res.errors).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('widgets[1].options.selectable'),
+        expect.stringContaining('widgets[1].options.rowSelectionMode'),
+        expect.stringContaining('widgets[1].options.groupSelectsChildren'),
+        expect.stringContaining('widgets[1].options.columnGroups[0].id'),
+        expect.stringContaining('widgets[1].options.columns[0].group'),
+        expect.stringContaining('widgets[1].options.columns[0].columnGroupShow'),
+        expect.stringContaining('widgets[1].options.columns[0].flex'),
+        expect.stringContaining('widgets[1].options.columns[0].lockPosition'),
+        expect.stringContaining('widgets[1].options.columns[0].lockPinned'),
+        expect.stringContaining('widgets[1].options.columns[0].lockVisible'),
       ])
     );
   });

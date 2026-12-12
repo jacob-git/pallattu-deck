@@ -1708,7 +1708,7 @@
                     <span class="nav-dropdown-item-title">Charts</span>
                     <span class="nav-dropdown-item-pkg">@pallattu/charts</span>
                   </span>
-                  <span class="nav-dropdown-item-desc">23 native SVG chart families &amp; KPI cards</span>
+                  <span class="nav-dropdown-item-desc">33 native SVG chart families &amp; KPI cards</span>
                 </button>
                 <button type="button" role="menuitem" class="nav-dropdown-item" data-product-nav="transport" data-tab="transport">
                   <span class="nav-dropdown-item-row">
@@ -1979,12 +1979,14 @@
             <div class="sidebar-heading"><span>Charts &amp; KPIs</span><code>@pallattu/charts</code></div>
             <button type="button" class="sidebar-item" data-product-home="charts">Charts Overview</button>
 
-            <div class="sidebar-heading" style="margin-top:10px;"><span>Charts</span><code>23 SVG Types</code></div>
-            <div class="sidebar-charts-list" data-charts-list="true" role="group" aria-label="All 23 SVG charts">
+            <div class="sidebar-heading" style="margin-top:10px;"><span>Charts</span><code>33 SVG Types</code></div>
+            <div class="sidebar-charts-list" data-charts-list="true" role="group" aria-label="All 33 SVG charts">
               <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-bar">Bar Chart</button>
               <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-stacked">Stacked Bar</button>
               <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-normalized">Normalized Stack (+/-)</button>
               <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-horizontal">Horizontal Bar</button>
+              <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-horizontal-stacked">Horizontal Stacked</button>
+              <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-diverging-bar">Diverging Bar</button>
               <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-dense">Line (10K Downsample)</button>
               <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-area">Area Chart</button>
               <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-stacked-area">Stacked Area</button>
@@ -2004,6 +2006,12 @@
               <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-gantt">Gantt Timeline</button>
               <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-sankey">Sankey Flow</button>
               <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-geo-map">Geographic Map</button>
+              <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-gauge">Gauge Chart</button>
+              <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-radar">Radar Chart</button>
+              <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-dumbbell">Dumbbell &amp; Range Bar</button>
+              <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-calendar-heatmap">Calendar Heatmap</button>
+              <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-candlestick">Candlestick &amp; OHLC</button>
+              <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-sunburst">Sunburst Hierarchy</button>
               <button type="button" class="sidebar-item" data-tab-jump="charts" data-scroll-target="standalone-kpi">KPI Card</button>
             </div>
 
@@ -2418,7 +2426,7 @@
             <div class="home-hero-top">
               <div class="hero-copy">
                 <span class="hero-eyebrow">Zero Runtime Dependencies · @pallattu/charts · Native SVG Toolkit</span>
-                <h1>23 Native SVG Chart Families with Built-In Exploration</h1>
+                <h1>33 Native SVG Chart Families with Built-In Exploration</h1>
                 <p>
                   Crisp, responsive SVG visualizations and KPI cards built from scratch. Supports LTTB downsampling for 10,000+ points, zoom/pan, brush lasso, small multiples, error bars, and pure SVG/PNG export.
                 </p>
@@ -2439,7 +2447,7 @@
               </div>
               <div class="hero-metrics">
                 <div class="metric-chip">
-                  <div class="metric-val">23 types</div>
+                  <div class="metric-val">33 types</div>
                   <div class="metric-lbl">Cartesian to Treemap</div>
                 </div>
                 <div class="metric-chip">
@@ -2457,6 +2465,8 @@
               <button type="button" class="chart-quick-pill" data-hero-scroll="standalone-explorer">Combo &amp; Linked Sync</button>
               <button type="button" class="chart-quick-pill" data-hero-scroll="standalone-bar">Bar</button>
               <button type="button" class="chart-quick-pill" data-hero-scroll="standalone-stacked">Stacked Bar</button>
+              <button type="button" class="chart-quick-pill" data-hero-scroll="standalone-horizontal-stacked">Horizontal Stacked</button>
+              <button type="button" class="chart-quick-pill" data-hero-scroll="standalone-diverging-bar">Diverging Bar</button>
               <button type="button" class="chart-quick-pill" data-hero-scroll="standalone-dense">Line (10K Downsample)</button>
               <button type="button" class="chart-quick-pill" data-hero-scroll="standalone-waterfall">Waterfall</button>
               <button type="button" class="chart-quick-pill" data-hero-scroll="standalone-funnel">Funnel</button>
@@ -2467,6 +2477,12 @@
               <button type="button" class="chart-quick-pill" data-hero-scroll="standalone-gantt">Gantt</button>
               <button type="button" class="chart-quick-pill" data-hero-scroll="standalone-sankey">Sankey</button>
               <button type="button" class="chart-quick-pill" data-hero-scroll="standalone-geo-map">Geo Map</button>
+              <button type="button" class="chart-quick-pill" data-hero-scroll="standalone-gauge">Gauge</button>
+              <button type="button" class="chart-quick-pill" data-hero-scroll="standalone-radar">Radar</button>
+              <button type="button" class="chart-quick-pill" data-hero-scroll="standalone-dumbbell">Dumbbell</button>
+              <button type="button" class="chart-quick-pill" data-hero-scroll="standalone-calendar-heatmap">Calendar</button>
+              <button type="button" class="chart-quick-pill" data-hero-scroll="standalone-candlestick">Candlestick</button>
+              <button type="button" class="chart-quick-pill" data-hero-scroll="standalone-sunburst">Sunburst</button>
               <button type="button" class="chart-quick-pill" data-hero-scroll="standalone-small-multiples">Small Multiples</button>
             </div>
 
@@ -2474,11 +2490,11 @@
               <article class="product-card">
                 <div>
                   <div class="product-card-top">
-                    <h2>24 Chart Families</h2>
+                    <h2>33 Chart Families</h2>
                     <span class="product-pkg">SVG</span>
                   </div>
                   <p style="margin-top:8px;">
-                    Bar, line, area, stacked and normalized variants, combo dual-axis, pie/donut, scatter with trendlines, bubble, histogram, box plot, heatmap, waterfall, funnel, treemap, bullet, gantt, sankey, geographic maps, and KPI cards.
+                    Bar, line, area, stacked and normalized variants (vertical and horizontal), diverging tornado bars, step and smooth curves, combo dual-axis, pie/donut, scatter with trendlines, bubble, histogram, box plot, heatmap, waterfall, funnel, treemap, bullet, gantt, sankey, geographic maps, radial gauges, multi-axis radar, dumbbell/range bars, calendar heatmaps, candlestick/OHLC, sunburst hierarchies, and KPI cards.
                   </p>
                 </div>
                 <div class="product-card-footer">
@@ -3279,6 +3295,16 @@
                 </select>
               </label>
               <label style="font-size:12px;color:var(--text-muted);display:inline-flex;align-items:center;gap:4px;">
+                Curve
+                <select id="series-styling-curve" aria-label="Line curve interpolation">
+                  <option value="linear" selected>Linear</option>
+                  <option value="smooth">Smooth (Monotone)</option>
+                  <option value="stepAfter">Step After</option>
+                  <option value="stepBefore">Step Before</option>
+                  <option value="step">Step Mid</option>
+                </select>
+              </label>
+              <label style="font-size:12px;color:var(--text-muted);display:inline-flex;align-items:center;gap:4px;">
                 Forecast marker
                 <select id="series-styling-marker" aria-label="Forecast marker shape">
                   <option value="diamond" selected>Diamond (hollow)</option>
@@ -3586,6 +3612,129 @@
           <div id="standalone-gantt" class="demo-chart-box" style="height:290px;"></div>
         </div>
 
+        <div class="standalone-grid" style="margin-bottom:20px;">
+          <div class="demo-card">
+            <div class="demo-card-header">
+              <div>
+                <h2>Radial Gauge (SLA &amp; Utilization)</h2>
+                <p class="demo-card-subtitle">Semi-circle or 270-degree radial arc with threshold bands, target notch, needle, and keyboard selection.</p>
+              </div>
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                <select id="gauge-sweep-mode" aria-label="Gauge arc sweep">
+                  <option value="semi" selected>Semi-Circle (180°)</option>
+                  <option value="wide">270° Arc</option>
+                </select>
+                <select id="gauge-scenario-val" aria-label="Gauge scenario value">
+                  <option value="86" selected>86% (Healthy)</option>
+                  <option value="64">64% (Warning)</option>
+                  <option value="38">38% (At Risk)</option>
+                </select>
+                <span class="badge">gauge</span>
+              </div>
+            </div>
+            <div id="standalone-gauge" class="demo-chart-box" style="height:270px;"></div>
+          </div>
+          <div class="demo-card">
+            <div class="demo-card-header">
+              <div>
+                <h2>Multi-Axis Radar Comparison</h2>
+                <p class="demo-card-subtitle">Compare multi-dimensional scorecards across polygonal or circular grid rings with legend filtering.</p>
+              </div>
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                <select id="radar-grid-shape" aria-label="Radar grid shape">
+                  <option value="polygon" selected>Polygon Grid</option>
+                  <option value="circle">Circular Grid</option>
+                </select>
+                <span class="badge">radar</span>
+              </div>
+            </div>
+            <div id="standalone-radar" class="demo-chart-box" style="height:270px;"></div>
+          </div>
+        </div>
+
+        <div class="standalone-grid" style="margin-bottom:20px;">
+          <div class="demo-card">
+            <div class="demo-card-header">
+              <div>
+                <h2>Before vs. After Dumbbell &amp; Range Bar</h2>
+                <p class="demo-card-subtitle">Compare paired baseline and current metrics with signed delta labels and direction sorting.</p>
+              </div>
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                <select id="dumbbell-variant" aria-label="Dumbbell style">
+                  <option value="dumbbell" selected>Dumbbell</option>
+                  <option value="rangeBar">Range Bar</option>
+                </select>
+                <select id="dumbbell-sort" aria-label="Dumbbell sort order">
+                  <option value="none" selected>Default Order</option>
+                  <option value="delta">Sort by Delta</option>
+                  <option value="end">Sort by Current</option>
+                </select>
+                <span class="badge">dumbbell</span>
+              </div>
+            </div>
+            <div id="standalone-dumbbell" class="demo-chart-box" style="height:270px;"></div>
+          </div>
+          <div class="demo-card">
+            <div class="demo-card-header">
+              <div>
+                <h2>Calendar Activity Heatmap</h2>
+                <p class="demo-card-subtitle">Daily UTC activity matrix grouped by week columns with month headers, Sunday/Monday start, and gradient legend.</p>
+              </div>
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                <select id="calendar-week-start" aria-label="Calendar week start">
+                  <option value="0" selected>Sun Start</option>
+                  <option value="1">Mon Start</option>
+                </select>
+                <select id="calendar-color-scale" aria-label="Calendar color scale">
+                  <option value="sequential" selected>Sequential</option>
+                  <option value="diverging">Diverging</option>
+                </select>
+                <span class="badge">calendarHeatmap</span>
+              </div>
+            </div>
+            <div id="standalone-calendar-heatmap" class="demo-chart-box" style="height:270px;"></div>
+          </div>
+        </div>
+
+        <div class="standalone-grid" style="margin-bottom:20px;">
+          <div class="demo-card">
+            <div class="demo-card-header">
+              <div>
+                <h2>Candlestick &amp; OHLC Price Series</h2>
+                <p class="demo-card-subtitle">Open/High/Low/Close range markers with hollow-up distinction, OHLC bar mode, and full period tooltips.</p>
+              </div>
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                <select id="candlestick-variant" aria-label="Candlestick style">
+                  <option value="candlestick" selected>Candlestick</option>
+                  <option value="ohlc">OHLC Bars</option>
+                </select>
+                <label style="font-size:12px;color:var(--text-muted);display:inline-flex;align-items:center;gap:4px;cursor:pointer;">
+                  <input id="candlestick-hollow-up" type="checkbox" checked />
+                  Hollow Up
+                </label>
+                <span class="badge">candlestick</span>
+              </div>
+            </div>
+            <div id="standalone-candlestick" class="demo-chart-box" style="height:270px;"></div>
+          </div>
+          <div class="demo-card">
+            <div class="demo-card-header">
+              <div>
+                <h2>Sunburst Hierarchy Rings</h2>
+                <p class="demo-card-subtitle">Multi-level radial partition with reconciled parent totals, contrast-safe labels, and center summary.</p>
+              </div>
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                <label style="font-size:12px;color:var(--text-muted);display:inline-flex;align-items:center;gap:4px;cursor:pointer;">
+                  <input id="sunburst-show-labels" type="checkbox" checked />
+                  Arc Labels
+                </label>
+                <span class="badge">sunburst</span>
+              </div>
+            </div>
+            <div id="standalone-sunburst" class="demo-chart-box" style="height:270px;"></div>
+          </div>
+        </div>
+
         <div class="demo-card" style="margin-bottom:20px;">
           <div class="demo-card-header">
             <div>
@@ -3639,7 +3788,7 @@
         </div>
 
         <div class="gallery-section-head">
-          <h3>All 23 Native SVG Chart Families</h3>
+          <h3>All 33 Native SVG Chart Families</h3>
           <span>Each card runs standalone via @pallattu/charts with SVG/PNG export and accessible keyboard focus</span>
         </div>
 
@@ -3700,6 +3849,38 @@
               <span class="badge">horizontalBar</span>
             </div>
             <div id="standalone-horizontal" class="demo-chart-box"></div>
+          </div>
+          <div class="demo-card">
+            <div class="demo-card-header">
+              <div>
+                <h2>Horizontal Stacked &amp; 100% Bar</h2>
+                <p class="demo-card-subtitle">Compare absolute totals or normalized 100% share across categories with interactive legend filtering.</p>
+              </div>
+              <div style="display:flex;gap:8px;align-items:center;">
+                <select id="horizontal-stacked-mode" aria-label="Horizontal stacked mode">
+                  <option value="horizontalStackedBar" selected>Stacked</option>
+                  <option value="horizontalNormalizedStackedBar">100% Normalized</option>
+                </select>
+                <span class="badge" id="horizontal-stacked-badge">horizontalStackedBar</span>
+              </div>
+            </div>
+            <div id="standalone-horizontal-stacked" class="demo-chart-box"></div>
+          </div>
+          <div class="demo-card">
+            <div class="demo-card-header">
+              <div>
+                <h2>Diverging Sentiment / Tornado Bar</h2>
+                <p class="demo-card-subtitle">Mirrored positive vs. negative breakdown around a centered zero axis with optional symmetric bounds.</p>
+              </div>
+              <div style="display:flex;gap:8px;align-items:center;">
+                <label style="font-size:12px;color:var(--text-muted);display:inline-flex;align-items:center;gap:4px;cursor:pointer;">
+                  <input id="diverging-symmetric" type="checkbox" checked />
+                  Symmetric
+                </label>
+                <span class="badge">divergingBar</span>
+              </div>
+            </div>
+            <div id="standalone-diverging-bar" class="demo-chart-box"></div>
           </div>
           <div class="demo-card">
             <div class="demo-card-header">

@@ -3,7 +3,13 @@ import { computeTablePivot } from './pivot-engine.js';
 import { computeColumnWindow, type ColumnWindow, type RemoteQueryParams } from './remote-row-model.js';
 import { buildRemoteDisplayRows, buildRemoteQueryParams, renderRemoteErrorBanner } from './remote-view.js';
 import { buildRowHeightLayout } from './row-heights.js';
-import { buildDisplayRows, getTableRowKey, processTableRows } from './row-model.js';
+import {
+  buildDisplayRows,
+  collectAllLocalGroupKeys,
+  collectTreeParentKeys,
+  getTableRowKey,
+  processTableRows,
+} from './row-model.js';
 import { renderTablePagination } from './table-controls.js';
 import type { TableExportContext } from './table-export-helpers.js';
 import { renderTableTotalsAndPinnedBottom } from './table-panel-popups.js';
@@ -21,6 +27,7 @@ import {
   getTableTotalWidth,
   getTableVisibleColumns,
   isTablePivotActive,
+  recomputeTableFlexWidths,
   type TableCoordinatorHooks,
   type TableRuntime,
 } from './table-runtime.js';
@@ -91,6 +98,7 @@ export function syncTableRemoteView(rt: TableRuntime, hooks: TableCoordinatorHoo
   rt.conditionalFormatCtx = rt.conditionalFormats.length
     ? prepareConditionalFormatContext(rt.processedRows, rt.columns, rt.conditionalFormats)
     : null;
+  recomputeTableFlexWidths(rt);
   hooks.rebuildRowLayout();
   applyMinWidths(rt);
   const colCount = getTableVisibleColumns(rt).length + (rt.options.selectable ? 1 : 0);
@@ -176,6 +184,7 @@ export function recomputeTableRows(rt: TableRuntime, hooks: TableCoordinatorHook
   hooks.syncFocusedIndexFromKey();
   hooks.updateCountText();
   hooks.renderPagination();
+  recomputeTableFlexWidths(rt);
   applyMinWidths(rt);
   hooks.rebuildRowLayout();
 }
@@ -254,6 +263,11 @@ export function rebuildTableRowLayout(rt: TableRuntime): void {
     getRowHeight: rt.options.getRowHeight,
   });
   rt.dom.spacerEl.style.height = `${rt.rowLayout.totalHeight}px`;
+  const viewH = rt.dom.scrollerEl.clientHeight || 240;
+  const maxScrollTop = Math.max(0, rt.rowLayout.totalHeight - Math.max(1, viewH - (rt.dom.headerWrapEl.offsetHeight || 0)));
+  if (rt.dom.scrollerEl.scrollTop > maxScrollTop) {
+    rt.dom.scrollerEl.scrollTop = maxScrollTop;
+  }
 }
 
 export function renderTableTotalsRowUi(rt: TableRuntime): void {
@@ -372,6 +386,132 @@ export function toggleTableGroup(rt: TableRuntime, hooks: TableCoordinatorHooks,
   hooks.rebuildDisplayRows();
   hooks.renderVisibleRows();
   hooks.emitStateChange();
+}
+
+export function setTableGroupExpanded(
+  rt: TableRuntime,
+  hooks: TableCoordinatorHooks,
+  groupKey: string,
+  expanded: boolean
+): void {
+  if (rt.remoteModel && rt.remoteModel.isGrouped()) {
+    if (expanded) {
+      rt.expandedRemoteGroups.add(groupKey);
+      const targetGroup = rt.remoteModel.findGroupByKey(groupKey);
+      if (targetGroup && targetGroup.childCount === undefined && !rt.remoteModel.hasLoadedGroupChildren(targetGroup.path)) {
+        rt.remoteModel.ensureGroupChildren(targetGroup.path, getTableRemoteQueryParams(rt), 0, 0);
+      }
+    } else {
+      rt.expandedRemoteGroups.delete(groupKey);
+    }
+    hooks.syncRemoteView();
+    return;
+  }
+  if (expanded) {
+    rt.collapsedGroups.delete(groupKey);
+    rt.expandedGroups.add(groupKey);
+  } else {
+    rt.expandedGroups.delete(groupKey);
+    rt.collapsedGroups.add(groupKey);
+  }
+  hooks.rebuildDisplayRows();
+  hooks.renderVisibleRows();
+  hooks.emitStateChange();
+}
+
+export function expandAllTableGroups(rt: TableRuntime, hooks: TableCoordinatorHooks): void {
+  if (rt.remoteModel && rt.remoteModel.isGrouped()) {
+    const projected = buildRemoteDisplayRows(rt.remoteModel, rt.expandedRemoteGroups);
+    for (const row of projected.displayRows) {
+      if (row.kind === 'group') {
+        rt.expandedRemoteGroups.add(row.groupKey);
+      }
+    }
+    hooks.syncRemoteView();
+    return;
+  }
+  if (rt.options.treeData) {
+    for (const k of [...rt.collapsedGroups]) {
+      if (k.startsWith('tree::')) rt.collapsedGroups.delete(k);
+    }
+  } else {
+    rt.collapsedGroups.clear();
+    if (rt.options.groupDefaultExpanded !== undefined && rt.options.groupDefaultExpanded !== -1) {
+      for (const k of collectAllLocalGroupKeys(rt.processedRows, rt.groupBy, rt.messages.emptyGroup)) {
+        rt.expandedGroups.add(k);
+      }
+    }
+  }
+  hooks.rebuildDisplayRows();
+  hooks.renderVisibleRows();
+  hooks.emitStateChange();
+}
+
+export function collapseAllTableGroups(rt: TableRuntime, hooks: TableCoordinatorHooks): void {
+  if (rt.remoteModel && rt.remoteModel.isGrouped()) {
+    rt.expandedRemoteGroups.clear();
+    hooks.syncRemoteView();
+    return;
+  }
+  if (rt.options.treeData) {
+    for (const k of collectTreeParentKeys(rt.processedRows, rt.options.treeData)) {
+      rt.collapsedGroups.add(k);
+    }
+  } else {
+    rt.expandedGroups.clear();
+    for (const k of collectAllLocalGroupKeys(rt.processedRows, rt.groupBy, rt.messages.emptyGroup)) {
+      rt.collapsedGroups.add(k);
+    }
+  }
+  hooks.rebuildDisplayRows();
+  hooks.renderVisibleRows();
+  hooks.emitStateChange();
+}
+
+export function scrollTableToRow(
+  rt: TableRuntime,
+  hooks: TableCoordinatorHooks,
+  rowKey: string,
+  align: 'auto' | 'top' | 'center' | 'bottom' = 'auto'
+): boolean {
+  const idx = rt.displayRows.findIndex(
+    (entry) => entry.kind === 'data' && getTableDisplayRowKey(rt, entry.row, entry.dataIndex) === rowKey
+  );
+  if (idx === -1) return false;
+  const rh = getTableRowHeight(rt);
+  const top = rt.rowLayout ? rt.rowLayout.getOffset(idx) : idx * rh;
+  const height = rt.rowLayout ? rt.rowLayout.getHeight(idx) : rh;
+  const headerOffset = rt.dom.headerWrapEl.offsetHeight || 36;
+  const viewH = Math.max(height, rt.dom.scrollerEl.clientHeight - headerOffset);
+  const maxTop = Math.max(0, (rt.rowLayout ? rt.rowLayout.totalHeight : rt.displayRows.length * rh) - viewH);
+  let targetTop = rt.dom.scrollerEl.scrollTop;
+  if (align === 'top') {
+    targetTop = top;
+  } else if (align === 'center') {
+    targetTop = top - (viewH - height) / 2;
+  } else if (align === 'bottom') {
+    targetTop = top + height - viewH;
+  } else {
+    if (top < targetTop) targetTop = top;
+    else if (top + height > targetTop + viewH) targetTop = top + height - viewH;
+  }
+  rt.dom.scrollerEl.scrollTop = Math.max(0, Math.min(maxTop, targetTop));
+  ensureVisibleTableRemoteBlocks(rt);
+  hooks.renderVisibleRows(false);
+  return true;
+}
+
+export function scrollTableToColumn(
+  rt: TableRuntime,
+  hooks: TableCoordinatorHooks,
+  columnKey: string
+): boolean {
+  const visible = getTableVisibleColumns(rt);
+  if (!visible.some((c) => c.key === columnKey)) return false;
+  ensureTableColumnVisible(rt, columnKey, visible);
+  hooks.renderHeader();
+  hooks.renderVisibleRows(false);
+  return true;
 }
 
 export function toggleTableRowDetail(rt: TableRuntime, hooks: TableCoordinatorHooks, rowKey: string): boolean {

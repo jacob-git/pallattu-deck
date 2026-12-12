@@ -1,5 +1,11 @@
 import type { CartesianSharedContext } from './cartesian-axes.js';
 import {
+  buildCurveAreaPath,
+  buildCurveLinePath,
+  resolveSeriesCurve,
+  type CurvePoint,
+} from './curves.js';
+import {
   appendErrorBarSvg,
   appendIntervalBandSvg,
   extractRowInterval,
@@ -158,6 +164,7 @@ export function renderCartesianLineOrAreaSeries(
     );
     const isArea = forceArea || series.type === 'area';
     const style = resolveSeriesStyle(series);
+    const curve = resolveSeriesCurve(series.curve, ctx.options.curve);
     const labelCfg = resolveDataLabelConfig(series.dataLabels, ctx.options.dataLabels);
     if (labelCfg) {
       avoidOverlapFlags.push(labelCfg.avoidOverlap);
@@ -196,44 +203,67 @@ export function renderCartesianLineOrAreaSeries(
     }
     let seriesAreaEl: SVGPathElement | null = null;
     let seriesPolyEl: SVGPolylineElement | null = null;
+    let seriesLinePathEl: SVGPathElement | null = null;
     let seriesLastMarkerEl: SVGElement | null = null;
     let seriesLastMarkerShape = style.marker.shape;
     let seriesLastMarkerSize = style.marker.size;
     let seriesLastMarkerHitOnly = false;
 
     for (const seg of segments) {
+      const segPts: CurvePoint[] = seg.map(([x, y]) => ({ x, y }));
       if (isArea && seg.length > 1) {
-        const firstX = seg[0]![0];
-        const lastX = seg[seg.length - 1]![0];
-        const areaPath = `M ${firstX} ${axisZeroY} L ${seg.map(([x, y]) => `${x} ${y}`).join(' L ')} L ${lastX} ${axisZeroY} Z`;
+        const areaPath = buildCurveAreaPath(segPts, axisZeroY, curve);
         seriesAreaEl = createSvgEl('path', {
           d: areaPath,
           fill: color,
           opacity: style.areaOpacity,
+          'data-curve': curve,
           'data-series-key': series.key,
         });
         g.appendChild(seriesAreaEl);
       }
 
       if (seg.length > 1) {
-        const polyAttrs: Record<string, string | number> = {
-          points: seg.map(([x, y]) => `${x},${y}`).join(' '),
-          fill: 'none',
-          stroke: color,
-          'stroke-width': style.strokeWidth,
-          'stroke-linejoin': 'round',
-          'stroke-linecap': 'round',
-          'data-line-style': style.lineStyle,
-          'data-series-key': series.key,
-        };
-        if (style.dasharray) {
-          polyAttrs['stroke-dasharray'] = style.dasharray;
+        if (curve === 'linear') {
+          const polyAttrs: Record<string, string | number> = {
+            points: seg.map(([x, y]) => `${x},${y}`).join(' '),
+            fill: 'none',
+            stroke: color,
+            'stroke-width': style.strokeWidth,
+            'stroke-linejoin': 'round',
+            'stroke-linecap': 'round',
+            'data-line-style': style.lineStyle,
+            'data-series-key': series.key,
+          };
+          if (style.dasharray) {
+            polyAttrs['stroke-dasharray'] = style.dasharray;
+          }
+          if (series.opacity !== undefined) {
+            polyAttrs.opacity = style.opacity;
+          }
+          seriesPolyEl = createSvgEl('polyline', polyAttrs);
+          g.appendChild(seriesPolyEl);
+        } else {
+          const pathAttrs: Record<string, string | number> = {
+            d: buildCurveLinePath(segPts, curve),
+            fill: 'none',
+            stroke: color,
+            'stroke-width': style.strokeWidth,
+            'stroke-linejoin': 'round',
+            'stroke-linecap': 'round',
+            'data-curve': curve,
+            'data-line-style': style.lineStyle,
+            'data-series-key': series.key,
+          };
+          if (style.dasharray) {
+            pathAttrs['stroke-dasharray'] = style.dasharray;
+          }
+          if (series.opacity !== undefined) {
+            pathAttrs.opacity = style.opacity;
+          }
+          seriesLinePathEl = createSvgEl('path', pathAttrs);
+          g.appendChild(seriesLinePathEl);
         }
-        if (series.opacity !== undefined) {
-          polyAttrs.opacity = style.opacity;
-        }
-        seriesPolyEl = createSvgEl('polyline', polyAttrs);
-        g.appendChild(seriesPolyEl);
       }
 
       if (data.length <= 120) {
@@ -375,10 +405,12 @@ export function renderCartesianLineOrAreaSeries(
     incrementalSeriesNodes.push({
       series,
       isArea,
+      curve,
       axisSide: series.yAxis === 'right' && y2Scale ? 'right' : 'left',
       axisScale,
       axisZeroY,
       polyline: seriesPolyEl,
+      linePath: seriesLinePathEl,
       areaPath: seriesAreaEl,
       lastMarkerEl: seriesLastMarkerEl,
       lastMarkerShape: seriesLastMarkerShape,

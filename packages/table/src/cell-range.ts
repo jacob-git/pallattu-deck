@@ -20,6 +20,42 @@ import type {
 
 export type FindDataRowByKey = (rowKey: string) => { row: TableRow; index: number } | null;
 
+export function resolveFillHandleCorner(
+  ranges: TableCellRange[],
+  activeCell: TableCellCoords | null,
+  visibleCols: TableColumn[],
+  displayRows: DisplayRow[],
+  options: TableOptions
+): { cornerCell: TableCellCoords; sourceRange: TableCellRange } | null {
+  const lastRange = ranges.length > 0 ? ranges[ranges.length - 1]! : activeCell ? { start: activeCell, end: activeCell } : null;
+  if (!lastRange) return null;
+
+  const colIndexByKey = new Map(visibleCols.map((c, idx) => [c.key, idx]));
+  const rowIndexByKey = new Map<string, number>();
+  const dataKeys: string[] = [];
+  for (const entry of displayRows) {
+    if (entry.kind === 'data') {
+      const rk = getTableRowKey(options, entry.row, entry.dataIndex);
+      rowIndexByKey.set(rk, dataKeys.length);
+      dataKeys.push(rk);
+    }
+  }
+  const r1 = rowIndexByKey.get(lastRange.start.rowKey) ?? -1;
+  const r2 = rowIndexByKey.get(lastRange.end.rowKey) ?? -1;
+  const c1 = colIndexByKey.get(lastRange.start.columnKey) ?? -1;
+  const c2 = colIndexByKey.get(lastRange.end.columnKey) ?? -1;
+  if (r1 === -1 || r2 === -1 || c1 === -1 || c2 === -1) {
+    return activeCell ? { cornerCell: activeCell, sourceRange: lastRange } : null;
+  }
+  const maxR = Math.max(r1, r2);
+  const maxC = Math.max(c1, c2);
+  const cornerCell: TableCellCoords = {
+    rowKey: dataKeys[maxR]!,
+    columnKey: visibleCols[maxC]!.key,
+  };
+  return { cornerCell, sourceRange: lastRange };
+}
+
 export function resolveSelectedCellRange(
   ranges: TableCellRange[],
   activeCell: TableCellCoords | null,

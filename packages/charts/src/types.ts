@@ -3,6 +3,9 @@ export type ChartType =
   | 'stackedBar'
   | 'normalizedStackedBar'
   | 'horizontalBar'
+  | 'horizontalStackedBar'
+  | 'horizontalNormalizedStackedBar'
+  | 'divergingBar'
   | 'line'
   | 'area'
   | 'stackedArea'
@@ -22,6 +25,12 @@ export type ChartType =
   | 'gantt'
   | 'sankey'
   | 'geoMap'
+  | 'gauge'
+  | 'radar'
+  | 'dumbbell'
+  | 'calendarHeatmap'
+  | 'candlestick'
+  | 'sunburst'
   | 'kpi';
 
 export type AxisScaleType = 'category' | 'linear' | 'time' | 'log';
@@ -40,6 +49,8 @@ export interface AxisConfig {
 }
 
 export type SeriesLineStyle = 'solid' | 'dashed' | 'dotted';
+
+export type SeriesCurveType = 'linear' | 'smooth' | 'stepBefore' | 'stepAfter' | 'step';
 
 export type SeriesIntervalStyle = 'band' | 'errorBar' | 'both';
 
@@ -118,6 +129,7 @@ export interface ChartSeries {
   yAxis?: 'left' | 'right';
   connectNulls?: boolean;
   lineStyle?: SeriesLineStyle;
+  curve?: SeriesCurveType;
   strokeDasharray?: string;
   strokeWidth?: number;
   areaOpacity?: number;
@@ -492,6 +504,166 @@ export interface GeoMapRegionFeature {
   polygons: Array<Array<[number, number]>>;
 }
 
+export interface ChartDivergingBarOptions {
+  /** Series keys plotted to the left of zero (as negative magnitudes when inputs are positive). */
+  leftSeries?: string[];
+  /** Series keys plotted to the right of zero (as positive magnitudes). */
+  rightSeries?: string[];
+  /** Keep the X scale symmetric around zero (default true). */
+  symmetricAxis?: boolean;
+  /** Emphasize the central zero baseline (default true). */
+  showCenterAxis?: boolean;
+  /** Display formatted value labels at bar ends when space permits (default false). */
+  showValueLabels?: boolean;
+  /** Format left-side axis ticks and tooltips as unsigned magnitudes (defaults to true when leftSeries is set, false otherwise). */
+  formatLeftAbsolute?: boolean;
+}
+
+export interface GaugeBandSpec {
+  /** Optional band label displayed in inline legend and accessible text. */
+  label?: string;
+  /** Upper threshold value for this band. */
+  max: number;
+  /** Optional custom fill color for this band. */
+  color?: string;
+}
+
+export interface ChartGaugeOptions {
+  /** Explicit primary metric value (falls back to first datum yField/valueField). */
+  value?: number;
+  /** Explicit target/goal marker value (falls back to first datum targetField/'target'). */
+  target?: number;
+  /** Datum field containing target value (default 'target'). */
+  targetField?: string;
+  /** Gauge scale minimum (default 0). */
+  min?: number;
+  /** Gauge scale maximum (default 100 or max of value/target/bands). */
+  max?: number;
+  /** Arc start angle in degrees, where -180 is left horizontal and -90 is top (default -180). */
+  startAngle?: number;
+  /** Arc end angle in degrees, where 0 is right horizontal (default 0). */
+  endAngle?: number;
+  /** Ordered performance threshold bands along the arc. */
+  bands?: GaugeBandSpec[];
+  /** Primary metric label shown below value (falls back to kpiLabel or xField). */
+  label?: string;
+  /** Supporting subtitle shown below label (falls back to kpiSubtext). */
+  subtext?: string;
+  /** Render pointer needle and center hub (default true). */
+  showNeedle?: boolean;
+  /** Render min/max tick labels at arc endpoints (default true). */
+  showTicks?: boolean;
+  /** Render inline legend for labeled bands (default true). */
+  showBandLegend?: boolean;
+  /** Override active value arc color. */
+  valueColor?: string;
+}
+
+export interface ChartRadarOptions {
+  /** Concentric grid ring geometry: 'polygon' (default) or 'circle'. */
+  gridShape?: 'polygon' | 'circle';
+  /** Number of concentric grid levels (default 4). */
+  levels?: number;
+  /** Explicit radial scale minimum (default 0). */
+  min?: number;
+  /** Explicit radial scale maximum (auto-scaled from series values when omitted). */
+  max?: number;
+  /** Polygon area fill opacity from 0 to 1 (default 0.2). */
+  fillOpacity?: number;
+  /** Render vertex dot markers on each axis spoke (default true). */
+  showMarkers?: boolean;
+  /** Render numeric level labels along the top spoke (default true). */
+  showLevelLabels?: boolean;
+}
+
+export interface ChartDumbbellOptions {
+  /** Datum field for the starting / baseline value (defaults to first series key or 'start'). */
+  startField?: string;
+  /** Datum field for the ending / comparison value (defaults to second series key, yField, or 'end'). */
+  endField?: string;
+  /** Legend/tooltip label for start values (defaults to start series label or startField). */
+  startLabel?: string;
+  /** Legend/tooltip label for end values (defaults to end series label or endField). */
+  endLabel?: string;
+  /** Fill/stroke color for start markers. */
+  startColor?: string;
+  /** Fill/stroke color for end markers. */
+  endColor?: string;
+  /** Connecting stem or range bar color override. */
+  connectorColor?: string;
+  /** Color stems/bars by positive vs. negative delta direction (default false). */
+  colorByDirection?: boolean;
+  /** Visual style: paired dot 'dumbbell' (default) or 'rangeBar'. */
+  variant?: 'dumbbell' | 'rangeBar';
+  /** Marker radius in px for 'dumbbell' mode (default 5.5). */
+  dotRadius?: number;
+  /** Display signed delta labels at the right side of each row (default true). */
+  showDeltaLabels?: boolean;
+  /** Optional row sort order: 'none' (default), 'delta', 'end', or 'start'. */
+  sortBy?: 'none' | 'delta' | 'end' | 'start';
+}
+
+export interface ChartCalendarHeatmapOptions {
+  /** Datum field containing date string, Date, or timestamp (defaults to xField or 'date'). */
+  dateField?: string;
+  /** Datum field containing numeric intensity (defaults to valueField, yField, or 'value'). */
+  valueField?: string;
+  /** First day of week column: 0 for Sunday (default) or 1 for Monday. */
+  weekStart?: 0 | 1;
+  /** Color scale preset or custom stops (default 'sequential'). */
+  colorScale?: TreemapColorScale;
+  /** Explicit [min, max] domain for color interpolation. */
+  colorDomain?: [number, number];
+  /** Fill color for calendar days with no records (default 'var(--pd-surface-subtle, #f1f5f9)'). */
+  emptyColor?: string;
+  /** Gap in pixels between day cells (default 2). */
+  cellGap?: number;
+  /** Render weekday row labels along the left margin (default true). */
+  showWeekdayLabels?: boolean;
+  /** Render month abbreviation headers above week columns (default true). */
+  showMonthLabels?: boolean;
+  /** Render continuous color legend bar (default true). */
+  showLegend?: boolean;
+}
+
+export interface ChartCandlestickOptions {
+  /** Datum field containing opening price/value (default 'open'). */
+  openField?: string;
+  /** Datum field containing high price/value (default 'high'). */
+  highField?: string;
+  /** Datum field containing low price/value (default 'low'). */
+  lowField?: string;
+  /** Datum field containing closing price/value (default 'close'). */
+  closeField?: string;
+  /** Visual style: 'candlestick' (default) or 'ohlc' tick bars. */
+  variant?: 'candlestick' | 'ohlc';
+  /** Rising period color (default '#10b981'). */
+  upColor?: string;
+  /** Falling period color (default '#ef4444'). */
+  downColor?: string;
+  /** Render rising candles hollow with colored border for non-color distinction (default true). */
+  hollowUp?: boolean;
+  /** Render Rising / Falling legend items (default true). */
+  showLegend?: boolean;
+}
+
+export interface ChartSunburstOptions {
+  /** Ordered hierarchy fields from inner ring to outer leaf (e.g. ['category', 'product']). */
+  hierarchyFields?: string[];
+  /** Numeric field encoding arc sweep size (defaults to sizeField ?? yField). */
+  sizeField?: string;
+  /** Inner hole radius ratio relative to outer radius, from 0 to 0.5 (default 0.22). */
+  innerRadiusRatio?: number;
+  /** Angular gap in degrees between sibling arcs (default 0.6). */
+  padAngle?: number;
+  /** Radial gap in pixels between concentric depth rings (default 2). */
+  ringPadding?: number;
+  /** Render arc labels when segments have enough angular width (default true). */
+  showLabels?: boolean;
+  /** Render reconciled total inside center hole (default true). */
+  showCenterTotal?: boolean;
+}
+
 export interface ChartGeoMapOptions {
   /** Visualization mode: region choropleth fill or coordinate point markers (default 'choropleth'). */
   mode?: GeoMapMode;
@@ -566,6 +738,22 @@ export interface ChartOptions {
   sankey?: ChartSankeyOptions;
   /** Geographic map projection, regions, and point/choropleth options. */
   geoMap?: ChartGeoMapOptions;
+  /** Diverging horizontal bar series grouping, symmetry, and formatting options. */
+  divergingBar?: ChartDivergingBarOptions;
+  /** Default curve interpolation for line, area, and combo series. */
+  curve?: SeriesCurveType;
+  /** Radial gauge value, target, arc sweep, and threshold band options. */
+  gauge?: ChartGaugeOptions;
+  /** Multi-axis radar/spider grid, scale, and polygon fill options. */
+  radar?: ChartRadarOptions;
+  /** Paired dumbbell / range bar field mappings and styling options. */
+  dumbbell?: ChartDumbbellOptions;
+  /** Calendar heatmap date/value fields, weekStart, and color scale options. */
+  calendarHeatmap?: ChartCalendarHeatmapOptions;
+  /** OHLC candlestick field mappings and styling options. */
+  candlestick?: ChartCandlestickOptions;
+  /** Radial hierarchy sunburst fields, radii, and label options. */
+  sunburst?: ChartSunburstOptions;
   series?: ChartSeries[];
   colors?: string[];
   xAxis?: AxisConfig;

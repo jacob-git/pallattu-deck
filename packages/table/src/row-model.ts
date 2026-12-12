@@ -702,3 +702,162 @@ export function buildDisplayRows(
   groupRecursive(processedRows, 0, '');
   return result;
 }
+
+/** Collects every groupKey across all configured `groupBy` levels for expand/collapse-all operations. */
+export function collectAllLocalGroupKeys(
+  processedRows: TableRow[],
+  groupBy: string | string[] | undefined,
+  emptyGroupLabel: string = defaultTableMessages.emptyGroup
+): string[] {
+  const groupFields = Array.isArray(groupBy)
+    ? groupBy.filter(Boolean)
+    : groupBy
+      ? [groupBy]
+      : [];
+  if (groupFields.length === 0 || processedRows.length === 0) return [];
+  const keys: string[] = [];
+  const walk = (rows: TableRow[], level: number, parentKey: string) => {
+    const field = groupFields[level]!;
+    const buckets = new Map<string, TableRow[]>();
+    for (const row of rows) {
+      const raw = row[field];
+      const label =
+        raw === null || raw === undefined || raw === ''
+          ? emptyGroupLabel
+          : String(raw);
+      let list = buckets.get(label);
+      if (!list) {
+        list = [];
+        buckets.set(label, list);
+      }
+      list.push(row);
+    }
+    for (const [label, bucketRows] of buckets.entries()) {
+      const groupKey = parentKey ? `${parentKey}::${label}` : label;
+      keys.push(groupKey);
+      if (level + 1 < groupFields.length) {
+        walk(bucketRows, level + 1, groupKey);
+      }
+    }
+  };
+  walk(processedRows, 0, '');
+  return keys;
+}
+
+/** Collects `tree::${nodeId}` keys for all tree nodes that have at least one child. */
+export function collectTreeParentKeys(
+  processedRows: TableRow[],
+  treeData: TableTreeDataOptions
+): string[] {
+  const idField = treeData.idField ?? 'id';
+  const parentKeys = new Set<string>();
+  if (typeof treeData.getDataPath === 'function') {
+    const byPath = new Map<string, TableRow>();
+    const pathsByRow = new Map<TableRow, string[]>();
+    for (const r of processedRows) {
+      const path = treeData.getDataPath(r);
+      pathsByRow.set(r, path);
+      if (path.length > 0) byPath.set(path.join('\0'), r);
+    }
+    for (const r of processedRows) {
+      const path = pathsByRow.get(r) ?? [];
+      for (let len = path.length - 1; len >= 1; len--) {
+        const parentPath = path.slice(0, len).join('\0');
+        const parentRow = byPath.get(parentPath);
+        if (parentRow && parentRow !== r) {
+          parentKeys.add(`tree::${String(parentRow[idField] ?? parentPath)}`);
+          break;
+        }
+      }
+    }
+    return [...parentKeys];
+  }
+
+  const parentField = treeData.parentField ?? 'parentId';
+  const allIds = new Set<string>();
+  for (const r of processedRows) {
+    if (r[idField] !== null && r[idField] !== undefined) allIds.add(String(r[idField]));
+  }
+  for (const r of processedRows) {
+    const p = r[parentField];
+    const pKey = p === null || p === undefined || p === '' ? null : String(p);
+    if (pKey && allIds.has(pKey)) parentKeys.add(`tree::${pKey}`);
+  }
+  return [...parentKeys];
+}
+
+/** Collects rowKeys of `parentRowKey` and all its descendants in `treeData` mode. */
+export function collectTreeDescendantRowKeys(
+  processedRows: TableRow[],
+  treeData: TableTreeDataOptions,
+  parentRowKey: string,
+  options: TableOptions
+): string[] {
+  const idField = treeData.idField ?? 'id';
+  const rowKeyByRow = new Map<TableRow, string>();
+  const rowByKey = new Map<string, TableRow>();
+  processedRows.forEach((row, idx) => {
+    const rk = getTableRowKey(options, row, idx);
+    rowKeyByRow.set(row, rk);
+    rowByKey.set(rk, row);
+  });
+  const startRow = rowByKey.get(parentRowKey);
+  if (!startRow) return [parentRowKey];
+
+  const childrenByParentNodeId = new Map<string, TableRow[]>();
+  const nodeIdByRow = new Map<TableRow, string>();
+
+  if (typeof treeData.getDataPath === 'function') {
+    const byPath = new Map<string, TableRow>();
+    const pathsByRow = new Map<TableRow, string[]>();
+    processedRows.forEach((r, idx) => {
+      const path = treeData.getDataPath!(r);
+      pathsByRow.set(r, path);
+      if (path.length > 0) byPath.set(path.join('\0'), r);
+      nodeIdByRow.set(r, String(r[idField] ?? (path.length > 0 ? path.join('\0') : idx)));
+    });
+    for (const r of processedRows) {
+      const path = pathsByRow.get(r) ?? [];
+      for (let len = path.length - 1; len >= 1; len--) {
+        const parentPath = path.slice(0, len).join('\0');
+        const pRow = byPath.get(parentPath);
+        if (pRow && pRow !== r) {
+          const pId = nodeIdByRow.get(pRow)!;
+          const list = childrenByParentNodeId.get(pId) ?? [];
+          list.push(r);
+          childrenByParentNodeId.set(pId, list);
+          break;
+        }
+      }
+    }
+  } else {
+    const parentField = treeData.parentField ?? 'parentId';
+    processedRows.forEach((r, idx) => {
+      nodeIdByRow.set(r, String(r[idField] ?? idx));
+    });
+    for (const r of processedRows) {
+      const p = r[parentField];
+      const pKey = p === null || p === undefined || p === '' ? null : String(p);
+      if (pKey) {
+        const list = childrenByParentNodeId.get(pKey) ?? [];
+        list.push(r);
+        childrenByParentNodeId.set(pKey, list);
+      }
+    }
+  }
+
+  const out: string[] = [];
+  const visited = new Set<string>();
+  const collect = (row: TableRow) => {
+    const rk = rowKeyByRow.get(row);
+    const nid = nodeIdByRow.get(row);
+    if (!rk || !nid || visited.has(rk)) return;
+    visited.add(rk);
+    out.push(rk);
+    for (const child of childrenByParentNodeId.get(nid) ?? []) {
+      collect(child);
+    }
+  };
+  collect(startRow);
+  return out;
+}

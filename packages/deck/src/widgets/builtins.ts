@@ -211,6 +211,35 @@ function buildChartOptions(
       opts.geoMap && typeof opts.geoMap === 'object'
         ? (opts.geoMap as ChartOptions['geoMap'])
         : undefined,
+    divergingBar:
+      opts.divergingBar && typeof opts.divergingBar === 'object'
+        ? (opts.divergingBar as ChartOptions['divergingBar'])
+        : undefined,
+    curve: typeof opts.curve === 'string' ? (opts.curve as ChartOptions['curve']) : undefined,
+    gauge:
+      opts.gauge && typeof opts.gauge === 'object'
+        ? (opts.gauge as ChartOptions['gauge'])
+        : undefined,
+    radar:
+      opts.radar && typeof opts.radar === 'object'
+        ? (opts.radar as ChartOptions['radar'])
+        : undefined,
+    dumbbell:
+      opts.dumbbell && typeof opts.dumbbell === 'object'
+        ? (opts.dumbbell as ChartOptions['dumbbell'])
+        : undefined,
+    calendarHeatmap:
+      opts.calendarHeatmap && typeof opts.calendarHeatmap === 'object'
+        ? (opts.calendarHeatmap as ChartOptions['calendarHeatmap'])
+        : undefined,
+    candlestick:
+      opts.candlestick && typeof opts.candlestick === 'object'
+        ? (opts.candlestick as ChartOptions['candlestick'])
+        : undefined,
+    sunburst:
+      opts.sunburst && typeof opts.sunburst === 'object'
+        ? (opts.sunburst as ChartOptions['sunburst'])
+        : undefined,
     crosshair: typeof opts.crosshair === 'boolean' ? opts.crosshair : undefined,
     sharedTooltip: typeof opts.sharedTooltip === 'boolean' ? opts.sharedTooltip : undefined,
     downsample:

@@ -22,7 +22,27 @@ export {
   resolveInteractiveAnnotationConfig,
   type ResolvedInteractiveAnnotationsConfig,
 } from './chart-annotations-interactive.js';
-export { CHART_PALETTES, DEFAULT_CHART_PALETTE, PallattuChart } from './chart.js';
+export {
+  CHART_PALETTES,
+  DEFAULT_CHART_PALETTE,
+  PallattuChart,
+  PallattuChartCore,
+  createChart,
+} from './chart.js';
+export {
+  getRegisteredChartRenderer,
+  getRegisteredChartTypes,
+  isChartTypeRegistered,
+  registerChartInterceptor,
+  registerChartRenderers,
+  unregisterChartInterceptors,
+  unregisterChartRenderers,
+  type ChartBodyRenderer,
+  type ChartCoreConfig,
+  type ChartRenderDispatchDeps,
+  type ChartRenderInterceptor,
+  type ChartRendererEntry,
+} from './chart-registry.js';
 export {
   PallattuChartElement,
   registerPallattuChartElement,
@@ -110,6 +130,21 @@ export {
   type ResolvedBulletBand,
 } from './bullet.js';
 export {
+  buildCurveAreaPath,
+  buildCurveBandPath,
+  buildCurveLinePath,
+  resolveSeriesCurve,
+  traceCanvasCurvePath,
+  type CurvePoint,
+} from './curves.js';
+export {
+  computeHorizontalBarLayout,
+  resolveHorizontalBarMode,
+  type HorizontalBarLayoutResult,
+  type HorizontalBarMode,
+  type HorizontalBarSegment,
+} from './horizontal-bar.js';
+export {
   computeGanttLayout,
   formatGanttDuration,
   parseGanttTimeMs,
@@ -117,6 +152,46 @@ export {
   type GanttBarItem,
   type GanttLayoutSummary,
 } from './gantt.js';
+export {
+  DEFAULT_GAUGE_BAND_COLORS,
+  computeGaugeLayout,
+  describeArcRingPath,
+  polarToCartesian,
+  type GaugeLayoutSummary,
+  type GaugePoint,
+  type ResolvedGaugeBand,
+} from './gauge.js';
+export {
+  computeRadarLayout,
+  type RadarAxisSpoke,
+  type RadarLayoutResult,
+  type RadarRing,
+  type RadarSeriesPolygon,
+  type RadarSeriesVertex,
+} from './radar.js';
+export {
+  computeDumbbellLayout,
+  type DumbbellLayoutResult,
+  type DumbbellRowItem,
+} from './dumbbell.js';
+export {
+  computeCalendarHeatmapLayout,
+  parseCalendarDateKey,
+  type CalendarDayCell,
+  type CalendarHeatmapLayoutResult,
+  type CalendarMonthLabel,
+} from './calendar-heatmap.js';
+export {
+  computeCandlestickLayout,
+  type CandlestickItem,
+  type CandlestickLayoutResult,
+} from './candlestick.js';
+export {
+  computeSunburstLayout,
+  type SunburstArcItem,
+  type SunburstLayoutResult,
+  type SunburstRootLegendItem,
+} from './sunburst.js';
 export {
   computeSankeyLayout,
   type SankeyLayoutResult,
@@ -212,15 +287,20 @@ export type {
   ChartAnnotation,
   ChartAppendOptions,
   ChartBulletOptions,
+  ChartCalendarHeatmapOptions,
+  ChartCandlestickOptions,
   ChartDatum,
   ChartDirection,
+  ChartDivergingBarOptions,
   ChartDownsampleOptions,
   ChartDownsampleStrategy,
   ChartDrillThroughEvent,
+  ChartDumbbellOptions,
   ChartExportOptions,
   ChartFacetConfig,
   ChartFunnelOptions,
   ChartGanttOptions,
+  ChartGaugeOptions,
   ChartGeoMapOptions,
   ChartHoverEvent,
   ChartIncrementalUpdateMode,
@@ -233,6 +313,7 @@ export type {
   ChartPointSelectionMode,
   ChartPointSelectionOptions,
   ChartPointSelectionSource,
+  ChartRadarOptions,
   ChartRangeSelection,
   ChartRenderMeta,
   ChartRendererMode,
@@ -241,6 +322,7 @@ export type {
   ChartSeries,
   ChartState,
   ChartStreamingOptions,
+  ChartSunburstOptions,
   ChartThemeOverrides,
   ChartTooltipContext,
   ChartTreemapOptions,
@@ -252,6 +334,7 @@ export type {
   DataLabelMode,
   DataLabelPosition,
   FacetScaleMode,
+  GaugeBandSpec,
   GeoMapMode,
   GeoMapPreset,
   GeoMapProjection,
@@ -259,6 +342,7 @@ export type {
   ReferenceLineSpec,
   SeriesIntervalConfig,
   SeriesIntervalStyle,
+  SeriesCurveType,
   SeriesLineStyle,
   SeriesMarkerConfig,
   SeriesMarkerShape,

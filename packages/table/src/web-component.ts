@@ -17,7 +17,7 @@ export interface PallattuTableElementAttributes {
   density?: TableDensity;
   dir?: TableDirection;
   searchable?: 'true' | 'false' | boolean;
-  selectable?: 'true' | 'false' | boolean;
+  selectable?: 'true' | 'false' | 'single' | 'multiple' | boolean;
   editable?: 'true' | 'false' | boolean;
   exportable?: 'true' | 'false' | boolean;
   'column-filters'?: 'true' | 'false' | boolean;
@@ -50,6 +50,13 @@ const BaseElement: typeof HTMLElement =
 function parseBoolAttr(val: string | null): boolean | undefined {
   if (val === null) return undefined;
   return val !== 'false';
+}
+
+function parseSelectableAttr(val: string | null): boolean | 'single' | 'multiple' | undefined {
+  if (val === null) return undefined;
+  const trimmed = val.trim();
+  if (trimmed === 'single' || trimmed === 'multiple') return trimmed;
+  return trimmed !== 'false';
 }
 
 function parseJsonOptions(raw: string): Partial<TableOptions> {
@@ -239,7 +246,7 @@ export class PallattuTableElement extends BaseElement {
     const densityAttr = this.readAttr('density');
     const dirAttr = this.readAttr('dir');
     const searchableAttr = parseBoolAttr(this.readAttr('searchable'));
-    const selectableAttr = parseBoolAttr(this.readAttr('selectable'));
+    const selectableAttr = parseSelectableAttr(this.readAttr('selectable'));
     const editableAttr = parseBoolAttr(this.readAttr('editable'));
     const exportableAttr = parseBoolAttr(this.readAttr('exportable'));
     const columnFiltersAttr = parseBoolAttr(this.readAttr('column-filters'));

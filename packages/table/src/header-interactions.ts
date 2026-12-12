@@ -75,14 +75,16 @@ export function openColumnHeaderMenu(
       items.push({ id: 'sort-clear', text: messages.clearSort, action: () => params.onSort(null) });
     }
   }
-  if (params.currentPin !== 'left') {
-    items.push({ id: 'pin-left', text: messages.pinColumnLeft, action: () => params.onPin('left') });
-  }
-  if (params.currentPin !== 'right') {
-    items.push({ id: 'pin-right', text: messages.pinColumnRight, action: () => params.onPin('right') });
-  }
-  if (params.currentPin) {
-    items.push({ id: 'pin-none', text: messages.unpinColumn, action: () => params.onPin(false) });
+  if (!column.lockPinned) {
+    if (params.currentPin !== 'left') {
+      items.push({ id: 'pin-left', text: messages.pinColumnLeft, action: () => params.onPin('left') });
+    }
+    if (params.currentPin !== 'right') {
+      items.push({ id: 'pin-right', text: messages.pinColumnRight, action: () => params.onPin('right') });
+    }
+    if (params.currentPin) {
+      items.push({ id: 'pin-none', text: messages.unpinColumn, action: () => params.onPin(false) });
+    }
   }
   items.push({ id: 'autosize-col', text: messages.autoSizeColumn, action: params.onAutoSizeColumn });
   items.push({ id: 'fit-all', text: messages.fitToContent, action: params.onFitAllColumns });
@@ -97,7 +99,7 @@ export function openColumnHeaderMenu(
   items.push({
     id: 'hide-col',
     text: messages.hideColumn,
-    disabled: !params.canHide,
+    disabled: !params.canHide || Boolean(column.lockVisible),
     action: params.onHideColumn,
   });
 

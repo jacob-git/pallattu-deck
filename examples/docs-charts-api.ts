@@ -6,17 +6,31 @@ export const CHARTS_API_PAGES: DocPage[] = [
     title: 'Charts API (@pallattu/charts)',
     category: 'API Reference',
     summary:
-      '23 native SVG chart families with interactive zoom/pan, range navigator, brush selection, downsampling, annotations, and self-contained SVG/PNG export.',
+      '33 native SVG chart families with interactive zoom/pan, range navigator, brush selection, downsampling, annotations, and self-contained SVG/PNG export.',
     keywords: [
       'charts',
       'svg',
       'PallattuChart',
+      'PallattuChartCore',
+      'createDonutChart',
+      'registerChartRenderers',
+      'subpath',
+      'tree-shaking',
       'ChartOptions',
       'ChartType',
       'web component',
       'pallattu-chart',
       'bar',
+      'stackedBar',
+      'normalizedStackedBar',
+      'horizontalBar',
+      'horizontalStackedBar',
+      'horizontalNormalizedStackedBar',
+      'divergingBar',
       'line',
+      'curve',
+      'smooth',
+      'step',
       'area',
       'stackedArea',
       'normalizedStackedArea',
@@ -33,6 +47,12 @@ export const CHARTS_API_PAGES: DocPage[] = [
       'treemap',
       'bullet',
       'gantt',
+      'gauge',
+      'radar',
+      'dumbbell',
+      'calendarHeatmap',
+      'candlestick',
+      'sunburst',
       'kpi',
     ],
     sections: [
@@ -108,7 +128,7 @@ export function RevenueChart({ data }: { data: Record<string, unknown>[] }) {
       },
       {
         id: 'chart-types',
-        heading: 'Supported Chart Types (23 Families)',
+        heading: 'Supported Chart Types (33 Families)',
         table: {
           headers: ['ChartType', 'Required Fields', 'Where Demonstrated'],
           rows: [
@@ -116,6 +136,9 @@ export function RevenueChart({ data }: { data: Record<string, unknown>[] }) {
             ['stackedBar', 'xField, series[]', '[Stacked Bar](#example/standalone-stacked)'],
             ['normalizedStackedBar', 'xField, series[] (supports +/-)', '[Normalized Stack (+/-)](#example/standalone-normalized)'],
             ['horizontalBar', 'xField, yField', '[Horizontal Bar](#example/standalone-horizontal)'],
+            ['horizontalStackedBar', 'xField, series[]', '[Horizontal Stacked](#example/standalone-horizontal-stacked) & Studio'],
+            ['horizontalNormalizedStackedBar', 'xField, series[] (100% normalized)', '[Horizontal Stacked](#example/standalone-horizontal-stacked) & Studio'],
+            ['divergingBar', 'xField, series[], optional divergingBar', '[Diverging Bar](#example/standalone-diverging-bar) & Studio'],
             ['line', 'xField, yField or series[]', '[Line 10K Downsampling](#example/standalone-dense)'],
             ['area', 'xField, yField or series[]', '[Area Chart](#example/standalone-area)'],
             ['stackedArea', 'xField, series[]', '[Stacked Area](#example/standalone-stacked-area) & Studio'],
@@ -135,6 +158,12 @@ export function RevenueChart({ data }: { data: Record<string, unknown>[] }) {
             ['gantt', 'xField, gantt.startField, gantt.endField, optional progressField/groupField/milestoneField', '[Gantt Timeline](#example/standalone-gantt) & Studio'],
             ['sankey', 'sankey.sourceField, sankey.targetField, sankey.valueField', '[Sankey Flow](#example/standalone-sankey) & Studio'],
             ['geoMap', 'geoMap (choropleth regionField/valueField or points latField/lonField)', '[Geographic Map](#example/standalone-geo-map) & Studio'],
+            ['gauge', 'yField or gauge.value, optional target, min/max, startAngle/endAngle, bands', '[Gauge Chart](#example/standalone-gauge) & Studio'],
+            ['radar', 'xField (spoke axis), series[]', '[Radar Chart](#example/standalone-radar) & Studio'],
+            ['dumbbell', 'xField, dumbbell.startField/endField (or 2 series)', '[Dumbbell & Range Bar](#example/standalone-dumbbell) & Studio'],
+            ['calendarHeatmap', 'calendarHeatmap.dateField/valueField (or xField, yField)', '[Calendar Heatmap](#example/standalone-calendar-heatmap) & Studio'],
+            ['candlestick', 'xField, candlestick (openField, highField, lowField, closeField)', '[Candlestick & OHLC](#example/standalone-candlestick) & Studio'],
+            ['sunburst', 'sunburst.hierarchyFields, sizeField', '[Sunburst Hierarchy](#example/standalone-sunburst) & Studio'],
             ['kpi', 'yField, kpiLabel, kpiSubtext', '[KPI Card](#example/standalone-kpi) & Studio'],
           ],
         },
@@ -143,7 +172,7 @@ export function RevenueChart({ data }: { data: Record<string, unknown>[] }) {
         id: 'chart-core-options',
         heading: 'Core ChartOptions & Lifecycle Methods',
         apiRows: [
-          { name: 'type', type: 'ChartType', description: 'One of the 24 built-in native SVG chart families.' },
+          { name: 'type', type: 'ChartType', description: 'One of the 33 built-in native SVG chart families.' },
           { name: 'data', type: 'ChartDatum[]', description: 'Array of record objects to plot.' },
           { name: 'caption', type: 'string', description: 'Accessible SVG title/description text alternative for screen readers.' },
           { name: 'showLegend / showGrid / showTrendline', type: 'boolean', description: 'Toggles interactive series legend, background gridlines, and linear regression trendline.' },
@@ -151,6 +180,56 @@ export function RevenueChart({ data }: { data: Record<string, unknown>[] }) {
           { name: 'kpiLabel / kpiSubtext', type: 'string', description: 'Headline label and supporting delta/subtext when type is kpi.' },
           { name: 'update(nextOptions)', type: 'void', description: 'Re-renders the chart in place with new data, chart type, axes, or theme.' },
           { name: 'resize() / destroy()', type: 'void', description: 'Forces layout reflow or disconnects ResizeObserver and removes SVG listeners.' },
+        ],
+      },
+      {
+        id: 'charts-modular-subpaths',
+        heading: 'Modular Per-Chart Imports (PallattuChartCore & Subpaths)',
+        paragraphs: [
+          'Import only the chart family you need from @pallattu/charts/<family> instead of bundling all 33 renderers. For example, importing @pallattu/charts/pie bundles 85.85 kB raw / 24.54 kB gzip ESM across shared core chunks compared with 430.11 kB raw / 114.05 kB gzip for the full @pallattu/charts bundle, with zero bytes from unrelated renderers or geographic presets.',
+          'Root @pallattu/charts (PallattuChart) continues to preload all 33 chart families, <canvas> mode, and facets for full backwards compatibility.',
+        ],
+        codeTabs: [
+          {
+            label: 'Single Chart (@pallattu/charts/pie)',
+            language: 'ts',
+            content: `import { createDonutChart } from '@pallattu/charts/pie';
+
+const donut = createDonutChart(document.getElementById('donut')!, {
+  xField: 'segment',
+  yField: 'revenue',
+  valueFormat: 'currency',
+  data: [
+    { segment: 'Enterprise', revenue: 420000 },
+    { segment: 'Mid-Market', revenue: 260000 },
+  ],
+});`,
+          },
+          {
+            label: 'Core + Selected Renderers',
+            language: 'ts',
+            content: `import { PallattuChartCore, registerChartRenderers } from '@pallattu/charts/core';
+import { pieChartRenderers } from '@pallattu/charts/pie';
+import { gaugeChartRenderers } from '@pallattu/charts/gauge';
+
+// Option A: Per-instance renderers (tree-shakeable, zero global state)
+const chart = new PallattuChartCore(
+  document.getElementById('gauge')!,
+  { type: 'gauge', gauge: { value: 84, max: 100, target: 80 }, data: [] },
+  { renderers: [...pieChartRenderers, ...gaugeChartRenderers] }
+);
+
+// Option B: Register once globally for shared PallattuChartCore instances
+registerChartRenderers([...pieChartRenderers, ...gaugeChartRenderers]);`,
+          },
+        ],
+        apiRows: [
+          { name: 'PallattuChartCore / createChart', type: '@pallattu/charts/core', description: 'Modular chart controller accepting config?: { renderers, interceptors }. Renders an inline status fallback if an unregistered type is requested.' },
+          { name: 'registerChartRenderers / registerChartInterceptor', type: '@pallattu/charts/core', description: 'Registers ChartRendererEntry arrays or optional interceptors (facets, canvas) globally. Use isChartTypeRegistered() and getRegisteredChartTypes() to inspect.' },
+          { name: '@pallattu/charts/pie, /kpi, /cartesian, /horizontal-bar, /scatter, /analytical', type: 'family subpaths', description: 'Core chart families plus typed helpers (createPieChart, createDonutChart, createKpiCard, createBarChart, createLineChart, createAreaChart, createComboChart, createHorizontalBarChart, createDivergingBarChart, createScatterChart, createHistogramChart, createBubbleChart, createHeatmapChart, createWaterfallChart, createBoxPlotChart).' },
+          { name: '@pallattu/charts/funnel, /treemap, /bullet, /gantt, /sankey, /geo', type: 'specialized subpaths', description: 'Specialized and spatial families plus pure layout helpers (computeFunnelStages, computeTreemapLayout, computeBulletLayout, computeGanttLayout, computeSankeyLayout, computeGeoMapLayout).' },
+          { name: '@pallattu/charts/gauge, /radar, /dumbbell, /calendar, /candlestick, /sunburst', type: 'extended subpaths', description: 'Extended analytical families plus typed factories and pure geometry/stats functions.' },
+          { name: '@pallattu/charts/facets, /canvas, /geo-presets', type: 'capability subpaths', description: 'Opt-in facetsChartInterceptor, canvasPlotInterceptor + spatial math, and standalone US States / World Countries polygons.' },
         ],
       },
     ],
@@ -304,6 +383,8 @@ export function RevenueChart({ data }: { data: Record<string, unknown>[] }) {
           { name: 'series[].yAxis', type: "'left' | 'right'", description: 'Binds a series to the primary yAxis or secondary y2Axis.' },
           { name: 'series[].connectNulls', type: 'boolean', description: 'Connects line/area segments across null or missing points instead of breaking the path.' },
           { name: 'series[].lineStyle / strokeDasharray', type: "'solid' | 'dashed' | 'dotted' / string", description: 'Preset stroke style or custom SVG stroke-dasharray reflected in both plot lines and legends.' },
+          { name: 'curve / series[].curve', type: "'linear' | 'smooth' | 'stepBefore' | 'stepAfter' | 'step'", description: 'Line and area interpolation mode (monotone cubic smooth or step variants across SVG, stacked area, facets, incremental, and canvas renderers).' },
+          { name: 'divergingBar', type: 'ChartDivergingBarOptions', description: 'Left/right series splits (leftSeries, rightSeries), symmetricAxis, showCenterAxis, showValueLabels, and formatLeftAbsolute for diverging/tornado bars.' },
           { name: 'series[].strokeWidth / opacity / areaOpacity', type: 'number', description: 'Per-series line stroke width, mark opacity, and area fill opacity (0 to 1).' },
           { name: 'series[].marker', type: "SeriesMarkerShape | SeriesMarkerConfig", description: 'Marker shape (circle, square, diamond, triangle, cross, none), size, visibility, and hollow fill.' },
           { name: 'series[].interval', type: 'SeriesIntervalConfig', description: 'Per-row uncertainty bounds ({ lowerField, upperField, style?: "band" | "errorBar" | "both", color?, opacity?, strokeWidth?, capWidth?, connectNulls?, label? }).' },
@@ -319,6 +400,12 @@ export function RevenueChart({ data }: { data: Record<string, unknown>[] }) {
           { name: 'gantt', type: 'ChartGanttOptions', description: 'Read-only Gantt timeline options (startField, endField, progressField, groupField, milestoneField, todayLine, showProgress, showDurationLabels). For interactive drag/resize scheduling, use @pallattu/schedule.' },
           { name: 'sankey', type: 'ChartSankeyOptions', description: 'Source, target, and flow weight fields (sourceField, targetField, valueField), nodeWidth, nodePadding, linkOpacity, showValues, and cycle-breaking Sankey layout.' },
           { name: 'geoMap', type: 'ChartGeoMapOptions', description: 'Choropleth region polygons (world, world-countries, us-regions, us-states, custom) or coordinate point markers (latField, lonField, projection, colorScale, interactiveZoom, zoomOnSelect, zoomToRegion, showDiagnostics).' },
+          { name: 'gauge', type: 'ChartGaugeOptions', description: 'Radial arc/semi-circle gauge value, target marker, min/max bounds, startAngle/endAngle sweep, threshold bands, needle toggle, and band legend.' },
+          { name: 'radar', type: 'ChartRadarOptions', description: 'Multi-axis radar/spider gridShape (polygon or circle), concentric levels, min/max bounds, fillOpacity, showMarkers, and showLevelLabels.' },
+          { name: 'dumbbell', type: 'ChartDumbbellOptions', description: 'Paired dumbbell or rangeBar comparison (startField, endField, startLabel, endLabel, colorByDirection, showDeltaLabels, sortBy).' },
+          { name: 'calendarHeatmap', type: 'ChartCalendarHeatmapOptions', description: 'UTC calendar grid heatmap (dateField, valueField, weekStart 0|1, colorScale, colorDomain, weekday/month labels, and legend).' },
+          { name: 'candlestick', type: 'ChartCandlestickOptions', description: 'Financial/range OHLC candlestick or bar chart (openField, highField, lowField, closeField, variant, upColor, downColor, hollowUp).' },
+          { name: 'sunburst', type: 'ChartSunburstOptions', description: 'Radial hierarchy partition rings (hierarchyFields, sizeField, innerRadiusRatio, padAngle, ringPadding, showLabels, showCenterTotal).' },
         ],
       },
       {
@@ -335,6 +422,14 @@ export function RevenueChart({ data }: { data: Record<string, unknown>[] }) {
           { name: 'computeGanttLayout(data, xField, options, palette)', type: 'GanttLayoutSummary', description: 'Computes normalized Gantt bar timestamps, durations, clamped progress values, milestone counts, group legend items, UTC ticks, and optional todayLine coordinates.' },
           { name: 'computeSankeyLayout(data, options, width, height)', type: 'SankeyLayoutResult', description: 'Aggregates weighted flows, breaks cycles safely, assigns topological stages, minimizes crossings, and computes proportional Bezier ribbon paths.' },
           { name: 'computeGeoMapLayout(data, options, width, height) / projectGeoCoord / BUILTIN_US_STATES / BUILTIN_WORLD_COUNTRIES', type: 'GeoMapLayoutResult / [number, number] / GeoMapRegionFeature[]', description: 'Projects world/world-countries/us-regions/us-states/custom polygons and lat/lon points with equirectangular or mercator projection, pan/zoom helpers (computeGeoZoomForRegion, zoomGeoAroundPoint, panGeoZoomState), and unmatched-key / missing-coordinate counts. Presets are also available independently via @pallattu/charts/geo-presets.' },
+          { name: 'computeHorizontalBarLayout(data, series, xField, mode, divergingOpts?)', type: 'HorizontalBarLayoutResult', description: 'Computes grouped, stacked, 100% normalized, and diverging horizontal bar segments and axis bounds.' },
+          { name: 'buildCurveLinePath / buildCurveAreaPath / buildCurveBandPath', type: 'string', description: 'Generates linear, Fritsch-Carlson monotone cubic smooth, and step SVG path strings for line, area, and stacked area charts.' },
+          { name: 'computeGaugeLayout(data, options, palette)', type: 'GaugeLayoutSummary', description: 'Resolves gauge value, target, normalized percentage, arc angles, threshold bands, and active band color.' },
+          { name: 'computeRadarLayout(data, series, xField, width, height, options, colorMap, palette)', type: 'RadarLayoutResult', description: 'Computes radial spoke geometry, concentric grid rings, and series polygon vertices for radar charts.' },
+          { name: 'computeDumbbellLayout(data, options, series, palette)', type: 'DumbbellLayoutResult', description: 'Computes paired start/end comparison rows, deltas, direction tags, sorting, and shared axis bounds.' },
+          { name: 'computeCalendarHeatmapLayout(data, options) / parseCalendarDateKey', type: 'CalendarHeatmapLayoutResult', description: 'Buckets UTC dates, aligns Sunday/Monday week columns, generates month headers, and interpolates cell colors.' },
+          { name: 'computeCandlestickLayout(data, options)', type: 'CandlestickLayoutResult', description: 'Normalizes OHLC ranges, computes body/wick bounds, signed changes, and rising/falling counts.' },
+          { name: 'computeSunburstLayout(data, options, width, height, palette)', type: 'SunburstLayoutResult', description: 'Reconciles multi-level hierarchy totals and computes concentric annular arc paths, shares, and label positions.' },
         ],
       },
     ],

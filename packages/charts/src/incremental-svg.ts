@@ -1,3 +1,8 @@
+import {
+  buildCurveAreaPath,
+  buildCurveLinePath,
+  type CurvePoint,
+} from './curves.js';
 import { sliceDataByViewport } from './exploration.js';
 import {
   computeLinearScale,
@@ -17,16 +22,19 @@ import type {
   ChartSeries,
   ChartViewport,
   ReferenceLineSpec,
+  SeriesCurveType,
   SeriesMarkerShape,
 } from './types.js';
 
 export interface IncrementalSeriesNode {
   series: ChartSeries;
   isArea: boolean;
+  curve: SeriesCurveType;
   axisSide: 'left' | 'right';
   axisScale: LinearScale;
   axisZeroY: number;
   polyline: SVGPolylineElement | null;
+  linePath: SVGPathElement | null;
   areaPath: SVGPathElement | null;
   lastMarkerEl: SVGElement | null;
   lastMarkerShape: SeriesMarkerShape;
@@ -229,7 +237,8 @@ export function createCartesianIncrementalHandle(
       for (let sIdx = 0; sIdx < seriesNodes.length; sIdx++) {
         const node = seriesNodes[sIdx]!;
         const pts: string[] = new Array(nextVisible.length);
-        const pathParts: string[] = node.isArea ? new Array(nextVisible.length) : [];
+        const curvePts: CurvePoint[] =
+          node.isArea || node.linePath !== null ? new Array(nextVisible.length) : [];
         let lastX = 0;
         let lastY = 0;
         let lastVal = 0;
@@ -239,8 +248,8 @@ export function createCartesianIncrementalHandle(
           const x = xs[i]!;
           const y = node.axisScale.map(val, plotH, 0);
           pts[i] = `${x},${y}`;
-          if (node.isArea) {
-            pathParts[i] = `${x} ${y}`;
+          if (curvePts.length > 0) {
+            curvePts[i] = { x, y };
           }
           if (i === nextVisible.length - 1) {
             lastX = x;
@@ -252,10 +261,11 @@ export function createCartesianIncrementalHandle(
         if (node.polyline) {
           node.polyline.setAttribute('points', pts.join(' '));
         }
+        if (node.linePath) {
+          node.linePath.setAttribute('d', buildCurveLinePath(curvePts, node.curve));
+        }
         if (node.areaPath && node.isArea && nextVisible.length > 1) {
-          const firstX = xs[0]!;
-          const d = `M ${firstX} ${node.axisZeroY} L ${pathParts.join(' L ')} L ${lastX} ${node.axisZeroY} Z`;
-          node.areaPath.setAttribute('d', d);
+          node.areaPath.setAttribute('d', buildCurveAreaPath(curvePts, node.axisZeroY, node.curve));
         }
         if (node.lastMarkerEl && isLatestOnly) {
           if (node.lastMarkerHitOnly || node.lastMarkerShape === 'circle' || node.lastMarkerShape === 'none') {

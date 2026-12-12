@@ -1,3 +1,4 @@
+import { buildColumnGroupConfigMap } from './column-groups.js';
 import { computeTableSelectionSummary } from './cell-range.js';
 import { renderDetailTablePanel } from './detail-table.js';
 import { buildAndSyncTableControlsBar, syncTablePivotPanelUi, type TableControlsBarDeps } from './table-controls-bar.js';
@@ -18,12 +19,14 @@ import {
   getTableLayoutPins,
   getTableOverscan,
   getTableRowHeight,
+  getTableRowSelectionMode,
   getTableSelectColWidth,
   getTableShowRowDragHandle,
   getTableTotalMatchingRows,
   getTableTotalWidth,
   getTableVisibleColumns,
   isTablePivotActive,
+  isTableRowSelectable,
   runTableCellCleanups,
   type TableCoordinatorHooks,
   type TableRuntime,
@@ -180,6 +183,23 @@ export function openTableFilterPopover(
   anchorEl: HTMLElement
 ): void {
   closeTablePopups(rt);
+  const remoteDistinct = rt.options.remoteRowSource?.getDistinctValues;
+  const loadDistinctValues = remoteDistinct
+    ? (filterSearch: string, signal: AbortSignal) => {
+        const columnFilters: Record<string, import('./types.js').TableColumnFilter> = {};
+        for (const [k, v] of rt.columnFilterValues.entries()) {
+          if (k !== colKey) columnFilters[k] = v;
+        }
+        return remoteDistinct({
+          columnKey: colKey,
+          searchQuery: rt.searchQuery,
+          columnFilters,
+          filterExpression: structuredClone(rt.filterExpression),
+          filterSearch,
+          signal,
+        });
+      }
+    : undefined;
   rt.filterPopoverClose = openTableFilterPopoverForColumn(colKey, anchorEl, {
     columns: rt.columns,
     rows: rt.options.rows,
@@ -187,6 +207,7 @@ export function openTableFilterPopover(
     currentFilter: rt.columnFilterValues.get(colKey),
     messages: rt.messages,
     locale: rt.options.locale,
+    loadDistinctValues,
     onApply: (filter) => hooks.setColumnFilter(colKey, filter),
     onClosed: () => { rt.filterPopoverClose = null; },
   });
@@ -271,12 +292,16 @@ export function renderTableHeaderUi(rt: TableRuntime, hooks: TableCoordinatorHoo
     totalMatchingRows: getTableTotalMatchingRows(rt),
     selectedRowKeys: rt.selectedRowKeys,
     selectionMode: rt.selectionMode,
+    rowSelectionMode: getTableRowSelectionMode(rt.options),
+    isRowSelectable: rt.options.isRowSelectable ? (row, idx) => isTableRowSelectable(rt, row, idx) : undefined,
     excludedRowKeys: rt.excludedRowKeys,
     sorts: rt.sorts,
     columnFilterValues: rt.columnFilterValues,
     pivotActive: isTablePivotActive(rt),
     hasRemoteModel: Boolean(rt.remoteModel),
     groupBy: rt.groupBy,
+    collapsedColumnGroups: rt.collapsedColumnGroups,
+    columnGroupConfigs: buildColumnGroupConfigMap(rt.options.columnGroups),
     getColumnWidth: (col) => getTableColumnWidth(rt, col),
     getDisplayRowKey: (row, idx) => getTableDisplayRowKey(rt, row, idx),
     registerCleanup: (fn) => rt.activeCellCleanups.push(fn),
@@ -284,6 +309,7 @@ export function renderTableHeaderUi(rt: TableRuntime, hooks: TableCoordinatorHoo
     onAutoSizeColumn: hooks.fitColumnToContent,
     onMoveColumn: hooks.moveColumn,
     onSetGroupBy: hooks.setGroupBy,
+    onToggleColumnGroup: hooks.toggleColumnGroup,
     onOpenHeaderMenu: hooks.openHeaderMenu,
     onOpenFilterPopover: hooks.openFilterPopover,
     onSelectAllMatching: hooks.selectAllMatching,
@@ -345,12 +371,17 @@ export function renderTableVisibleRowsUi(rt: TableRuntime, hooks: TableCoordinat
     columnMaxValues: rt.columnMaxValues,
     selectedRowKeys: rt.selectedRowKeys,
     isRowSelected: hooks.isRowSelected,
+    rowSelectionMode: getTableRowSelectionMode(rt.options),
+    isRowSelectable: rt.options.isRowSelectable ? (row, idx) => isTableRowSelectable(rt, row, idx) : undefined,
     focusedDisplayIndex: rt.focusedDisplayIndex,
     activeCell: rt.activeCell,
+    cellRanges: rt.cellRanges,
     editingCell: rt.editingCell,
     editingInitialChar: rt.editingInitialChar,
     rowEditSession: rt.rowEditSession,
     selectedCellKeys,
+    fillPreviewCellKeys: rt.fillPreviewCellKeys,
+    shouldSuppressCellClick: rt.shouldSuppressCellClick,
     findMatches: rt.findMatches,
     findIndex: rt.findIndex,
     draftChanges: rt.draftChanges,
@@ -383,6 +414,7 @@ export function renderTableVisibleRowsUi(rt: TableRuntime, hooks: TableCoordinat
       : undefined,
     onToggleGroup: hooks.toggleGroup,
     onToggleRowSelect: hooks.toggleRowSelectionByKey,
+    onToggleGroupSelect: hooks.toggleGroupSelection,
     onMoveRowTo: hooks.moveRowTo,
     onCommitRowEdit: hooks.commitRowEdit,
     onCancelRowEdit: hooks.cancelRowEdit,
@@ -406,6 +438,7 @@ export function renderTableVisibleRowsUi(rt: TableRuntime, hooks: TableCoordinat
     cancelCellEdit: hooks.cancelCellEdit,
     fillRight: hooks.fillRight,
     fillDown: hooks.fillDown,
+    fillRange: hooks.fillRange,
     openContextMenu: hooks.openContextMenu,
     findDataRowByKey: (rowKey) => findTableDataRowByKey(rt, rowKey),
     findAdjacentEditableCell: (rowKey, columnKey, move) =>

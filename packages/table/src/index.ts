@@ -1,4 +1,11 @@
 export { mountTableAnalysisControls, type TableNamedView, type TableViewStore } from './analysis-controls.js';
+export { computeFlexColumnWidths, fitViewportWidths } from './column-sizing.js';
+export {
+  buildHeaderGroupTiers,
+  normalizeColumnGroupPath,
+  type HeaderGroupSpan,
+} from './column-groups.js';
+export { computeFillSeriesValues } from './fill-series.js';
 export {
   contrastTextForHex,
   evaluateCellConditionalFormat,
@@ -85,6 +92,7 @@ export type {
   TableCellValidator,
   TableColumn,
   TableColumnFilter,
+  TableColumnGroupConfig,
   TableConditionalColorScaleRule,
   TableConditionalFormatRule,
   TableConditionalFormatStyle,
@@ -117,11 +125,14 @@ export type {
   TableRangeData,
   TableRemoteBlockRequest,
   TableRemoteBlockResult,
+  TableRemoteDistinctValueItem,
+  TableRemoteDistinctValuesRequest,
   TableRemoteGroupRow,
   TableRemoteMeasureSpec,
   TableRemotePivotMetadata,
   TableRemoteRowSource,
   TableRow,
+  TableRowSelectionMode,
   TableRowTransaction,
   TableSelectionDescriptor,
   TableSelectionMode,

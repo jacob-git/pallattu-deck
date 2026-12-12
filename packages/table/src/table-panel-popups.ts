@@ -14,6 +14,7 @@ import type {
   TableOptions,
   TablePinPosition,
   TablePivotConfig,
+  TableRemoteDistinctValueItem,
   TableRow,
   TableSelectionSummary,
   TableSideBarPanelId,
@@ -209,6 +210,10 @@ export function openTableFilterPopoverForColumn(
     currentFilter: TableColumnFilter | undefined;
     messages: ResolvedTableMessages;
     locale: string | undefined;
+    loadDistinctValues?: (
+      filterSearch: string,
+      signal: AbortSignal
+    ) => Promise<Array<TableRemoteDistinctValueItem | string | number | boolean | null>>;
     onApply: (filter: TableColumnFilter | null) => void;
     onClosed: () => void;
   }
@@ -221,6 +226,7 @@ export function openTableFilterPopoverForColumn(
     currentFilter: deps.currentFilter,
     messages: deps.messages,
     locale: deps.locale,
+    loadDistinctValues: deps.loadDistinctValues,
     onApply: deps.onApply,
     onClosed: deps.onClosed,
   });

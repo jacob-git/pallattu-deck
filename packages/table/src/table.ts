@@ -1,6 +1,7 @@
 import { AsyncTransactionBatcher } from './async-transactions.js';
 import { EditHistoryStack } from './edit-engine.js';
 import { resolveTableMessages, type ResolvedTableMessages } from './messages.js';
+import { attachCellRangeDrag } from './pointer-range.js';
 import { normalizePivotConfig } from './pivot-panel.js';
 import { RemoteRowModel } from './remote-row-model.js';
 import { createTableDomScaffold } from './table-dom-scaffold.js';
@@ -39,6 +40,7 @@ import {
   applyTableThemeAndDensity,
   createTableRuntimeState,
   isTablePivotActive,
+  recomputeTableFlexWidths,
   runTableCellCleanups,
   type TableCoordinatorHooks,
   type TableRuntime,
@@ -50,6 +52,7 @@ import {
   copyTableSelectionToTsv,
   emitTableSelectionChange,
   fillTableDown,
+  fillTableRange,
   fillTableRight,
   getTableSelectedCellRange,
   getTableSelectedCount,
@@ -67,6 +70,7 @@ import {
   setTableFindQuery,
   setTableSelectedRowKeys,
   stepTableFind,
+  toggleTableGroupSelection,
   toggleTableRowSelectionByKey,
   updateTableFindStatus,
   updateTableSelectionSummary,
@@ -87,6 +91,7 @@ import {
   resolveTableColumnsState,
   setTableCalculatedColumns,
   setTableColumnFilter,
+  setTableColumnGroupCollapsed,
   setTableColumnOrder,
   setTableColumnPin,
   setTableColumnVisibility,
@@ -100,6 +105,7 @@ import {
   setTablePivotConfig,
   setTableSearchQuery,
   setTableSorts,
+  toggleTableColumnGroup,
   updateTableRowActionButtons,
 } from './table-state-columns-coordinator.js';
 import { mergeColumnOrderKeys } from './table-state-helpers.js';
@@ -117,8 +123,10 @@ import {
   syncTablePivotPanel,
 } from './table-ui-wiring-coordinator.js';
 import {
+  collapseAllTableGroups,
   ensureTableColumnVisible,
   ensureTableRowVisible,
+  expandAllTableGroups,
   focusTableDisplayIndex,
   getTableExportContext,
   getTableRemoteQueryParams,
@@ -129,6 +137,9 @@ import {
   recomputeTableRows,
   renderTablePaginationUi,
   renderTableTotalsRowUi,
+  scrollTableToColumn,
+  scrollTableToRow,
+  setTableGroupExpanded,
   syncTableFocusedIndexFromKey,
   syncTableRemoteView,
   toggleTableGroup,
@@ -197,6 +208,31 @@ export class PallattuTable {
     this.rt.dom.scrollerEl.addEventListener('keydown', this.handleKeyDown);
     this.rt.dom.scrollerEl.addEventListener('paste', this.handlePaste);
 
+    const dragHandle = attachCellRangeDrag({
+      viewportEl: this.rt.dom.viewportEl,
+      scrollerEl: this.rt.dom.scrollerEl,
+      headerWrapEl: this.rt.dom.headerWrapEl,
+      isEditing: () => Boolean(this.rt.editingCell || this.rt.rowEditSession),
+      onDragRange: (start, current, additive) => {
+        if (additive) {
+          if (start.rowKey === current.rowKey && start.columnKey === current.columnKey) {
+            this.addCellRange(start, current);
+          } else {
+            const existing = this.rt.cellRanges;
+            if (existing.length > 0) {
+              this.setCellRanges([...existing.slice(0, -1), { start, end: current }]);
+            } else {
+              this.addCellRange(start, current);
+            }
+          }
+        } else {
+          this.setCellRange(start, current);
+        }
+      },
+    });
+    this.rt.shouldSuppressCellClick = dragHandle.shouldSuppressClick;
+    this.rt.dragControllerCleanup = dragHandle.destroy;
+
     if (typeof ResizeObserver !== 'undefined') {
       this.resizeObserver = new ResizeObserver(() => {
         const w = this.rt.dom.scrollerEl.clientWidth;
@@ -205,7 +241,11 @@ export class PallattuTable {
         const widthChanged = w !== this.rt.lastObservedWidth;
         this.rt.lastObservedWidth = w;
         this.rt.lastObservedHeight = h;
-        if (widthChanged) this.hooks.renderHeader();
+        if (widthChanged) {
+          recomputeTableFlexWidths(this.rt);
+          this.hooks.renderHeader();
+          this.hooks.renderTotalsRow();
+        }
         this.hooks.renderVisibleRows();
       });
       this.resizeObserver.observe(this.rt.dom.scrollerEl);
@@ -308,6 +348,7 @@ export class PallattuTable {
       pasteTsv: (t) => this.pasteTsv(t),
       fillDown: () => this.fillDown(),
       fillRight: () => this.fillRight(),
+      fillRange: (src, tgt) => fillTableRange(this.rt, this.hooks, src, tgt),
       stageDraftChange: (rk, ck, val) => stageTableDraftChange(this.rt, this.hooks, rk, ck, val),
       saveDrafts: () => this.saveDrafts(),
       discardDrafts: () => this.discardDrafts(),
@@ -322,8 +363,13 @@ export class PallattuTable {
       ensureRowVisible: (i) => ensureTableRowVisible(this.rt, i),
       ensureColumnVisible: (k, cols) => ensureTableColumnVisible(this.rt, k, cols),
       toggleGroup: (gk) => toggleTableGroup(this.rt, this.hooks, gk),
+      toggleColumnGroup: (gid) => this.toggleColumnGroup(gid),
+      expandAllGroups: () => this.expandAllGroups(),
+      collapseAllGroups: () => this.collapseAllGroups(),
+      setGroupExpanded: (gk, exp) => this.setGroupExpanded(gk, exp),
       toggleRowDetail: (rk) => this.toggleRowDetail(rk),
-      toggleRowSelectionByKey: (rk, chk) => toggleTableRowSelectionByKey(this.rt, this.hooks, rk, chk),
+      toggleRowSelectionByKey: (rk, chk, shift) => toggleTableRowSelectionByKey(this.rt, this.hooks, rk, chk, shift),
+      toggleGroupSelection: (rows, chk) => toggleTableGroupSelection(this.rt, this.hooks, rows, chk),
       moveFocusedRow: (dir) => moveTableFocusedRow(this.rt, this.hooks, dir),
       moveRowTo: (s, t) => this.moveRowTo(s, t),
       openFilterPopover: (ck, el) => openTableFilterPopover(this.rt, this.hooks, ck, el),
@@ -471,6 +517,17 @@ export class PallattuTable {
   moveRowTo(sourceRowKey: string, targetRowKey: string): boolean { return moveTableRowTo(this.rt, this.hooks, sourceRowKey, targetRowKey); }
   setColumnVisibility(key: string, visible: boolean): void { setTableColumnVisibility(this.rt, this.hooks, key, visible); }
   setColumnPin(key: string, pin: TablePinPosition): void { setTableColumnPin(this.rt, this.hooks, key, pin); }
+  toggleColumnGroup(groupId: string): boolean { return toggleTableColumnGroup(this.rt, this.hooks, groupId); }
+  setColumnGroupCollapsed(groupId: string, collapsed: boolean): void { setTableColumnGroupCollapsed(this.rt, this.hooks, groupId, collapsed); }
+  scrollToRow(rowKey: string, align: 'auto' | 'top' | 'center' | 'bottom' = 'auto'): boolean {
+    return scrollTableToRow(this.rt, this.hooks, rowKey, align);
+  }
+  scrollToColumn(columnKey: string): boolean {
+    return scrollTableToColumn(this.rt, this.hooks, columnKey);
+  }
+  expandAllGroups(): void { expandAllTableGroups(this.rt, this.hooks); }
+  collapseAllGroups(): void { collapseAllTableGroups(this.rt, this.hooks); }
+  setGroupExpanded(groupKey: string, expanded: boolean): void { setTableGroupExpanded(this.rt, this.hooks, groupKey, expanded); }
 
   setSelectedRowKeys(keys: string[]): void { setTableSelectedRowKeys(this.rt, this.hooks, keys); }
   getSelectedRowKeys(): string[] { return [...this.rt.selectedRowKeys]; }
@@ -524,6 +581,8 @@ export class PallattuTable {
     runTableCellCleanups(this.rt);
     this.resizeObserver?.disconnect();
     this.resizeObserver = null;
+    this.rt.dragControllerCleanup?.();
+    this.rt.dragControllerCleanup = null;
     this.rt.dom.scrollerEl.removeEventListener('scroll', this.handleScroll);
     this.rt.dom.scrollerEl.removeEventListener('keydown', this.handleKeyDown);
     this.rt.dom.scrollerEl.removeEventListener('paste', this.handlePaste);

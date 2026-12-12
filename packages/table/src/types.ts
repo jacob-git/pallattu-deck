@@ -6,6 +6,30 @@ export type TableRow = Record<string, unknown>;
 
 export type TablePinPosition = 'left' | 'right' | false;
 
+export type TableRowSelectionMode = 'single' | 'multiple';
+
+export interface TableColumnGroupConfig {
+  id: string;
+  label?: string;
+  collapsible?: boolean;
+  defaultCollapsed?: boolean;
+}
+
+export interface TableRemoteDistinctValueItem {
+  value: string | number | boolean | null;
+  label?: string;
+  count?: number;
+}
+
+export interface TableRemoteDistinctValuesRequest {
+  columnKey: string;
+  searchQuery: string;
+  columnFilters: Record<string, TableColumnFilter>;
+  filterExpression?: TableFilterExpression | null;
+  filterSearch?: string;
+  signal?: AbortSignal;
+}
+
 export type TableValueGetter = (row: TableRow, column: TableColumn) => unknown;
 
 export type TableCustomAggFunc = (
@@ -341,7 +365,17 @@ export type TableColumnFilter =
 export interface TableColumn {
   key: string;
   label?: string;
-  group?: string;
+  group?: string | string[];
+  /** Controls visibility inside a collapsible column group ('open' | 'closed' | 'always'). */
+  columnGroupShow?: 'open' | 'closed' | 'always';
+  /** Proportional flex weight used to fill remaining viewport width when no explicit width was dragged. */
+  flex?: number;
+  /** Locks column position against drag or API reorder ('left' keeps first, 'right' keeps last, true freezes slot). */
+  lockPosition?: boolean | 'left' | 'right';
+  /** Prevents pinning or unpinning this column from menus, side bar, or API calls. */
+  lockPinned?: boolean;
+  /** Prevents hiding this column from menus, side bar, or API calls. */
+  lockVisible?: boolean;
   /** Optional derived cell value getter used consistently for rendering, sorting, filtering, aggregation, and export. */
   valueGetter?: TableValueGetter;
   /** Optional parser invoked when editing or pasting string input for this column. */
@@ -458,6 +492,7 @@ export interface TableState {
   excludedRowKeys?: string[];
   focusedRowKey: string | null;
   collapsedGroups: string[];
+  collapsedColumnGroups?: string[];
   groupBy?: string | string[];
   pivot?: TablePivotConfig | null;
   conditionalFormats?: TableConditionalFormatRule[];
@@ -534,6 +569,9 @@ export interface TableRemoteBlockResult {
 
 export interface TableRemoteRowSource {
   getRows: (request: TableRemoteBlockRequest) => Promise<TableRemoteBlockResult>;
+  getDistinctValues?: (
+    request: TableRemoteDistinctValuesRequest
+  ) => Promise<Array<TableRemoteDistinctValueItem | string | number | boolean | null>>;
   blockSize?: number;
   maxCachedBlocks?: number;
 }
@@ -622,7 +660,16 @@ export interface TableOptions {
   columnDragReorder?: boolean;
   /** Show a leading drag handle column to reorder local rows by pointer. */
   rowDragReorder?: boolean;
-  selectable?: boolean;
+  /** Enable row selection ('single' | 'multiple' | boolean; true defaults to 'multiple'). */
+  selectable?: boolean | TableRowSelectionMode;
+  /** Explicit row selection mode ('single' | 'multiple', default 'multiple'). */
+  rowSelectionMode?: TableRowSelectionMode;
+  /** Per-row predicate controlling whether a row checkbox can be toggled. */
+  isRowSelectable?: (row: TableRow, rowIndex: number) => boolean;
+  /** Show group/parent checkboxes that select or clear all selectable descendant rows. */
+  groupSelectsChildren?: boolean;
+  /** Optional configuration for collapsible or labeled multi-tier column header groups. */
+  columnGroups?: TableColumnGroupConfig[];
   editable?: boolean;
   /** 'immediate' (default), 'batch' for multi-row draft review, or 'row' for full-row inline editing. */
   editMode?: TableEditMode;

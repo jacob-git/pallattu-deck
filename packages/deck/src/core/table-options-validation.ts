@@ -1,6 +1,8 @@
 const VALID_DENSITIES = new Set(['compact', 'comfortable', 'spacious']);
 const VALID_EDIT_MODES = new Set(['immediate', 'batch', 'row']);
 const VALID_GROUP_DISPLAY_TYPES = new Set(['singleColumn', 'multipleColumns', 'groupRows']);
+const VALID_ROW_SELECTION_MODES = new Set(['single', 'multiple']);
+const VALID_COLUMN_GROUP_SHOW = new Set(['open', 'closed', 'always']);
 const VALID_SIDEBAR_PANELS = new Set(['columns', 'filters', 'pivot']);
 const VALID_SIDEBAR_POSITIONS = new Set(['left', 'right']);
 const VALID_FILTER_TYPES = new Set(['text', 'number', 'date', 'set']);
@@ -97,7 +99,7 @@ const TABLE_BOOLEAN_OPTIONS = [
   'headerMenus',
   'columnDragReorder',
   'rowDragReorder',
-  'selectable',
+  'groupSelectsChildren',
   'exportable',
   'pinnedTotals',
   'editable',
@@ -232,7 +234,31 @@ function validateTableColumn(col: unknown, colPath: string, errors: string[]): v
   if (col.headerTooltip !== undefined && typeof col.headerTooltip !== 'string') {
     errors.push(`${colPath}.headerTooltip: must be a string.`);
   }
-  for (const key of ['wrapHeaderText', 'headerMenu', 'enableCellChangeFlash']) {
+  if (col.group !== undefined) {
+    if (typeof col.group !== 'string') {
+      if (!Array.isArray(col.group) || col.group.some((part) => typeof part !== 'string')) {
+        errors.push(`${colPath}.group: must be a string or string[].`);
+      }
+    }
+  }
+  if (
+    col.columnGroupShow !== undefined &&
+    (typeof col.columnGroupShow !== 'string' || !VALID_COLUMN_GROUP_SHOW.has(col.columnGroupShow))
+  ) {
+    errors.push(`${colPath}.columnGroupShow: must be open, closed, or always.`);
+  }
+  if (col.flex !== undefined && (!isFiniteNum(col.flex) || col.flex <= 0)) {
+    errors.push(`${colPath}.flex: must be a finite positive number.`);
+  }
+  if (
+    col.lockPosition !== undefined &&
+    typeof col.lockPosition !== 'boolean' &&
+    col.lockPosition !== 'left' &&
+    col.lockPosition !== 'right'
+  ) {
+    errors.push(`${colPath}.lockPosition: must be boolean, left, or right.`);
+  }
+  for (const key of ['wrapHeaderText', 'headerMenu', 'enableCellChangeFlash', 'lockPinned', 'lockVisible']) {
     if (col[key] !== undefined && typeof col[key] !== 'boolean') {
       errors.push(`${colPath}.${key}: must be a boolean.`);
     }
@@ -295,6 +321,46 @@ export function validateTableWidgetOptions(
     (!isFiniteNum(options.groupDefaultExpanded) || !Number.isInteger(options.groupDefaultExpanded))
   ) {
     errors.push(`${path}.groupDefaultExpanded: must be a finite integer.`);
+  }
+
+  if (
+    options.selectable !== undefined &&
+    typeof options.selectable !== 'boolean' &&
+    (typeof options.selectable !== 'string' || !VALID_ROW_SELECTION_MODES.has(options.selectable))
+  ) {
+    errors.push(`${path}.selectable: must be a boolean, single, or multiple.`);
+  }
+
+  if (
+    options.rowSelectionMode !== undefined &&
+    (typeof options.rowSelectionMode !== 'string' || !VALID_ROW_SELECTION_MODES.has(options.rowSelectionMode))
+  ) {
+    errors.push(`${path}.rowSelectionMode: must be single or multiple.`);
+  }
+
+  if (options.columnGroups !== undefined) {
+    if (!Array.isArray(options.columnGroups)) {
+      errors.push(`${path}.columnGroups: must be an array.`);
+    } else {
+      options.columnGroups.forEach((grp, idx) => {
+        const gPath = `${path}.columnGroups[${idx}]`;
+        if (!isPlainObj(grp)) {
+          errors.push(`${gPath}: must be an object.`);
+          return;
+        }
+        if (typeof grp.id !== 'string' || grp.id.trim() === '') {
+          errors.push(`${gPath}.id: must be a non-empty string.`);
+        }
+        if (grp.label !== undefined && typeof grp.label !== 'string') {
+          errors.push(`${gPath}.label: must be a string.`);
+        }
+        for (const key of ['collapsible', 'defaultCollapsed']) {
+          if (grp[key] !== undefined && typeof grp[key] !== 'boolean') {
+            errors.push(`${gPath}.${key}: must be a boolean.`);
+          }
+        }
+      });
+    }
   }
 
   for (const key of TABLE_BOOLEAN_OPTIONS) {

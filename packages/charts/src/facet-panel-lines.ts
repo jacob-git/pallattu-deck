@@ -1,5 +1,11 @@
 import type { FacetPanelData, FacetPanelPlacement } from './facets.js';
 import {
+  buildCurveAreaPath,
+  buildCurveLinePath,
+  resolveSeriesCurve,
+  type CurvePoint,
+} from './curves.js';
+import {
   appendErrorBarSvg,
   appendIntervalBandSvg,
   extractRowInterval,
@@ -225,6 +231,7 @@ export function renderFacetPanelLinesOrAreas(
     );
     const isArea = forceArea || series.type === 'area';
     const style = resolveSeriesStyle(series);
+    const curve = resolveSeriesCurve(series.curve, ctx.options.curve);
     const labelCfg = resolveDataLabelConfig(series.dataLabels, ctx.options.dataLabels);
     if (labelCfg) avoidOverlapFlags.push(labelCfg.avoidOverlap);
 
@@ -281,31 +288,50 @@ export function renderFacetPanelLinesOrAreas(
     if (curSeg.length > 0) segments.push(curSeg);
 
     for (const seg of segments) {
+      const segPts: CurvePoint[] = seg.map(([x, y]) => ({ x, y }));
       if (isArea && seg.length > 1) {
-        const d = `M ${seg[0]![0]} ${axisZeroY} L ${seg.map(([x, y]) => `${x} ${y}`).join(' L ')} L ${seg[seg.length - 1]![0]} ${axisZeroY} Z`;
+        const d = buildCurveAreaPath(segPts, axisZeroY, curve);
         g.appendChild(
           createSvgEl('path', {
             d,
             fill: color,
             opacity: style.areaOpacity,
+            'data-curve': curve,
             'data-series-key': series.key,
           })
         );
       }
       if (seg.length > 1) {
-        const attrs: Record<string, string | number> = {
-          points: seg.map(([x, y]) => `${x},${y}`).join(' '),
-          fill: 'none',
-          stroke: color,
-          'stroke-width': style.strokeWidth,
-          'stroke-linejoin': 'round',
-          'stroke-linecap': 'round',
-          'data-line-style': style.lineStyle,
-          'data-series-key': series.key,
-        };
-        if (style.dasharray) attrs['stroke-dasharray'] = style.dasharray;
-        if (series.opacity !== undefined) attrs.opacity = style.opacity;
-        g.appendChild(createSvgEl('polyline', attrs));
+        if (curve === 'linear') {
+          const attrs: Record<string, string | number> = {
+            points: seg.map(([x, y]) => `${x},${y}`).join(' '),
+            fill: 'none',
+            stroke: color,
+            'stroke-width': style.strokeWidth,
+            'stroke-linejoin': 'round',
+            'stroke-linecap': 'round',
+            'data-line-style': style.lineStyle,
+            'data-series-key': series.key,
+          };
+          if (style.dasharray) attrs['stroke-dasharray'] = style.dasharray;
+          if (series.opacity !== undefined) attrs.opacity = style.opacity;
+          g.appendChild(createSvgEl('polyline', attrs));
+        } else {
+          const attrs: Record<string, string | number> = {
+            d: buildCurveLinePath(segPts, curve),
+            fill: 'none',
+            stroke: color,
+            'stroke-width': style.strokeWidth,
+            'stroke-linejoin': 'round',
+            'stroke-linecap': 'round',
+            'data-curve': curve,
+            'data-line-style': style.lineStyle,
+            'data-series-key': series.key,
+          };
+          if (style.dasharray) attrs['stroke-dasharray'] = style.dasharray;
+          if (series.opacity !== undefined) attrs.opacity = style.opacity;
+          g.appendChild(createSvgEl('path', attrs));
+        }
       }
 
       if (validPoints.length <= 120) {

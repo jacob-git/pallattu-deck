@@ -14,10 +14,12 @@ import type {
   TableCellRange,
   TableColumn,
   TableColumnFilter,
+  TableColumnGroupConfig,
   TableConditionalFormatRule,
   TableDraftCellChange,
   TableOptions,
   TableRow,
+  TableRowSelectionMode,
   TableSelectionMode,
   TableSort,
 } from './types.js';
@@ -42,12 +44,16 @@ export interface TableHeaderRenderDeps {
   totalMatchingRows: number;
   selectedRowKeys: Set<string>;
   selectionMode: TableSelectionMode;
+  rowSelectionMode: TableRowSelectionMode;
+  isRowSelectable?: (row: TableRow, index: number) => boolean;
   excludedRowKeys: Set<string>;
   sorts: TableSort[];
   columnFilterValues: Map<string, TableColumnFilter>;
   pivotActive: boolean;
   hasRemoteModel: boolean;
   groupBy: string | string[] | undefined;
+  collapsedColumnGroups: ReadonlySet<string>;
+  columnGroupConfigs: ReadonlyMap<string, TableColumnGroupConfig>;
   getColumnWidth: (col: TableColumn) => number;
   getDisplayRowKey: (row: TableRow, idx: number) => string;
   registerCleanup: (fn: () => void) => void;
@@ -55,6 +61,7 @@ export interface TableHeaderRenderDeps {
   onAutoSizeColumn: (colKey: string) => void;
   onMoveColumn: (colKey: string, toIndex: number) => void;
   onSetGroupBy: (groupBy: string[]) => void;
+  onToggleColumnGroup: (groupId: string) => void;
   onOpenHeaderMenu: (colKey: string, anchorEl: HTMLElement, coords?: { x: number; y: number }) => void;
   onOpenFilterPopover: (colKey: string, anchorEl: HTMLElement) => void;
   onSelectAllMatching: () => void;
@@ -81,12 +88,17 @@ export interface TableBodyRenderDeps {
   columnMaxValues: Map<string, number>;
   selectedRowKeys: Set<string>;
   isRowSelected: (rowKey: string) => boolean;
+  rowSelectionMode: TableRowSelectionMode;
+  isRowSelectable?: (row: TableRow, index: number) => boolean;
   focusedDisplayIndex: number;
   activeCell: TableCellCoords | null;
+  cellRanges: TableCellRange[];
   editingCell: TableCellCoords | null;
   editingInitialChar: string | undefined;
   rowEditSession: RowEditSession | null;
   selectedCellKeys: Set<string>;
+  fillPreviewCellKeys: Set<string>;
+  shouldSuppressCellClick: () => boolean;
   findMatches: TableFindMatch[];
   findIndex: number;
   draftChanges: Map<string, TableDraftCellChange>;
@@ -110,7 +122,8 @@ export interface TableBodyRenderDeps {
     rowKey: string
   ) => { element: HTMLElement; destroy: () => void } | null;
   onToggleGroup: (groupKey: string) => void;
-  onToggleRowSelect: (rowKey: string, checked: boolean) => void;
+  onToggleRowSelect: (rowKey: string, checked: boolean, shiftKey?: boolean) => void;
+  onToggleGroupSelect: (groupRows: TableRow[], checked: boolean) => void;
   onMoveRowTo: (sourceRowKey: string, targetRowKey: string) => void;
   onCommitRowEdit: () => Promise<boolean>;
   onCancelRowEdit: () => void;
@@ -125,6 +138,7 @@ export interface TableBodyRenderDeps {
   cancelCellEdit: () => void;
   fillRight: () => Promise<boolean>;
   fillDown: () => Promise<boolean>;
+  fillRange: (sourceRange: TableCellRange, targetRange: TableCellRange) => Promise<boolean>;
   openContextMenu: (ev: MouseEvent, row: TableRow, rowKey: string, col: TableColumn) => void;
   findDataRowByKey: (rowKey: string) => { row: TableRow; index: number } | null;
   findAdjacentEditableCell: (
@@ -258,11 +272,16 @@ export function renderTableHeaderSection(deps: TableHeaderRenderDeps): void {
     totalMatchingRows: deps.totalMatchingRows,
     selectedRowKeys: deps.selectedRowKeys,
     selectionMode: deps.selectionMode,
+    rowSelectionMode: deps.rowSelectionMode,
+    isRowSelectable: deps.isRowSelectable,
     excludedRowKeys: deps.excludedRowKeys,
     sorts: deps.sorts,
     columnFilterValues: deps.columnFilterValues,
     pivotActive: deps.pivotActive,
+    collapsedColumnGroups: deps.collapsedColumnGroups,
+    columnGroupConfigs: deps.columnGroupConfigs,
     getColumnWidth: deps.getColumnWidth,
+    getDisplayRowKey: deps.getDisplayRowKey,
     registerCleanup: deps.registerCleanup,
     onColumnResize: deps.onColumnResize,
     onAutoSizeColumn: deps.onAutoSizeColumn,
@@ -275,9 +294,11 @@ export function renderTableHeaderSection(deps: TableHeaderRenderDeps): void {
           : [];
       if (!cur.includes(colKey)) deps.onSetGroupBy([...cur, colKey]);
     },
+    onToggleColumnGroup: deps.onToggleColumnGroup,
     onOpenHeaderMenu: deps.onOpenHeaderMenu,
     onOpenFilterPopover: deps.onOpenFilterPopover,
     onToggleSelectAll: (checked) => {
+      if (deps.rowSelectionMode === 'single') return;
       if (deps.hasRemoteModel) {
         if (checked) deps.onSelectAllMatching();
         else deps.onClearSelection();
@@ -285,9 +306,10 @@ export function renderTableHeaderSection(deps: TableHeaderRenderDeps): void {
       }
       deps.excludedRowKeys.clear();
       if (checked) {
-        deps.processedRows.forEach((row, idx) =>
-          deps.selectedRowKeys.add(deps.getDisplayRowKey(row, idx))
-        );
+        deps.processedRows.forEach((row, idx) => {
+          if (deps.isRowSelectable && !deps.isRowSelectable(row, idx)) return;
+          deps.selectedRowKeys.add(deps.getDisplayRowKey(row, idx));
+        });
       } else {
         deps.selectedRowKeys.clear();
       }
@@ -350,12 +372,16 @@ export function renderTableBodySection(deps: TableBodyRenderDeps): void {
     columnMaxValues: deps.columnMaxValues,
     selectedRowKeys: deps.selectedRowKeys,
     isRowSelected: deps.isRowSelected,
+    rowSelectionMode: deps.rowSelectionMode,
+    isRowSelectable: deps.isRowSelectable,
     focusedDisplayIndex: deps.focusedDisplayIndex,
     activeCell: deps.activeCell,
+    cellRanges: deps.cellRanges,
     editingCell: deps.editingCell,
     editingInitialChar: deps.editingInitialChar,
     rowEditSession: deps.rowEditSession,
     selectedCellKeys: deps.selectedCellKeys,
+    fillPreviewCellKeys: deps.fillPreviewCellKeys,
     findMatchKeys,
     activeFindKey,
     draftChanges: deps.draftChanges.size > 0 ? deps.draftChanges : undefined,
@@ -377,6 +403,7 @@ export function renderTableBodySection(deps: TableBodyRenderDeps): void {
     renderDetailTable: deps.renderDetailTable,
     onToggleGroup: deps.onToggleGroup,
     onToggleRowSelect: deps.onToggleRowSelect,
+    onToggleGroupSelect: deps.onToggleGroupSelect,
     onMoveRowTo: deps.onMoveRowTo,
     onRowEditFieldChange: (columnKey, nextValue) => {
       if (!deps.rowEditSession) return;
@@ -397,6 +424,7 @@ export function renderTableBodySection(deps: TableBodyRenderDeps): void {
     onCancelRowEdit: deps.onCancelRowEdit,
     onRowActivate: deps.onRowActivated,
     onCellClick: (rowKey, columnKey, displayIndex, shiftKey, addRange, canEdit) => {
+      if (deps.shouldSuppressCellClick()) return;
       deps.setFocusLocation(displayIndex, rowKey);
       const nextCell = { rowKey, columnKey };
       const ranges = deps.getCellRanges();
@@ -433,6 +461,9 @@ export function renderTableBodySection(deps: TableBodyRenderDeps): void {
       } else if (targetRowKey !== sourceRowKey && targetColKey !== sourceColKey) {
         void deps.fillDown().then(() => deps.fillRight());
       }
+    },
+    onFillRangeDrop: (sourceRange, targetRange) => {
+      void deps.fillRange(sourceRange, targetRange);
     },
     onCellContextMenu: deps.openContextMenu,
     onEditorCommit: (rowKey, columnKey, nextValue, move) => {

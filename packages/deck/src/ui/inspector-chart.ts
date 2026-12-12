@@ -11,6 +11,9 @@ export const CHART_TYPES = [
   { value: 'stackedBar', label: 'Stacked Bar Chart' },
   { value: 'normalizedStackedBar', label: '100% Stacked Bar Chart' },
   { value: 'horizontalBar', label: 'Horizontal Bar Chart' },
+  { value: 'horizontalStackedBar', label: 'Horizontal Stacked Bar' },
+  { value: 'horizontalNormalizedStackedBar', label: '100% Horizontal Stacked Bar' },
+  { value: 'divergingBar', label: 'Diverging Bar (Tornado)' },
   { value: 'line', label: 'Line Chart' },
   { value: 'area', label: 'Area Chart' },
   { value: 'stackedArea', label: 'Stacked Area Chart' },
@@ -30,6 +33,12 @@ export const CHART_TYPES = [
   { value: 'gantt', label: 'Gantt Timeline' },
   { value: 'sankey', label: 'Sankey Flow' },
   { value: 'geoMap', label: 'Geographic Map' },
+  { value: 'gauge', label: 'Gauge Chart' },
+  { value: 'radar', label: 'Radar Chart' },
+  { value: 'dumbbell', label: 'Dumbbell / Range Bar' },
+  { value: 'calendarHeatmap', label: 'Calendar Heatmap' },
+  { value: 'candlestick', label: 'Candlestick / OHLC' },
+  { value: 'sunburst', label: 'Sunburst Hierarchy' },
 ];
 
 export const VALUE_FORMATS = [
@@ -281,6 +290,328 @@ function appendTypeSpecificChartControls(
 
     appendCheckbox(form, 'Show Progress Fill', existing.showProgress !== false, 'data-pd-gantt-show-progress', (v) =>
       onUpdate(widget.id, { options: { gantt: { ...existing, showProgress: v } } })
+    );
+  } else if (
+    currentType === 'line' ||
+    currentType === 'area' ||
+    currentType === 'stackedArea' ||
+    currentType === 'normalizedStackedArea' ||
+    currentType === 'combo'
+  ) {
+    const curCurve = typeof widget.options?.curve === 'string' ? widget.options.curve : 'linear';
+    const curveSel = createSelect(
+      [
+        { value: 'linear', label: 'Linear' },
+        { value: 'smooth', label: 'Smooth (Monotone)' },
+        { value: 'stepAfter', label: 'Step After' },
+        { value: 'stepBefore', label: 'Step Before' },
+        { value: 'step', label: 'Step Mid' },
+      ],
+      curCurve,
+      (nextCurve) =>
+        onUpdate(widget.id, {
+          options: { curve: nextCurve === 'linear' ? undefined : nextCurve },
+        })
+    );
+    curveSel.setAttribute('data-pd-chart-curve', 'true');
+    form.appendChild(createFieldGroup('Line / Area Curve', curveSel));
+  } else if (currentType === 'divergingBar') {
+    const existing =
+      widget.options?.divergingBar && typeof widget.options.divergingBar === 'object'
+        ? (widget.options.divergingBar as Record<string, unknown>)
+        : {};
+    const leftInput = document.createElement('input');
+    leftInput.type = 'text';
+    leftInput.className = 'pd-input';
+    leftInput.placeholder = 'disagree, stronglyDisagree';
+    leftInput.setAttribute('data-pd-diverging-left-series', 'true');
+    leftInput.value = Array.isArray(existing.leftSeries)
+      ? (existing.leftSeries as unknown[]).map(String).join(', ')
+      : '';
+    leftInput.addEventListener('change', () => {
+      const list = leftInput.value.split(',').map((s) => s.trim()).filter(Boolean);
+      onUpdate(widget.id, {
+        options: {
+          divergingBar: { ...existing, leftSeries: list.length > 0 ? list : undefined },
+        },
+      });
+    });
+    form.appendChild(createFieldGroup('Left-Side Series (comma-separated)', leftInput));
+    appendCheckbox(
+      form,
+      'Symmetric Center Axis',
+      existing.symmetricAxis !== false,
+      'data-pd-diverging-symmetric',
+      (v) => onUpdate(widget.id, { options: { divergingBar: { ...existing, symmetricAxis: v } } })
+    );
+    appendCheckbox(
+      form,
+      'Show Value Labels',
+      existing.showValueLabels === true,
+      'data-pd-diverging-value-labels',
+      (v) => onUpdate(widget.id, { options: { divergingBar: { ...existing, showValueLabels: v } } })
+    );
+  } else if (currentType === 'gauge') {
+    const existing =
+      widget.options?.gauge && typeof widget.options.gauge === 'object'
+        ? (widget.options.gauge as Record<string, unknown>)
+        : {};
+
+    const minInput = document.createElement('input');
+    minInput.type = 'number';
+    minInput.className = 'pd-input';
+    minInput.placeholder = '0';
+    minInput.setAttribute('data-pd-gauge-min', 'true');
+    minInput.value = typeof existing.min === 'number' ? String(existing.min) : '';
+    minInput.addEventListener('change', () => {
+      const parsed = Number(minInput.value);
+      onUpdate(widget.id, {
+        options: {
+          gauge: { ...existing, min: minInput.value.trim() !== '' && Number.isFinite(parsed) ? parsed : undefined },
+        },
+      });
+    });
+    form.appendChild(createFieldGroup('Gauge Min', minInput));
+
+    const maxInput = document.createElement('input');
+    maxInput.type = 'number';
+    maxInput.className = 'pd-input';
+    maxInput.placeholder = '100';
+    maxInput.setAttribute('data-pd-gauge-max', 'true');
+    maxInput.value = typeof existing.max === 'number' ? String(existing.max) : '';
+    maxInput.addEventListener('change', () => {
+      const parsed = Number(maxInput.value);
+      onUpdate(widget.id, {
+        options: {
+          gauge: { ...existing, max: maxInput.value.trim() !== '' && Number.isFinite(parsed) ? parsed : undefined },
+        },
+      });
+    });
+    form.appendChild(createFieldGroup('Gauge Max', maxInput));
+
+    const targetInput = document.createElement('input');
+    targetInput.type = 'number';
+    targetInput.className = 'pd-input';
+    targetInput.placeholder = 'Optional target';
+    targetInput.setAttribute('data-pd-gauge-target', 'true');
+    targetInput.value = typeof existing.target === 'number' ? String(existing.target) : '';
+    targetInput.addEventListener('change', () => {
+      const parsed = Number(targetInput.value);
+      onUpdate(widget.id, {
+        options: {
+          gauge: {
+            ...existing,
+            target: targetInput.value.trim() !== '' && Number.isFinite(parsed) ? parsed : undefined,
+          },
+        },
+      });
+    });
+    form.appendChild(createFieldGroup('Target Value', targetInput));
+
+    appendCheckbox(form, 'Show Needle', existing.showNeedle !== false, 'data-pd-gauge-needle', (v) =>
+      onUpdate(widget.id, { options: { gauge: { ...existing, showNeedle: v } } })
+    );
+  } else if (currentType === 'radar') {
+    const existing =
+      widget.options?.radar && typeof widget.options.radar === 'object'
+        ? (widget.options.radar as Record<string, unknown>)
+        : {};
+    const shapeSel = createSelect(
+      [
+        { value: 'polygon', label: 'Polygon Grid' },
+        { value: 'circle', label: 'Circular Grid' },
+      ],
+      existing.gridShape === 'circle' ? 'circle' : 'polygon',
+      (nextShape) =>
+        onUpdate(widget.id, {
+          options: { radar: { ...existing, gridShape: nextShape } },
+        })
+    );
+    shapeSel.setAttribute('data-pd-radar-grid-shape', 'true');
+    form.appendChild(createFieldGroup('Grid Shape', shapeSel));
+    appendCheckbox(
+      form,
+      'Show Vertex Markers',
+      existing.showMarkers !== false,
+      'data-pd-radar-show-markers',
+      (v) => onUpdate(widget.id, { options: { radar: { ...existing, showMarkers: v } } })
+    );
+  } else if (currentType === 'dumbbell') {
+    const existing =
+      widget.options?.dumbbell && typeof widget.options.dumbbell === 'object'
+        ? (widget.options.dumbbell as Record<string, unknown>)
+        : {};
+    const startSel = createSelect(
+      [{ value: 'start', label: 'start (Default)' }, ...fieldOptions],
+      typeof existing.startField === 'string' ? existing.startField : 'start',
+      (next) => onUpdate(widget.id, { options: { dumbbell: { ...existing, startField: next || 'start' } } })
+    );
+    startSel.setAttribute('data-pd-dumbbell-start-field', 'true');
+    form.appendChild(createFieldGroup('Start Field', startSel));
+
+    const endSel = createSelect(
+      [{ value: 'end', label: 'end (Default)' }, ...fieldOptions],
+      typeof existing.endField === 'string' ? existing.endField : 'end',
+      (next) => onUpdate(widget.id, { options: { dumbbell: { ...existing, endField: next || 'end' } } })
+    );
+    endSel.setAttribute('data-pd-dumbbell-end-field', 'true');
+    form.appendChild(createFieldGroup('End Field', endSel));
+
+    const variantSel = createSelect(
+      [
+        { value: 'dumbbell', label: 'Dumbbell (Paired Dots)' },
+        { value: 'rangeBar', label: 'Range Bar' },
+      ],
+      existing.variant === 'rangeBar' ? 'rangeBar' : 'dumbbell',
+      (next) => onUpdate(widget.id, { options: { dumbbell: { ...existing, variant: next } } })
+    );
+    variantSel.setAttribute('data-pd-dumbbell-variant', 'true');
+    form.appendChild(createFieldGroup('Dumbbell Style', variantSel));
+
+    appendCheckbox(
+      form,
+      'Show Delta Labels',
+      existing.showDeltaLabels !== false,
+      'data-pd-dumbbell-deltas',
+      (v) => onUpdate(widget.id, { options: { dumbbell: { ...existing, showDeltaLabels: v } } })
+    );
+  } else if (currentType === 'calendarHeatmap') {
+    const existing =
+      widget.options?.calendarHeatmap && typeof widget.options.calendarHeatmap === 'object'
+        ? (widget.options.calendarHeatmap as Record<string, unknown>)
+        : {};
+    const dateSel = createSelect(
+      [{ value: 'date', label: 'date (Default)' }, ...fieldOptions],
+      typeof existing.dateField === 'string' ? existing.dateField : 'date',
+      (next) => onUpdate(widget.id, { options: { calendarHeatmap: { ...existing, dateField: next || 'date' } } })
+    );
+    dateSel.setAttribute('data-pd-calendar-date-field', 'true');
+    form.appendChild(createFieldGroup('Date Field', dateSel));
+
+    const valSel = createSelect(
+      [{ value: 'value', label: 'value (Default)' }, ...fieldOptions],
+      typeof existing.valueField === 'string' ? existing.valueField : 'value',
+      (next) => onUpdate(widget.id, { options: { calendarHeatmap: { ...existing, valueField: next || 'value' } } })
+    );
+    valSel.setAttribute('data-pd-calendar-value-field', 'true');
+    form.appendChild(createFieldGroup('Value Field', valSel));
+
+    const weekSel = createSelect(
+      [
+        { value: '0', label: 'Sunday' },
+        { value: '1', label: 'Monday' },
+      ],
+      existing.weekStart === 1 ? '1' : '0',
+      (next) =>
+        onUpdate(widget.id, {
+          options: { calendarHeatmap: { ...existing, weekStart: next === '1' ? 1 : 0 } },
+        })
+    );
+    weekSel.setAttribute('data-pd-calendar-week-start', 'true');
+    form.appendChild(createFieldGroup('Week Starts On', weekSel));
+
+    const scaleSel = createSelect(
+      [
+        { value: 'sequential', label: 'Sequential Blue' },
+        { value: 'diverging', label: 'Diverging (Low -> High)' },
+      ],
+      existing.colorScale === 'diverging' ? 'diverging' : 'sequential',
+      (next) =>
+        onUpdate(widget.id, {
+          options: { calendarHeatmap: { ...existing, colorScale: next } },
+        })
+    );
+    scaleSel.setAttribute('data-pd-calendar-color-scale', 'true');
+    form.appendChild(createFieldGroup('Color Scale', scaleSel));
+  } else if (currentType === 'candlestick') {
+    const existing =
+      widget.options?.candlestick && typeof widget.options.candlestick === 'object'
+        ? (widget.options.candlestick as Record<string, unknown>)
+        : {};
+    for (const [optKey, labelText, attr] of [
+      ['openField', 'Open Field', 'data-pd-candlestick-open-field'],
+      ['highField', 'High Field', 'data-pd-candlestick-high-field'],
+      ['lowField', 'Low Field', 'data-pd-candlestick-low-field'],
+      ['closeField', 'Close Field', 'data-pd-candlestick-close-field'],
+    ] as const) {
+      const defKey = optKey.replace('Field', '');
+      const sel = createSelect(
+        [{ value: defKey, label: `${defKey} (Default)` }, ...fieldOptions],
+        typeof existing[optKey] === 'string' ? String(existing[optKey]) : defKey,
+        (next) =>
+          onUpdate(widget.id, {
+            options: { candlestick: { ...existing, [optKey]: next || defKey } },
+          })
+      );
+      sel.setAttribute(attr, 'true');
+      form.appendChild(createFieldGroup(labelText, sel));
+    }
+
+    const varSel = createSelect(
+      [
+        { value: 'candlestick', label: 'Candlestick' },
+        { value: 'ohlc', label: 'OHLC Bars' },
+      ],
+      existing.variant === 'ohlc' ? 'ohlc' : 'candlestick',
+      (next) =>
+        onUpdate(widget.id, { options: { candlestick: { ...existing, variant: next } } })
+    );
+    varSel.setAttribute('data-pd-candlestick-variant', 'true');
+    form.appendChild(createFieldGroup('OHLC Style', varSel));
+
+    appendCheckbox(
+      form,
+      'Hollow Rising Candles',
+      existing.hollowUp !== false,
+      'data-pd-candlestick-hollow-up',
+      (v) => onUpdate(widget.id, { options: { candlestick: { ...existing, hollowUp: v } } })
+    );
+  } else if (currentType === 'sunburst') {
+    const existing =
+      widget.options?.sunburst && typeof widget.options.sunburst === 'object'
+        ? (widget.options.sunburst as Record<string, unknown>)
+        : {};
+    const hInput = document.createElement('input');
+    hInput.type = 'text';
+    hInput.className = 'pd-input';
+    hInput.placeholder = 'category, product';
+    hInput.setAttribute('data-pd-sunburst-hierarchy', 'true');
+    hInput.value = Array.isArray(existing.hierarchyFields)
+      ? (existing.hierarchyFields as unknown[]).map(String).join(', ')
+      : '';
+    hInput.addEventListener('change', () => {
+      const fields = hInput.value.split(',').map((s) => s.trim()).filter(Boolean);
+      onUpdate(widget.id, {
+        options: { sunburst: { ...existing, hierarchyFields: fields.length > 0 ? fields : undefined } },
+      });
+    });
+    form.appendChild(createFieldGroup('Hierarchy Fields (comma-separated)', hInput));
+
+    const sbSize = typeof existing.sizeField === 'string' ? existing.sizeField : '';
+    const sbSizeSel = createSelect(
+      [{ value: '', label: '(Use Measure / Y-Axis)' }, ...fieldOptions],
+      sbSize,
+      (next) =>
+        onUpdate(widget.id, {
+          options: { sunburst: { ...existing, sizeField: next || undefined } },
+        })
+    );
+    sbSizeSel.setAttribute('data-pd-sunburst-size-field', 'true');
+    form.appendChild(createFieldGroup('Arc Size Field', sbSizeSel));
+
+    appendCheckbox(
+      form,
+      'Show Arc Labels',
+      existing.showLabels !== false,
+      'data-pd-sunburst-labels',
+      (v) => onUpdate(widget.id, { options: { sunburst: { ...existing, showLabels: v } } })
+    );
+    appendCheckbox(
+      form,
+      'Show Center Total',
+      existing.showCenterTotal !== false,
+      'data-pd-sunburst-center-total',
+      (v) => onUpdate(widget.id, { options: { sunburst: { ...existing, showCenterTotal: v } } })
     );
   } else if (currentType === 'sankey' || currentType === 'geoMap') {
     appendFlowGeoInspectorControls(form, widget, currentType, fieldOptions, onUpdate, helpers);

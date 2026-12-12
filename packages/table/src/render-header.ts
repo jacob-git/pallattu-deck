@@ -1,3 +1,4 @@
+import { buildHeaderGroupTiers } from './column-groups.js';
 import { trailingColumnFlex } from './column-sizing.js';
 import { attachHeaderDragReorder } from './header-interactions.js';
 import type { ResolvedTableMessages } from './messages.js';
@@ -6,8 +7,10 @@ import { clampColumnWidth } from './row-model.js';
 import type {
   TableColumn,
   TableColumnFilter,
+  TableColumnGroupConfig,
   TableOptions,
   TableRow,
+  TableRowSelectionMode,
   TableSort,
 } from './types.js';
 
@@ -31,16 +34,22 @@ export interface TableHeaderContext {
   totalMatchingRows?: number;
   selectedRowKeys: Set<string>;
   selectionMode?: 'explicit' | 'allMatching';
+  rowSelectionMode?: TableRowSelectionMode;
+  isRowSelectable?: (row: TableRow, index: number) => boolean;
   excludedRowKeys?: Set<string>;
   sorts: TableSort[];
   columnFilterValues: Map<string, TableColumnFilter>;
   pivotActive?: boolean;
+  collapsedColumnGroups?: ReadonlySet<string>;
+  columnGroupConfigs?: ReadonlyMap<string, TableColumnGroupConfig>;
   getColumnWidth: (col: TableColumn) => number;
+  getDisplayRowKey?: (row: TableRow, index: number) => string;
   registerCleanup?: (fn: () => void) => void;
   onColumnResize: (colKey: string, nextWidth: number) => void;
   onAutoSizeColumn?: (colKey: string) => void;
   onMoveColumn?: (colKey: string, toIndex: number) => void;
   onGroupColumn?: (colKey: string) => void;
+  onToggleColumnGroup?: (groupId: string) => void;
   onOpenHeaderMenu?: (colKey: string, anchorEl: HTMLElement, coords?: { x: number; y: number }) => void;
   onOpenFilterPopover?: (colKey: string, anchorEl: HTMLElement) => void;
   onToggleSelectAll: (checked: boolean) => void;
@@ -77,76 +86,115 @@ function applyPinnedStyle(
 function renderGroupedHeaderBand(ctx: TableHeaderContext): void {
   const trailingFlex = trailingColumnFlex(ctx);
   ctx.groupHeaderEl.innerHTML = '';
-  const hasGroups = ctx.visibleCols.some((col) => Boolean(col.group));
-  if (!hasGroups) {
+  const tiers = buildHeaderGroupTiers(
+    ctx.visibleCols,
+    ctx.getColumnWidth,
+    ctx.collapsedColumnGroups ?? new Set(),
+    ctx.columnGroupConfigs ?? new Map()
+  );
+  if (tiers.length === 0) {
     ctx.groupHeaderEl.style.display = 'none';
     return;
   }
 
   ctx.groupHeaderEl.style.display = 'flex';
+  ctx.groupHeaderEl.style.flexDirection = 'column';
   ctx.groupHeaderEl.style.minWidth = `${ctx.totalWidth}px`;
 
-  if (ctx.showRowDragHandle && (ctx.dragColWidth ?? 0) > 0) {
-    const dragSp = document.createElement('div');
-    dragSp.style.position = 'sticky';
-    dragSp.style.insetInlineStart = '0px';
-    dragSp.style.zIndex = '4';
-    dragSp.style.width = `${ctx.dragColWidth}px`;
-    dragSp.style.minWidth = `${ctx.dragColWidth}px`;
-    dragSp.style.flex = '0 0 auto';
-    dragSp.style.background = 'var(--pd-surface-subtle, #f1f5f9)';
-    ctx.groupHeaderEl.appendChild(dragSp);
-  }
+  tiers.forEach((spans, tierIdx) => {
+    const tierRow = document.createElement('div');
+    tierRow.dataset.ptHeaderGroupTier = String(tierIdx);
+    tierRow.style.display = 'flex';
+    tierRow.style.minWidth = `${ctx.totalWidth}px`;
 
-  if (ctx.options.selectable) {
-    const spacer = document.createElement('div');
-    spacer.style.position = 'sticky';
-    spacer.style.insetInlineStart = `${ctx.dragColWidth ?? 0}px`;
-    spacer.style.zIndex = '4';
-    spacer.style.width = `${ctx.selectColWidth}px`;
-    spacer.style.minWidth = `${ctx.selectColWidth}px`;
-    spacer.style.flex = '0 0 auto';
-    spacer.style.background = 'var(--pd-surface-subtle, #f1f5f9)';
-    ctx.groupHeaderEl.appendChild(spacer);
-  }
-
-  // Group consecutive columns sharing the same group label
-  let i = 0;
-  while (i < ctx.visibleCols.length) {
-    const startCol = ctx.visibleCols[i]!;
-    const groupLabel = startCol.group ?? '';
-    let width = ctx.getColumnWidth(startCol);
-    let j = i + 1;
-    while (j < ctx.visibleCols.length && (ctx.visibleCols[j]!.group ?? '') === groupLabel) {
-      width += ctx.getColumnWidth(ctx.visibleCols[j]!);
-      j += 1;
+    if (ctx.showRowDragHandle && (ctx.dragColWidth ?? 0) > 0) {
+      const dragSp = document.createElement('div');
+      dragSp.style.position = 'sticky';
+      dragSp.style.insetInlineStart = '0px';
+      dragSp.style.zIndex = '4';
+      dragSp.style.width = `${ctx.dragColWidth}px`;
+      dragSp.style.minWidth = `${ctx.dragColWidth}px`;
+      dragSp.style.flex = '0 0 auto';
+      dragSp.style.background = 'var(--pd-surface-subtle, #f1f5f9)';
+      tierRow.appendChild(dragSp);
     }
-    const isLast = j === ctx.visibleCols.length;
-    const cell = document.createElement('div');
-    cell.className = 'pt-table-group-cell';
-    cell.style.width = `${width}px`;
-    cell.style.minWidth = `${width}px`;
-    cell.style.boxSizing = 'border-box';
-    cell.style.flex = isLast ? trailingFlex : '0 0 auto';
-    cell.style.padding = '4px 10px';
-    cell.style.fontSize = '11px';
-    cell.style.fontWeight = '600';
-    cell.style.textTransform = 'uppercase';
-    cell.style.letterSpacing = '0.03em';
-    cell.style.color = 'var(--pd-text-muted, #64748b)';
-    cell.style.borderBottom = '1px solid var(--pd-border, #e2e8f0)';
-    cell.style.borderRight = isLast ? 'none' : '1px solid var(--pd-border, #e2e8f0)';
-    cell.textContent = groupLabel;
-    ctx.groupHeaderEl.appendChild(cell);
-    i = j;
-  }
+
+    if (ctx.options.selectable) {
+      const spacer = document.createElement('div');
+      spacer.style.position = 'sticky';
+      spacer.style.insetInlineStart = `${ctx.dragColWidth ?? 0}px`;
+      spacer.style.zIndex = '4';
+      spacer.style.width = `${ctx.selectColWidth}px`;
+      spacer.style.minWidth = `${ctx.selectColWidth}px`;
+      spacer.style.flex = '0 0 auto';
+      spacer.style.background = 'var(--pd-surface-subtle, #f1f5f9)';
+      tierRow.appendChild(spacer);
+    }
+
+    for (const span of spans) {
+      const cell = document.createElement('div');
+      cell.className = 'pt-table-group-cell';
+      cell.style.width = `${span.width}px`;
+      cell.style.minWidth = `${span.width}px`;
+      cell.style.boxSizing = 'border-box';
+      cell.style.flex = span.isLast ? trailingFlex : '0 0 auto';
+      cell.style.padding = '4px 10px';
+      cell.style.fontSize = '11px';
+      cell.style.fontWeight = '600';
+      cell.style.textTransform = 'uppercase';
+      cell.style.letterSpacing = '0.03em';
+      cell.style.color = 'var(--pd-text-muted, #64748b)';
+      cell.style.borderBottom = '1px solid var(--pd-border, #e2e8f0)';
+      cell.style.borderRight = span.isLast ? 'none' : '1px solid var(--pd-border, #e2e8f0)';
+      cell.style.display = 'flex';
+      cell.style.alignItems = 'center';
+      cell.style.justifyContent = 'space-between';
+      cell.style.gap = '6px';
+
+      const lbl = document.createElement('span');
+      lbl.textContent = span.label;
+      lbl.style.overflow = 'hidden';
+      lbl.style.textOverflow = 'ellipsis';
+      lbl.style.whiteSpace = 'nowrap';
+      cell.appendChild(lbl);
+
+      if (span.collapsible && ctx.onToggleColumnGroup) {
+        const expanded = !span.collapsed;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.dataset.ptColGroupToggle = span.id;
+        btn.setAttribute('aria-expanded', String(expanded));
+        btn.setAttribute('aria-label', ctx.messages.toggleColumnGroup(span.label, expanded));
+        btn.textContent = expanded ? '▾' : '▸';
+        btn.style.cssText =
+          'border:none;background:transparent;color:inherit;cursor:pointer;padding:0 3px;font-size:11px;line-height:1;flex-shrink:0';
+        btn.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          ctx.onToggleColumnGroup?.(span.id);
+        });
+        cell.appendChild(btn);
+      }
+
+      tierRow.appendChild(cell);
+    }
+    ctx.groupHeaderEl.appendChild(tierRow);
+  });
 }
 
 export function renderTableHeader(ctx: TableHeaderContext): void {
   const trailingFlex = trailingColumnFlex(ctx);
+  const activeEl = typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null;
   const activeSortKey =
-    typeof document !== 'undefined' && ctx.headerEl.contains(document.activeElement)
-      ? (document.activeElement as HTMLElement).dataset.ptSortKey ?? null
+    activeEl && ctx.headerEl.contains(activeEl)
+      ? activeEl.dataset.ptSortKey ?? null
+      : null;
+  const activeMenuKey =
+    activeEl && ctx.headerEl.contains(activeEl)
+      ? activeEl.dataset.ptHeaderMenuBtn ?? null
+      : null;
+  const activeFilterPopoverKey =
+    activeEl && ctx.filterRowEl.contains(activeEl)
+      ? activeEl.dataset.ptFilterPopoverBtn ?? null
       : null;
 
   ctx.headerWrapEl.style.minWidth = `${ctx.totalWidth}px`;
@@ -188,21 +236,36 @@ export function renderTableHeader(ctx: TableHeaderContext): void {
     selCell.style.justifyContent = 'center';
     selCell.style.background = 'var(--pd-surface-subtle, #f1f5f9)';
 
-    const allChk = document.createElement('input');
-    allChk.type = 'checkbox';
-    allChk.setAttribute('aria-label', ctx.messages.selectAllRows);
-    const totalCount = ctx.totalMatchingRows ?? ctx.processedRows.length;
-    if (ctx.selectionMode === 'allMatching') {
-      const excludedCount = ctx.excludedRowKeys?.size ?? 0;
-      allChk.checked = totalCount > 0 && excludedCount === 0;
-      allChk.indeterminate = totalCount > 0 && excludedCount > 0 && excludedCount < totalCount;
-    } else {
-      allChk.checked = totalCount > 0 && ctx.selectedRowKeys.size >= totalCount;
-      allChk.indeterminate =
-        ctx.selectedRowKeys.size > 0 && ctx.selectedRowKeys.size < totalCount;
+    if (ctx.rowSelectionMode !== 'single') {
+      const allChk = document.createElement('input');
+      allChk.type = 'checkbox';
+      allChk.setAttribute('aria-label', ctx.messages.selectAllRows);
+      const totalCount = ctx.totalMatchingRows ?? ctx.processedRows.length;
+      if (ctx.selectionMode === 'allMatching') {
+        const excludedCount = ctx.excludedRowKeys?.size ?? 0;
+        allChk.checked = totalCount > 0 && excludedCount === 0;
+        allChk.indeterminate = totalCount > 0 && excludedCount > 0 && excludedCount < totalCount;
+      } else if (ctx.isRowSelectable && ctx.getDisplayRowKey && ctx.totalMatchingRows === ctx.processedRows.length) {
+        let selectableCount = 0;
+        let selectedSelectableCount = 0;
+        ctx.processedRows.forEach((row, idx) => {
+          if (!ctx.isRowSelectable!(row, idx)) return;
+          selectableCount += 1;
+          if (ctx.selectedRowKeys.has(ctx.getDisplayRowKey!(row, idx))) {
+            selectedSelectableCount += 1;
+          }
+        });
+        allChk.disabled = selectableCount === 0;
+        allChk.checked = selectableCount > 0 && selectedSelectableCount >= selectableCount;
+        allChk.indeterminate = selectedSelectableCount > 0 && selectedSelectableCount < selectableCount;
+      } else {
+        allChk.checked = totalCount > 0 && ctx.selectedRowKeys.size >= totalCount;
+        allChk.indeterminate =
+          ctx.selectedRowKeys.size > 0 && ctx.selectedRowKeys.size < totalCount;
+      }
+      allChk.addEventListener('change', () => ctx.onToggleSelectAll(allChk.checked));
+      selCell.appendChild(allChk);
     }
-    allChk.addEventListener('change', () => ctx.onToggleSelectAll(allChk.checked));
-    selCell.appendChild(allChk);
     ctx.headerEl.appendChild(selCell);
   }
 
@@ -371,7 +434,7 @@ export function renderTableHeader(ctx: TableHeaderContext): void {
       });
     }
 
-    if (ctx.options.columnDragReorder !== false && !ctx.pivotActive && ctx.onMoveColumn) {
+    if (ctx.options.columnDragReorder !== false && !ctx.pivotActive && !col.lockPosition && ctx.onMoveColumn) {
       attachHeaderDragReorder(cell, {
         colKey: col.key,
         colLabel: col.label ?? col.key,
@@ -416,11 +479,19 @@ export function renderTableHeader(ctx: TableHeaderContext): void {
     ctx.headerEl.appendChild(cell);
   }
 
-  if (activeSortKey) {
+  if (activeMenuKey) {
+    ctx.headerEl.querySelector<HTMLElement>(`[data-pt-header-menu-btn="${activeMenuKey}"]`)?.focus();
+  } else if (activeSortKey) {
     ctx.headerEl.querySelector<HTMLElement>(`[data-pt-sort-key="${activeSortKey}"]`)?.focus();
   }
 
   renderTableColumnFilters(ctx);
+
+  if (activeFilterPopoverKey) {
+    ctx.filterRowEl
+      .querySelector<HTMLElement>(`[data-pt-filter-popover-btn="${activeFilterPopoverKey}"]`)
+      ?.focus();
+  }
 }
 
 export function renderTableColumnFilters(ctx: TableHeaderContext): void {
