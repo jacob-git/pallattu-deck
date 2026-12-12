@@ -342,6 +342,29 @@ function renderToolbar(doc: Document, dom: FlowDomHandles, ctx: FlowRenderContex
   addButton(rightGroup, 'redo', ctx.messages.redo, !ctx.editable || isSeq || !ctx.canRedo);
   addButton(rightGroup, 'export-svg', ctx.messages.exportSvg);
 
+  const mmBtn = doc.createElement('button');
+  mmBtn.type = 'button';
+  mmBtn.className = 'pf-btn pf-btn-icon';
+  mmBtn.dataset.action = 'toggle-minimap';
+  mmBtn.dataset.pfFocusKey = 'toolbar:toggle-minimap';
+  const mmLabel = ctx.showMinimap ? ctx.messages.hideMinimapButton : ctx.messages.showMinimapButton;
+  mmBtn.setAttribute('aria-pressed', ctx.showMinimap ? 'true' : 'false');
+  mmBtn.setAttribute('aria-label', mmLabel);
+  mmBtn.title = mmLabel;
+  const mmSvg = createSvgEl(doc, 'svg', {
+    viewBox: '0 0 14 14',
+    fill: 'none',
+    stroke: 'currentColor',
+    'stroke-width': '1.5',
+    'stroke-linecap': 'round',
+    'stroke-linejoin': 'round',
+    'aria-hidden': 'true',
+  });
+  mmSvg.appendChild(createSvgEl(doc, 'rect', { x: '1.5', y: '2', width: '11', height: '10', rx: '1.5' }));
+  mmSvg.appendChild(createSvgEl(doc, 'rect', { x: '6.5', y: '6', width: '4.5', height: '4.2', rx: '0.8' }));
+  mmBtn.appendChild(mmSvg);
+  rightGroup.appendChild(mmBtn);
+
   if (ctx.showFullscreen) {
     const fsBtn = doc.createElement('button');
     fsBtn.type = 'button';

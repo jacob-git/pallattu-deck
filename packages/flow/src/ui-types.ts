@@ -65,6 +65,10 @@ export interface FlowMessages {
   undo: string;
   redo: string;
   exportSvg: string;
+  showMinimapButton: string;
+  hideMinimapButton: string;
+  minimapShown: string;
+  minimapHidden: string;
   enterFullscreen: string;
   exitFullscreen: string;
   fullscreenEntered: string;
@@ -95,6 +99,10 @@ export const defaultFlowMessages: FlowMessages = {
   undo: 'Undo',
   redo: 'Redo',
   exportSvg: 'Export SVG',
+  showMinimapButton: 'Show minimap',
+  hideMinimapButton: 'Hide minimap',
+  minimapShown: 'Minimap shown',
+  minimapHidden: 'Minimap hidden',
   enterFullscreen: 'Enter fullscreen',
   exitFullscreen: 'Exit fullscreen',
   fullscreenEntered: 'Entered fullscreen mode',
@@ -150,6 +158,7 @@ export interface PallattuFlowState {
   sequence?: FlowSequenceDiagram;
   layoutMode?: FlowLayoutMode;
   viewport: FlowViewport;
+  showMinimap: boolean;
   fullscreen: boolean;
   selectedNodeIds: string[];
   selectedEdgeIds: string[];

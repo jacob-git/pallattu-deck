@@ -38,6 +38,7 @@ export class PallattuFlow {
   private groups: FlowGroup[];
   private sequence: FlowSequenceDiagram | undefined;
   private layoutMode: FlowLayoutMode | undefined;
+  private minimapVisible: boolean;
   private fullscreen = false;
   private viewport: FlowViewport;
   private selectedNodeIds = new Set<string>();
@@ -68,6 +69,7 @@ export class PallattuFlow {
     }
     this.container = container;
     this.options = { ...options };
+    this.minimapVisible = options.showMinimap ?? true;
 
     const snap = cloneFlowSnapshot({
       nodes: options.nodes,
@@ -150,6 +152,9 @@ export class PallattuFlow {
       autoLayout: () => this.autoLayout(),
       exportSvg: () => {
         this.exportSvg();
+      },
+      toggleMinimap: () => {
+        this.toggleMinimap();
       },
       toggleFullscreen: () => {
         this.toggleFullscreen();
@@ -377,6 +382,10 @@ export class PallattuFlow {
       };
     }
 
+    if (nextOptions.showMinimap !== undefined) {
+      this.minimapVisible = nextOptions.showMinimap;
+    }
+
     this.render();
   }
 
@@ -395,12 +404,29 @@ export class PallattuFlow {
       ...(snap.sequence ? { sequence: snap.sequence } : {}),
       ...(snap.layoutMode ? { layoutMode: snap.layoutMode } : {}),
       viewport: { ...this.viewport },
+      showMinimap: this.minimapVisible,
       fullscreen: this.fullscreen,
       selectedNodeIds: [...this.selectedNodeIds],
       selectedEdgeIds: [...this.selectedEdgeIds],
       canUndo: this.history.canUndo(),
       canRedo: this.history.canRedo(),
     };
+  }
+
+  isMinimapVisible(): boolean {
+    return this.minimapVisible;
+  }
+
+  setMinimapVisible(visible: boolean): void {
+    if (this.destroyed || this.minimapVisible === visible) return;
+    this.minimapVisible = visible;
+    this.render();
+    this.announce(visible ? this.getMessages().minimapShown : this.getMessages().minimapHidden);
+  }
+
+  toggleMinimap(): boolean {
+    this.setMinimapVisible(!this.minimapVisible);
+    return this.minimapVisible;
   }
 
   isFullscreen(): boolean {
@@ -588,7 +614,7 @@ export class PallattuFlow {
       editable: this.isEditable(),
       showGrid: this.options.showGrid ?? true,
       gridSize: Math.max(4, this.options.gridSize ?? 16),
-      showMinimap: this.options.showMinimap ?? true,
+      showMinimap: this.minimapVisible,
       showToolbar: this.options.showToolbar ?? true,
       showFullscreen: this.options.showFullscreen ?? true,
       fullscreen: this.fullscreen,

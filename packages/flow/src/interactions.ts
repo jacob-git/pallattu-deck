@@ -43,6 +43,7 @@ export interface FlowInteractionCallbacks {
   fitView: () => void;
   autoLayout: () => void;
   exportSvg: () => void;
+  toggleMinimap: () => void;
   toggleFullscreen: () => void;
   isFullscreen: () => boolean;
 }
@@ -228,6 +229,7 @@ export function attachFlowInteractions(
     else if (action === 'undo') cb.undo();
     else if (action === 'redo') cb.redo();
     else if (action === 'export-svg') cb.exportSvg();
+    else if (action === 'toggle-minimap') cb.toggleMinimap();
     else if (action === 'toggle-fullscreen') cb.toggleFullscreen();
   };
 

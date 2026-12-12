@@ -151,9 +151,24 @@ const dslText = serializeFlowDsl({
 
 Optional thin adapters are also available from `@pallattu/react/flow`, `@pallattu/vue/flow`, `@pallattu/angular/flow`, and `@pallattu/svelte/flow`.
 
+## Options & Controller Methods (`PallattuFlowOptions`)
+
+| Option / Attribute | Default | Description |
+| --- | --- | --- |
+| `nodes`, `edges`, `groups` | required / `[]` | Graph data arrays; `<pallattu-flow>` reads these via `.options` or JSON script slot |
+| `sequence`, `layoutMode` | `undefined` / `'hierarchical'` | Dedicated sequence diagram model (`FlowSequenceDiagram`) or `'swimlane'` band mode |
+| `direction`, `defaultRouting` | `'LR'`, `'bezier'` | Graph orientation (`'LR' \| 'RL' \| 'TB' \| 'BT'`) and edge curve routing |
+| `theme`, `dir` | `'light'`, `'ltr'` | Palette theme (`'light' \| 'dark'`) and text direction (`'ltr' \| 'rtl'`) |
+| `editable`, `snapToGrid`, `gridSize` | `true`, `true`, `16` | Interactive drag/connect/delete (`editable`), snap (`snap-to-grid`), and grid spacing |
+| `showGrid`, `showMinimap`, `showToolbar`, `showFullscreen` | `true` (all) | Toggle dot grid (`show-grid`), interactive bottom-right pan minimap (`show-minimap`), toolbar (`show-toolbar`), and fullscreen icon (`show-fullscreen`) |
+| `minZoom`, `maxZoom`, `viewport`, `messages` | `0.2`, `2.5`, auto | Zoom bounds, initial viewport (`{ x, y, zoom }`), and i18n `FlowMessages` overrides |
+| `onChange`, `onSelect`, `onConnect`, `onViewportChange`, `onFullscreenChange`, `onError` | callbacks | Event hooks (mirrored as `pf-change`, `pf-select`, `pf-connect`, `pf-viewport`, `pf-error` on `<pallattu-flow>`) |
+
+Key controller methods: `update()`, `getState()`, `setViewport()`, `zoomBy()`, `zoomIn()`, `zoomOut()`, `fitView()`, `autoLayout()`, `selectNodes()`, `selectEdges()`, `clearSelection()`, `undo()`, `redo()`, `isMinimapVisible()`, `setMinimapVisible()`, `toggleMinimap()`, `isFullscreen()`, `setFullscreen()`, `toggleFullscreen()`, `exportSvg()`, `exportPngDataUrl()`, and `destroy()`.
+
 ## Key Exports
 
-- **Interactive Canvas & Web Component (`flow.ts`, `web-component.ts`, `history.ts`, `render-canvas.ts`, `export-svg.ts`)**: `PallattuFlow` (`toggleFullscreen`, `setFullscreen`, `isFullscreen`), `PallattuFlowElement` (`show-fullscreen`), `registerPallattuFlowElement`, `FlowHistoryStack`, `computeAlignmentGuides`, `buildFlowSvgMarkup`, `exportFlowPngDataUrl`, `ensureFlowStyles`, `defaultFlowMessages`.
+- **Interactive Canvas & Web Component (`flow.ts`, `web-component.ts`, `history.ts`, `render-canvas.ts`, `export-svg.ts`)**: `PallattuFlow` (`toggleMinimap`, `setMinimapVisible`, `isMinimapVisible`, `toggleFullscreen`, `setFullscreen`, `isFullscreen`), `PallattuFlowElement` (`show-minimap`, `show-fullscreen`), `registerPallattuFlowElement`, `FlowHistoryStack`, `computeAlignmentGuides`, `buildFlowSvgMarkup`, `exportFlowPngDataUrl`, `ensureFlowStyles`, `defaultFlowMessages`.
 - **Sequence Diagrams (`sequence.ts`)**: `layoutSequenceDiagram`, `buildSequenceSvgMarkup`, `FlowSequenceDiagram`, `FlowSequenceParticipant`, `FlowSequenceMessage`, `FlowSequenceFrame`, `FlowSequenceNote`.
 - **Shapes & Validation (`shapes.ts`, `validate.ts`)**: `resolveNodeSize`, `resolveClassNodeLayout`, `sanitizeFlowColor`, `detectFlowCycles`, `canConnectPorts`, `validateFlowGraph`, `FlowNodeShape`, `FlowEntityField`, `FlowClassMember`, `FlowClassVisibility`, `FlowEdgeLineStyle`, `FlowEdgeStrokeWidth`, `FlowEdgeMarker`.
 - **Hierarchical & Swimlane Layout (`layout.ts`)**: `DEFAULT_NODE_WIDTH`, `DEFAULT_NODE_HEIGHT`, `autoLayoutFlowGraph` (with `layoutMode: 'swimlane'`, `respectGroups`, `groupGap`), `computeGroupBounds`, `computeGraphBounds`, `FlowLayoutMode`.

@@ -470,6 +470,19 @@ test.describe('Standalone PallattuFlow E2E & WCAG 2.2 AA (@pallattu/flow)', () =
     const flowCanvasBox = await flowchartCard.locator('#flow-dsl-canvas-flowchart .pf-root').boundingBox();
     expect(Math.abs(flowTextareaBox!.y - flowCanvasBox!.y)).toBeLessThanOrEqual(2);
 
+    const flowRoot = flowchartCard.locator('#flow-dsl-canvas-flowchart .pf-root');
+    const mmBtn = flowRoot.locator('button[data-action="toggle-minimap"]');
+    await expect(mmBtn).toHaveAttribute('aria-pressed', 'true');
+    await expect(flowRoot.locator('.pf-minimap')).toBeVisible();
+    await mmBtn.click();
+    await expect(mmBtn).toHaveAttribute('aria-pressed', 'false');
+    await expect(flowRoot.locator('.pf-minimap')).toBeHidden();
+    await expect(flowRoot.locator('[aria-live="polite"]')).toContainText('Minimap hidden');
+    await mmBtn.click();
+    await expect(mmBtn).toHaveAttribute('aria-pressed', 'true');
+    await expect(flowRoot.locator('.pf-minimap')).toBeVisible();
+    await expect(flowRoot.locator('[aria-live="polite"]')).toContainText('Minimap shown');
+
     const flowInput = flowchartCard.locator('#flow-dsl-input-flowchart');
     await flowInput.fill('flow TB\na([Start]) --> b{Ready?}\nb -->|yes| c((Done))');
     await expect(flowchartCard.locator('.pf-node')).toHaveCount(3);
@@ -642,6 +655,12 @@ test.describe('Standalone PallattuFlow E2E & WCAG 2.2 AA (@pallattu/flow)', () =
     await expect(page.locator('#docs-content-root')).toContainText('Two-Way Text & Visual Diagram Authoring');
     await flowSidebar.locator('button[data-doc="flow-sequence-swimlane-api"]').click();
     await expect(page.locator('#docs-content-root')).toContainText('Fullscreen Canvas Mode');
+    await flowSidebar.locator('button[data-doc="flow-ui-wc-api"]').click();
+    const wcDocs = page.locator('#docs-content-root');
+    await expect(wcDocs).toContainText('showMinimap');
+    await expect(wcDocs).toContainText('toggleMinimap');
+    await expect(wcDocs).toContainText('snapToGrid');
+    await expect(wcDocs).toContainText('show-fullscreen');
 
     expect(consoleErrors).toEqual([]);
     expect(pageErrors).toEqual([]);
